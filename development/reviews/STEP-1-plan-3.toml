@@ -1,0 +1,54 @@
+story = "STEP-1"
+kind = "plan"
+round = 3
+pull_request = 1
+commit = "8ca7d6eb561912e518c8316604ff81d8d81e91a1"
+verdict = "approve"
+reviewed_on = 2026-12-26
+broke = []
+not_checked = [
+  "Anything outside the changes from d88724d to 8ca7d6e, except the text those changes touch or depend on.",
+  "The rules were traced by hand. No code exists to run them.",
+  "The private specification was not opened. The round 2 claims about it were taken as they are.",
+]
+
+# Round 2:
+# - The blocking finding is fixed. A project file, projects/ or exceptions.toml that is a link leading outside is one problem naming its path, and check exits 2. CORE-0002, CORE-0004, CORE-0005, CORE-0007, CLI-0002 and CLI-0003 agree on it.
+# - The four small findings are fixed: when requirements_not_tested is null, the rate without --rate, the count of selected cases, and an id that is a number.
+#
+# Checked and sound:
+# - A case with the id 7 gives one problem whether it is selected or not, and also when select.exclude, a control or a cost reference names "7".
+# - The renumbered acceptance lines are not referred to by number anywhere else.
+# - Nothing private was found in the diff, and the round 2 verdict file is unchanged from its reviewer's.
+#
+# None of the findings below blocks. The plan of the story named can settle each one, so none needs another round here.
+
+[[finding]]
+blocking = false
+where = "development/stories/CLI-0002-reading-and-list.md:46"
+what = "The line asks for a test with a file that has no read permission. The root user can read such a file, and cloud sessions can run as root, as this one does, so the test would fail there with correct code. Also, no line tests a link whose target doesn't exist. Opening one gives the same error as a missing file, so a simple reader would treat a broken link at projects/ or exceptions.toml as absent, and check could exit 0."
+fix = "Test a file that can't be opened with a link that leads to itself, which fails for root too. Add a link whose target doesn't exist, at projects/ and at exceptions.toml, and say that it can't be read and isn't missing."
+
+[[finding]]
+blocking = false
+where = "development/stories/CLI-0002-reading-and-list.md:33"
+what = "CORE-0002 says .sonometer/ itself can be in the state of not being read, but the rule for list names only projects/ and a project file, and line 32 gives exit 0 where there is no .sonometer/. No acceptance line in CORE-0002, CLI-0002 or CLI-0003 tests a linked .sonometer/."
+fix = "Name .sonometer/ in the rule for list. Add it to line 7 of CORE-0002, line 9 here and line 10 of CLI-0003, with one problem only and nothing said about the files inside."
+
+[[finding]]
+blocking = false
+where = "development/stories/CLI-0003-check.md:23"
+what = "The plain text names 'the file that couldn't be read' when requirements_not_tested isn't known. Since this fix the answer is also null when a field has a wrong type, and then every file was read. Line 26 has a similar gap: 'With no evals, it says so' is still true of a repository whose only project file has a syntax error, because line 10 of the acceptance covers only links."
+fix = "Say that the text gives no file when none was unreadable, and points to the problem already listed. Say there are no evals only when projects/ and every project file could be read, whatever the reason."
+
+[[finding]]
+blocking = false
+where = "development/stories/CORE-0007-cost-and-the-whole-answer.md:35"
+what = "The row names two fields whose wrong type makes the answer null. A project file with eval = \"x\", a text where the list of evals belongs, also hides which requirements are named, and by the letter of the row every requirement would be listed."
+fix = "Add the list of evals to the row, and to line 7."
+
+[[finding]]
+blocking = false
+where = "development/stories/CLI-0001-plan.md:54"
+what = "The rate prints with no zeros at the end, but nothing says it is rounded. Multiplying by 100 in JavaScript turns 0.07 into 7.000000000000001 and 0.57 into 56.99999999999999."
+fix = "Add 0.07 as 7% and 0.57 as 57% to the examples, so that a test catches it."

@@ -1,0 +1,56 @@
+story = "STEP-1"
+kind = "plan"
+round = 2
+pull_request = 1
+commit = "d88724d95bdf7118bc973e54e88e64a335f5a284"
+verdict = "changes"
+reviewed_on = 2026-12-26
+broke = []
+not_checked = [
+  "The 14 faults were traced by hand through the rules. No code exists to run them.",
+  "That verifyDepsBeforeRun: false stops pnpm 12.29.0 installing before a script. Round 1 tried it, and this round didn't repeat it.",
+  "That Rust 1.100.1 and TypeScript 7.0.2 are the intended versions.",
+  "The interval tables were not worked out again, apart from 0 of 24 and the cases needed for 25 points. Round 1 did the rest and the fixes changed no figure in them.",
+]
+
+# Round 1:
+# - All 6 blocking findings are fixed.
+# - All 13 others are answered. The fix for symbolic links opens the gap in the first finding below.
+#
+# Checked and sound:
+# - Each of the 14 faults in CLI-0003 gives exactly one problem under the new table of inputs, with the check and field given.
+# - The misspelt name in line 8 of CORE-0006 gives one problem, on cases.select.assertions.
+# - The complete example still gives two careful, three fine and three not known, and costs 0.03168 (0.0396 under until_reached).
+# - The five slugs in CLI-0004 follow from its rule. 13 is the fewest cases for 25 points. 1,000,000 cases give 0.00037 points, so a width of 0.0001 needs more.
+# - No changed line contradicts the specification. The stories say more than it does in places, such as null for requirements_not_tested.
+# - Nothing private was found in the diff. Links between the files resolve.
+
+[[finding]]
+blocking = true
+where = "development/stories/CLI-0002-reading-and-list.md:51"
+what = "The rule about symbolic links now covers everything in .sonometer/, and treats a link that leads outside as missing. A case file that is missing is a problem, but a missing projects/ or exceptions.toml is allowed, and no rule covers a project file that is there but counts as missing. So if projects/ is such a link, check says there are no evals and exits 0. If one project file is, its evals disappear without a word. That is against rule 5 in AGENTS.md and the Intent of CLI-0003, which says check tells what it couldn't read."
+fix = "Say that projects/, a project file or exceptions.toml that is a link leading outside is one definition problem naming that path, with no field, and is never treated as absent. Counting it as a file that can't be parsed would do, because the exit code of 2, the null in CORE-0007 and the answer from list then follow. Put the finding in CORE-0002, and add an acceptance line for a linked project file and a linked projects/."
+
+[[finding]]
+blocking = false
+where = "development/stories/CORE-0007-cost-and-the-whole-answer.md:35"
+what = "'Null when a project file or requirements.toml is missing' can be read as null when there are no project files, but a new repository after init should list every requirement. Also, an eval with requirements = \"R1\", a text where a list belongs, has a problem on that field, and R1 is still listed as not tested. Nothing read supports that."
+fix = "Say 'when requirements.toml is missing, or it or any project file can't be read', and that no project files gives the full list. Give null too when an eval's requirements field, or the list of requirements, has a problem of type."
+
+[[finding]]
+blocking = false
+where = "development/stories/CLI-0001-plan.md:34"
+what = "The fix removed the sentence that said the rate is 0 without --rate. The JSON still has a rate field, and nothing now says what it holds then. The specification says 0. The notes also give the format of a bound only, while the opening sentence prints the rate itself, as 20% and not 20.0%."
+fix = "Say that rate is 0 in the JSON when --rate isn't given. Say how the rate is printed, such as as entered with no zeros at the end."
+
+[[finding]]
+blocking = false
+where = "development/stories/CORE-0006-validity-checks.md:30"
+what = "The Intent of CORE-0005 now promises that a person is told how many cases were left out. The only place that happens is the sentence of enough, and no acceptance line tests it. An approved does_not_apply on enough also removes it."
+fix = "Add an acceptance line, such as a file of seven cases with six selected, whose sentence says 6 of 7. Either accept that an exception removes the count, and say so, or show the count with each eval in CORE-0007."
+
+[[finding]]
+blocking = false
+where = "development/stories/CORE-0005-cases-and-validation-sets.md:20"
+what = "An id that is the number 7 now counts as missing. If a control's cases or select.exclude names \"7\", that id isn't in the file, so a second problem is reported for the same fault. The general rule in CORE-0002 is against it, but line 10 tests only the case where nothing names the id."
+fix = "Say that when a case's id has a problem, ids that aren't found in the file are not reported. Add that to line 10."

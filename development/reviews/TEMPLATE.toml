@@ -1,0 +1,16 @@
+# Copy to <ID>-<plan|code>-<round>.toml
+story = "CORE-0001"
+kind = "code"                 # plan or code
+round = 1
+pull_request = 0
+commit = ""                   # the full id of the commit reviewed
+verdict = "changes"           # approve, changes or escalate
+reviewed_on = 2026-01-01
+broke = []                    # code review: what you broke, and the test that failed
+not_checked = []              # what you could not verify; empty means nothing
+
+[[finding]]
+blocking = true
+where = "path/to/file:12"
+what = "What is wrong."
+fix = "What would make it pass."

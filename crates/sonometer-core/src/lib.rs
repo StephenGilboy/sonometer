@@ -4,6 +4,7 @@
 pub mod catalogue;
 mod fields;
 pub mod finding;
+pub mod plan;
 pub mod repository;
 pub mod statistics;
 

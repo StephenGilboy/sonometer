@@ -1,6 +1,7 @@
 //! The one shape every answer about a definition has.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Finding {
@@ -24,7 +25,7 @@ pub struct Finding {
 }
 
 /// The eight validity checks, and `Definition` for any other rule.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Check {
     Definition,
@@ -36,6 +37,14 @@ pub enum Check {
     Independent,
     Finished,
     Enough,
+}
+
+impl Check {
+    pub fn validity_check(name: &Value) -> Option<Check> {
+        Check::deserialize(name)
+            .ok()
+            .filter(|check| *check != Check::Definition)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]

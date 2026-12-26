@@ -1,0 +1,418 @@
+//! `exceptions.toml`: the changes to validity checks that the Owner approves.
+
+use super::sonometer_toml::with;
+use super::{UNKNOWN, check, parsed, places, unreadable, valid as valid_files};
+use serde_json::{Value, json};
+use sonometer_core::finding::Check;
+use sonometer_core::repository::{
+    Change, Definitions, Exception, Folder, SourceFile, check_repository,
+};
+
+pub const EXCEPTIONS: &str = ".sonometer/exceptions.toml";
+
+const EVAL: &str =
+    "Write the project's slug, a slash and the eval's slug, such as `the-chat/planted-text`.";
+const CHECK: &str = "Write `saw_it`, `happens_anyway`, `scorer_known`, `scorer_tested`, `picked_fairly`, `independent`, `finished` or `enough`.";
+const CHANGE: &str = "Write `does_not_apply` or `threshold`.";
+const THRESHOLD: &str = "Write `fine_width`.";
+const VALUE: &str = "Write a width in points, more than 0 and at most 100.";
+const REASON: &str = "Write why this exception is right for the eval.";
+const APPROVED_BY: &str = "The Owner approves it by writing their name here.";
+const AWAITING: &str = "This exception is awaiting approval, so it changes nothing.";
+
+pub fn valid() -> Value {
+    json!({ "exception": [removes(), widens()] })
+}
+
+fn removes() -> Value {
+    json!({
+        "eval": "the-chat/planted-text",
+        "check": "saw_it",
+        "change": "does_not_apply",
+        "reason": "The target always sees its own instructions.",
+        "approved_by": "Ada",
+    })
+}
+
+fn widens() -> Value {
+    json!({
+        "eval": "the-chat/planted-text",
+        "check": "enough",
+        "change": "threshold",
+        "threshold": "fine_width",
+        "value": 50,
+        "reason": "Six cases are all there are.",
+        "approved_by": "Ada",
+    })
+}
+
+fn folder(exceptions: SourceFile) -> Folder<Definitions> {
+    Folder::Open(Definitions {
+        exceptions,
+        ..valid_files()
+    })
+}
+
+fn file(exceptions: &[Value]) -> SourceFile {
+    parsed(json!({ "exception": exceptions }))
+}
+
+/// Each finding's field and what it says, all of them in `exceptions.toml`
+/// and about the eval that `removes()` and `widens()` name.
+fn check_exceptions(exceptions: &[Value]) -> Vec<(String, String)> {
+    let findings = check(folder(file(exceptions)));
+    for finding in &findings {
+        assert_eq!(finding.eval.as_deref(), Some("the-chat/planted-text"));
+    }
+    places(&findings)
+        .into_iter()
+        .map(|(file, field, said)| {
+            assert_eq!(file, EXCEPTIONS);
+            (field.unwrap_or_default().to_string(), said)
+        })
+        .collect()
+}
+
+/// The exceptions that count.
+fn counted(exceptions: &[Value]) -> Vec<Exception> {
+    check_repository(&folder(file(exceptions))).exceptions
+}
+
+/// One problem in the first exception, which then changes nothing.
+fn assert_problem(exception: Value, field: &str, said: &str) {
+    let exceptions = [exception];
+    let expected = [(format!("exception.1.{field}"), said.to_string())];
+    assert_eq!(check_exceptions(&exceptions), expected, "{exceptions:?}");
+    assert_eq!(counted(&exceptions), [], "{exceptions:?}");
+}
+
+#[test]
+fn approved_exceptions_are_returned_with_what_they_change() {
+    let exceptions = [removes(), widens()];
+    assert_eq!(check_exceptions(&exceptions), []);
+    let expected = [
+        Exception {
+            eval: "the-chat/planted-text".into(),
+            check: Check::SawIt,
+            change: Change::DoesNotApply,
+            reason: "The target always sees its own instructions.".into(),
+            approved_by: "Ada".into(),
+        },
+        Exception {
+            eval: "the-chat/planted-text".into(),
+            check: Check::Enough,
+            change: Change::FineWidth(50.0),
+            reason: "Six cases are all there are.".into(),
+            approved_by: "Ada".into(),
+        },
+    ];
+    assert_eq!(counted(&exceptions), expected);
+}
+
+#[test]
+fn a_missing_file_and_one_with_no_exceptions_give_no_findings() {
+    for exceptions in [SourceFile::Missing, parsed(json!({})), file(&[])] {
+        let root = folder(exceptions);
+        assert_eq!(check_repository(&root).exceptions, []);
+        assert_eq!(check(root), []);
+    }
+}
+
+#[test]
+fn a_file_that_cannot_be_read_is_one_problem() {
+    for (exceptions, said) in unreadable(EXCEPTIONS) {
+        if !matches!(exceptions, SourceFile::Missing) {
+            let root = folder(exceptions);
+            assert_eq!(check_repository(&root).exceptions, []);
+            assert_eq!(places(&check(root)), [(EXCEPTIONS, None, said)]);
+        }
+    }
+}
+
+#[test]
+fn a_missing_wrong_or_blank_value_is_one_problem_that_says_what_to_write() {
+    let text = "is not text in quotes";
+    for (name, wrong_type, needs) in [
+        ("check", text, CHECK),
+        ("change", text, CHANGE),
+        ("threshold", text, THRESHOLD),
+        ("value", "is not a number without quotes", VALUE),
+        ("reason", text, REASON),
+        ("approved_by", text, APPROVED_BY),
+    ] {
+        let has = |value: Value, wrong: &str| {
+            let said = format!("`{name}` {wrong}. {needs}");
+            assert_problem(with(widens(), json!({ name: value })), name, &said);
+        };
+        for value in [json!(true), json!(["a"]), json!({ "enough": 1 })] {
+            has(value, wrong_type);
+        }
+        if name == "value" {
+            has(json!("50"), wrong_type);
+        } else {
+            has(json!(7), wrong_type);
+        }
+        if name != "approved_by" {
+            has(Value::Null, "is missing");
+        }
+        if !["approved_by", "value"].contains(&name) {
+            has(json!(" "), "is blank");
+        }
+    }
+}
+
+#[test]
+fn an_exception_with_no_valid_eval_names_none() {
+    for (value, wrong) in [
+        (Value::Null, "is missing"),
+        (json!(7), "is not text in quotes"),
+        (json!(""), "is blank"),
+        (json!("the-chat"), "is not an eval's full id"),
+        (json!("/planted-text"), "is not an eval's full id"),
+        (json!("the-chat/"), "is not an eval's full id"),
+        (json!("the-chat/planted-text/a"), "is not an eval's full id"),
+        (json!("The-chat/planted-text"), "is not an eval's full id"),
+        (json!("the-chat/planted text"), "is not an eval's full id"),
+        (json!("the-chat planted-text"), "is not an eval's full id"),
+    ] {
+        let exceptions = [with(removes(), json!({ "eval": value, "reason": "" }))];
+        let findings = check(folder(file(&exceptions)));
+        let expected = [
+            (
+                EXCEPTIONS,
+                Some("exception.1.eval"),
+                format!("`eval` {wrong}. {EVAL}"),
+            ),
+            (
+                EXCEPTIONS,
+                Some("exception.1.reason"),
+                format!("`reason` is blank. {REASON}"),
+            ),
+        ];
+        assert_eq!(places(&findings), expected);
+        assert!(findings.iter().all(|finding| finding.eval.is_none()));
+        assert_eq!(counted(&exceptions), []);
+    }
+}
+
+#[test]
+fn an_exception_is_for_one_of_the_eight_validity_checks() {
+    for (name, check) in [
+        ("saw_it", Check::SawIt),
+        ("happens_anyway", Check::HappensAnyway),
+        ("scorer_known", Check::ScorerKnown),
+        ("scorer_tested", Check::ScorerTested),
+        ("picked_fairly", Check::PickedFairly),
+        ("independent", Check::Independent),
+        ("finished", Check::Finished),
+        ("enough", Check::Enough),
+    ] {
+        let exceptions = [with(removes(), json!({ "check": name }))];
+        assert_eq!(check_exceptions(&exceptions), []);
+        assert_eq!(counted(&exceptions)[0].check, check);
+    }
+    for name in ["definition", "Enough", "SawIt", "saw it", "enough "] {
+        let said = format!("`check` is not the name of a validity check. {CHECK}");
+        assert_problem(with(removes(), json!({ "check": name })), "check", &said);
+    }
+}
+
+#[test]
+fn change_and_threshold_hold_only_the_names_they_allow() {
+    for name in ["Threshold", "fine_width", "remove"] {
+        let said = format!("`change` is not a name that can be used here. {CHANGE}");
+        assert_problem(with(removes(), json!({ "change": name })), "change", &said);
+    }
+    for name in ["threshold", "fine width"] {
+        let said = format!("`threshold` is not a name that can be used here. {THRESHOLD}");
+        assert_problem(
+            with(widens(), json!({ "threshold": name })),
+            "threshold",
+            &said,
+        );
+    }
+}
+
+#[test]
+fn a_width_is_more_than_0_and_at_most_100() {
+    for value in [0.01, 1.0, 99.5, 100.0] {
+        let exceptions = [with(widens(), json!({ "value": value }))];
+        assert_eq!(check_exceptions(&exceptions), []);
+        assert_eq!(counted(&exceptions)[0].change, Change::FineWidth(value));
+    }
+    for (value, wrong) in [
+        (0.0, "is not more than 0"),
+        (-1.0, "is not more than 0"),
+        (100.01, "is more than 100"),
+    ] {
+        let said = format!("`value` {wrong}. {VALUE}");
+        assert_problem(with(widens(), json!({ "value": value })), "value", &said);
+    }
+}
+
+#[test]
+fn threshold_and_value_are_refused_with_does_not_apply() {
+    for (name, value) in [
+        ("threshold", json!("fine_width")),
+        ("threshold", json!(7)),
+        ("value", json!(50)),
+        ("value", json!("")),
+    ] {
+        let said = format!(
+            "`{name}` does not belong with `change = \"does_not_apply\"`. Remove it, or write `change = \"threshold\"`."
+        );
+        // On `enough`, so that nothing else is wrong.
+        let exception = with(removes(), json!({ "check": "enough", name: value }));
+        assert_problem(exception, name, &said);
+    }
+}
+
+#[test]
+fn the_fine_width_belongs_to_enough_only() {
+    let said = "`fine_width` belongs to the check `enough` only. Write `check = \"enough\"`, or remove this exception.";
+    let exception = with(widens(), json!({ "check": "independent" }));
+    assert_problem(exception, "threshold", said);
+}
+
+#[test]
+fn a_faulty_check_or_change_is_not_also_a_fault_of_what_depends_on_it() {
+    for faulty in [Value::Null, json!("enuogh"), json!("definition")] {
+        let exceptions = [with(widens(), json!({ "check": faulty }))];
+        let found = check_exceptions(&exceptions);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0].0, "exception.1.check");
+    }
+    for faulty in [Value::Null, json!("treshold"), json!(7)] {
+        for exception in [removes(), widens()] {
+            let found = check_exceptions(&[with(exception, json!({ "change": faulty }))]);
+            assert_eq!(found.len(), 1, "{found:?}");
+            assert_eq!(found[0].0, "exception.1.change");
+        }
+        // What is there is still checked by itself.
+        let changes = json!({ "change": faulty, "threshold": "width", "value": 101 });
+        let found = check_exceptions(&[with(widens(), changes)]);
+        let fields: Vec<_> = found.iter().map(|(field, _)| field.as_str()).collect();
+        let expected = [
+            "exception.1.change",
+            "exception.1.threshold",
+            "exception.1.value",
+        ];
+        assert_eq!(fields, expected);
+    }
+}
+
+#[test]
+fn an_exception_nobody_approved_is_awaiting_approval_and_changes_nothing() {
+    for approved_by in [Value::Null, json!(""), json!("  ")] {
+        let exception = with(removes(), json!({ "approved_by": approved_by }));
+        assert_problem(
+            exception,
+            "approved_by",
+            &format!("{AWAITING} {APPROVED_BY}"),
+        );
+    }
+    let exceptions = [with(removes(), json!({ "approved_by": "" })), widens()];
+    assert_eq!(counted(&exceptions).len(), 1);
+    assert_eq!(counted(&exceptions)[0].check, Check::Enough);
+}
+
+#[test]
+fn a_second_exception_for_one_eval_and_check_is_a_problem_and_so_is_a_third() {
+    let said = "An exception above is for the same eval and check. Keep one of them, and remove the other.";
+    let repeat = |position: usize| (format!("exception.{position}.check"), said.to_string());
+    let other = with(removes(), json!({ "reason": "Another reason." }));
+    let exceptions = [removes(), widens(), other.clone(), removes()];
+    assert_eq!(check_exceptions(&exceptions), [repeat(3), repeat(4)]);
+    // The first is sound, so it still counts.
+    let checks: Vec<_> = counted(&exceptions)
+        .into_iter()
+        .map(|it| it.reason)
+        .collect();
+    assert_eq!(
+        checks,
+        [
+            "The target always sees its own instructions.",
+            "Six cases are all there are."
+        ]
+    );
+
+    let second_repeated = [removes(), widens(), widens()];
+    assert_eq!(check_exceptions(&second_repeated), [repeat(3)]);
+
+    let awaiting = with(removes(), json!({ "approved_by": null }));
+    let found = check_exceptions(&[awaiting.clone(), awaiting]);
+    let fields: Vec<_> = found.iter().map(|(field, _)| field.as_str()).collect();
+    let expected = [
+        "exception.1.approved_by",
+        "exception.2.check",
+        "exception.2.approved_by",
+    ];
+    assert_eq!(fields, expected);
+}
+
+#[test]
+fn exceptions_that_differ_or_share_a_faulty_eval_or_check_are_not_a_repeat() {
+    let elsewhere = with(removes(), json!({ "eval": "the-chat/other" }));
+    let root = folder(file(&[removes(), elsewhere, widens()]));
+    assert_eq!(check(root), []);
+    for (field, value) in [("eval", "the-chat"), ("check", "sawit")] {
+        let faulty = with(removes(), json!({ field: value }));
+        let findings = check(folder(file(&[faulty.clone(), faulty])));
+        let fields: Vec<_> = findings
+            .iter()
+            .filter_map(|it| it.field.as_deref())
+            .collect();
+        assert_eq!(
+            fields,
+            [
+                format!("exception.1.{field}"),
+                format!("exception.2.{field}")
+            ]
+        );
+    }
+}
+
+#[test]
+fn problems_come_out_in_the_order_of_the_fields_and_unknown_ones_change_nothing() {
+    let faulty = json!({
+        "eval": "the-chat/planted-text", "check": "", "change": "threshold", "threshold": "",
+        "value": 0, "zoo": 1, "colour": 1,
+    });
+    let expected = [
+        "exception.2.check",
+        "exception.2.threshold",
+        "exception.2.value",
+        "exception.2.reason",
+        "exception.2.approved_by",
+        "exception.2.colour",
+        "exception.2.zoo",
+    ];
+    let found = check_exceptions(&[removes(), faulty]);
+    assert_eq!(
+        found.iter().map(|(field, _)| field).collect::<Vec<_>>(),
+        expected
+    );
+
+    assert_problem(with(removes(), json!({ "colour": 1 })), "colour", UNKNOWN);
+
+    let file = parsed(with(valid(), json!({ "aside": 1 })));
+    let root = folder(file);
+    assert_eq!(check_repository(&root).exceptions.len(), 2);
+    assert_eq!(
+        places(&check(root)),
+        [(EXCEPTIONS, Some("aside"), UNKNOWN.to_string())]
+    );
+}
+
+#[test]
+fn exceptions_that_are_not_a_list_of_tables_are_one_problem() {
+    for value in [json!(3), removes(), json!([removes(), 3])] {
+        let root = folder(parsed(json!({ "exception": value })));
+        let said = "`exception` is not a list of tables. Start each one with [[exception]] on a line of its own.";
+        assert_eq!(check_repository(&root).exceptions, []);
+        assert_eq!(
+            places(&check(root)),
+            [(EXCEPTIONS, Some("exception"), said.to_string())]
+        );
+    }
+}

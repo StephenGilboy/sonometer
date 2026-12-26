@@ -1,16 +1,28 @@
 //! What a field may hold.
 
 use crate::DEFINITION_FORMAT;
+use crate::finding::Check;
 use serde_json::Value;
+
+const NOT_TEXT: &str = "is not text in quotes";
+const NOT_A_NUMBER: &str = "is not a number without quotes";
 
 #[derive(Clone, Copy)]
 pub enum Kind {
     Text,
+    /// Text that may be blank.
+    AnyText,
     ShortName,
+    FullId,
+    ValidityCheck,
+    OneOf(&'static [&'static str]),
     Path,
     Date,
     Format,
     Dollars,
+    Points,
+    /// Nothing: the field does not belong here, for the reason given.
+    Refused(&'static str),
 }
 
 impl Kind {
@@ -20,6 +32,17 @@ impl Kind {
             Kind::Text => text_fault(value, |_| None),
             Kind::ShortName => text_fault(value, |text| {
                 (!is_short_name(text)).then_some("is not a short name")
+            }),
+            Kind::AnyText => (!value.is_string()).then_some(NOT_TEXT),
+            Kind::FullId => text_fault(value, |text| {
+                (!is_full_id(text)).then_some("is not an eval's full id")
+            }),
+            Kind::ValidityCheck => text_fault(value, |_| {
+                let known = Check::validity_check(value).is_some();
+                (!known).then_some("is not the name of a validity check")
+            }),
+            Kind::OneOf(names) => text_fault(value, |text| {
+                (!names.contains(&text)).then_some("is not a name that can be used here")
             }),
             Kind::Path => text_fault(value, path_fault),
             // A TOML date arrives as text, so nobody is told to add quotes.
@@ -32,20 +55,28 @@ impl Kind {
                 Some(number) if number.fract() == 0.0 => {
                     Some("is a definition format that this version of Sonometer cannot read")
                 }
-                _ => Some("is not a whole number"),
+                Some(_) => Some("is not a whole number"),
+                None => Some(NOT_A_NUMBER),
             },
             Kind::Dollars => match value.as_f64() {
                 Some(amount) if amount >= 0.0 => None,
                 Some(_) => Some("is less than 0"),
-                None => Some("is not a number"),
+                None => Some(NOT_A_NUMBER),
             },
+            Kind::Points => match value.as_f64() {
+                Some(width) if width <= 0.0 => Some("is not more than 0"),
+                Some(width) if width > 100.0 => Some("is more than 100"),
+                Some(_) => None,
+                None => Some(NOT_A_NUMBER),
+            },
+            Kind::Refused(why) => Some(why),
         }
     }
 }
 
 fn text_fault(value: &Value, rule: impl Fn(&str) -> Option<&'static str>) -> Option<&'static str> {
     match value.as_str() {
-        None => Some("is not text in quotes"),
+        None => Some(NOT_TEXT),
         Some(text) if text.trim().is_empty() => Some("is blank"),
         Some(text) => rule(text),
     }
@@ -56,6 +87,12 @@ fn is_short_name(text: &str) -> bool {
         && text
             .chars()
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+}
+
+/// The project's name and the eval's, joined by a slash.
+fn is_full_id(text: &str) -> bool {
+    text.split_once('/')
+        .is_some_and(|(project, eval)| is_short_name(project) && is_short_name(eval))
 }
 
 /// Reads `\` and `C:` as Windows does, so that no path gets out there either.

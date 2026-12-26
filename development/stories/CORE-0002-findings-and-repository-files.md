@@ -1,7 +1,7 @@
 ---
 id: CORE-0002
 title: Findings and the repository's own files
-status: ready
+status: done
 depends_on: [PLAT-0001]
 paths:
   - crates/sonometer-core/src/finding/**
@@ -41,7 +41,7 @@ When something is wrong in `.sonometer/`, a person reads one plain sentence, see
 - A required table that is missing, or that isn't a table, is one problem on the table's own name. Nothing inside it is reported. This covers `[project]`, `[eval.cases]`, `select`, `budget` and a required role, for example. The same goes for a list of tables that isn't one.
 - A required text is not blank once spaces are trimmed. A blank one is a problem.
 - A **short name** is made of `a` to `z`, `0` to `9` and hyphens, and starts with a letter. An accented letter is not allowed.
-- A **full id** joins short names with `/`.
+- A **full id** joins two short names with `/`: the project's and the eval's.
 - A **path** is relative to the repository's root. One that is absolute, or that leaves the root through `..`, is a problem, and Sonometer never opens it. `\` separates folders as `/` does, and a letter and a colon at the start, as in `C:`, is absolute, so that Windows is no way round this. `.` is allowed.
 - A whole number may be written `4` or `4.0`.
 
@@ -81,7 +81,9 @@ Where two prices name the same provider and model, the one with the later `read_
 | `reason` | text | yes | |
 | `approved_by` | text | no | Missing or blank means it is awaiting approval |
 
-`threshold` and `value` are refused with `does_not_apply`. An exception awaiting approval is a problem on `approved_by`, names its eval, and changes nothing else. An exception with any other fault changes nothing either.
+`threshold` and `value` are refused with `does_not_apply`. An exception awaiting approval is a problem on `approved_by`, names its eval, and changes nothing else. An exception with any other fault changes nothing either, and every finding inside an exception names its eval when `eval` is valid.
+
+When `change` has a fault, `threshold` and `value` are neither asked for nor refused. One that is there still has its own type and rule checked. In the same way, a faulty `check` isn't also a fault of `threshold`.
 
 The eight validity checks are `saw_it`, `happens_anyway`, `scorer_known`, `scorer_tested`, `picked_fairly`, `independent`, `finished` and `enough`.
 
@@ -101,7 +103,7 @@ The eight validity checks are `saw_it`, `happens_anyway`, `scorer_known`, `score
 
 ## Choices made here
 
-- Two exceptions that name the same eval and check are a problem on the second one's `check`, because they could disagree.
+- Two exceptions that name the same eval and check are a problem on the second one's `check`, because they could disagree. A third is a problem on its own `check`. The first still counts.
 - `eval` in an exception is checked against the evals that exist in CORE-0004, not here.
 
 ## Not here

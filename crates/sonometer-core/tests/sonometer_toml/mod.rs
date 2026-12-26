@@ -29,7 +29,7 @@ fn price() -> Value {
 }
 
 /// A table with some of its fields changed. A null removes a field.
-fn with(mut table: Value, changes: Value) -> Value {
+pub fn with(mut table: Value, changes: Value) -> Value {
     if let (Some(table), Value::Object(changes)) = (table.as_object_mut(), changes) {
         table.extend(changes);
         table.retain(|_, value| !value.is_null());
@@ -82,10 +82,10 @@ fn a_repository_with_no_prices_gives_no_findings() {
 fn a_missing_wrong_or_blank_value_is_one_problem_that_says_what_to_write() {
     let format = format!("Write `format = {DEFINITION_FORMAT}`.");
     let text = "is not text in quotes";
-    let number = "is not a number";
+    let number = "is not a number without quotes";
     let dollars = |what: &str| format!("Write the US dollars for a million {what}, 0 or more.");
     let top = [
-        ("format", "is not a whole number", format),
+        ("format", number, format),
         ("slug", text, SHORT_NAME.into()),
         (
             "name",
@@ -149,6 +149,7 @@ fn a_missing_wrong_or_blank_value_is_one_problem_that_says_what_to_write() {
         }
         if wrong_type.contains("number") {
             assert_eq!(said(json!("nan")), problem(wrong_type));
+            assert_eq!(said(json!("1")), problem(wrong_type));
         } else {
             assert_eq!(said(json!(7)), problem(wrong_type));
             assert_eq!(said(json!(" ")), problem("is blank"));
@@ -452,6 +453,12 @@ fn a_fault_in_the_price_that_might_be_used_leaves_no_price() {
         let faulty = with(dated("2026-01-02", 2.0), fault);
         assert_eq!(chosen(&[sound.clone(), faulty.clone()]), None, "{faulty}");
         assert_eq!(chosen(&[faulty.clone(), sound.clone()]), None, "{faulty}");
+        if faulty["read_on"] != "today" {
+            // Read on the same day, the lower one is the one to use.
+            let same_day = with(faulty, json!({ "read_on": "2026-01-01" }));
+            assert_eq!(chosen(&[sound.clone(), same_day.clone()]), None);
+            assert_eq!(chosen(&[same_day, sound.clone()]), Some(1.0));
+        }
     }
 }
 

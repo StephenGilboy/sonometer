@@ -25,10 +25,7 @@ const REQUIREMENT: &[Field] = &[
 ];
 
 pub fn check(file: &str, table: &Table) -> Vec<Finding> {
-    let top = Place {
-        file,
-        path: String::new(),
-    };
+    let top = Place::top(file);
     let known: Vec<&str> = REQUIREMENT.iter().map(|field| field.name).collect();
     let ids: Vec<Option<&str>> = items(table, "requirement")
         .unwrap_or_default()

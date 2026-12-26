@@ -1,7 +1,7 @@
 ---
 id: CORE-0003
 title: The catalogue
-status: ready
+status: done
 depends_on: [CORE-0002]
 paths:
   - crates/sonometer-core/src/catalogue/**
@@ -22,10 +22,10 @@ The catalogue as data. Each entry has `kind`, `name`, `scorer`, `inputs`, `field
 
 | Name | Scorer | Inputs | Fields it also sets | Passes when |
 | --- | --- | --- | --- | --- |
-| `not_contains` | `code` | `text` | | The text does not appear in what the target showed |
-| `contains_any` | `code` | `any_of`, a list of texts | | At least one of the texts appears |
-| `cost` | `code` | `multiple`, `calls`, `reference` | | The trial stays within the limits set against the reference case |
-| `model_graded` | `judge` | None of its own | `question`, `verdicts`, `pass_verdicts` | The judge returns one of the pass verdicts |
+| `not_contains` | `code` | `text` | | The text does not appear in what the target showed. |
+| `contains_any` | `code` | `any_of`, a list of texts | | At least one of the texts appears. |
+| `cost` | `code` | `multiple`, `calls`, `reference` | | The trial stays within the limits set against the reference case. |
+| `model_graded` | `judge` | None of its own | `question`, `verdicts`, `pass_verdicts` | The judge returns one of the pass verdicts. |
 
 **Everything else**
 

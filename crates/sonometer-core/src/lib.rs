@@ -1,6 +1,7 @@
 //! Sonometer's rules. Data in, data out: nothing here reads a file, the
 //! network, the clock or the environment.
 
+pub mod catalogue;
 mod fields;
 pub mod finding;
 pub mod repository;

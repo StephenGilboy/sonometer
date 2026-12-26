@@ -34,11 +34,12 @@ pub struct Definitions {
 }
 
 impl Blocked {
-    pub(super) fn fault(self, path: &str) -> Fault {
+    /// `what` is "file" or "folder".
+    pub(super) fn fault(self, path: &str, what: &str) -> Fault {
         match self {
             Blocked::CannotOpen => Fault {
                 sentence: format!("`{path}` cannot be opened, so nothing in it was checked."),
-                needs: "Change its permissions so that you can read it.".into(),
+                needs: format!("Make sure it is a {what} that you have permission to read."),
             },
             Blocked::LeadsOutside => Fault {
                 sentence: format!(
@@ -58,7 +59,7 @@ impl SourceFile {
                 sentence: format!("`{path}` is missing."),
                 needs: "Create this file.".into(),
             }),
-            SourceFile::Blocked(blocked) => Err(blocked.fault(path)),
+            SourceFile::Blocked(blocked) => Err(blocked.fault(path, "file")),
             SourceFile::NotToml { line } => {
                 let place = line.map_or(String::new(), |line| format!(" on line {line}"));
                 Err(Fault {

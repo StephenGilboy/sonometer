@@ -11,6 +11,11 @@ use terms::{assert_plain, replaced_words};
 const REQUIREMENTS: &str = ".sonometer/requirements.toml";
 const PROJECTS: &str = ".sonometer/projects";
 
+const ID: &str = "Write the name this repository gives the requirement, such as `R1`.";
+const TEXT: &str = "Write one sentence that says what the system must do or must never do.";
+const SOURCE: &str = "Write the path or link that this requirement comes from.";
+const UNKNOWN: &str = "Sonometer does not know this field. Correct its name, or remove it.";
+
 fn valid_requirement(id: &str) -> Value {
     json!({ "id": id, "text": "It never lies.", "source": "docs/requirements.md" })
 }
@@ -48,7 +53,13 @@ fn check(root: Folder<Definitions>) -> Vec<Finding> {
     findings
 }
 
-/// Each finding's field and sentence, all of them in `requirements.toml`.
+/// What a finding tells a person: what is wrong, then what to do.
+fn said(finding: &Finding) -> String {
+    let needs = finding.needs.as_deref().unwrap_or_default();
+    format!("{} {needs}", finding.sentence)
+}
+
+/// Each finding's field and what it says, all of them in `requirements.toml`.
 fn check_requirements(file: Value) -> Vec<(String, String)> {
     let findings = check(Folder::Open(Definitions {
         requirements: parsed(file),
@@ -58,7 +69,8 @@ fn check_requirements(file: Value) -> Vec<(String, String)> {
         .into_iter()
         .map(|finding| {
             assert_eq!(finding.file, REQUIREMENTS);
-            (finding.field.unwrap_or_default(), finding.sentence)
+            let said = said(&finding);
+            (finding.field.unwrap_or_default(), said)
         })
         .collect()
 }
@@ -95,7 +107,7 @@ fn a_file_with_no_requirements_gives_no_findings() {
 
 #[test]
 fn a_missing_wrong_or_blank_value_is_one_problem_on_its_field() {
-    for name in ["id", "text", "source"] {
+    for (name, needs) in [("id", ID), ("text", TEXT), ("source", SOURCE)] {
         // Without a valid id, a requirement is named by its position.
         let field = if name == "id" {
             "requirement.1.id"
@@ -105,12 +117,15 @@ fn a_missing_wrong_or_blank_value_is_one_problem_on_its_field() {
         for (value, wrong) in [
             (None, "is missing"),
             (Some(json!(7)), "is not text"),
+            (Some(json!(true)), "is not text"),
             (Some(json!(["R1"])), "is not text"),
+            (Some(json!({ "R1": "R1" })), "is not text"),
+            (Some(Value::Null), "is not text"),
             (Some(json!("")), "is blank"),
             (Some(json!(" \t")), "is blank"),
         ] {
             let file = json!({ "requirement": [changed("R1", name, value)] });
-            let expected = (field.to_string(), format!("`{name}` {wrong}."));
+            let expected = (field.to_string(), format!("`{name}` {wrong}. {needs}"));
             assert_eq!(check_requirements(file), [expected]);
         }
     }
@@ -152,7 +167,9 @@ fn an_unknown_field_is_one_problem_after_the_known_ones_beside_it() {
 fn two_requirements_with_one_id_are_one_problem() {
     let file = |ids: &[&str]| json!({ "requirement": ids.iter().map(|id| valid_requirement(id)).collect::<Vec<_>>() });
     let repeated = |id: &str| {
-        let sentence = "More than one requirement has this `id`.".to_string();
+        let sentence =
+            "More than one requirement has this `id`. Give each requirement an `id` of its own."
+                .to_string();
         (format!("requirement.{id}.id"), sentence)
     };
     assert_eq!(check_requirements(file(&["R1", "R1"])), [repeated("R1")]);
@@ -164,7 +181,7 @@ fn two_requirements_with_one_id_are_one_problem() {
         check_requirements(file(&["R1", "R2", "R2", "R1"])),
         [repeated("R2"), repeated("R1")]
     );
-    assert!(fields(file(&["R1", "r1"])).is_empty());
+    assert!(fields(file(&["R1", "r1", "R1 "])).is_empty());
 }
 
 #[test]
@@ -187,7 +204,7 @@ fn a_repeat_is_reported_in_its_place_among_other_faults() {
 fn two_faulty_ids_are_not_also_a_repeat() {
     let faulty = changed("R1", "id", Some(json!("")));
     let expected = ["requirement.1.id", "requirement.2.id"]
-        .map(|field| (field.to_string(), "`id` is blank.".to_string()));
+        .map(|field| (field.to_string(), format!("`id` is blank. {ID}")));
     assert_eq!(
         check_requirements(json!({ "requirement": [faulty, faulty] })),
         expected
@@ -204,7 +221,7 @@ fn something_that_is_not_a_list_of_tables_is_one_problem() {
     ] {
         let expected = (
             "requirement".to_string(),
-            "`requirement` is not a list of tables.".to_string(),
+            "`requirement` is not a list of tables. Start each one with [[requirement]] on a line of its own.".to_string(),
         );
         assert_eq!(
             check_requirements(json!({ "requirement": value })),
@@ -213,38 +230,47 @@ fn something_that_is_not_a_list_of_tables_is_one_problem() {
     }
 }
 
-/// Each way a file can fail to be read, and the sentence for it.
+/// Each way a file can fail to be read, and what is said about it.
 fn unreadable(path: &str) -> Vec<(SourceFile, String)> {
     let not_toml = |line| SourceFile::NotToml { line };
     vec![
-        (SourceFile::Missing, format!("`{path}` is missing.")),
+        (
+            SourceFile::Missing,
+            format!("`{path}` is missing. Create this file."),
+        ),
         (
             SourceFile::Blocked(Blocked::CannotOpen),
-            format!("`{path}` cannot be opened, so nothing in it was checked."),
+            format!(
+                "`{path}` cannot be opened, so nothing in it was checked. Make sure it is a file that you have permission to read."
+            ),
         ),
         (
             SourceFile::Blocked(Blocked::LeadsOutside),
-            format!("`{path}` is a link that leads outside the repository, so it was not opened."),
+            format!(
+                "`{path}` is a link that leads outside the repository, so it was not opened. Replace the link with what it leads to."
+            ),
         ),
         (
             not_toml(None),
-            format!("`{path}` is not valid TOML, so nothing in it was checked."),
+            format!("`{path}` is not valid TOML, so nothing in it was checked. Correct the TOML."),
         ),
         (
             not_toml(Some(3)),
-            format!("`{path}` is not valid TOML on line 3, so nothing in it was checked."),
+            format!(
+                "`{path}` is not valid TOML on line 3, so nothing in it was checked. Correct the TOML."
+            ),
         ),
     ]
 }
 
-fn places(findings: &[Finding]) -> Vec<(&str, Option<&str>, &str)> {
+fn places(findings: &[Finding]) -> Vec<(&str, Option<&str>, String)> {
     findings
         .iter()
         .map(|finding| {
             (
                 finding.file.as_str(),
                 finding.field.as_deref(),
-                finding.sentence.as_str(),
+                said(finding),
             )
         })
         .collect()
@@ -257,7 +283,7 @@ fn a_requirements_file_that_cannot_be_read_is_one_problem_with_no_field() {
             requirements,
             ..valid()
         }));
-        assert_eq!(places(&findings), [(REQUIREMENTS, None, sentence.as_str())]);
+        assert_eq!(places(&findings), [(REQUIREMENTS, None, sentence)]);
     }
 }
 
@@ -275,16 +301,12 @@ fn a_project_file_that_cannot_be_read_is_one_problem_and_the_rest_are_still_chec
             projects: Folder::Open(projects),
         }));
         let expected = [
-            (
-                REQUIREMENTS,
-                Some("colour"),
-                "Sonometer does not know this field.",
-            ),
-            (path.as_str(), None, sentence.as_str()),
+            (REQUIREMENTS, Some("colour"), UNKNOWN.into()),
+            (path.as_str(), None, sentence),
             (
                 ".sonometer/projects/zoo.toml",
                 None,
-                "`.sonometer/projects/zoo.toml` is missing.",
+                "`.sonometer/projects/zoo.toml` is missing. Create this file.".into(),
             ),
         ];
         assert_eq!(places(&findings), expected);
@@ -300,16 +322,15 @@ fn a_projects_folder_that_cannot_be_read_is_one_problem_and_a_missing_one_is_non
         }))
     };
     assert_eq!(with(Folder::Missing), []);
-    let cannot_open = "`.sonometer/projects` cannot be opened, so nothing in it was checked.";
-    let outside =
-        "`.sonometer/projects` is a link that leads outside the repository, so it was not opened.";
+    let cannot_open = "`.sonometer/projects` cannot be opened, so nothing in it was checked. Make sure it is a folder that you have permission to read.";
+    let outside = "`.sonometer/projects` is a link that leads outside the repository, so it was not opened. Replace the link with what it leads to.";
     for (why, sentence) in [
         (Blocked::CannotOpen, cannot_open),
         (Blocked::LeadsOutside, outside),
     ] {
         assert_eq!(
             places(&with(Folder::Blocked(why))),
-            [(PROJECTS, None, sentence)]
+            [(PROJECTS, None, sentence.into())]
         );
     }
 }
@@ -319,21 +340,21 @@ fn a_sonometer_folder_that_is_missing_or_cannot_be_read_is_one_problem() {
     let missing = check(Folder::Missing);
     assert_eq!(
         places(&missing),
-        [(".sonometer", None, "There is no `.sonometer` folder here.")]
+        [(
+            ".sonometer",
+            None,
+            "There is no `.sonometer` folder here. Run `sonometer init` to set one up.".into()
+        )]
     );
-    assert_eq!(
-        missing[0].needs.as_deref(),
-        Some("Run `sonometer init` to set one up.")
-    );
-    let cannot_open = "`.sonometer` cannot be opened, so nothing in it was checked.";
-    let outside = "`.sonometer` is a link that leads outside the repository, so it was not opened.";
+    let cannot_open = "`.sonometer` cannot be opened, so nothing in it was checked. Make sure it is a folder that you have permission to read.";
+    let outside = "`.sonometer` is a link that leads outside the repository, so it was not opened. Replace the link with what it leads to.";
     for (why, sentence) in [
         (Blocked::CannotOpen, cannot_open),
         (Blocked::LeadsOutside, outside),
     ] {
         assert_eq!(
             places(&check(Folder::Blocked(why))),
-            [(".sonometer", None, sentence)]
+            [(".sonometer", None, sentence.into())]
         );
     }
 }

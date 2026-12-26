@@ -13,6 +13,8 @@ pub type Table = Map<String, Value>;
 pub struct Field {
     pub name: &'static str,
     pub kind: Kind,
+    /// One sentence that says what to write.
+    pub needs: &'static str,
 }
 
 /// What is wrong with a field, and what to do about it.
@@ -78,7 +80,7 @@ fn own_fault(table: &Table, field: &Field) -> Option<Fault> {
     };
     Some(Fault {
         sentence: format!("`{}` {wrong}.", field.name),
-        needs: field.kind.needs().into(),
+        needs: field.needs.into(),
     })
 }
 

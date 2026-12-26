@@ -26,7 +26,7 @@ pub fn check_repository(root: &Folder<Definitions>) -> Repository {
                 needs: "Run `sonometer init` to set one up.".into(),
             },
         )],
-        Folder::Blocked(why) => vec![file_problem(ROOT, why.fault(ROOT))],
+        Folder::Blocked(why) => vec![file_problem(ROOT, why.fault(ROOT, "folder"))],
         Folder::Open(definitions) => [
             check_file(REQUIREMENTS, &definitions.requirements, requirements::check),
             check_projects(&definitions.projects),
@@ -51,7 +51,7 @@ fn check_file(
 fn check_projects(projects: &Folder<BTreeMap<String, SourceFile>>) -> Vec<Finding> {
     match projects {
         Folder::Missing => Vec::new(),
-        Folder::Blocked(why) => vec![file_problem(PROJECTS, why.fault(PROJECTS))],
+        Folder::Blocked(why) => vec![file_problem(PROJECTS, why.fault(PROJECTS, "folder"))],
         Folder::Open(files) => files
             .iter()
             .flat_map(|(name, file)| {

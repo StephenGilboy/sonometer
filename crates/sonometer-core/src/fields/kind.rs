@@ -18,11 +18,4 @@ impl Kind {
             },
         }
     }
-
-    /// One sentence that says what to write instead.
-    pub fn needs(self) -> &'static str {
-        match self {
-            Kind::Text => "Write some text in quotes.",
-        }
-    }
 }

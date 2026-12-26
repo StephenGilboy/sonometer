@@ -9,14 +9,17 @@ const REQUIREMENT: &[Field] = &[
     Field {
         name: "id",
         kind: Kind::Text,
+        needs: "Write the name this repository gives the requirement, such as `R1`.",
     },
     Field {
         name: "text",
         kind: Kind::Text,
+        needs: "Write one sentence that says what the system must do or must never do.",
     },
     Field {
         name: "source",
         kind: Kind::Text,
+        needs: "Write the path or link that this requirement comes from.",
     },
 ];
 

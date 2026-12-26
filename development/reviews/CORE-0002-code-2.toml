@@ -1,0 +1,57 @@
+story = "CORE-0002"
+kind = "code"
+round = 2
+pull_request = 3
+commit = "c32efaf4def071001df475db3531d0b2c29e812f"
+verdict = "approve"
+reviewed_on = 2026-12-26
+# 59 changes, each made alone, with every Rust test in sonometer-core run each time. A test failed for all but the last.
+broke = [
+  # What a finding tells a person to do: the blocking finding of round 1.
+  "`Something.` in place of the `needs` for each of `id`, `text` and `source`, and each pair of them swapped: 'a missing wrong or blank value is one problem on its field'",
+  "One `needs` for every field, both the old one for all text and the one for `id`: the same test",
+  "`Something.` for a repeated id: 'two requirements with one id are one problem'",
+  "`Something.` for an unknown field: 'a project file that cannot be read is one problem and the rest are still checked'",
+  "`Something.` for a list that isn't one, and single brackets in its advice: 'something that is not a list of tables is one problem'",
+  "`Something.` for a missing file, one that isn't TOML, one that can't be opened and a link that leads outside: 'a requirements file that cannot be read is one problem with no field' and others",
+  "The advice for a file that can't be opened swapped with that for a link that leads outside, and the two reasons swapped whole: the four tests of files and folders that can't be read",
+  "A file called a folder, and `.sonometer` and `projects/` each called a file: the test of each one",
+  "`Something.` for a missing `.sonometer`: 'a sonometer folder that is missing or cannot be read is one problem'",
+  "`needs` left out, and swapped with the sentence: nearly every test",
+  "A replaced word put into the `needs` for `source`: four tests",
+  # The smaller findings of round 1.
+  "A number, true or false, a list, a table and null each accepted as text: 'a missing wrong or blank value is one problem on its field'",
+  "Ids compared with the spaces around them trimmed, or in any letter case: 'two requirements with one id are one problem'",
+  # The rest, tried again.
+  "Blank accepted, blank judged without trimming, and a missing field ignored: 'a missing wrong or blank value is one problem on its field'",
+  "A repeat reported at every use, at the third, on `text`, or before the field's own fault: the tests of repeats",
+  "Positions from 0, an item named by a faulty id, and another separator in a field path: 'a requirement with no valid id is named by its position' and others",
+  "Unknown fields not looked for at the top or in an item: 'an unknown field is one problem after the known ones beside it'",
+  "Items that aren't tables dropped, something that isn't a list read as empty, and one table taken as a list: 'something that is not a list of tables is one problem'",
+  "A line left out or off by one, an unreadable file, `projects/` or `.sonometer/` that says nothing, and projects before requirements: the tests of files and folders that can't be read",
+  "Another state, `not known` spelt with an underscore, and an empty `needs` written out: 'a finding is written with the names in the story' and others",
+  "Capitals or `criteria` not caught by the terms test: 'the terms test catches replaced words and no others'",
+  "NOT NOTICED: the plural in `-es` no longer caught by the terms test. No replaced word has one today, so this is safe, as round 1 said",
+]
+not_checked = [
+  "Parsing real TOML. Nothing calls the core with a file yet, so the inputs were built by hand.",
+  "The builder's own 88 changes. The changes above were chosen separately.",
+  "sonometer.toml, prices and exceptions.toml, which come in the next two pull requests.",
+]
+
+# Round 1's findings, all settled:
+# - Blocking, `needs` not tested: fixed. The tests state each sentence with its `needs`, and the notes are corrected.
+# - Advice for a file that can't be opened: true of every cause now, and it says file or folder correctly.
+# - One `needs` for every text field: each field has its own, and each is right for its field. One gap is below.
+# - A `field` that names two items: the notes say that a `field` is not a key.
+# - Wrong types and `R1` with a space after it: tested, and held by a test.
+# - Work that belonged to no part: the plan's table and the lines under it now say.
+#
+# Also true: pnpm verify exits 0 on this commit (17 Rust and 59 TypeScript tests) and git status then shows nothing. check
+# is green on it. Main hasn't moved since the branch began. Nothing private is in the diff.
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/repository/requirements.rs:12"
+what = "The old advice said to write text in quotes, and the new advice doesn't. Someone who numbers their requirements and writes `id = 7` reads that `id` is not text, and is told to write the name this repository gives the requirement, such as `R1`. They did write that name. Only the quotes are missing, and nothing says so."
+fix = "Settle it in the second pull request, not here. When a value isn't text, say that it needs quotes, for example `is not text in quotes` in the sentence. That covers every text field at once, and the `needs` of each field can stay as it is."

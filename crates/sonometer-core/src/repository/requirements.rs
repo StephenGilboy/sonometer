@@ -1,0 +1,63 @@
+//! `requirements.toml`: what the system must do or must never do.
+
+use crate::fields::{
+    Fault, Field, Kind, Place, Table, check_fields, check_items, check_unknown, items, sound,
+};
+use crate::finding::Finding;
+
+const REQUIREMENT: &[Field] = &[
+    Field {
+        name: "id",
+        kind: Kind::Text,
+        needs: "Write the name this repository gives the requirement, such as `R1`.",
+    },
+    Field {
+        name: "text",
+        kind: Kind::Text,
+        needs: "Write one sentence that says what the system must do or must never do.",
+    },
+    Field {
+        name: "source",
+        kind: Kind::Text,
+        needs: "Write the path or link that this requirement comes from.",
+    },
+];
+
+pub fn check(file: &str, table: &Table) -> Vec<Finding> {
+    let top = Place {
+        file,
+        path: String::new(),
+    };
+    let known: Vec<&str> = REQUIREMENT.iter().map(|field| field.name).collect();
+    let ids: Vec<Option<&str>> = items(table, "requirement")
+        .unwrap_or_default()
+        .into_iter()
+        .map(id)
+        .collect();
+    let check_requirement = |place: &Place, index: usize, requirement: &Table| {
+        // Every repeat has the same `field`, so only the first one is reported.
+        let uses_before = ids[..index].iter().filter(|id| **id == ids[index]).count();
+        let rule = |name: &str| (name == "id" && uses_before == 1).then(used_twice);
+        [
+            check_fields(place, requirement, REQUIREMENT, rule),
+            check_unknown(place, requirement, &known),
+        ]
+        .concat()
+    };
+    [
+        check_items(&top, table, "requirement", id, check_requirement),
+        check_unknown(&top, table, &["requirement"]),
+    ]
+    .concat()
+}
+
+fn id(requirement: &Table) -> Option<&str> {
+    sound(requirement, REQUIREMENT, "id")?.as_str()
+}
+
+fn used_twice() -> Fault {
+    Fault {
+        sentence: "More than one requirement has this `id`.".into(),
+        needs: "Give each requirement an `id` of its own.".into(),
+    }
+}

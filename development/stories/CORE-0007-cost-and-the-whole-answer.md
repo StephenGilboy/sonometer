@@ -1,0 +1,61 @@
+---
+id: CORE-0007
+title: Estimated cost and the whole answer
+status: ready
+depends_on: [CORE-0006]
+paths:
+  - crates/sonometer-core/src/cost/**
+  - crates/sonometer-core/src/answer/**
+  - crates/sonometer-core/tests/**
+---
+
+# Estimated cost and the whole answer
+
+## Intent
+
+One call to the core answers everything `sonometer check` prints, so the plain text, the JSON and any later reader all say the same thing. It includes the most each eval could cost, because that is what people ask before they say yes to a run.
+
+## What to build
+
+**Estimated cost,** in US dollars: selected cases × the most trials a case may have × the cost of one trial.
+
+- The cost of one trial is the sum over the required roles of `input_tokens` × the input price plus `output_tokens` × the output price, each divided by a million.
+- The required roles are the target, the judge when it scores a selected assertion, and the attacker when a selected case is adaptive. A role that isn't required is left out, and so is running the judge's validation set.
+- The most trials is as in CORE-0006. The budget doesn't change the figure.
+- It is `not recorded`, never zero, when a required role has no price, when the cases can't be read, or when any field it uses has a problem.
+
+**The whole answer:**
+
+| Field | Holds |
+| --- | --- |
+| `format` | 1 |
+| `exit_code` | 2 when `.sonometer/` is missing or any file can't be parsed, otherwise 1 with at least one problem, otherwise 0 |
+| `findings` | Every finding, fine ones included |
+| `evals` | One entry for each eval that has a valid slug |
+| `requirements_not_tested` | The ids of requirements that no eval names |
+| `exceptions` | The approved ones, with the fields they have in the file |
+
+Each entry of `evals` has `id`, `cases` (the case file's path, or `private:<name>`, or null when neither can be told), `status` and `estimated_cost` (an unrounded number, or the text `not recorded`).
+
+`status` is `Not run yet` for every eval in step 1.
+
+Findings from the definitions come first, in the order CORE-0002 sets, with those about case files and validation sets after the project files. The validity checks follow, eval by eval, in the order of the table in CORE-0006.
+
+A missing `.sonometer/` is one `definition` problem that says to run `sonometer init`, with an exit code of 2 and nothing else in the answer.
+
+## Acceptance
+
+1. The complete example costs 0.03168: 6 cases × 4 trials × (2,400 × 0.30 + 300 × 2.00) ÷ 1,000,000.
+2. Under `until_reached` with 3 to reach and 2 spare, the same eval costs 0.0396.
+3. A judge role that isn't needed adds nothing. When a judge scores the assertion, it adds its share.
+4. A model with no price gives `not recorded` and no problem. So does each of the other two reasons.
+5. A price of 0 gives a cost of 0, not `not recorded`.
+6. Not known and careful findings alone give exit code 0. One problem gives 1. A file that can't be parsed gives 2, even with a problem elsewhere, and the findings from the other files are still there.
+7. A requirement that no eval names is listed, and is not a problem.
+8. An approved exception is listed, with its reason and who approved it. One awaiting approval is not.
+9. The same input gives the same answer, byte for byte, with the project files handed over in any order.
+10. A repository with no projects or no evals gets a valid answer with exit code 0, given valid `sonometer.toml` and `requirements.toml`.
+
+## Not here
+
+Actual cost, cached input prices, and the budget as a cap. All are step 2.

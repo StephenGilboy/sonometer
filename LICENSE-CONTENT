@@ -1,0 +1,30 @@
+Sonometer content licence
+
+Copyright Stephen Gilboy (https://github.com/StephenGilboy)
+
+The content in this repository is licensed under the Creative Commons
+Attribution-NonCommercial-ShareAlike 4.0 International licence
+(CC BY-NC-SA 4.0). The full legal code is at:
+
+    https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode
+
+The code, and the repository as a whole except for the content below,
+is licensed under the PolyForm Noncommercial License 1.0.0 in LICENSE.
+
+What counts as content:
+
+- Documentation and prose: every Markdown (.md) file, including
+  README.md, GLOSSARY.md, AGENTS.md and everything under development/
+  that is Markdown.
+- Images and other artwork: logos, icons, illustrations and other
+  graphics (for example .png, .jpg, .jpeg, .gif, .webp, .svg, .ico).
+
+Not content: LICENSE and this file, which are licence texts, and
+anything else in the repository (source code, configuration, scripts,
+tests, workflows), which is code under LICENSE. Code examples inside
+documentation may also be used under LICENSE. Files from third parties
+keep their own licences.
+
+Commercial use of the content or the code needs a separate licence
+from Stephen Gilboy. Commercial licences are available on request:
+ask through https://github.com/StephenGilboy.

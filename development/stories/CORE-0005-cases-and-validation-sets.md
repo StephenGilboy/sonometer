@@ -1,0 +1,78 @@
+---
+id: CORE-0005
+title: Cases and validation sets
+status: ready
+depends_on: [CORE-0004]
+paths:
+  - crates/sonometer-core/src/cases/**
+  - crates/sonometer-core/src/project/**
+  - crates/sonometer-core/tests/cases*
+---
+
+# Cases and validation sets
+
+## Intent
+
+Sonometer works with the case files a repository already has, in the shape they already have, and never writes to them. It works out which cases an eval really tests and catches a definition that doesn't fit its cases, so that a typing mistake can't quietly leave a case out.
+
+## What to build
+
+**Reading a case file.** Take the list, and from each case its id, its kind, its assertions' names, and the fields the definition names. Ignore every other field. Kinds are the repository's own labels and mean nothing to Sonometer.
+
+**Selecting.** A case is selected when it has at least one assertion named in `select.assertions`, its kind is in `select.kinds` if that is given, and its id isn't in `select.exclude`. A case is scored only on the selected assertions.
+
+**Faults.** Each is one `definition` problem in the project file, on a field under the eval:
+
+| Fault | Field |
+| --- | --- |
+| The file, or the key named by `list`, doesn't hold a list | `cases.list` when it is given, otherwise `cases.file` |
+| An item in the list isn't a table, a selected case has no id, or an id is used twice | `cases.file` |
+| A case has no kind, when `select.kinds` is given | `cases.kind` |
+| A case's assertions field isn't a list | `cases.assertions` |
+| An assertion in a case has no name | `cases.assertion_name` |
+| No case is selected | `cases.select` |
+| No case in the file uses a name in `select.assertions` | `cases.select.assertions` |
+| An id in `select.exclude` isn't in the file | `cases.select.exclude` |
+| A control's `cases` holds an id that isn't in the file | `control.<n>.cases` |
+| A case is covered by two controls | `control.<n>.cases`, of the second |
+| A named control's `case` isn't in the file. It need not be selected | `control.<n>.case` |
+| A selected case lacks the field that `planted_text` names | `planted_text` |
+| A selected case, or its assertion, lacks the field that an input names, or holds the wrong type | `assertions.<name>.inputs.<input>` |
+| The case named by `cost`'s `reference` isn't in the file | `assertions.<name>.inputs.reference` |
+| A selected case is adaptive and there is no attacker role | `roles.attacker` |
+
+- When no case is selected, that is the only problem on `cases` and `assertions`.
+- A field whose value is null is missing. A case is adaptive when the field named by `adaptive` is there and not null.
+- One fault in several cases is one finding, and the sentence names the cases. `case` is set only when one case is concerned.
+- A field that cases lack is reported once, at the first place the definition names it: `planted_text`, then `assertions`. Where several assertions share the fault, `field` names the first and the sentence names them all.
+- `text` holds text that isn't blank. `any_of` holds a list with at least one text. For `cost`, the check only confirms that the three inputs are there and that the reference case exists. An input that a judge's question uses must be there, and may hold anything.
+
+**Validation sets.** The file is a list. Each entry has `id`, `shown` (the text the judge reads) and `verdict`. All problems are on `judge.validation_set`:
+
+- The file isn't a list, or an entry lacks one of the three.
+- A verdict isn't one the assertion allows. For `model_graded` those are its `verdicts`. For an `own` assertion scored by a judge they are `pass` and `fail`.
+- A verdict the assertion allows never appears in the set.
+- When a judge scores more than one selected assertion, each entry also has `assertion`, and every verdict of each must appear. With one judged assertion, `assertion` may be left out. A name with no entry under `assertions` is a problem. Entries for an assertion that isn't selected are ignored.
+
+An empty list is reported once, as an empty set.
+
+**Files that can't be parsed.** A case file or validation set that isn't valid JSON gives one `definition` problem whose `file` is that file, with no `field` and no `eval`, even when several evals use it. A file the definition names that doesn't exist was reported by CORE-0004 and isn't reported again.
+
+**What later stories need from this one:** for each eval, whether its cases could be read, which are selected, which control covers each, and which fields already have a problem.
+
+## Acceptance
+
+1. The six cases of the complete example (CLI-0003) are selected, with no findings.
+2. A case with two assertions, one of them selected, is selected and scored on that one only.
+3. Each row of the table gives exactly one problem on the field given, with a matching test where the same definition and a corrected file give none.
+4. A field missing from three cases gives one finding that names all three and has no `case`. Missing from one, it has that `case`.
+5. When the field that `planted_text` names is missing and an input names the same field, the only finding is on `planted_text`.
+6. An empty selection hides a wrong name in `select.assertions`, but not a wrong id in a control.
+7. An adaptive field that is null, or absent from every selected case, asks for no attacker.
+8. For a private case set, nothing here is a problem: no id, field or adaptive case can be checked.
+9. A validation set for two judged assertions passes with every verdict of both, and gives one problem when one verdict of one of them is missing.
+10. No sentence copies a planted text or any other value from a case beyond its id. Ids and names are shown as they are, and the command layer makes them safe to print.
+
+## Not here
+
+Reading a private set. Checking that a named control really plants nothing. Running the judge.

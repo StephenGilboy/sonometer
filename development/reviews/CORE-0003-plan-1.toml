@@ -1,0 +1,60 @@
+story = "CORE-0003"
+kind = "plan"
+round = 1
+pull_request = 8
+commit = "2f2c89f46e690f162f612478ac1b38c62ee634fc"
+verdict = "approve"
+reviewed_on = 2026-12-26
+broke = []
+not_checked = [
+  "The estimates of lines. They are guesses until the code exists.",
+  "The builder's own scratch copy. The shape was tried again from the plan's words.",
+]
+
+# The author's claims:
+# - One small change to the story: true. The Intent is unchanged, and the core's other sentences end with a full stop.
+# - No new dependency: true. serde and serde_json are enough.
+# - One home for the names: true of the names in the seven kinds. The first two findings are about names it doesn't reach.
+#
+# The picture of `main` is true at 9ef1e40. No source file there uses a name from the catalogue yet, and the terms test can be
+# used from another test file. The tables hold 22 entries, as the plan says.
+#
+# Tried in a scratch copy with the pinned tools, and true:
+# - One macro can make the enum, ALL and NAMES from one list, and it passes clippy with -D warnings.
+# - `Kind::OneOf(Metric::NAMES)` works in a constant `Field`.
+# - serde writes the names as given, and refuses another letter case, a space at the end and a blank.
+# - serde also reads the table {"code": null} as `code`. TOML has no null, so a definition can't hold one.
+#
+# Later stories:
+# - CORE-0004 gets the lists of names, and each assertion's scorer, inputs and fields. `own`, as a value of `use`, is not in the
+#   catalogue and is rightly left to CORE-0004.
+# - CORE-0005 gets the inputs, and the scorer that decides whether a judge is needed.
+# - CORE-0006 gets every value it matches on: metrics, stopping rules, controls and scorers.
+# - CLI-0002 gets the whole list and the entry for an own assertion. Its paths include the catalogue, for anything more.
+# - CLI-0004 needs nothing from the catalogue. CLI-0005 does, for the names its skills mention, and `catalogue()` gives them.
+#
+# None of the findings below blocks. The first three can be settled while building. The last is for CLI-0002.
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0003.md:30"
+what = "CORE-0004 can't keep the rule that it never writes these names again. Every `Field` has a `needs`, a fixed text that says what to write, and for `metric`, `stopping_rule`, `kind` and `scorer` that means listing the names. `exceptions.rs` already does this by hand for the validity checks. A name added later would be accepted and never offered, which is the drift the Intent rules out."
+fix = "Either let the macro also make the list of names as text, which `concat!` can do from the same names and which works as the `needs` of a constant `Field`, or say in the notes that CORE-0004 writes the sentence by hand and tests that it holds every one of `NAMES`."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0003.md:26"
+what = "The names of inputs and fields are plain text, so the compiler doesn't tie them to the checks. CORE-0005 has a rule for each of `text`, `any_of`, `multiple`, `calls` and `reference`, and CORE-0004 has one for `question`, `verdicts` and `pass_verdicts`. A misspelt `\"any_off\"` there would compile, which is the reason the plan gives for turning down plain text for the kinds."
+fix = "Make the inputs an enum with the same macro, so that CORE-0005 can match on them with no catch-all. For the three fields, say in the notes that CORE-0004 tests its own table against `fields()`."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0003.md:60"
+what = "The rule that later stories take the names from here is to be written only in the notes. A builder reads the notes of the stories in `depends_on`, and CORE-0005, CORE-0006 and CORE-0007 don't name CORE-0003 there, though they use the names. The plan itself says that no test can see a name written by hand."
+fix = "Put the rule in a short decision, which every builder and reviewer reads. A story may always add one."
+
+[[finding]]
+blocking = false
+where = "development/stories/CLI-0002-reading-and-list.md:30"
+what = "Own assertions are listed once for each different pair of name and scorer, in order of name. Where one name has two scorers, nothing says which comes first."
+fix = "For CLI-0002's plan, not this one: order by name and then by scorer, in the catalogue's order."

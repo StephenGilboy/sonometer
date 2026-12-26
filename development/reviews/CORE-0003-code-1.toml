@@ -1,0 +1,52 @@
+story = "CORE-0003"
+kind = "code"
+round = 1
+pull_request = 8
+commit = "1f3dae3af9c8f698edd0377979f66bf243dbc3b2"
+verdict = "approve"
+reviewed_on = 2026-12-26
+# 203 changes, each made alone, with the tests in tests/catalogue.rs run each time. A test failed for 199. The other four didn't
+# compile: a new kind, a new assertion (tried twice) and a new field on `Entry`, each with nothing else said about it. No change
+# went unnoticed.
+broke = [
+  "Each of the 34 names in names.rs changed, given a capital, swapped with the next and moved past it, and a value added to each list: 'the catalogue holds the entries of the story in its order', 'each name belongs to one value and is listed under its kind' and 'each kind and input has one name'",
+  "A second name read as each value, the names not tied to serde, and `ALL` cut short: 'each name belongs to one value and is listed under its kind' and others",
+  "Each kind but `assertion` left empty, showing another kind's names, or shown under another kind, and the kinds reversed or the first left out: 'the catalogue holds the entries of the story in its order' and others",
+  "Each assertion's scorer, inputs and fields changed, shortened, reordered or misspelt, and the names of the assertions reversed against their values: 'the catalogue holds the entries of the story in its order'",
+  "Each `passes_when` reworded by one word, given to another assertion, and without its full stop: 'the catalogue holds the entries of the story in its order' and 'every name and sentence in the catalogue is plain'",
+  "Null in place of each of an assertion's four values, null fields left out of the JSON, and two fields in another order: 'an entry is written with its fields in the order of the story' and others",
+  "`own` true for shipped entries: 'the catalogue holds the entries of the story in its order'",
+  "An own assertion with `own` false, its name lost, another kind, another scorer or none, no `fields`, an empty or a longer list there, `inputs` as an empty list, a `passes_when`, or the catalogue's entry when it shares a name: 'an own assertion is marked and keeps its name and scorer'",
+  "A replaced word in a sentence and in a name, changed in the code and in the tests' tables alike: 'every name and sentence in the catalogue is plain', alone",
+]
+not_checked = [
+  "The builder's own 157 changes. The changes above were chosen separately.",
+  "That the later stories follow the decision. No test can see a name written by hand, so their reviewers must look.",
+]
+
+# Compared with the story: a script read the two tables from the story file and compared them with what `catalogue()` returns
+# as JSON. All 22 entries are there, in that order, with nothing missing, extra or reworded. The one thing the tables say that
+# an entry doesn't is that `any_of` is a list of texts. The approved plan says so and leaves the type to CORE-0005.
+#
+# `pnpm verify` passed on this commit in a new clone, with 71 Rust and 59 TypeScript tests, and `check` is green on it. `main` is still 9ef1e40, where the branch
+# starts. Nothing outside the story's paths changed but what any story may change, and nothing in the diff is private.
+#
+# The plan review's findings: the first three are settled, by the decision and by the list of inputs. The fourth is passed on
+# to CLI-0002 in the notes.
+#
+# The decision is true of the code: no name in its lists is written anywhere else in the core's source as one of these names.
+# It is workable too. A trial of what CORE-0004 needs compiled and passed: a constant field with `Kind::OneOf(Metric::NAMES)`,
+# reading a metric, finding a missing input, naming a role's field, and matches with no catch-all. Neither finding below blocks,
+# and both are for the later builders.
+
+[[finding]]
+blocking = false
+where = "development/decisions/names-come-from-the-catalogue.md:7"
+what = "The decision doesn't say how to get from one value to its name, and there is no function for it. CORE-0004 needs it to look up each of `inputs()` in a table and to write a field such as `roles.judge`, and CORE-0005 needs it for the verdicts `pass` and `fail`. Today the ways are to write the value with serde and take the text back out, or to find its place in `ALL` and look there in `NAMES`. Both work, but both give an `Option` or a `Result` for something that can't fail, and writing the name by hand is easier, which is what the decision forbids."
+fix = "The first later story that needs it, probably CORE-0004, adds `name()` to the macro in names.rs, with a line in its plan for the change outside its paths, and adds it to the decision. Nothing has to change in this pull request."
+
+[[finding]]
+blocking = false
+where = "development/notes/CORE-0003.md:28"
+what = "The notes say that a table such as `{\"code\": null}` can't reach serde, because TOML has no null. That holds for definitions, but validation sets are JSON. Tried: `{\"pass\": null}` is read as `Score::Pass`. If CORE-0005 reads a verdict straight into `Score`, a validation set with that verdict is accepted as sound."
+fix = "For CORE-0005: check that a verdict is a text before reading it as a `Score`, and test that a table is refused."

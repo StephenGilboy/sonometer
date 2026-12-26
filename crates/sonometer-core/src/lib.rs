@@ -1,0 +1,15 @@
+//! Sonometer's rules. Data in, data out: nothing here reads a file, the
+//! network, the clock or the environment.
+
+/// The definition format this version of Sonometer reads.
+pub const DEFINITION_FORMAT: u32 = 1;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_definition_format_is_1() {
+        assert_eq!(DEFINITION_FORMAT, 1);
+    }
+}

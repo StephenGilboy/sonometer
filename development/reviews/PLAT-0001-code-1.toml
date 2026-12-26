@@ -1,0 +1,98 @@
+story = "PLAT-0001"
+kind = "code"
+round = 1
+pull_request = 2
+commit = "4b3ada6ef69a9a562c4aa8744bacbb7f42155f70"
+verdict = "changes"
+reviewed_on = 2026-12-26
+# Each change was made alone, and the test file that should notice was run. "Not noticed" means every test in it passed.
+broke = [
+  # Step 1: scripts/tools.test.mjs noticed all 17.
+  "RUSTUP_AUTO_INSTALL set to 1, and Node's version taken from pnpm: 'asking for the tools names each missing part of Rust...'",
+  "A tool's exit status ignored, an unknown clone called full, and the wasm target's folder not checked: the same test",
+  "The Node and pnpm pins swapped, and a loose wasm-bindgen pin accepted: 'every pin is read from its own file'",
+  "The version comparison flipped: 'the pinned tools in a full clone give no problem'",
+  "Only the major version compared, and the two versions swapped in the sentence: 'Rust at another version is one problem...'",
+  "An unreadable pin accepted: 'a pin that can't be read is a problem...'",
+  "Shallow and full swapped: 'a shallow clone is told apart from a full one'",
+  "Missing Rust parts not reported: 'a missing part of the right Rust is named'",
+  "verifyDepsBeforeRun set to install, '|| true' after the verify script, and an exit code that is always 0: 'two wrong tools are both reported by `pnpm verify`...'",
+  "onFail set to error for the runtime: 'pnpm leaves a wrong Node or pnpm for this project's own check to report'",
+  # Steps 2 to 6: scripts/verify.test.mjs noticed these.
+  "A failing step that doesn't stop the run: 'a failing step is named and stops the ones after it'",
+  "--frozen-lockfile, and --locked on cargo fetch, dropped: 'each lockfile that doesn't match its manifest stops the install'",
+  "cargo fmt without --check: 'badly formatted Rust stops the step...'",
+  "clippy without -D warnings, or without --all-targets: 'a warning in a Rust test stops the step...'",
+  "Biome removed, or its warnings let through: 'a warning in TypeScript stops the step...'",
+  "Either type check removed, and strict turned off: the three type error tests",
+  "The TypeScript tests in scripts/ or in packages/ not listed: 'the untouched copy passes...', which proves that both ran",
+  "Having no TypeScript tests accepted: 'a repository with no TypeScript tests is a failure and not a pass'",
+  "cargo test removed: 'a failing Rust test stops the step...'",
+  "The old output not removed: 'the build starts by removing what the last one made'",
+  "unsafe, unwrap or panic allowed, and the core's [lints] removed: the test of each fault",
+  "unwrap refused in tests: 'unwrap(), expect() and panic! inside a test pass the lints'",
+  # The command: packages/sonometer/test/cli.test.ts noticed all 6.
+  "An unknown command that exits 0, and commands looked up in a plain object: 'the unknown command ...'",
+  "No command printing to standard output, --help exiting 2, and the two streams swapped: the test of each",
+  "The format number copied into TypeScript: '--version prints whatever format the core returns'",
+  # GitHub's files: scripts/github.test.mjs noticed these.
+  "pull_request_target, and a paths filter: 'the check runs on pull requests and on main, and on nothing else'",
+  "'|| true' or continue-on-error on the verify step: 'the last thing the check does is `pnpm verify`'",
+  "contents: write, and an action pinned by tag: the test of each",
+  "The ruleset set to evaluate, and another integration id: the test of each",
+  # Not noticed.
+  "NOT NOTICED: 'if: false', 'continue-on-error: true' or another 'name' on the job, and a default shell that runs nothing",
+  "NOT NOTICED: a ruleset for another branch, one that excludes main, one for tags, and one that requires an approval",
+  "NOT NOTICED: clippy run on sonometer-core alone, and sonometer-wasm without its [lints] table",
+  "NOT NOTICED: a command killed by a signal counted as a pass",
+  "NOT NOTICED: fetch-depth: 1, as the notes say. Step 1 then refuses the clone, so this one is safe",
+]
+not_checked = [
+  "Importing the ruleset into GitHub.",
+  "Real wrong versions of the tools. Invented ones were run through the tests, and a real shallow clone was refused.",
+  "macOS, Windows and an old Node.",
+]
+
+# Checked and true: pnpm verify exits 0 from a clean, full clone of this commit (48 seconds, 53 TypeScript tests and 1 Rust
+# test) and git status then shows nothing. check is green on this commit, from app 15368. Both action ids are the tags they
+# name. Nothing private is in the diff, and every changed file is in the story's paths or is one a story may always change.
+# The size is accepted: the extra lines are tests, and they earn their place.
+#
+# The three blocking findings are one kind: pnpm verify said "everything works" about something it didn't run. Each was
+# seen in a full run of pnpm verify, and each fix is small.
+
+[[finding]]
+blocking = true
+where = "scripts/verify.mjs:67"
+what = "A test file that isn't directly in scripts/ or packages/<name>/test/, or that ends in another way, is skipped without a word. Three failing tests were added, in packages/sonometer/test/commands/fault.test.ts, packages/sonometer/src/fault.test.ts and packages/sonometer/test/fault.test.mts. pnpm verify still ran 53 tests and passed. The notes warn of the folders, but a later builder who misses that line gets a green check for tests that never ran."
+fix = "Search scripts/ and packages/ at every depth, leaving out node_modules, dist and wasm, and run every test file found. Fail, naming the file, on one that has a test's name but an ending that isn't run. Test it with a failing test in a nested folder."
+
+[[finding]]
+blocking = true
+where = "scripts/verify.mjs:17"
+what = "The build reads the WebAssembly from target/, but cargo writes it wherever CARGO_TARGET_DIR says. With that variable set and an older build in target/, the old WebAssembly is packaged and tested. The core's format was changed to 2, which rightly fails a TypeScript test without the variable. With it, pnpm verify passed and sonometer --version still printed 1. In a clean clone the build stops instead, with a message that doesn't say why."
+fix = "Give cargo build '--target-dir target', which wins over the variable and over a person's own cargo settings, or remove the old .wasm file before building so that a stale one can never be used. Test the build step with CARGO_TARGET_DIR set."
+
+[[finding]]
+blocking = true
+where = "scripts/verify.mjs:76"
+what = "When NODE_TEST_CONTEXT is set, node --test runs no file and exits 0. With it set and a failing test added, pnpm verify passed. The step tests remove the variable for themselves, but the real step 6 doesn't. The variable is there whenever something started by node --test runs pnpm verify."
+fix = "Remove NODE_TEST_CONTEXT from the environment inside testTypeScript, so that the gate has the protection and not only its tests. Then drop the removal from the helper in verify.test.mjs, and the untouched copy's proof files will test it."
+
+[[finding]]
+blocking = false
+where = "scripts/github.test.mjs:46"
+what = "The workflow and the ruleset are right today, but four edits to the job that empty the check go unnoticed: 'if: false', 'continue-on-error: true', a default shell that runs nothing, and a 'name' that differs from the check the ruleset requires. GitHub counts a skipped job as a success, so the first would let every pull request through. The ruleset could also stop covering main, by its branch, its exclusions or its target, or require an approval, and no test would fail."
+fix = "Check that the workflow has no 'if:', 'continue-on-error:', 'defaults:' or 'shell:' and that the job has no 'name:'. Check the ruleset's target, its conditions and its approval count exactly."
+
+[[finding]]
+blocking = false
+where = "scripts/verify.test.mjs:115"
+what = "Every Rust fault is put in sonometer-core. Running clippy on that crate alone, or removing the [lints] table from sonometer-wasm, goes unnoticed. An unsafe block in the binding is refused today, and the binding is where one is most likely to be written."
+fix = "Add one fault: an unsafe block in crates/sonometer-wasm/src/lib.rs."
+
+[[finding]]
+blocking = false
+where = "scripts/verify.mjs:30"
+what = "A command killed by a signal, such as a test run that is out of memory, has no exit status. The code rightly treats that as a failure, but no test holds it there, and the message doesn't say the command was killed."
+fix = "Test that a command which kills itself fails its step, and add the signal's name to the message."

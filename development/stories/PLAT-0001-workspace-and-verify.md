@@ -1,7 +1,7 @@
 ---
 id: PLAT-0001
 title: Workspace and pnpm verify
-status: ready
+status: done
 depends_on: []
 paths:
   - package.json
@@ -10,12 +10,12 @@ paths:
   - Cargo.toml
   - Cargo.lock
   - rust-toolchain.toml
-  - rustfmt.toml
   - clippy.toml
   - tsconfig.base.json
   - the settings files of the TypeScript linter and formatter, at the root
   - .gitignore
   - .github/**
+  - development/github/**
   - scripts/**
   - crates/**
   - packages/**
@@ -42,6 +42,7 @@ A new session or a new person clones the repository, runs one command and knows 
   5. Check TypeScript's types.
   6. Test Rust, then TypeScript.
 - A GitHub workflow named `check` that runs `pnpm verify` on every pull request and on `main`.
+- The rules for `main` as a file, `development/github/main-ruleset.json`, in GitHub's import format, with a short README. They block deletion and force pushes, and require a linear history, a pull request, a squash merge and a green `check`. No approvals and no bypass. Stephen imports the file after `check` has run on `main`.
 
 Pinned versions: Node 26.14.0, pnpm 12.29.0, Rust 1.100.1 with rustfmt, clippy and the `wasm32-unknown-unknown` target, wasm-bindgen 0.2.130 for both the command and the crate, and TypeScript 7.0.2.
 
@@ -50,7 +51,7 @@ Pinned versions: Node 26.14.0, pnpm 12.29.0, Rust 1.100.1 with rustfmt, clippy a
 1. From a clean, full clone with the pinned tools, `pnpm verify` exits 0 with no step before it, and leaves no change that git can see.
 2. With another version of any of the four tools, it exits non-zero before installing anything, and says "You have <tool> <version>. This project needs <version>." followed by how to get it. Two wrong tools give two messages in one run.
 3. In a shallow clone it exits non-zero, says so plainly and gives `git fetch --unshallow`.
-4. Each pinned version is written in one place that people edit. Where a second tool must hold the same version, such as `rust-toolchain.toml` or the crate's version of wasm-bindgen, step 1 fails when the two differ.
+4. Each pinned version is written in one place that people edit, and nowhere twice. Step 1 compares each command, wasm-bindgen's included, with its pin, and fails when it can't read one. Step 2 refuses a lockfile that holds another version.
 5. It exits non-zero for each of these, tried one at a time: a failing Rust test, a failing TypeScript test, a type error, a formatting fault, `unwrap()` outside a test, an `unsafe` block, and a lockfile that doesn't match its manifest. `unwrap()` inside a test passes.
 6. `sonometer --version` prints the format number that the core returns. The TypeScript holds no copy of it.
 7. With no command, or an unknown one, `sonometer` prints the commands that exist to standard error and exits 2. `sonometer --help` prints them to standard output and exits 0.

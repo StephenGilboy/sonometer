@@ -1,0 +1,64 @@
+story = "PLAT-0001"
+kind = "plan"
+round = 1
+pull_request = 2
+commit = "08825d2d8c6c13bb3bad15ab67b1a2daa7b990f5"
+verdict = "approve"
+reviewed_on = 2026-12-26
+broke = []
+not_checked = [
+  "The workflow on GitHub's own runners, and importing the ruleset.",
+  "The claims about packageManager and engines.pnpm, and about rustup before 1.28.",
+  "The 71 seconds to build wasm-bindgen, and the time the step tests will take.",
+  "An old Node. Only 26.14.0 was here, so a wrong Node was tried by changing the pin.",
+]
+
+# The two points the author asked about:
+# - One pull request: accepted. The estimate is about 530 lines of code and tests, over the aim of 400. A first part that
+#   passes pnpm verify would still need every step, and Stephen would be merging a gate before the tests that show it can fail.
+# - Acceptance 4: the reading meets it. The line asks step 1 to compare two places where a second tool must hold the same
+#   version. The plan leaves no second place: rust-toolchain.toml is the Rust pin and Cargo.toml is the wasm-bindgen pin.
+#   Step 1 still compares the wasm-bindgen command with that pin, and a lockfile that differs stops step 2.
+#   The line's own words must change to match, as the third finding says.
+#
+# Tried in a scratch folder with the pinned tools, and true:
+# - With devEngines.packageManager and onFail "ignore", pnpm 12.28.0, 11.29.0 and 10.34.0 each run the script as themselves.
+# - RUSTUP_AUTO_INSTALL=0 makes rustc fail with "not installed" and downloads nothing.
+# - node --test exits 0 when its pattern matches no file.
+# - The nodejs target's output is imported by an ES module package once a one-line package.json sits beside it.
+# - unsafe_code = "forbid" accepts what #[wasm_bindgen] generates. clippy.toml allows unwrap() in a test, and it is refused outside one.
+# - tsc 7.0.2 with noCheck builds a file with a type error and exits 0. With noEmit it reports the error.
+# - pnpm fails the install over an unreviewed install script. Both frozen lockfile commands refuse a manifest that differs.
+# - setup-node 7.2.0 reads devEngines.runtime. Both action versions exist, and the new dependencies have the versions and licences given.
+#
+# None of the findings below blocks. The builder settles each one while building, so none needs another plan round.
+
+[[finding]]
+blocking = false
+where = "development/plans/PLAT-0001.md:47"
+what = "Step 6 runs node --test, and the step tests run step 6 from inside node --test. Node marks its test processes with NODE_TEST_CONTEXT, and a node --test started with that set skips every file and exits 0. Tried: a failing test run this way exits 0. The untouched copy would then pass without running anything."
+fix = "Remove NODE_TEST_CONTEXT from the environment of the commands the step tests start. For the copy that should pass, also check that its tests ran, not only that it exited 0."
+
+[[finding]]
+blocking = false
+where = "development/plans/PLAT-0001.md:23"
+what = "The plan never mentions verifyDepsBeforeRun: false, which the story's notes ask for, and 'nothing needs setting' could be read as covering it. Without it pnpm 12.29.0, 12.28.0 and 11.29.0 all installed before the script started, which breaks acceptance 2. The planned test runs the script itself and not pnpm, so it would not notice. The plan also doesn't give onFail for devEngines.runtime. With 'error', pnpm 11 and 12 stop on a wrong Node with their own message, before step 1."
+fix = "Set verifyDepsBeforeRun: false, and onFail 'ignore' for the runtime too. Test that both, and the one for pnpm, are set, or start the wrong-version test through pnpm verify and check that no node_modules appears."
+
+[[finding]]
+blocking = false
+where = "development/plans/PLAT-0001.md:70"
+what = "The table changes what acceptance 4 says step 1 does. If the story file keeps its present words, the code reviewer will find an acceptance line that the build doesn't meet. There is also one easy way to get a second copy: a $schema address with Biome's version in biome.json, where a different version gives only a remark."
+fix = "Reword line 4 in the story file in the same pull request: no version is written twice, step 1 compares each command with its pin, and step 2 refuses a lockfile that differs. Leave $schema out, or point it at the file in node_modules."
+
+[[finding]]
+blocking = false
+where = "development/plans/PLAT-0001.md:44"
+what = "Biome doesn't read .gitignore unless told to. On a second run, dist/ and wasm/ are there from the first, and step 3 fails on generated code. Tried with wasm-bindgen's output: seven files checked and refused. The plan has no test or hand check of a second run."
+fix = "Turn on Biome's vcs settings with useIgnoreFile, which also worked in a folder with no .git. Run pnpm verify twice in a row by hand and put the result in the notes."
+
+[[finding]]
+blocking = false
+where = "development/plans/PLAT-0001.md:90"
+what = "The tests of the GitHub files cover the check's name, the action ids and the token, but not the third security line, that no trigger gives a fork this repository's rights."
+fix = "Test that the workflow's triggers are exactly pull_request and push to main."

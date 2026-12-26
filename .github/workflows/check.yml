@@ -1,0 +1,33 @@
+# Runs `pnpm verify`, the one command that judges a change. The steps before it
+# only install the pinned tools. No version is written here: each is read from
+# the file that pins it.
+name: check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: package.json
+          package-manager-cache: false
+      - name: Install pnpm
+        run: npm install --global --allow-scripts=pnpm "pnpm@$(node -p 'require("./package.json").devEngines.packageManager.version')"
+      - name: Install Rust
+        run: rustup toolchain install
+      - name: Install wasm-bindgen
+        run: cargo install --locked wasm-bindgen-cli --version "$(cargo pkgid --locked wasm-bindgen | cut -d@ -f2)"
+      - run: pnpm verify

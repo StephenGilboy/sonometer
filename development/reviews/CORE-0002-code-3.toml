@@ -1,0 +1,81 @@
+# The second of three parts, reviewed for the first time.
+story = "CORE-0002"
+kind = "code"
+round = 3
+pull_request = 5
+commit = "50c68b1d4ab82e8fd0c341f8fa65aa0945ef0e15"
+verdict = "approve"
+reviewed_on = 2026-12-26
+# 110 changes, each made alone, with every Rust test in sonometer-core run each time. A test failed for 104. The other six
+# are marked NOT NOTICED.
+broke = [
+  # What a field may hold.
+  "Blank accepted, blank judged without trimming, and the old sentence with no mention of quotes: 'a missing wrong or blank value is one problem that says what to write'",
+  "A short name that starts with a digit, has a capital, an accented letter, `_`, `/` or a space around it, or may not have a digit or a hyphen: 'a short name is small letters digits and hyphens after a letter'",
+  "A path with a drive letter, or a leading `/` or `\\`, accepted; `\\` not read as a separator; an empty part or `.` counted as a folder; every `..` refused; leaving the root and coming back accepted; `.` refused; the two sentences made one: 'a path stays inside the repository'",
+  "Any text taken as a date, the number of digits not checked, a plus sign accepted, day 0, the last day of a month refused, 31 April, month 13, each part of the leap year rule, and month and day swapped: 'a date is a real day'",
+  "Any whole `format` accepted, one below 1 accepted, 1.5 cut to 1, 1.0 refused, and 1.5 called an unknown format: 'format is 1 and may be written as a decimal'",
+  "An amount of 0 refused, and -0.01 accepted: 'an amount is 0 or more'. Text accepted as an amount: 'a missing wrong or blank value is one problem that says what to write'",
+  "Each required field made optional, each optional one made required, `slug`, `results` and `read_on` read as plain text, and `cached_input_per_million` not known: the same test and others",
+  "The advice for `results`, `source` and `slug` replaced, and that for the input, output and cached amounts mixed up: the same test",
+  # Order, names and lists.
+  "Prices before the top fields, unknown fields before prices, unknown fields not looked for at the top or in a price, and a price named by its `id`, its `model` or from 0: 'problems come out in the order of the fields and prices are named by position' and others",
+  "A price that isn't a table dropped, and something that isn't a list read as empty: 'prices that are not a list of tables are one problem'",
+  "sonometer.toml not checked, checked after requirements.toml, or named by another path: 'a sonometer file that cannot be read is one problem before those of other files' and others",
+  # The results folder.
+  "Another default, the default used in place of a faulty value or for a file that can't be read, and a faulty value returned as it is: 'the results folder has a default and is not known when it has a fault' and others",
+  # Prices.
+  "The first of two on one day, the earliest, and the last in the file whatever its date: 'the price read last is used and the lower one when the days match'",
+  "Provider or model ignored, either one enough, the two swapped, and the two amounts swapped: 'a price is found by its provider and model' and others",
+  "A price passed over because its provider, model, date or amount is faulty, one used in spite of that, and each value read without checking it: 'a fault in the price that might be used leaves no price'",
+  "Any faulty price for the model blocks the answer: 'a fault that cannot change the price leaves it as it is'",
+  "NOT NOTICED: of two prices read on one day, a faulty lower one passed over for the sound one above it",
+  "NOT NOTICED: of two prices read on one day, a faulty higher one blocks the sound one below it",
+  "NOT NOTICED: the default results folder returned when `.sonometer/` is missing or can't be opened",
+  "NOT NOTICED: provider and model matched in any letter case",
+  "NOT NOTICED: an amount of 100 or more refused",
+  "NOT NOTICED: a digit and a colon at the start of a path taken for a drive",
+]
+not_checked = [
+  "Parsing real TOML. Nothing calls the core with a file yet, so the inputs were built by hand.",
+  "The builder's own 168 changes. The changes above were chosen separately.",
+  "exceptions.toml, and acceptance 1 and 6 with all three files, which come in the third pull request.",
+]
+
+# The code is right in every case above. For the six that no test noticed, a separate test written from the story, and not
+# kept, showed that this commit gives the right answer. So none of the findings below blocks.
+#
+# The open finding of round 2 is settled: every text field that isn't text now says "is not text in quotes", and tests hold it.
+#
+# Size: about 830 lines, of which about 500 are tests. Keeping it whole is right. The kinds of value have no use, and can't
+# be tested through check_repository, without the fields that need them. Only the prices could have come apart, and they read
+# the same list of fields. Nothing in it belongs to a later part.
+#
+# Also true: pnpm verify exits 0 on this commit (32 Rust and 59 TypeScript tests) and git status then shows nothing. check is
+# green on it. It starts from the newest main. Of the acceptance lines, 2, 3, 7, 10 and 11 hold for sonometer.toml, and 8 and
+# 9 hold in full. Refused values have accepted ones beside them. The change to the story says what the plan said it would.
+# Every changed file is in the story's paths or is one it may always change. Nothing private is in the diff.
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/sonometer_toml/mod.rs:443"
+what = "The two rules about prices are tested apart and never together. Every faulty price in the tests has a day of its own. If a later change passed over a faulty price for a sound one read on the same day, an eval would get a wrong cost and no test would notice. The story says that there is no price then. The code does this correctly today."
+fix = "In the third pull request, add two prices read on one day, one of them faulty. With the faulty one lower there is no price. With it higher, the sound one is used."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/repository/mod.rs:49"
+what = "No test looks at `results` when `.sonometer/` itself is missing or can't be opened. It is `None`, as the plan says, but the default could be returned there and every test would pass."
+fix = "In the third pull request, check in the test of a missing or unreadable `.sonometer/` that `results` is `None`."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/fields/kind.rs:40"
+what = "This is round 2's finding the other way round. Someone who writes `input_per_million = \"0.30\"` reads that it is not a number, and is told to write the US dollars for a million input tokens. They did. Only the quotes are too many, and nothing says so."
+fix = "In the third pull request, which adds another number, say `is not a number without quotes`. It is true of every wrong type."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/repository/sonometer.rs:13"
+what = "Someone whose file has `format = 2` reads that this version of Sonometer cannot read that format, and is then told to write `format = 1`. If a newer Sonometer wrote the file, that is the wrong thing to do: the label changes and the contents don't. There is no format 2 yet, so nobody can meet this today."
+fix = "Leave it until there is a format 2. Then the advice should also say to use a newer Sonometer when the file was written for one."

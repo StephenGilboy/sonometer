@@ -1,5 +1,7 @@
 //! A project file: a project and its evals.
 
+mod cases;
+mod control;
 mod eval;
 
 use crate::fields::{

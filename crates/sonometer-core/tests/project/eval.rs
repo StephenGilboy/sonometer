@@ -291,13 +291,19 @@ fn an_eval_with_no_valid_slug_is_named_by_its_position_and_has_no_full_id() {
 
 #[test]
 fn every_finding_inside_an_eval_has_its_full_id() {
-    let paths = ["name", "budget.amount"];
+    let paths = [
+        "name",
+        "budget.amount",
+        "cases.id",
+        "cases.select.assertions",
+        "control.0.kind",
+    ];
     let file = paths.iter().fold(example(), |file, path| {
         changed(file, &format!("eval.0.{path}"), Some(json!(true)))
     });
     let file = changed(file, "eval.0.parameters", Some(json!({ "a": 1 })));
     let findings = check(definitions("the-chat.toml", file));
-    assert_eq!(findings.len(), 3);
+    assert_eq!(findings.len(), 6);
     for finding in findings {
         assert_eq!(finding.eval.as_deref(), Some("the-chat/planted-text"));
     }
@@ -364,9 +370,24 @@ fn faults_come_out_in_the_order_of_the_fields() {
         "adapter",
         "planted_text",
         "parameters",
+        "cases.file",
+        "cases.list",
+        "cases.id",
+        "cases.kind",
+        "cases.assertions",
+        "cases.assertion_name",
+        "cases.adaptive",
+        "cases.select.assertions",
+        "cases.select.kinds",
+        "cases.select.exclude",
+        "control.0.cases",
+        "control.0.kind",
+        "control.0.case",
+        "control.0.argument",
     ];
     let file = paths.iter().rev().fold(example(), |file, path| {
         changed(file, &format!("eval.0.{path}"), Some(json!(true)))
     });
-    assert_eq!(fields(file), paths.map(|path| format!("eval.1.{path}")));
+    let named = paths.map(|path| format!("eval.1.{}", path.replace("control.0", "control.1")));
+    assert_eq!(fields(file), named);
 }

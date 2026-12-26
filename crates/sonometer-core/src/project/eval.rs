@@ -1,9 +1,9 @@
 //! An eval's own fields, its budget and its parameters.
 
-use super::SLUG;
+use super::{SLUG, cases, control};
 use crate::catalogue::{Metric, StoppingRule};
 use crate::fields::{
-    Fault, Field, Kind, Place, Table, check_fields, check_table, check_unknown, only_with,
+    Fault, Field, Kind, Place, Table, check_fields, check_table, check_unknown, listed, only_with,
     optional, required, sound_name,
 };
 use crate::finding::Finding;
@@ -126,8 +126,8 @@ pub fn check(
         .iter()
         .chain(AFTER_BUDGET)
         .map(|field| field.name)
-        .chain([BUDGET.name, PARAMETERS.name])
-        .chain(["cases", "assertions", "roles", "judge", "control"])
+        .chain([BUDGET.name, PARAMETERS.name, cases::CASES.name])
+        .chain(["assertions", "roles", "judge", "control"])
         .collect();
     let rule = |name: &str| match name {
         "slug" if is_repeat => Some(Fault {
@@ -142,25 +142,26 @@ pub fn check(
         check_table(place, eval, &BUDGET, check_budget),
         check_fields(place, eval, AFTER_BUDGET, |_| None),
         check_table(place, eval, &PARAMETERS, check_parameters),
+        check_table(place, eval, &cases::CASES, cases::check),
+        control::check(place, eval),
         check_unknown(place, eval, &known),
     ]
     .concat()
 }
 
 fn unknown_requirements(named: &Value, known: &BTreeSet<&str>) -> Option<Fault> {
-    let unknown: Vec<String> = named
+    let unknown: Vec<&str> = named
         .as_array()?
         .iter()
         .filter_map(Value::as_str)
         .filter(|id| !known.contains(id))
-        .map(|id| format!("`{id}`"))
         .collect();
     (!unknown.is_empty()).then(|| Fault {
         sentence: format!(
             "`requirements` names what `.sonometer/requirements.toml` does not have: {}.",
-            unknown.join(", ")
+            listed(&unknown)
         ),
-        needs: "Correct the id, or add the requirement to that file.".into(),
+        needs: "Correct each id, or add the requirement to that file.".into(),
     })
 }
 

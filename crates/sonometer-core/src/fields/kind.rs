@@ -30,7 +30,9 @@ pub enum Kind {
     Question,
     /// Where the planted text is: `case:<field>` or `adapter`.
     PlantedText,
-    /// A list of at least one text, none of them blank.
+    /// A list of texts, none of them blank.
+    Texts,
+    /// The same, with at least one.
     SomeTexts,
     /// A table, whose own fields are checked apart.
     Table,
@@ -97,6 +99,7 @@ impl Kind {
                 (text != "adapter" && !names_a_field(text, "case:"))
                     .then_some("does not say where the planted text is")
             }),
+            Kind::Texts => texts_fault(value),
             Kind::SomeTexts if value.as_array().is_some_and(Vec::is_empty) => Some("is empty"),
             Kind::SomeTexts => texts_fault(value),
             Kind::Table => (!value.is_object()).then_some("is not a table"),

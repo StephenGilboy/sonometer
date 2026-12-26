@@ -59,7 +59,7 @@ Each `[[eval]]`:
 | `select.kinds` | list of text | no | |
 | `select.exclude` | list of case ids | no | |
 
-Both or neither of `file` and `private` is one problem, on `cases`. Every name of a field is a name at the top level of the case or assertion, never a path into it.
+Both or neither of `file` and `private` is one problem, on `cases`. Each is still checked by itself. The name of a field, a list or a private set may not be blank. Every name of a field is a name at the top level of the case or assertion, never a path into it.
 
 `[eval.assertions.<name>]`:
 

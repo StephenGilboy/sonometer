@@ -5,6 +5,7 @@ use crate::fields::{
     sound,
 };
 use crate::finding::Finding;
+use std::collections::BTreeSet;
 
 const REQUIREMENT: &[Field] = &[
     required(
@@ -47,6 +48,11 @@ pub fn check(file: &str, table: &Table) -> Vec<Finding> {
         check_unknown(&top, table, &["requirement"]),
     ]
     .concat()
+}
+
+/// Every requirement's id, or `None` when a fault leaves some of them unknown.
+pub fn ids(table: &Table) -> Option<BTreeSet<&str>> {
+    items(table, "requirement")?.into_iter().map(id).collect()
 }
 
 fn id(requirement: &Table) -> Option<&str> {

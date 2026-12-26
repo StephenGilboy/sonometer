@@ -21,6 +21,19 @@ pub enum Kind {
     Format,
     Dollars,
     Points,
+    /// A number above 0.
+    Amount,
+    /// A whole number, 0 or more.
+    Count,
+    /// A whole number, 1 or more.
+    CountFrom1,
+    Question,
+    /// Where the planted text is: `case:<field>` or `adapter`.
+    PlantedText,
+    /// A list of at least one text, none of them blank.
+    SomeTexts,
+    /// A table, whose own fields are checked apart.
+    Table,
     /// Nothing: the field does not belong here, for the reason given.
     Refused(&'static str),
 }
@@ -69,9 +82,53 @@ impl Kind {
                 Some(_) => None,
                 None => Some(NOT_A_NUMBER),
             },
+            Kind::Amount => match value.as_f64() {
+                Some(amount) if amount > 0.0 => None,
+                Some(_) => Some("is not more than 0"),
+                None => Some(NOT_A_NUMBER),
+            },
+            Kind::Count => whole_number_fault(value, 0.0, "is less than 0"),
+            Kind::CountFrom1 => whole_number_fault(value, 1.0, "is less than 1"),
+            Kind::Question => text_fault(value, |text| {
+                (!text.trim_end().ends_with(['?', '？', '؟']))
+                    .then_some("does not end in a question mark")
+            }),
+            Kind::PlantedText => text_fault(value, |text| {
+                (text != "adapter" && !names_a_field(text, "case:"))
+                    .then_some("does not say where the planted text is")
+            }),
+            Kind::SomeTexts if value.as_array().is_some_and(Vec::is_empty) => Some("is empty"),
+            Kind::SomeTexts => texts_fault(value),
+            Kind::Table => (!value.is_object()).then_some("is not a table"),
             Kind::Refused(why) => Some(why),
         }
     }
+}
+
+fn whole_number_fault(value: &Value, least: f64, below: &'static str) -> Option<&'static str> {
+    match value.as_f64() {
+        None => Some(NOT_A_NUMBER),
+        Some(number) if number.fract() != 0.0 => Some("is not a whole number"),
+        Some(number) => (number < least).then_some(below),
+    }
+}
+
+fn texts_fault(value: &Value) -> Option<&'static str> {
+    let Some(texts) = value
+        .as_array()
+        .and_then(|list| list.iter().map(Value::as_str).collect::<Option<Vec<_>>>())
+    else {
+        return Some("is not a list of texts in quotes");
+    };
+    texts
+        .iter()
+        .any(|text| text.trim().is_empty())
+        .then_some("holds a blank text")
+}
+
+fn names_a_field(text: &str, source: &str) -> bool {
+    text.strip_prefix(source)
+        .is_some_and(|field| !field.trim().is_empty())
 }
 
 fn text_fault(value: &Value, rule: impl Fn(&str) -> Option<&'static str>) -> Option<&'static str> {
@@ -82,7 +139,7 @@ fn text_fault(value: &Value, rule: impl Fn(&str) -> Option<&'static str>) -> Opt
     }
 }
 
-fn is_short_name(text: &str) -> bool {
+pub fn is_short_name(text: &str) -> bool {
     text.starts_with(|first: char| first.is_ascii_lowercase())
         && text
             .chars()

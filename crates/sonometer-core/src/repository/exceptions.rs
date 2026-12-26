@@ -1,11 +1,10 @@
 //! `exceptions.toml`: changes to validity checks, each for one eval.
 
 use crate::fields::{
-    Fault, Field, Kind, Place, Table, check_fields, check_items, check_unknown, items, optional,
-    required, sound, sound_text,
+    Fault, Field, Kind, Place, Table, check_fields, check_items, check_unknown, items, only_with,
+    optional, required, sound, sound_text,
 };
 use crate::finding::{Check, Finding};
-use serde_json::Value;
 
 /// An exception that counts: approved, and with no fault.
 #[derive(Clone, Debug, PartialEq)]
@@ -37,16 +36,17 @@ fn fields(exception: &Table) -> [Field; 7] {
         Kind::OneOf(&[DOES_NOT_APPLY, THRESHOLD]),
         "Write `does_not_apply` or `threshold`.",
     );
-    let with_threshold = |name, kind, needs| match sound(exception, &[CHANGE], CHANGE.name)
-        .and_then(Value::as_str)
-    {
-        Some(THRESHOLD) => required(name, kind, needs),
-        Some(_) => optional(
-            name,
-            Kind::Refused("does not belong with `change = \"does_not_apply\"`"),
-            "Remove it, or write `change = \"threshold\"`.",
-        ),
-        None => optional(name, kind, needs),
+    let is_threshold = sound(exception, &[CHANGE], CHANGE.name).map(|change| change == THRESHOLD);
+    let with_threshold = |name, kind, needs| {
+        only_with(
+            is_threshold,
+            required(name, kind, needs),
+            optional(
+                name,
+                Kind::Refused("does not belong with `change = \"does_not_apply\"`"),
+                "Remove it, or write `change = \"threshold\"`.",
+            ),
+        )
     };
     [
         required(

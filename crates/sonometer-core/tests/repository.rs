@@ -297,11 +297,15 @@ fn a_requirements_file_that_cannot_be_read_is_one_problem_with_no_field() {
 #[test]
 fn a_project_file_that_cannot_be_read_is_one_problem_and_the_rest_are_still_checked() {
     let path = format!("{PROJECTS}/the-chat.toml");
+    let project = json!({ "slug": "a-fine-one", "name": "A fine one" });
     for (file, sentence) in unreadable(&path) {
         let projects = BTreeMap::from([
             ("zoo.toml".to_string(), SourceFile::Missing),
             ("the-chat.toml".to_string(), file),
-            ("a-fine-one.toml".to_string(), parsed(json!({}))),
+            (
+                "a-fine-one.toml".to_string(),
+                parsed(json!({ "project": project })),
+            ),
         ]);
         let findings = check(Folder::Open(Definitions {
             requirements: parsed(json!({ "colour": 1 })),

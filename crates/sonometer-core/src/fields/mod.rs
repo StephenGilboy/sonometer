@@ -4,8 +4,10 @@
 mod kind;
 
 use crate::finding::{Check, Finding, State};
-pub use kind::Kind;
+pub use kind::{Kind, is_short_name};
+use serde::Deserialize;
 use serde_json::{Map, Value};
+use std::slice;
 
 pub type Table = Map<String, Value>;
 
@@ -35,6 +37,17 @@ pub const fn optional(name: &'static str, kind: Kind, needs: &'static str) -> Fi
     }
 }
 
+/// A field that belongs only with some value of another field, and is `refused`
+/// with the rest. When that other field has a fault, `belongs` is `None`, and
+/// the field is neither asked for nor refused.
+pub fn only_with(belongs: Option<bool>, field: Field, refused: Field) -> Field {
+    match belongs {
+        Some(true) => field,
+        Some(false) => refused,
+        None => optional(field.name, field.kind, field.needs),
+    }
+}
+
 /// What is wrong with a field, and what to do about it.
 pub struct Fault {
     pub sentence: String,
@@ -58,13 +71,17 @@ impl Place<'_> {
         }
     }
 
-    pub fn problem(&self, name: &str, fault: Fault) -> Finding {
-        let field = match self.path.as_str() {
+    /// The dotted path of a field in this table.
+    fn path_to(&self, name: &str) -> String {
+        match self.path.as_str() {
             "" => name.to_string(),
             path => format!("{path}.{name}"),
-        };
+        }
+    }
+
+    pub fn problem(&self, name: &str, fault: Fault) -> Finding {
         Finding {
-            field: Some(field),
+            field: Some(self.path_to(name)),
             eval: self.eval.clone(),
             ..file_problem(self.file, fault)
         }
@@ -114,6 +131,28 @@ fn own_fault(table: &Table, field: &Field) -> Option<Fault> {
     })
 }
 
+/// Checks a table inside a table. When `field` itself has a fault, nothing
+/// inside it is looked at.
+pub fn check_table(
+    place: &Place,
+    table: &Table,
+    field: &Field,
+    check: impl Fn(&Place, &Table) -> Vec<Finding>,
+) -> Vec<Finding> {
+    let fields = slice::from_ref(field);
+    match sound(table, fields, field.name).and_then(Value::as_object) {
+        Some(inner) => {
+            let place = Place {
+                file: place.file,
+                path: place.path_to(field.name),
+                eval: place.eval.clone(),
+            };
+            check(&place, inner)
+        }
+        None => check_fields(place, table, fields, |_| None),
+    }
+}
+
 /// One problem for each name that is not `known`, in order of name.
 pub fn check_unknown(place: &Place, table: &Table, known: &[&str]) -> Vec<Finding> {
     table
@@ -141,6 +180,15 @@ pub fn sound<'a>(table: &'a Table, fields: &[Field], name: &str) -> Option<&'a V
 
 pub fn sound_text(table: &Table, fields: &[Field], name: &str) -> Option<String> {
     Some(sound(table, fields, name)?.as_str()?.to_string())
+}
+
+/// A field that holds a name from the catalogue, as that name's value.
+pub fn sound_name<'a, T: Deserialize<'a>>(
+    table: &'a Table,
+    fields: &[Field],
+    name: &str,
+) -> Option<T> {
+    T::deserialize(sound(table, fields, name)?).ok()
 }
 
 /// The items of a list of tables. No list is an empty one, and `None` is

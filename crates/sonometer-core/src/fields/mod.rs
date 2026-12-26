@@ -45,9 +45,19 @@ pub struct Fault {
 pub struct Place<'a> {
     pub file: &'a str,
     pub path: String,
+    /// The full id of the eval that the table is about.
+    pub eval: Option<String>,
 }
 
 impl Place<'_> {
+    pub fn top(file: &str) -> Place<'_> {
+        Place {
+            file,
+            path: String::new(),
+            eval: None,
+        }
+    }
+
     pub fn problem(&self, name: &str, fault: Fault) -> Finding {
         let field = match self.path.as_str() {
             "" => name.to_string(),
@@ -55,6 +65,7 @@ impl Place<'_> {
         };
         Finding {
             field: Some(field),
+            eval: self.eval.clone(),
             ..file_problem(self.file, fault)
         }
     }
@@ -128,6 +139,10 @@ pub fn sound<'a>(table: &'a Table, fields: &[Field], name: &str) -> Option<&'a V
         .filter(|value| field.kind.fault(value).is_none())
 }
 
+pub fn sound_text(table: &Table, fields: &[Field], name: &str) -> Option<String> {
+    Some(sound(table, fields, name)?.as_str()?.to_string())
+}
+
 /// The items of a list of tables. No list is an empty one, and `None` is
 /// something that is not a list of tables.
 pub fn items<'a>(table: &'a Table, name: &str) -> Option<Vec<&'a Table>> {
@@ -159,6 +174,7 @@ pub fn check_items<'a>(
         let place = Place {
             file: place.file,
             path: format!("{name}.{label}"),
+            eval: None,
         };
         check(&place, index, item)
     };

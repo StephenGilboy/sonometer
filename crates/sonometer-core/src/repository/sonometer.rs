@@ -2,7 +2,7 @@
 
 use crate::fields::{
     Field, Kind, Place, Table, check_fields, check_items, check_unknown, items, optional, required,
-    sound,
+    sound, sound_text,
 };
 use crate::finding::Finding;
 use serde_json::Value;
@@ -104,10 +104,7 @@ impl Prices {
 }
 
 pub fn check(file: &str, table: &Table) -> Vec<Finding> {
-    let top = Place {
-        file,
-        path: String::new(),
-    };
+    let top = Place::top(file);
     let known: Vec<&str> = FIELDS
         .iter()
         .map(|field| field.name)
@@ -133,7 +130,7 @@ pub fn check(file: &str, table: &Table) -> Vec<Finding> {
 pub fn results(table: &Table) -> Option<String> {
     match table.get("results") {
         None => Some(DEFAULT_RESULTS.to_string()),
-        Some(_) => text(table, FIELDS, "results"),
+        Some(_) => sound_text(table, FIELDS, "results"),
     }
 }
 
@@ -141,9 +138,9 @@ pub fn prices(table: &Table) -> Prices {
     let row = |price: &Table| {
         let dollars = |name| sound(price, PRICE, name).and_then(Value::as_f64);
         Row {
-            provider: text(price, PRICE, "provider"),
-            model: text(price, PRICE, "model"),
-            read_on: text(price, PRICE, "read_on"),
+            provider: sound_text(price, PRICE, "provider"),
+            model: sound_text(price, PRICE, "model"),
+            read_on: sound_text(price, PRICE, "read_on"),
             price: dollars("input_per_million")
                 .zip(dollars("output_per_million"))
                 .map(|(input_per_million, output_per_million)| Price {
@@ -159,8 +156,4 @@ pub fn prices(table: &Table) -> Prices {
             .map(row)
             .collect(),
     )
-}
-
-fn text(table: &Table, fields: &[Field], name: &str) -> Option<String> {
-    Some(sound(table, fields, name)?.as_str()?.to_string())
 }

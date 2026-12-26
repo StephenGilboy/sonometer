@@ -1,0 +1,192 @@
+//! `exceptions.toml`: changes to validity checks, each for one eval.
+
+use crate::fields::{
+    Fault, Field, Kind, Place, Table, check_fields, check_items, check_unknown, items, optional,
+    required, sound, sound_text,
+};
+use crate::finding::{Check, Finding};
+use serde_json::Value;
+
+/// An exception that counts: approved, and with no fault.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Exception {
+    pub eval: String,
+    pub check: Check,
+    pub change: Change,
+    pub reason: String,
+    pub approved_by: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Change {
+    /// The check gives no finding for this eval.
+    DoesNotApply,
+    /// How wide, in points, the interval of `enough` may be and still be fine.
+    FineWidth(f64),
+}
+
+const DOES_NOT_APPLY: &str = "does_not_apply";
+const THRESHOLD: &str = "threshold";
+const FINE_WIDTH: &str = "fine_width";
+
+/// The fields of an exception. `change` decides whether two of them belong,
+/// so when it has a fault they are neither asked for nor refused.
+fn fields(exception: &Table) -> [Field; 7] {
+    const CHANGE: Field = required(
+        "change",
+        Kind::OneOf(&[DOES_NOT_APPLY, THRESHOLD]),
+        "Write `does_not_apply` or `threshold`.",
+    );
+    let with_threshold = |name, kind, needs| match sound(exception, &[CHANGE], CHANGE.name)
+        .and_then(Value::as_str)
+    {
+        Some(THRESHOLD) => required(name, kind, needs),
+        Some(_) => optional(
+            name,
+            Kind::Refused("does not belong with `change = \"does_not_apply\"`"),
+            "Remove it, or write `change = \"threshold\"`.",
+        ),
+        None => optional(name, kind, needs),
+    };
+    [
+        required(
+            "eval",
+            Kind::FullId,
+            "Write the project's slug, a slash and the eval's slug, such as `the-chat/planted-text`.",
+        ),
+        required(
+            "check",
+            Kind::ValidityCheck,
+            "Write `saw_it`, `happens_anyway`, `scorer_known`, `scorer_tested`, `picked_fairly`, `independent`, `finished` or `enough`.",
+        ),
+        CHANGE,
+        with_threshold(
+            "threshold",
+            Kind::OneOf(&[FINE_WIDTH]),
+            "Write `fine_width`.",
+        ),
+        with_threshold(
+            "value",
+            Kind::Points,
+            "Write a width in points, more than 0 and at most 100.",
+        ),
+        required(
+            "reason",
+            Kind::Text,
+            "Write why this exception is right for the eval.",
+        ),
+        optional("approved_by", Kind::AnyText, APPROVE),
+    ]
+}
+
+const APPROVE: &str = "The Owner approves it by writing their name here.";
+
+pub fn check(file: &str, table: &Table) -> Vec<Finding> {
+    let top = Place::top(file);
+    let targets = targets(table);
+    let check = |place: &Place, index: usize, exception: &Table| {
+        let place = Place {
+            file: place.file,
+            path: place.path.clone(),
+            eval: eval(exception),
+        };
+        check_exception(&place, index, exception, &targets)
+    };
+    [
+        check_items(&top, table, "exception", |_| None, check),
+        check_unknown(&top, table, &["exception"]),
+    ]
+    .concat()
+}
+
+pub fn approved(table: &Table) -> Vec<Exception> {
+    let targets = targets(table);
+    items(table, "exception")
+        .unwrap_or_default()
+        .into_iter()
+        .enumerate()
+        .filter(|(index, exception)| {
+            check_exception(&Place::top(""), *index, exception, &targets).is_empty()
+        })
+        .filter_map(|(_, exception)| read(exception))
+        .collect()
+}
+
+/// What an exception changes: a check, for an eval.
+type Target = (String, Check);
+
+/// The target of each exception, or `None` when either half has a fault.
+fn targets(table: &Table) -> Vec<Option<Target>> {
+    let target = |exception| eval(exception).zip(validity_check(exception));
+    items(table, "exception")
+        .unwrap_or_default()
+        .into_iter()
+        .map(target)
+        .collect()
+}
+
+fn eval(exception: &Table) -> Option<String> {
+    sound_text(exception, &fields(exception), "eval")
+}
+
+fn validity_check(exception: &Table) -> Option<Check> {
+    exception.get("check").and_then(Check::validity_check)
+}
+
+fn check_exception(
+    place: &Place,
+    index: usize,
+    exception: &Table,
+    targets: &[Option<Target>],
+) -> Vec<Finding> {
+    let fields = fields(exception);
+    let known = fields.each_ref().map(|field| field.name);
+    let check = validity_check(exception);
+    let target = &targets[index];
+    let is_repeat = target.is_some() && targets[..index].contains(target);
+    let rule = |name: &str| match name {
+        "check" if is_repeat => Some(Fault {
+            sentence: "An exception above is for the same eval and check.".into(),
+            needs: "Keep one of them, and remove the other.".into(),
+        }),
+        "threshold"
+            if exception.contains_key(name)
+                && check.is_some_and(|check| check != Check::Enough) =>
+        {
+            Some(Fault {
+                sentence: "`fine_width` belongs to the check `enough` only.".into(),
+                needs: "Write `check = \"enough\"`, or remove this exception.".into(),
+            })
+        }
+        "approved_by" if approver(exception).is_none() => Some(Fault {
+            sentence: "This exception is awaiting approval, so it changes nothing.".into(),
+            needs: APPROVE.into(),
+        }),
+        _ => None,
+    };
+    [
+        check_fields(place, exception, &fields, rule),
+        check_unknown(place, exception, &known),
+    ]
+    .concat()
+}
+
+fn approver(exception: &Table) -> Option<&str> {
+    let name = exception.get("approved_by")?.as_str()?;
+    (!name.trim().is_empty()).then_some(name)
+}
+
+/// Reads an exception that has no fault.
+fn read(exception: &Table) -> Option<Exception> {
+    let change = match exception.get("value") {
+        Some(value) => Change::FineWidth(value.as_f64()?),
+        None => Change::DoesNotApply,
+    };
+    Some(Exception {
+        eval: eval(exception)?,
+        check: validity_check(exception)?,
+        change,
+        reason: sound_text(exception, &fields(exception), "reason")?,
+        approved_by: approver(exception)?.to_string(),
+    })
+}

@@ -1,5 +1,6 @@
 //! What `check_repository` says about the files that describe a repository.
 
+mod exceptions_toml;
 mod sonometer_toml;
 mod terms;
 
@@ -33,6 +34,7 @@ fn valid() -> Definitions {
         sonometer: parsed(sonometer_toml::valid()),
         requirements: parsed(json!({ "requirement": [valid_requirement("R1")] })),
         projects: Folder::Open(BTreeMap::new()),
+        exceptions: parsed(exceptions_toml::valid()),
     }
 }
 
@@ -45,7 +47,10 @@ fn check(root: Folder<Definitions>) -> Vec<Finding> {
             (finding.check, finding.state),
             (Check::Definition, State::Problem)
         );
-        assert_eq!((&finding.eval, &finding.case), (&None, &None));
+        assert_eq!(finding.case, None);
+        if finding.file != exceptions_toml::EXCEPTIONS {
+            assert_eq!(finding.eval, None);
+        }
         let needs = finding.needs.as_deref().unwrap_or_default();
         for sentence in [finding.sentence.as_str(), needs] {
             assert!(sentence.ends_with('.'), "not a sentence: {sentence:?}");
@@ -360,6 +365,35 @@ fn a_sonometer_folder_that_is_missing_or_cannot_be_read_is_one_problem() {
             [(".sonometer", None, sentence.into())]
         );
     }
+    for root in [Folder::Missing, Folder::Blocked(Blocked::CannotOpen)] {
+        let repository = check_repository(&root);
+        assert_eq!(repository.results, None);
+        assert_eq!(repository.exceptions, []);
+    }
+}
+
+#[test]
+fn faults_in_every_file_come_out_together_in_the_order_of_the_files() {
+    let project = |name: &str| (name.to_string(), SourceFile::NotToml { line: None });
+    let root = Folder::Open(Definitions {
+        sonometer: parsed(json!({ "format": 1, "slug": "a", "name": "" })),
+        requirements: parsed(json!({ "requirement": [changed("R1", "text", None)] })),
+        projects: Folder::Open(BTreeMap::from([project("b.toml"), project("a.toml")])),
+        exceptions: parsed(json!({ "exception": 3 })),
+    });
+    let findings = check(root);
+    let expected = [
+        (".sonometer/sonometer.toml", Some("name")),
+        (REQUIREMENTS, Some("requirement.R1.text")),
+        (".sonometer/projects/a.toml", None),
+        (".sonometer/projects/b.toml", None),
+        (exceptions_toml::EXCEPTIONS, Some("exception")),
+    ];
+    let found: Vec<_> = places(&findings)
+        .into_iter()
+        .map(|(file, field, _)| (file, field))
+        .collect();
+    assert_eq!(found, expected);
 }
 
 #[test]

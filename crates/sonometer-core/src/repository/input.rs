@@ -32,6 +32,7 @@ pub struct Definitions {
     pub requirements: SourceFile,
     /// The files in `projects/`, by file name.
     pub projects: Folder<BTreeMap<String, SourceFile>>,
+    pub exceptions: SourceFile,
 }
 
 impl Blocked {

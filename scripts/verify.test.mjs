@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import {
   cpSync,
   existsSync,
@@ -11,18 +12,17 @@ import {
 import { dirname, join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { copyRepository, REPOSITORY, temporaryFolder } from "./copy.mjs";
-import { runSteps, STEPS } from "./verify.mjs";
+import { command, runSteps, STEPS } from "./verify.mjs";
 
 const CORE = "crates/sonometer-core/src/lib.rs";
 
 /**
- * Runs steps and keeps what they print. A `node --test` that sees
- * NODE_TEST_CONTEXT skips every file and passes, so it must not see it.
+ * Runs steps and keeps what they print. This process has NODE_TEST_CONTEXT
+ * set, so these tests also show that the test step works in spite of it.
  * @param {import("./verify.mjs").Step[]} steps
  * @param {string} root
  */
-function run(steps, root) {
-  const { NODE_TEST_CONTEXT: _, ...env } = process.env;
+function run(steps, root, env = process.env) {
   /** @type {string[]} */
   const said = [];
   const passed = runSteps(steps, { root, env, stdio: "pipe" }, (line) => said.push(line));
@@ -69,6 +69,13 @@ test("steps that all succeed pass", () => {
   assert.doesNotMatch(output, /stopped/);
 });
 
+test("a command that is killed fails its step and is said to be killed", () => {
+  const killed = { name: "only", actions: [command("sh", "-c", "kill -9 $$")] };
+  const { passed, output } = run([killed], REPOSITORY);
+  assert.equal(passed, false);
+  assert.match(output, /This failed: sh .*\(killed by SIGKILL\)/);
+});
+
 describe("in a copy of the repository", () => {
   /** @type {string} */
   let root;
@@ -111,16 +118,23 @@ describe("in a copy of the repository", () => {
   const add = (text) => (/** @type {string} */ old) => old + text;
 
   test("the untouched copy passes the lints, the types and the tests", () => {
-    const proofs = ["packages/sonometer/test/proof.test.ts", "scripts/proof.test.mjs"];
+    const proofs = [
+      "packages/sonometer/test/proof.test.ts",
+      "packages/sonometer/test/wasm/deep/proof.test.mts",
+      "packages/sonometer/src/proof.test.ts",
+      "scripts/deep/proof.test.mjs",
+    ];
     /** @param {string} file */
     const writesMarker = (file) =>
       add(`import { writeFileSync } from "node:fs";\nwriteFileSync("${file}.ran", "");\n`);
-    withChange(String(proofs[0]), writesMarker(String(proofs[0])), () => {
-      withChange(String(proofs[1]), writesMarker(String(proofs[1])), () => {
-        const { passed, output } = run(["types", "tests"].map(step), root);
-        assert.equal(passed, true, output);
-      });
-    });
+    const runAll = () => {
+      const { passed, output } = run(["types", "tests"].map(step), root);
+      assert.equal(passed, true, output);
+    };
+    proofs.reduceRight(
+      (check, file) => () => withChange(file, writesMarker(file), check),
+      runAll,
+    )();
     for (const file of proofs) {
       assert.ok(existsSync(join(root, `${file}.ran`)), `${file} did not run`);
     }
@@ -149,6 +163,13 @@ describe("in a copy of the repository", () => {
       /invented fault/,
     ],
     [
+      "a test file that would not be run",
+      "tests",
+      "packages/sonometer/src/fault.spec.ts",
+      add("export {};\n"),
+      /never run.*packages\/sonometer\/src\/fault\.spec\.ts/s,
+    ],
+    [
       "a type error in the source",
       "types",
       "packages/sonometer/src/fault.ts",
@@ -168,6 +189,13 @@ describe("in a copy of the repository", () => {
       "scripts/fault.mjs",
       add('/** @type {number} */\nexport const fault = "text";\n'),
       /fault\.mjs.*TS2322/,
+    ],
+    [
+      "a type error in a nested script",
+      "types",
+      "scripts/deep/fault.ts",
+      add('export const fault: number = "text";\n'),
+      /deep\/fault\.ts.*TS2322/,
     ],
     ["badly formatted Rust", "formatting and lints", CORE, add("\nfn  fault( ) { }\n"), /Diff in/],
     [
@@ -239,6 +267,15 @@ describe("in a copy of the repository", () => {
     });
   }
 
+  test('an unsafe block in the binding stops the step "formatting and lints"', () => {
+    const fault = add("\npub fn fault(value: *const u32) -> u32 {\n    unsafe { *value }\n}\n");
+    withChange("crates/sonometer-wasm/src/lib.rs", fault, () => {
+      const { passed, output } = run([step("formatting and lints")], root);
+      assert.equal(passed, false);
+      assert.match(output, /usage of an `unsafe` block/);
+    });
+  });
+
   test("unwrap(), expect() and panic! inside a test pass the lints", () => {
     const inside = add(`
 #[cfg(test)]
@@ -271,6 +308,24 @@ test("the build starts by removing what the last one made", (t) => {
   assert.deepEqual(folders.filter(existsSync), []);
 });
 
+test("the build packages the core as it is now, wherever cargo is told to put its output", (t) => {
+  const root = copyRepository(t);
+  symlinkSync(join(REPOSITORY, "node_modules"), join(root, "node_modules"));
+  const core = join(root, CORE);
+  const text = readFileSync(core, "utf8");
+  writeFileSync(core, text.replace(/(DEFINITION_FORMAT: u32) = \d+/, "$1 = 77"));
+  writeFileSync(join(root, "packages/sonometer/src/left-out.test.ts"), "");
+  const env = { ...process.env, CARGO_TARGET_DIR: join(root, "elsewhere") };
+  const { passed, output } = run([step("build")], root, env);
+  assert.equal(passed, true, output);
+  const dist = join(root, "packages/sonometer/dist");
+  const version = spawnSync(process.execPath, [join(dist, "cli.js"), "--version"], {
+    encoding: "utf8",
+  });
+  assert.match(version.stdout, /definition format 77/);
+  assert.equal(existsSync(join(dist, "left-out.test.js")), false, "a test was packaged");
+});
+
 test("each lockfile that doesn't match its manifest stops the install", (t) => {
   const root = copyRepository(t);
   const actions = step("install").actions;
@@ -294,8 +349,10 @@ test("each lockfile that doesn't match its manifest stops the install", (t) => {
 
 test("a repository with no TypeScript tests is a failure and not a pass", (t) => {
   const root = temporaryFolder(t);
-  mkdirSync(join(root, "packages"));
-  mkdirSync(join(root, "scripts"));
+  for (const folder of ["node_modules/a", "target/a", "packages/a/dist", "packages/a/wasm"]) {
+    mkdirSync(join(root, folder), { recursive: true });
+    writeFileSync(join(root, folder, "not-ours.test.js"), "");
+  }
   const last = step("tests").actions.slice(-1);
   const { passed, output } = run([{ name: "tests", actions: last }], root);
   assert.equal(passed, false);

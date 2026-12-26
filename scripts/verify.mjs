@@ -1,7 +1,7 @@
 // `pnpm verify`: one command that says whether everything works. This file must
 // start on an old Node, so that its first step can say Node is old.
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { findTools, readPins, toolProblems } from "./tools.mjs";
@@ -16,11 +16,11 @@ import { findTools, readPins, toolProblems } from "./tools.mjs";
 const PACKAGE = "packages/sonometer";
 const WASM = "target/wasm32-unknown-unknown/release/sonometer_wasm.wasm";
 
-/** @type {(command: string, ...args: string[]) => Action} */
-const run =
-  (command, ...args) =>
+/** @type {(program: string, ...args: string[]) => Action} */
+export const command =
+  (program, ...args) =>
   ({ root, env, stdio }) => {
-    const result = spawnSync(command, args, {
+    const result = spawnSync(program, args, {
       cwd: root,
       env,
       stdio,
@@ -28,14 +28,18 @@ const run =
       maxBuffer: 64 * 1024 * 1024,
     });
     if (result.status === 0) return undefined;
-    const why = result.error === undefined ? "" : ` (${result.error.message})`;
-    return [`This failed: ${command} ${args.join(" ")}${why}`, result.stdout, result.stderr]
+    const why = result.signal === null ? result.error?.message : `killed by ${result.signal}`;
+    return [
+      `This failed: ${program} ${args.join(" ")}${why === undefined ? "" : ` (${why})`}`,
+      result.stdout,
+      result.stderr,
+    ]
       .filter(Boolean)
       .join("\n");
   };
 
 /** @type {(name: string, ...args: string[]) => Action} */
-const runInstalled = (name, ...args) => run(join("node_modules", ".bin", name), ...args);
+const runInstalled = (name, ...args) => command(join("node_modules", ".bin", name), ...args);
 
 /** @type {Action} */
 const checkTools = ({ root, env }) => {
@@ -60,20 +64,38 @@ const markWasmAsCommonJs = ({ root }) => {
   return undefined;
 };
 
+const NOT_OURS = /(^|\/)(node_modules|\.git)$|^target$|^packages\/[^/]+\/(dist|wasm)$/;
+
 /**
- * Names every test file, because `node --test` passes when a pattern matches none.
+ * Every file in the repository, leaving out what is installed or built.
+ * @param {string} root
+ * @param {string} folder
+ * @returns {string[]} paths from the root
+ */
+function filesIn(root, folder = "") {
+  return readdirSync(join(root, folder), { withFileTypes: true }).flatMap((entry) => {
+    const path = folder === "" ? entry.name : `${folder}/${entry.name}`;
+    if (NOT_OURS.test(path)) return [];
+    return entry.isDirectory() ? filesIn(root, path) : [path];
+  });
+}
+
+/**
+ * Names every test file, because `node --test` passes when a pattern matches
+ * none. It also passes, running nothing, when NODE_TEST_CONTEXT is set.
  * @type {Action}
  */
 const testTypeScript = (context) => {
-  const packages = readdirSync(join(context.root, "packages")).map((name) =>
-    join("packages", name, "test"),
+  const files = filesIn(context.root).filter((file) =>
+    /[._-](test|spec)\.[cm]?[jt]sx?$/.test(file),
   );
-  const files = ["scripts", ...packages]
-    .filter((folder) => existsSync(join(context.root, folder)))
-    .flatMap((folder) => readdirSync(join(context.root, folder)).map((file) => join(folder, file)))
-    .filter((file) => /\.test\.(ts|mjs)$/.test(file));
+  const wrong = files.filter((file) => !/\.test\.[cm]?[jt]s$/.test(file));
+  if (wrong.length > 0) {
+    return `These look like tests but would never run. End their names in .test.ts or .test.mjs:\n${wrong.join("\n")}`;
+  }
   if (files.length === 0) return "It found no TypeScript tests to run.";
-  return run(process.execPath, "--test", ...files)(context);
+  const { NODE_TEST_CONTEXT: _, ...env } = context.env;
+  return command(process.execPath, "--test", ...files)({ ...context, env });
 };
 
 /** @type {Step[]} */
@@ -81,13 +103,25 @@ export const STEPS = [
   { name: "tools", actions: [checkTools] },
   {
     name: "install",
-    actions: [run("pnpm", "install", "--frozen-lockfile"), run("cargo", "fetch", "--locked")],
+    actions: [
+      command("pnpm", "install", "--frozen-lockfile"),
+      command("cargo", "fetch", "--locked"),
+    ],
   },
   {
     name: "formatting and lints",
     actions: [
-      run("cargo", "fmt", "--all", "--check"),
-      run("cargo", "clippy", "--locked", "--workspace", "--all-targets", "--", "-D", "warnings"),
+      command("cargo", "fmt", "--all", "--check"),
+      command(
+        "cargo",
+        "clippy",
+        "--locked",
+        "--workspace",
+        "--all-targets",
+        "--",
+        "-D",
+        "warnings",
+      ),
       runInstalled("biome", "ci", "--error-on-warnings"),
     ],
   },
@@ -95,11 +129,12 @@ export const STEPS = [
     name: "build",
     actions: [
       removeOldOutput,
-      run(
+      command(
         ...["cargo", "build", "--locked", "--release", "--package", "sonometer-wasm"],
-        ...["--target", "wasm32-unknown-unknown"],
+        // Without this, a person's own cargo settings decide where the output goes.
+        ...["--target", "wasm32-unknown-unknown", "--target-dir", "target"],
       ),
-      run("wasm-bindgen", "--target", "nodejs", "--out-dir", join(PACKAGE, "wasm"), WASM),
+      command("wasm-bindgen", "--target", "nodejs", "--out-dir", join(PACKAGE, "wasm"), WASM),
       markWasmAsCommonJs,
       runInstalled("tsc", "--project", join(PACKAGE, "tsconfig.build.json")),
     ],
@@ -111,7 +146,7 @@ export const STEPS = [
       runInstalled("tsc", "--project", "scripts"),
     ],
   },
-  { name: "tests", actions: [run("cargo", "test", "--locked", "--workspace"), testTypeScript] },
+  { name: "tests", actions: [command("cargo", "test", "--locked", "--workspace"), testTypeScript] },
 ];
 
 /**

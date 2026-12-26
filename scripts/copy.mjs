@@ -26,7 +26,7 @@ export function copyRepository(t) {
   const list = ["ls-files", "--cached", "--others", "--exclude-standard", "-z"];
   const files = execFileSync("git", list, { cwd: REPOSITORY, encoding: "utf8" })
     .split("\0")
-    .filter((file) => file !== "" && !/^scripts\/.*\.test\.mjs$/.test(file))
+    .filter((file) => file !== "" && !/^scripts\/.*\.test\./.test(file))
     .filter((file) => existsSync(join(REPOSITORY, file)));
   for (const file of files) cpSync(join(REPOSITORY, file), join(folder, file));
   return folder;

@@ -7,10 +7,10 @@ mod sonometer;
 
 use crate::fields::{Fault, Table, file_problem};
 use crate::finding::Finding;
+use crate::project;
 pub use exceptions::{Change, Exception};
 pub use input::{Blocked, Definitions, Folder, SourceFile};
 pub use sonometer::{Price, Prices};
-use std::collections::BTreeMap;
 
 const ROOT: &str = ".sonometer";
 const SONOMETER: &str = ".sonometer/sonometer.toml";
@@ -41,7 +41,7 @@ pub fn check_repository(root: &Folder<Definitions>) -> Repository {
         Folder::Open(definitions) => [
             check_file(SONOMETER, &definitions.sonometer, sonometer::check),
             check_file(REQUIREMENTS, &definitions.requirements, requirements::check),
-            check_projects(&definitions.projects),
+            check_projects(definitions),
             match definitions.exceptions {
                 SourceFile::Missing => Vec::new(),
                 _ => check_file(EXCEPTIONS, &definitions.exceptions, exceptions::check),
@@ -75,15 +75,18 @@ fn check_file(
     }
 }
 
-/// Reports what can't be read. What the files say is not looked at here.
-fn check_projects(projects: &Folder<BTreeMap<String, SourceFile>>) -> Vec<Finding> {
-    match projects {
+fn check_projects(definitions: &Definitions) -> Vec<Finding> {
+    let requirements = definitions.requirements.table(REQUIREMENTS).ok();
+    let requirements = requirements.and_then(requirements::ids);
+    match &definitions.projects {
         Folder::Missing => Vec::new(),
         Folder::Blocked(why) => vec![file_problem(PROJECTS, why.fault(PROJECTS, "folder"))],
         Folder::Open(files) => files
             .iter()
             .flat_map(|(name, file)| {
-                check_file(&format!("{PROJECTS}/{name}"), file, |_, _| Vec::new())
+                check_file(&format!("{PROJECTS}/{name}"), file, |path, table| {
+                    project::check(path, name, table, requirements.as_ref())
+                })
             })
             .collect(),
     }

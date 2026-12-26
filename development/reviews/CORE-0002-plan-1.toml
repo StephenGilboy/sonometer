@@ -1,0 +1,59 @@
+story = "CORE-0002"
+kind = "plan"
+round = 1
+pull_request = 3
+commit = "6ba62dd5cd260377895f8239c02773298215c407"
+verdict = "approve"
+reviewed_on = 2026-12-26
+broke = []
+not_checked = [
+  "The estimates of lines. They are guesses until the code exists.",
+  "CORE-0001's own changes. No branch or pull request for it was on GitHub, so clashes were judged from its story.",
+]
+
+# The author's two claims:
+# - Two pull requests: accepted. Each can pass pnpm verify alone, and every acceptance line lands in one or both. The first
+#   is over the aim of 400 lines. The fourth finding says what to do if it grows.
+# - Seven gaps filled, with the Intent unchanged: true of the Intent. Each is a real gap, and six are settled soundly. The
+#   reason given for the one about `results` is wrong, which is the first finding.
+#
+# Clashes with CORE-0001: none in the sources or tests, which have different names. Both add lines to lib.rs, Cargo.toml,
+# crates/sonometer-core/Cargo.toml and Cargo.lock. Whichever merges second has a small merge to do.
+#
+# Tried in a scratch copy with the pinned tools, and true:
+# - Both new crates exist at these versions, with these licences, and serde_json brings the four crates named.
+# - cargo warns about a dependency that nothing uses.
+# - json! passes clippy with -D warnings in a helper under tests/.
+# - serde writes `not known` with its space, and serde_json's tables come out in order of name.
+#
+# None of the findings below blocks. The builder settles each one while building, so none needs another plan round.
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0002.md:66"
+what = "The plan says nothing in step 1 uses the default of `results`. CLI-0004 is in step 1 and does: init adds the results folder to .gitignore, which is .sonometer/results/ or the folder that `results` names. The listed output leaves out `results` too, so CLI-0004 would have to read the field again and hold the default somewhere else, and its paths don't include repository/."
+fix = "Hold the default once in repository/ and return the results folder with the prices, with none when the field has a fault or the file can't be read. Or leave it to CLI-0004, but correct the reason and say so in the notes. Keep the default in the story's table either way."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0002.md:64"
+what = "The plan settles what a faulty `change` does to `threshold` and `value`, but not what a faulty `check` or `eval` does. With `check` missing or misspelt, `threshold = \"fine_width\"` could also be told that it belongs to `enough` only. That is one fault shown as two. The rule in the approach asks only whether the field itself has a fault, not whether the other fields it is compared with have one."
+fix = "Ask a rule that compares fields only when every field it reads is sound. Test `threshold` with a missing and an unknown `check`, and two exceptions that share a faulty `eval` or `check`. Say in the story that a third exception for the same eval and check is a problem on its own `check`, since its `field` differs from the second's."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0002.md:39"
+what = "Which prices 'might be the right one' is left to the reader, and the only planned test is that a faulty candidate gives none. An implementation that gives none whenever any price for the model has a fault would pass, and would lose a sound cost."
+fix = "Test the other side too. The sound price is still used when the faulty one has a valid earlier date, names another model or provider, or has its fault only in `source`, `cached_input_per_million` or an unknown field."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0002.md:51"
+what = "The first pull request is put at about 600 lines, and AGENTS.md says to expect tests at two or three times the first guess. The reason for not cutting it smaller doesn't quite hold: requirements.toml alone shows the findings, the names in `field`, repeats, unknown fields, unreadable files and the order. Also, reviews are named by story and round, so the code reviews of two pull requests for one story would both start at CORE-0002-code-1.toml."
+fix = "If it grows well past 600, move sonometer.toml and its prices to a pull request of their own. Number the code reviews on through the story, so the second pull request starts at the next free number, and tell the orchestrator that the limit of two rounds counts for each pull request."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0002.md:87"
+what = "Three expected results aren't given. 'The root itself' is listed as a path to test without saying whether it is accepted. A missing `projects/` is one of the folder's states, but the plan doesn't say that it gives no finding, which CLI-0002 needs. A missing `.sonometer/` isn't listed as a test, only an unreadable one."
+fix = "Accept `.` as a path, because the story refuses only one that is absolute or leaves the root. Test that a missing `projects/` gives nothing, and that a missing `.sonometer/` gives exactly one problem, with `file` as `.sonometer`, no `field`, and no word about the files inside it."

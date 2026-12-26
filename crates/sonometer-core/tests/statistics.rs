@@ -59,6 +59,18 @@ fn the_published_upper_bounds_when_nothing_fails_are_matched_to_a_tenth_of_a_poi
     }
 }
 
+#[test]
+fn when_nothing_fails_the_upper_bound_is_the_exact_formula() {
+    for cases in [1, 2, 13, 999, 500_000, 999_999, 1_000_000] {
+        let found = intervals(cases, 1, 0.0).unwrap().cases.upper;
+        let exact = 1.0 - 0.025_f64.powf(1.0 / cases as f64);
+        assert!(
+            (found - exact).abs() < 1e-15,
+            "{cases} cases: {found}, not {exact}"
+        );
+    }
+}
+
 /// Worked out with SciPy 1.18.1 (`betaincinv`). The rows up to 9,999 trials were
 /// checked again with mpmath at 40 digits.
 #[rustfmt::skip]

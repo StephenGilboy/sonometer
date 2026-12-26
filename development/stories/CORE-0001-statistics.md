@@ -1,11 +1,13 @@
 ---
 id: CORE-0001
 title: Confidence intervals and cases needed
-status: ready
+status: done
 depends_on: [PLAT-0001]
 paths:
   - crates/sonometer-core/src/statistics/**
   - crates/sonometer-core/tests/statistics*
+  - Cargo.toml
+  - crates/sonometer-core/Cargo.toml
 ---
 
 # Confidence intervals and cases needed

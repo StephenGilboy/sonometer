@@ -1,0 +1,70 @@
+story = "PLAT-0001"
+kind = "code"
+round = 2
+pull_request = 2
+commit = "b2f3bfcc6757ed65ff7c2ef25bc48dec720bf1b9"
+verdict = "approve"
+reviewed_on = 2026-12-26
+# This round broke what changed since round 1. Each change was made alone, and the test file that should notice was run.
+# "Not noticed" means every test in it passed.
+broke = [
+  # Round 1's three blocking findings, in scripts/verify.mjs.
+  "Test files searched for only at the top of scripts/ and packages/<name>/test/, src/ left out, any folder named wasm left out, and .mts not run: 'the untouched copy passes the lints, the types and the tests'",
+  "node_modules, target, dist and wasm each searched: 'a repository with no TypeScript tests is a failure and not a pass'",
+  "A test with an ending that can't run let through, and .spec not looked for: 'a test file that would not be run stops the step \"tests\"'",
+  "NODE_TEST_CONTEXT kept: 'the untouched copy passes...' and 'a failing TypeScript test stops the step \"tests\"'",
+  "--target-dir removed: 'the build packages the core as it is now, wherever cargo is told to put its output'",
+  "Tests in src/ packaged: the same test",
+  "Nested scripts left out of the type check: 'a type error in a nested script stops the step \"types\"'",
+  # Round 1's three smaller findings.
+  "A killed command counted as a pass, and the signal not named: 'a command that is killed fails its step and is said to be killed'",
+  "clippy run on sonometer-core alone, and sonometer-wasm without its [lints] table: 'an unsafe block in the binding stops the step...'",
+  "'if: false', continue-on-error, a name or an env on the job, a default shell, and a shell on the last step: 'the workflow and its job hold nothing that could skip or excuse the check'",
+  "A ruleset for tags, for another branch, one that excludes main, and one that requires an approval: 'the rules cover main, bind everyone...'",
+  # Not noticed.
+  "NOT NOTICED: names ending in -test.ts or _test.ts, or in .test.tsx, no longer looked for. The code refuses them today",
+  "NOT NOTICED: a program that can't be started counted as a pass. The code fails its step today",
+  "NOT NOTICED: '\"if\": false' and 'if : false' on the job, and an earlier step that writes NODE_OPTIONS=--test-only to GITHUB_ENV",
+]
+not_checked = [
+  "Importing the ruleset into GitHub.",
+  "Real wrong versions of the tools.",
+  "macOS, Windows and an old Node.",
+  "The parts that did not change since round 1 were read, and not broken again.",
+]
+
+# All six findings of round 1 are fixed. Each fault it described was tried again on this commit: the three failing tests in
+# other folders now fail step 6, a changed core is packaged with CARGO_TARGET_DIR or CARGO_BUILD_TARGET_DIR set, and a
+# failing test fails step 6 with NODE_TEST_CONTEXT set.
+#
+# pnpm verify exits 0 from a clean, full clone of this commit (50 seconds, 59 TypeScript tests and 1 Rust test), and git
+# status then shows nothing. check is green on this commit, from app 15368, and main has not moved since. Nothing private is
+# in the diff, and every changed file is in the story's paths or is one a story may always change.
+#
+# The search for more ways to pass without looking found the four below. None blocks, because none happens with any file
+# in the repository or in the check on GitHub: each needs an unusual file name, setting or kind of code. The first is the
+# one worth settling soon, before more people and sessions add tests.
+
+[[finding]]
+blocking = false
+where = "scripts/verify.mjs:88"
+what = "Some test files are still skipped without a word. node --test reads each name it is given as a pattern, so a rightly named test whose path holds [ ] or { } matches nothing. Names such as fault.tests.ts, Fault.Test.ts and test.ts are not seen as tests at all. With failing tests in packages/sonometer/test/[id]/fault.test.ts and packages/sonometer/test/fault.tests.ts, a full pnpm verify ran 59 tests and passed. The notes say step 6 runs every such file."
+fix = "Refuse, by name, a test file whose path holds a pattern character. Widen the search to 'tests' and 'specs', to any case, and to a file named only test or spec, so that those are refused too. Try one of each in the tests, with a -test.ts and a .test.tsx name."
+
+[[finding]]
+blocking = false
+where = "scripts/verify.mjs:97"
+what = "NODE_OPTIONS can empty step 6 as NODE_TEST_CONTEXT did. With it set to --test-only, --test-name-pattern or --test-skip-pattern, step 6 passed over a failing test. In the same way, RUSTFLAGS set to --cap-lints=allow let an unwrap() through step 3. Somebody has to set these on purpose, and the check on GitHub sets neither."
+fix = "Remove NODE_OPTIONS along with NODE_TEST_CONTEXT, or stop with a sentence that names it. Do the same for RUSTFLAGS in step 3, or record that it is trusted."
+
+[[finding]]
+blocking = false
+where = "scripts/verify.mjs:115"
+what = "clippy looks only at the code built for this machine. An unwrap() in the binding under #[cfg(target_arch = \"wasm32\")] passed steps 3 and 4. An unsafe block there is still refused, by the build. There is no such code today."
+fix = "When the first such code is written, run clippy on sonometer-wasm for wasm32-unknown-unknown as well."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/tsconfig.json:4"
+what = "The notes allow a test at any depth of packages/<name>/, ending in .test.ts or .test.mjs, but step 5 checks only TypeScript files in src/ and test/. A type error in packages/sonometer/fault.test.ts or packages/sonometer/test/fault.test.mjs passed step 5. The tests still run."
+fix = "Say in the notes that a package's tests are .ts files in src/ or test/, or widen what step 5 reads."

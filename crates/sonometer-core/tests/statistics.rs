@@ -1,5 +1,7 @@
 //! The figures every other mention of a rate relies on.
 
+mod terms;
+
 use sonometer_core::statistics::{StatisticsError, cases_needed, intervals};
 
 const TENTH_OF_A_POINT: f64 = 0.001;
@@ -304,5 +306,6 @@ fn each_refusal_is_one_plain_sentence() {
     ];
     for (error, sentence) in sentences {
         assert_eq!(error.to_string(), sentence);
+        terms::assert_plain(sentence);
     }
 }

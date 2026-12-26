@@ -1,0 +1,75 @@
+# The last of three parts, reviewed for the first time.
+story = "CORE-0002"
+kind = "code"
+round = 4
+pull_request = 6
+commit = "25cba96cbc08e9adc6513dfc89738ea805a1b867"
+verdict = "approve"
+reviewed_on = 2026-12-26
+# 95 changes that make a difference, each made alone, with the tests in tests/repository.rs run each time. A test failed for
+# 91. The other four are marked NOT NOTICED. Three more changes made no difference to any answer, so no test could notice them.
+broke = [
+  # An exception that counts and shouldn't.
+  "An exception with a missing, empty or blank `approved_by` counted, or not reported: 'an exception nobody approved is awaiting approval and changes nothing'",
+  "Faults ignored when counting, one fault forgiven, only the approval looked at, and an unknown field, a `threshold` fault or a `value` fault forgiven: 'a missing wrong or blank value is one problem that says what to write' and others",
+  "A repeat counted, the last of two counted and not the first, only neighbours compared, a third not reported, an awaiting first one passed over, and the eval or the check left out of the comparison: 'a second exception for one eval and check is a problem and so is a third' and others",
+  "Two faulty evals or checks taken for a repeat: 'exceptions that differ or share a faulty eval or check are not a repeat'",
+  "`definition` accepted as a check: 'an exception is for one of the eight validity checks'",
+  "No exception returned, only the first one able to count, and a fault in another exception stopping the sound ones: 'approved exceptions are returned with what they change' and others",
+  # What each field holds.
+  "Each required field made optional, `approved_by` made required, a blank `reason` accepted, and `eval`, `check`, `change` or `threshold` read as any text: 'a missing wrong or blank value is one problem that says what to write' and others",
+  "Either half of a full id not checked: 'an exception with no valid eval names none'",
+  "A width of 0 or of more than 100 accepted, one below 1 or of 100 refused, a width rounded, and a width lost: 'a width is more than 0 and at most 100'",
+  "`threshold` and `value` accepted with `does_not_apply`: 'threshold and value are refused with does_not_apply'",
+  "`threshold` and `value` asked for, refused or not checked when `change` is faulty, and a faulty `check` made a fault of `threshold` too: 'a faulty check or change is not also a fault of what depends on it'",
+  "`fine_width` accepted with any check: 'the fine width belongs to enough only'",
+  "A name accepted in any letter case: 'change and threshold hold only the names they allow'",
+  # Findings and files.
+  "No eval named, a faulty eval named, an item named by its eval or from 0, unknown fields not looked for, and an item that isn't a table dropped: 'an exception with no valid eval names none' and others",
+  "A missing file made a problem, and one that is blocked or isn't TOML read as missing: 'a missing file and one with no exceptions give no findings' and 'a file that cannot be read is one problem'",
+  # The acceptance lines of the first two parts, again on this commit.
+  "2 and 3: `format` optional, and unknown fields not looked for. 4: a repeated id not reported, or reported twice. 6: files out of order, and only two findings shown. 7: a blocked `projects/` left out, and two reasons made one. 8: leaving the root and an absolute path accepted, and `a/../b` refused. 9: the earlier price and the upper one used. 10: something that isn't a list read as empty. 11: `actor` and `criteria` put into a sentence. A test failed for each",
+  "NOT NOTICED: when the first of two exceptions for one eval and check has a fault such as a missing `reason`, the second one counts",
+  "NOT NOTICED: `fine_width` accepted with a check other than `enough` and `independent`, such as `finished`",
+  "NOT NOTICED: `fine_width` with the wrong check not reported when `change` is missing",
+  "NOT NOTICED: a space at the end of `change` or `threshold` ignored",
+]
+not_checked = [
+  "Parsing real TOML. Nothing calls the core with a file yet, so the inputs were built by hand.",
+  "The builder's own 170 changes. The changes above were chosen separately.",
+  "An exception that expires. The story has no such field, so an approved one counts until someone removes it.",
+]
+
+# No way was found to make an exception with a fault count. Beside the changes above, a second set of the rules was written
+# from the story alone and compared with the code: 20,480 single exceptions, sound and faulty, and 60,000 lists of two to
+# four. The findings, their order and the exceptions that count were the same every time. That test is not kept. It and a
+# smaller one showed that this commit gives the right answer in the four cases that no test noticed, so none of them blocks.
+#
+# Every acceptance line of the story has a test on this commit, and each was seen to fail. 1 is shown by several tests, each
+# with one thing left out. All of them left out at once also gives no findings.
+#
+# The findings of round 3 are settled: two prices read on one day with a fault in either, `results` when `.sonometer/` can't
+# be read, and a number in quotes. The one about `format = 2` rightly waits.
+#
+# Also true: pnpm verify exits 0 on this commit (49 Rust and 59 TypeScript tests), and git status then shows nothing. check is
+# green on it. main has moved since, to 7ec9708 (CORE-0001). The two merge without a conflict and pnpm verify exits 0 on the
+# result. Every changed file is in the story's paths or is one it may always change. The words match the glossary. Nothing
+# private is in the diff. About 770 lines, of which about 470 are tests, are right to keep whole.
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/exceptions_toml/mod.rs:320"
+what = "Rules that keep an exception from counting are only partly tested. The first of two exceptions for one eval and check is only ever sound or awaiting approval, never faulty in another way. `fine_width` is tried with `independent` and none of the other six checks. It is never tried with a wrong check and a missing `change` together. A `change` or `threshold` with a space at its end is not tried either. The code is right in each case, but a later change could undo it and every test would pass."
+fix = "In CORE-0006, which uses these exceptions, add a repeat whose first has no `reason`, try `fine_width` with all seven other checks, try it with a wrong check and no `change`, and add a name with a space at its end."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/repository/exceptions.rs:174"
+what = "`approved_by = 2026-12-26` and `approved_by = nan`, both without quotes, count as approval, though neither names anyone. They reach the core as text, and the core can't tell. The notes say this about `name`, where it does no harm. Here it decides whether an exception counts. The decision on dates also says that `nan` is then reported as a wrong type, which isn't so for a field that holds any text."
+fix = "Have the orchestrator settle it before CLI-0002, which reads the files. The smallest answer is for the core to refuse a real date in `approved_by`. Correct the sentence about `nan` in the decision."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/repository/exceptions.rs:153"
+what = "Someone who writes `change = \"threshold\"` for the check `saw_it` and leaves out `threshold` is told to write `fine_width`. When they do, they are told that `fine_width` belongs to `enough` only. The first advice could never have worked."
+fix = "When the check is sound and isn't `enough`, a missing `threshold` could give the sentence about `enough` straight away. It can go with the first finding."

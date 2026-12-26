@@ -1,6 +1,10 @@
 //! Sonometer's rules. Data in, data out: nothing here reads a file, the
 //! network, the clock or the environment.
 
+mod fields;
+pub mod finding;
+pub mod repository;
+
 /// The definition format this version of Sonometer reads.
 pub const DEFINITION_FORMAT: u32 = 1;
 

@@ -1,0 +1,49 @@
+//! The one shape every answer about a definition has.
+
+use serde::Serialize;
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Finding {
+    pub check: Check,
+    pub state: State,
+    /// The eval's full id, when the finding is about one eval.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub eval: Option<String>,
+    /// The case's id, when exactly one case is concerned.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub case: Option<String>,
+    /// The path from the repository's root.
+    pub file: String,
+    /// The dotted path in that file.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub field: Option<String>,
+    pub sentence: String,
+    /// What would change the state, when something would.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub needs: Option<String>,
+}
+
+/// The eight validity checks, and `Definition` for any other rule.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Check {
+    Definition,
+    SawIt,
+    HappensAnyway,
+    ScorerKnown,
+    ScorerTested,
+    PickedFairly,
+    Independent,
+    Finished,
+    Enough,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum State {
+    Fine,
+    Careful,
+    Problem,
+    #[serde(rename = "not known")]
+    NotKnown,
+}

@@ -1,0 +1,95 @@
+story = "CORE-0002"
+kind = "code"
+round = 1
+pull_request = 3
+commit = "d053be60b3cd9553d6c6391b0da85cde65cc3702"
+verdict = "changes"
+reviewed_on = 2026-12-26
+# Each change was made alone, and every Rust test in sonometer-core was run. "Not noticed" means all of them passed.
+broke = [
+  # The kind of value a field holds.
+  "Blank text accepted, and blank judged without trimming: 'a missing wrong or blank value is one problem on its field'",
+  "Anything accepted as text, and a number accepted as text: the same test",
+  "A missing field ignored: the same test, and three others",
+  # Names, order and unknown fields.
+  "Positions counted from 0, both separators in a field path changed, and an item named by its `text`: 'a requirement with no valid id is named by its position' and others",
+  "An item named by an invalid `id`, and a fault of its own ignored or inverted when an `id` is read: 'two faulty ids are not also a repeat'",
+  "Fields in reverse, `text` renamed in the list, and unknown fields put before the known ones, in an item and at the top: 'an unknown field is one problem after the known ones beside it'",
+  "Unknown fields in reverse, only the first reported, the test for one inverted, and none looked for in an item or at the top: the same test",
+  # Lists.
+  "Items that aren't tables dropped, something that isn't a list read as empty, and one table taken as a list: 'something that is not a list of tables is one problem'",
+  # Repeated ids.
+  "A repeat reported at every use, at the third use, at the first use, only when next to the first, or in any letter case: 'two requirements with one id are one problem'",
+  "A repeat reported on `text`, or on every field: 'a repeat is reported in its place among other faults'",
+  "A repeat asked about before the field's own fault: 'two faulty ids are not also a repeat'",
+  # Files and folders.
+  "Projects put before requirements, not looked at, in reverse, only the first looked at, and a path without its folder: 'a project file that cannot be read is one problem and the rest are still checked'",
+  "An unreadable file that says nothing, a missing file reported as one that can't be opened, the line left out or off by one, and the two reasons swapped: 'a requirements file that cannot be read is one problem with no field'",
+  "An unreadable `projects/` that says nothing, and a missing one that is a problem: 'a projects folder that cannot be read is one problem and a missing one is none'",
+  "An unreadable `.sonometer/` that says nothing, and another sentence for a missing one: 'a sonometer folder that is missing or cannot be read is one problem'",
+  # The shape of a finding, and the terms test.
+  "Another state, another check, `needs` left out, and `needs` swapped with the sentence: nearly every test",
+  "`not known` spelt with an underscore, and an empty `eval`, `case`, `field` or `needs` written out: 'a finding is written with the names in the story'",
+  "Plurals, `criteria` or capitals not caught, and part of a word caught: 'the terms test catches replaced words and no others'",
+  "A replaced word put into a `needs`: the two tests of files that can't be read",
+  # Not noticed.
+  "NOT NOTICED: the `needs` of a file that can't be opened swapped with that of a link that leads outside",
+  "NOT NOTICED: `Something.` in place of the `needs` for text, an unknown field, a list that isn't one, a repeated id, a missing file, a file that isn't TOML, one that can't be opened, and a link that leads outside. Each was tried alone",
+  "NOT NOTICED: true or false, a table, and an empty JSON value, each accepted as text",
+  "NOT NOTICED: ids compared with the spaces around them trimmed, and an item named by its trimmed id",
+  "NOT NOTICED: the plural in `-es` no longer caught by the terms test. No replaced word has one today, so this is safe",
+]
+not_checked = [
+  "Parsing real TOML. Nothing calls the core with a file yet, so the inputs were built by hand.",
+  "sonometer.toml, prices and exceptions.toml, which come in the next two pull requests.",
+]
+
+# The author's two claims:
+# - Three pull requests: true. The plan says so and why, and the input has no place for a file that isn't checked yet. The
+#   last finding names what isn't given to a part.
+# - Every breaking change was noticed: not of every kind of change. See the first finding. The expected results here were
+#   worked out from the story before the tests were read, and the code meets them. The tests' own expectations match the
+#   story too.
+#
+# Checked and true: pnpm verify exits 0 on this commit (17 Rust and 59 TypeScript tests) and git status then shows nothing.
+# check is green on it. Main hasn't moved since the branch began. Of the acceptance lines, 7, 10 and 11 hold for the files in
+# this part, as do 2, 3 and 4 for requirements.toml. The plan review's findings on `.` and on missing folders are settled in
+# the plan, and the folders are tested. Those about results, exceptions and prices are settled in the plan and wait for
+# their parts. Nothing private is in the diff, and every changed file is in the story's paths or is one the story needs or
+# may always change.
+
+[[finding]]
+blocking = true
+where = "crates/sonometer-core/tests/repository.rs:42"
+what = "`needs` is the half of a finding that tells a person what to do, and the tests check only that it is there, ends in a full stop and has no replaced word. The one exception is a missing `.sonometer`. All eight others can be replaced by `Something.`, and the advice for a file that can't be opened can be swapped with the advice for a link that leads outside, so that a person is told to change permissions on a link. Every test still passes. The next two parts will build on the same helper. The notes say that a test noticed every change, and don't mention this."
+fix = "Compare `needs` as well as the sentence, in `check_requirements`, `unreadable` and `places`, so that each is stated once in a test. Correct the claim in the notes."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/repository/input.rs:41"
+what = "A file that can't be opened is always told `Change its permissions so that you can read it.` The core isn't told that permissions are the cause. A folder that is named `requirements.toml`, for example, can't be opened as a file either, and there the advice changes nothing."
+fix = "Say something that is true of every cause, such as `Make sure it is a file that you have permission to read.`, with `folder` for a folder. Or have the caller say which cause it was."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/fields/kind.rs:25"
+what = "A missing `source` says `Write some text in quotes.` That is all a newcomer gets, and it doesn't say what a source is. Following it gives a file that passes and means nothing. The same goes for `id` and `text`. The next two parts have many more text fields."
+fix = "Let each `Field` hold its own `needs`, such as `Write the path or link that this requirement comes from.`"
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/fields/mod.rs:137"
+what = "Two different faults can come out as findings that are the same in every field. Two requirements with the id `R1` that both lack `text` give `requirement.R1.text` twice. A requirement with the id `2` in first place, and one with no id in second place, share `requirement.2.text`. The names follow the story, so the code is right, but a person can't tell which item to fix."
+fix = "Don't change it here. Say in the notes that a `field` may name more than one item, so that no later story treats it as a key. If a better name is wanted, ask the orchestrator, because the story sets it."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/repository.rs:107"
+what = "The wrong types tried are a number and a list. True or false, or a table, could be accepted as text and no test would notice. Whether `R1` and `R1 ` are the same id isn't settled either: today they differ, and nothing holds it there."
+fix = "Add `true` and `{}` to the wrong types. Add `R1` with a space after it to the ids that aren't a repeat, or treat it as one and say so in the story."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0002.md:53"
+what = "The table says which files each part holds, but some work belongs to no one file. Acceptance 1 and 6 need all three files at once, with `sonometer.toml` first and `exceptions.toml` last. Most of the changes to the story in the next section aren't in the story yet, and nothing says which part makes them. Nor does it say how the later code reviews are numbered, which the plan review asked for."
+fix = "Add to the table: each part puts its own changes into the story, the third tests acceptance 1 and 6 with all three files, and code reviews are numbered on through the story."

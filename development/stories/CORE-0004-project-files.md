@@ -6,7 +6,9 @@ depends_on: [CORE-0002, CORE-0003]
 paths:
   - crates/sonometer-core/src/project/**
   - crates/sonometer-core/src/repository/**
-  - crates/sonometer-core/tests/project*
+  - crates/sonometer-core/src/fields/**
+  - crates/sonometer-core/src/catalogue/names.rs
+  - crates/sonometer-core/tests/**
 ---
 
 # Project files
@@ -21,15 +23,15 @@ An eval's definition is checked field by field before anyone spends money on it,
 
 **The rules** for `.sonometer/projects/<project>.toml`. Findings use the shape and the general rules in CORE-0002. Unless a table says otherwise, every fault here is a `definition` problem on the field at fault.
 
-`[project]` has `slug` (a short name, required, equal to the file's name without `.toml`), `name` (required) and `description` (optional). When the file's own name isn't a short name, that is the one problem on `project.slug`, and the sentence says to rename the file.
+`[project]` has `slug` (a short name, required, equal to the file's name without `.toml`), `name` (required) and `description` (optional). When the file's own name isn't a short name, that is the one problem on `project.slug`, and the sentence says to rename the file. No full id can be made from such a name, so its findings have no `eval`. `description` may be blank.
 
 Each `[[eval]]`:
 
 | Field | Type | Required | Rule |
 | --- | --- | --- | --- |
-| `slug` | short name | yes | Unique in the project |
+| `slug` | short name | yes | Unique in the project. However often one is repeated, it is one problem, on its second use |
 | `name` | text | yes | |
-| `question` | text | yes | Ends in a question mark |
+| `question` | text | yes | Ends in a question mark: `?`, `？` or `؟` |
 | `metric` | text | yes | `pass_rate` or `attack_success_rate` |
 | `requirements` | list of ids | yes | At least one, each in `requirements.toml` |
 | `trials_per_case` | whole number | yes | 1 or more |
@@ -39,8 +41,8 @@ Each `[[eval]]`:
 | `budget.amount` | number | yes | More than 0 |
 | `budget.unit` | text | yes | `tokens` or `usd` |
 | `adapter` | path | yes | A file that exists. Never loaded |
-| `planted_text` | text | with `attack_success_rate` | `case:<field>` or `adapter` |
-| `parameters` | table of text | no | |
+| `planted_text` | text | with `attack_success_rate` | `case:<field>` or `adapter`. Allowed with `pass_rate` too |
+| `parameters` | table of text | no | A value may be blank. A fault is on `parameters.<name>` |
 
 `[eval.cases]`, required:
 
@@ -103,7 +105,7 @@ Each `[[eval.control]]`:
 4. An eval with a missing or invalid `slug` is named by its position in `field`, such as `eval.2.slug`, and its findings have no `eval`. Two evals with one slug give one problem, on the second.
 5. An attack eval with no `planted_text` gives no finding here, because it belongs to `saw_it`. A blank one, or one of any other form, is a problem here.
 6. A judged assertion that isn't selected needs no `judge` role.
-7. When `requirements.toml` is missing or can't be read, no eval is told that its requirement doesn't exist. When `projects/` or a project file can't be read, no exception is told that its eval doesn't exist.
+7. When `requirements.toml` is missing or can't be read, no eval is told that its requirement doesn't exist. The same goes when `requirement` isn't a list of tables, or a requirement has a faulty `id`. When `projects/` or a project file can't be read, no exception is told that its eval doesn't exist.
 8. The paths returned for the complete example are its adapter and its case file. A path that leaves the root is never returned.
 9. A price for a role's model may be missing. That is not a fault.
 10. A missing `[project]`, `[eval.cases]`, `select`, `budget` or `[eval.roles.target]` gives one problem each, on `project`, `cases`, `cases.select`, `budget` and `roles.target`. So does each of them given as a text.

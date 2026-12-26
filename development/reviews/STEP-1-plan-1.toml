@@ -1,0 +1,133 @@
+story = "STEP-1"
+kind = "plan"
+round = 1
+pull_request = 1
+commit = "267073f7749fe5945b156de4a8b2cdffde0c18bb"
+verdict = "changes"
+reviewed_on = 2026-12-26
+broke = []
+not_checked = [
+  "Whether two statements of the pinned versions match their source: that Rust 1.100.1 and TypeScript 7.0.2 are the intended ones. TypeScript 7.0.2 exists on npm.",
+  "The 14 faults were traced by hand through the rules. No code exists to run them.",
+  "LICENSE-CONTENT was read, not compared with an official text. LICENSE matches the published PolyForm text below its notice line.",
+]
+
+# Checked and sound:
+# - Each of the 14 faults in CLI-0003 gives exactly one problem, with the check and field given.
+# - The complete example gives two careful, three fine and three not known, and costs 0.03168 (0.0396 under until_reached).
+# - Every figure in CORE-0001 was worked out again with SciPy and matches to 0.1 of a point.
+# - Nothing private was found in the diff.
+
+[[finding]]
+blocking = true
+where = "development/stories/CORE-0004-project-files.md:45"
+what = "A missing table has no rule. With no [eval.cases], a builder could report cases, or cases.select.assertions as well. With no budget, one problem on budget or two on budget.amount and budget.unit. The same goes for [project], select and an [eval.roles.<role>]. Acceptance 2 asks for exactly one problem, so the builder has to guess which."
+fix = "Say in CORE-0002, for every file: a required table that is missing, or isn't a table, is one problem on the table's own name, and nothing inside it is reported."
+
+[[finding]]
+blocking = true
+where = "development/stories/CORE-0006-validity-checks.md:38"
+what = "A check returns not known when an input has a problem, but the inputs are listed only for happens_anyway and enough. Take select.assertions = [\"line-absent\", \"line-absnt\"]. CORE-0005 reports the misspelt name on cases.select.assertions. scorer_known then finds a selected assertion with no entry and reports a second problem, unless select.assertions counts as its input. The story doesn't say. Acceptance 7 also asks for a faulty input to every check, and finished has none."
+fix = "Add a column of inputs to the table of checks. Give scorer_known and scorer_tested cases.select.assertions, saw_it metric and planted_text, and independent the stopping rule and the trial fields that rule uses. Leave finished out of acceptance 7. Add the misspelt name as a test with exactly one problem."
+
+[[finding]]
+blocking = true
+where = "development/stories/CORE-0005-cases-and-validation-sets.md:45"
+what = "The types of values read from a case are not all given. An id may be a number in an existing case file: is it refused, or matched as text against select.exclude and a control's cases? The field planted_text names may hold a number or blank text: only a missing field is a fault, so an eval that plants nothing could pass."
+fix = "Say what an id, a kind and an assertion's name may be, and which field reports another type. Say that the field planted_text names holds text that isn't blank, with any other value a problem on planted_text."
+
+[[finding]]
+blocking = true
+where = "development/stories/CLI-0001-plan.md:24"
+what = "--rate is called the eval's metric, and no --rate is called a rate of 0 that means zero failures. For a pass_rate eval a metric of 0 means that everything failed. The two sentences agree only for an attack eval, and the output would tell the other kind of user something false."
+fix = "Say that the figures without --rate are for the share of trials that fail, and that --rate gives intervals for whatever rate is entered. Give the sentence the plain text prints in each case."
+
+[[finding]]
+blocking = true
+where = "development/stories/CORE-0007-cost-and-the-whole-answer.md:51"
+what = "Acceptance 4 says each of the other two reasons also gives 'not recorded and no problem'. One of those reasons is that a field has a problem, so the line can't be met. Cases that can't be read may also come with a problem, when the file is missing."
+fix = "A model with no price, and a private case set, each give not recorded and no problem. A field with a problem gives not recorded and only the problem already reported for it."
+
+[[finding]]
+blocking = true
+where = "development/stories/CLI-0001-plan.md:5"
+what = "Acceptance 8 uses the terms test, which CORE-0002 builds, but the story depends only on CORE-0001. By the rule in AGENTS.md it could start before that test exists."
+fix = "Set depends_on to [CORE-0001, CORE-0002]. The order in the backlog stays the same."
+
+[[finding]]
+blocking = false
+where = "development/stories/PLAT-0001-workspace-and-verify.md:50"
+what = "With its default settings pnpm 12.29.0 installs missing dependencies before it runs any script. Tried in a small package with no node_modules: `pnpm verify` installed first and ran the script second. Acceptance 2 would fail, and the tests wouldn't show it, because they test the script's parts."
+fix = "Note that verifyDepsBeforeRun: false in pnpm-workspace.yaml stops this (tried, and it does), and have the builder prove acceptance 2 once with a real wrong version. Also add the TypeScript lint and format settings files to paths."
+
+[[finding]]
+blocking = false
+where = "development/stories/CLI-0002-reading-and-list.md:22"
+what = "The specification lets projects/ be missing, and no story says so. Git doesn't keep empty folders, so the projects/ that init makes is gone in the next clone."
+fix = "Say that a missing projects/ means no projects, with an acceptance line. Say too what list does when sonometer.toml, requirements.toml or exceptions.toml can't be parsed, since it reads them but doesn't use them."
+
+[[finding]]
+blocking = false
+where = "development/stories/CLI-0002-reading-and-list.md:50"
+what = "The rule about symbolic links names only a case file or folder. A validation set, or a file in .sonometer/ itself, could still lead outside the repository."
+fix = "Apply it to every file the reader opens."
+
+[[finding]]
+blocking = false
+where = "development/stories/CORE-0002-findings-and-repository-files.md:36"
+what = "The core gets parsed data, which has no line numbers, and a missing field has no place in the file. 'From top to bottom' can't be followed exactly."
+fix = "Order by the field tables in the story, and items in a list by their position."
+
+[[finding]]
+blocking = false
+where = "development/stories/CORE-0002-findings-and-repository-files.md:42"
+what = "'Lower-case letters' could include accented ones, which would change the ids accepted and the slug init makes from a name such as Café. A project file whose name isn't a short name also has no rule, and its evals would get an id that no exception can name."
+fix = "Say a to z and 0 to 9. In CORE-0004, make project.slug a short name, and say what is reported when the file's name isn't one. Add an accented name to CLI-0004's examples."
+
+[[finding]]
+blocking = false
+where = "development/stories/CORE-0002-findings-and-repository-files.md:32"
+what = "This gives the only two times field is left out, but CORE-0006 also leaves it out for finished. The file of the finding for a missing .sonometer/ isn't given either."
+fix = "Add finished to the list, and name the file that finding carries."
+
+[[finding]]
+blocking = false
+where = "development/stories/CORE-0007-cost-and-the-whole-answer.md:35"
+what = "When a project file can't be parsed, a requirement that only its evals name is listed as not tested. Nothing read supports that, and rule 5 in AGENTS.md is against it."
+fix = "Say what is shown then, such as null in JSON and 'not known, because the-chat.toml could not be read' in plain text."
+
+[[finding]]
+blocking = false
+where = "development/stories/CORE-0005-cases-and-validation-sets.md:31"
+what = "A case with no assertions field at all is left out without a word, although the Intent says a typing mistake can't do that."
+fix = "Report it on cases.assertions, or say that it is allowed and narrow the Intent."
+
+[[finding]]
+blocking = false
+where = "development/stories/CLI-0001-plan.md:54"
+what = "The upper bound for 0 of 24 is 14.247%, not 14.25%. It rounds to 14.2% with no choice to make; 14.3% comes only from rounding twice. The table also shows both 0% and 0.0%, and no rule says when each is used."
+fix = "Correct the note. Say that a bound of exactly 0 or 1 prints as 0% or 100%, and every other one with one decimal place."
+
+[[finding]]
+blocking = false
+where = "development/stories/CORE-0001-statistics.md:55"
+what = "A very small width, such as 0.0001 points, needs more than 1,000,000 cases. The limit is given for trials only."
+fix = "Say that a width needing more than 1,000,000 cases is refused with the same limit named."
+
+[[finding]]
+blocking = false
+where = "development/stories/CLI-0005-skills.md:25"
+what = "The steps of validate-a-judge don't mention the judge role. Without one the check reports roles.judge, so following them can miss 'there is no problem'."
+fix = "Add a step: give the eval a judge role, with its model and token estimates."
+
+[[finding]]
+blocking = false
+where = "development/stories/CLI-0006-cold-agent-kit.md:39"
+what = "The package holds Markdown skills, which LICENSE-CONTENT covers, but the line asks for one licence. Installing the packed file may also need the TOML parser from the registry, while AGENTS.md says tests use no network."
+fix = "Ship both licence files. Say whether the parser is bundled into the package or this one test may use the registry."
+
+[[finding]]
+blocking = false
+where = "GLOSSARY.md:15"
+what = "'Case set' is used where the agreed word was dataset, and 'the control case' is what replaces 'variant' but has no entry."
+fix = "Add Control case. Keep Case set only if the change of word is meant, and list it in the pull request as a choice."

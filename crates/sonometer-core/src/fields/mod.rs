@@ -1,0 +1,145 @@
+//! Checks a table against a list of fields. Each field gives at most one
+//! finding, and findings come out in the order of the list.
+
+mod kind;
+
+use crate::finding::{Check, Finding, State};
+pub use kind::Kind;
+use serde_json::{Map, Value};
+
+pub type Table = Map<String, Value>;
+
+/// A required field.
+pub struct Field {
+    pub name: &'static str,
+    pub kind: Kind,
+}
+
+/// What is wrong with a field, and what to do about it.
+pub struct Fault {
+    pub sentence: String,
+    pub needs: String,
+}
+
+/// A table in a file. `path` is empty at the top of the file.
+pub struct Place<'a> {
+    pub file: &'a str,
+    pub path: String,
+}
+
+impl Place<'_> {
+    pub fn problem(&self, name: &str, fault: Fault) -> Finding {
+        let field = match self.path.as_str() {
+            "" => name.to_string(),
+            path => format!("{path}.{name}"),
+        };
+        Finding {
+            field: Some(field),
+            ..file_problem(self.file, fault)
+        }
+    }
+}
+
+/// A problem with a whole file or folder.
+pub fn file_problem(file: &str, fault: Fault) -> Finding {
+    Finding {
+        check: Check::Definition,
+        state: State::Problem,
+        eval: None,
+        case: None,
+        file: file.to_string(),
+        field: None,
+        sentence: fault.sentence,
+        needs: Some(fault.needs),
+    }
+}
+
+/// `rule` is asked about each field that has no fault of its own, for rules
+/// that look beyond the field's value.
+pub fn check_fields(
+    place: &Place,
+    table: &Table,
+    fields: &[Field],
+    rule: impl Fn(&str) -> Option<Fault>,
+) -> Vec<Finding> {
+    fields
+        .iter()
+        .filter_map(|field| {
+            let fault = own_fault(table, field).or_else(|| rule(field.name))?;
+            Some(place.problem(field.name, fault))
+        })
+        .collect()
+}
+
+fn own_fault(table: &Table, field: &Field) -> Option<Fault> {
+    let wrong = match table.get(field.name) {
+        Some(value) => field.kind.fault(value)?,
+        None => "is missing",
+    };
+    Some(Fault {
+        sentence: format!("`{}` {wrong}.", field.name),
+        needs: field.kind.needs().into(),
+    })
+}
+
+/// One problem for each name that is not `known`, in order of name.
+pub fn check_unknown(place: &Place, table: &Table, known: &[&str]) -> Vec<Finding> {
+    table
+        .keys()
+        .filter(|name| !known.contains(&name.as_str()))
+        .map(|name| {
+            place.problem(
+                name,
+                Fault {
+                    sentence: "Sonometer does not know this field.".into(),
+                    needs: "Correct its name, or remove it.".into(),
+                },
+            )
+        })
+        .collect()
+}
+
+/// A field's value, when it is there and has no fault of its own.
+pub fn sound<'a>(table: &'a Table, fields: &[Field], name: &str) -> Option<&'a Value> {
+    let field = fields.iter().find(|field| field.name == name)?;
+    table
+        .get(name)
+        .filter(|value| field.kind.fault(value).is_none())
+}
+
+/// The items of a list of tables. No list is an empty one, and `None` is
+/// something that is not a list of tables.
+pub fn items<'a>(table: &'a Table, name: &str) -> Option<Vec<&'a Table>> {
+    match table.get(name) {
+        None => Some(Vec::new()),
+        Some(Value::Array(list)) => list.iter().map(Value::as_object).collect(),
+        Some(_) => None,
+    }
+}
+
+/// Checks each item of a list of tables. `label` names an item, and an item
+/// with no label is named by its position from 1.
+pub fn check_items<'a>(
+    place: &Place,
+    table: &'a Table,
+    name: &str,
+    label: impl Fn(&'a Table) -> Option<&'a str>,
+    check: impl Fn(&Place, usize, &'a Table) -> Vec<Finding>,
+) -> Vec<Finding> {
+    let Some(items) = items(table, name) else {
+        let fault = Fault {
+            sentence: format!("`{name}` is not a list of tables."),
+            needs: format!("Start each one with [[{name}]] on a line of its own."),
+        };
+        return vec![place.problem(name, fault)];
+    };
+    let check_item = |(index, item): (usize, &'a Table)| {
+        let label = label(item).map_or_else(|| (index + 1).to_string(), str::to_string);
+        let place = Place {
+            file: place.file,
+            path: format!("{name}.{label}"),
+        };
+        check(&place, index, item)
+    };
+    items.into_iter().enumerate().flat_map(check_item).collect()
+}

@@ -47,7 +47,7 @@ When something is wrong in `.sonometer/`, a person reads one plain sentence, see
 
 ## The files
 
-The core receives each file already parsed, or the fact that it is missing, or the fact that it can't be read and why. A file **can't be read** when it can't be parsed, can't be opened, or is a link that leads outside the repository. `projects/` and `.sonometer/` themselves can be in that state too. It is never treated as missing or as empty. A missing `sonometer.toml` or `requirements.toml` is a problem. `exceptions.toml` may be missing. A file or folder that can't be read is one problem naming its path, with the reason in the sentence, and the others are still judged.
+The core receives each file already parsed, or the fact that it is missing, or the fact that it can't be read and why. A file **can't be read** when it can't be parsed, can't be opened, or is a link that leads outside the repository. `projects/` and `.sonometer/` themselves can be in that state too. It is never treated as missing or as empty. A missing `sonometer.toml` or `requirements.toml` is a problem. `exceptions.toml` and `projects/` may be missing. A file or folder that can't be read is one problem naming its path, with the reason in the sentence, and the line when the parser gives one, and the others are still judged.
 
 **`sonometer.toml`**
 
@@ -67,7 +67,7 @@ The core receives each file already parsed, or the fact that it is missing, or t
 
 Where two prices name the same provider and model, the one with the later `read_on` is used. On the same day, the one lower in the file is used.
 
-**`requirements.toml`** holds `[[requirement]]` tables. Each has `id` (text in the repository's own form, unique), `text` (one sentence) and `source` (a path or a link, never opened or checked). All three are required. A file with none is allowed.
+**`requirements.toml`** holds `[[requirement]]` tables. Each has `id` (text in the repository's own form, unique; however often one is repeated, it is one problem, on its second use), `text` (one sentence) and `source` (a path or a link, never opened or checked). All three are required. A file with none is allowed.
 
 **`exceptions.toml`** holds `[[exception]]` tables:
 

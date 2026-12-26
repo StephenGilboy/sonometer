@@ -1,0 +1,6 @@
+packages:
+  - packages/*
+
+# pnpm would otherwise install before it runs a script, and `pnpm verify` could
+# not check the tools first.
+verifyDepsBeforeRun: false

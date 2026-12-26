@@ -1,0 +1,4 @@
+node_modules
+/target
+/packages/sonometer/dist
+/packages/sonometer/wasm

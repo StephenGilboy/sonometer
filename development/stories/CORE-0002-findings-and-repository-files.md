@@ -42,7 +42,7 @@ When something is wrong in `.sonometer/`, a person reads one plain sentence, see
 - A required text is not blank once spaces are trimmed. A blank one is a problem.
 - A **short name** is made of `a` to `z`, `0` to `9` and hyphens, and starts with a letter. An accented letter is not allowed.
 - A **full id** joins short names with `/`.
-- A **path** is relative to the repository's root. One that is absolute, or that leaves the root through `..`, is a problem, and Sonometer never opens it.
+- A **path** is relative to the repository's root. One that is absolute, or that leaves the root through `..`, is a problem, and Sonometer never opens it. `\` separates folders as `/` does, and a letter and a colon at the start, as in `C:`, is absolute, so that Windows is no way round this. `.` is allowed.
 - A whole number may be written `4` or `4.0`.
 
 ## The files
@@ -65,7 +65,7 @@ The core receives each file already parsed, or the fact that it is missing, or t
 | `[[price]]` `read_on` | date | yes | |
 | `[[price]]` `source` | text | yes | A link. Never opened or checked |
 
-Where two prices name the same provider and model, the one with the later `read_on` is used. On the same day, the one lower in the file is used.
+Where two prices name the same provider and model, the one with the later `read_on` is used. On the same day, the one lower in the file is used. When the one to use, or one that might be it, has a fault in its provider, model, date or either required amount, there is no price, and not an older one in its place.
 
 **`requirements.toml`** holds `[[requirement]]` tables. Each has `id` (text in the repository's own form, unique; however often one is repeated, it is one problem, on its second use), `text` (one sentence) and `source` (a path or a link, never opened or checked). All three are required. A file with none is allowed.
 

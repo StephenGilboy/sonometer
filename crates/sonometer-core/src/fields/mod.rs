@@ -9,12 +9,30 @@ use serde_json::{Map, Value};
 
 pub type Table = Map<String, Value>;
 
-/// A required field.
 pub struct Field {
     pub name: &'static str,
+    pub required: bool,
     pub kind: Kind,
     /// One sentence that says what to write.
     pub needs: &'static str,
+}
+
+pub const fn required(name: &'static str, kind: Kind, needs: &'static str) -> Field {
+    Field {
+        name,
+        required: true,
+        kind,
+        needs,
+    }
+}
+
+pub const fn optional(name: &'static str, kind: Kind, needs: &'static str) -> Field {
+    Field {
+        name,
+        required: false,
+        kind,
+        needs,
+    }
 }
 
 /// What is wrong with a field, and what to do about it.
@@ -76,7 +94,8 @@ pub fn check_fields(
 fn own_fault(table: &Table, field: &Field) -> Option<Fault> {
     let wrong = match table.get(field.name) {
         Some(value) => field.kind.fault(value)?,
-        None => "is missing",
+        None if field.required => "is missing",
+        None => return None,
     };
     Some(Fault {
         sentence: format!("`{}` {wrong}.", field.name),

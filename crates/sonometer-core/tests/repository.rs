@@ -1,5 +1,6 @@
 //! What `check_repository` says about the files that describe a repository.
 
+mod sonometer_toml;
 mod terms;
 
 use serde_json::{Value, json};
@@ -29,6 +30,7 @@ fn parsed(value: Value) -> SourceFile {
 
 fn valid() -> Definitions {
     Definitions {
+        sonometer: parsed(sonometer_toml::valid()),
         requirements: parsed(json!({ "requirement": [valid_requirement("R1")] })),
         projects: Folder::Open(BTreeMap::new()),
     }
@@ -116,11 +118,11 @@ fn a_missing_wrong_or_blank_value_is_one_problem_on_its_field() {
         };
         for (value, wrong) in [
             (None, "is missing"),
-            (Some(json!(7)), "is not text"),
-            (Some(json!(true)), "is not text"),
-            (Some(json!(["R1"])), "is not text"),
-            (Some(json!({ "R1": "R1" })), "is not text"),
-            (Some(Value::Null), "is not text"),
+            (Some(json!(7)), "is not text in quotes"),
+            (Some(json!(true)), "is not text in quotes"),
+            (Some(json!(["R1"])), "is not text in quotes"),
+            (Some(json!({ "R1": "R1" })), "is not text in quotes"),
+            (Some(Value::Null), "is not text in quotes"),
             (Some(json!("")), "is blank"),
             (Some(json!(" \t")), "is blank"),
         ] {
@@ -299,6 +301,7 @@ fn a_project_file_that_cannot_be_read_is_one_problem_and_the_rest_are_still_chec
         let findings = check(Folder::Open(Definitions {
             requirements: parsed(json!({ "colour": 1 })),
             projects: Folder::Open(projects),
+            ..valid()
         }));
         let expected = [
             (REQUIREMENTS, Some("colour"), UNKNOWN.into()),

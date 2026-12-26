@@ -1,0 +1,48 @@
+story = "CORE-0004"
+kind = "plan"
+round = 2
+pull_request = 9
+commit = "bafff3a90c2813075bd187d0c808f4157c903c5a"
+verdict = "approve"
+reviewed_on = 2026-12-26
+broke = []
+not_checked = [
+  "The estimates of lines. They are guesses until the code exists.",
+  "How a real TOML parser hands over dates and odd numbers. CLI-0002 chooses the parser.",
+]
+
+# All seven findings of round 1 are settled, in the approach, the changes to the story and the tests:
+#
+# 1. An input that isn't needed goes unreported only in a `model_graded` entry with a missing or faulty `question`. The other
+#    three entries always refuse it, and each case has a test.
+# 2. `approved_by` refuses a date only with nothing or a time after it. The rule was written out again and tried on 23 values:
+#    every date, time and odd number was refused, with either letter case of `T` and `Z`, and every name was accepted,
+#    `2026-12-26 Ada Example` and `2026-12-26 Zoe` among them.
+# 3. The advice for a refused `approved_by` is given, and says that a name goes there.
+# 4. A `project.slug` that is missing, faulty or not the file's name stops the look-up of evals. Acceptance 11 still holds.
+# 5. A `requirement` that isn't a list of tables stops the look-up of requirements. A file with none rightly doesn't.
+# 6. `private:` with no name is a problem and is never returned as a path.
+# 7. The question marks are among the changes to the story, and acceptance 5 and 9 have tests.
+#
+# The corrections break nothing else. The Intent is unchanged, every rule is still in the core, and the new rows agree with
+# CORE-0005 and CORE-0006. `main` is still 315cc11, so the picture of it is still true.
+#
+# The findings below are for the build. None needs another plan review.
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0004.md:68"
+what = "The tests say when an exception is not told that its eval doesn't exist, and never when it is. The story also asks for both problems when such an exception is awaiting approval. An approved one must not count either, and `approved` in `exceptions.rs` works that out apart from the findings, so it could be missed there."
+fix = "In part 3, test an exception for an eval that doesn't exist: approved, it gives one problem on `eval` and isn't returned as one that counts. Awaiting approval, it gives both problems."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0004.md:46"
+what = "The changes to the story don't mention what `approved_by` refuses. CORE-0002 says only that a missing or blank one awaits approval, so no story would hold the new rule."
+fix = "Add a row for it, and write it in the story beside the two rules about exceptions."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0004.md:36"
+what = "To look for a time after a date, the code has to split the text after ten bytes. Cutting a Rust text there panics when the tenth byte is inside a character, as in `李小龙李小龙`. The planned `李` is too short to show it."
+fix = "Split with something that can't panic, such as `split_at_checked`, and accept a name like that one in the tests."

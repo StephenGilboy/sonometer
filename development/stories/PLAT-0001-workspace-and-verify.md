@@ -13,6 +13,7 @@ paths:
   - rustfmt.toml
   - clippy.toml
   - tsconfig.base.json
+  - the settings files of the TypeScript linter and formatter, at the root
   - .gitignore
   - .github/**
   - scripts/**
@@ -64,6 +65,7 @@ Pinned versions: Node 26.14.0, pnpm 12.29.0, Rust 1.100.1 with rustfmt, clippy a
 - The published layout matters from the start. Node doesn't strip types from files inside `node_modules`, so the package ships built JavaScript.
 - Use Node's own test runner unless the plan shows a reason not to.
 - Tests for lines 2 to 5 run the script's parts against made-up tool versions and small broken inputs. They must not run the whole of `pnpm verify` inside itself.
+- With its default settings pnpm 12.29.0 installs missing dependencies before it runs any script, which would break line 2. `verifyDepsBeforeRun: false` in `pnpm-workspace.yaml` stops that. Prove line 2 once by hand with a real wrong version as well, and put the result in the notes.
 - Rust downloads its toolchain when it first runs, so step 1 must report a missing toolchain rather than a wrong one.
 - The workflow has to install the pinned tools and fetch the full history before it can call `pnpm verify`. That is setup, not a second gate.
 - The builder proves line 1 in a new cloud session, not only in the one that wrote it, and puts the result in the notes.

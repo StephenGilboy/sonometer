@@ -22,7 +22,7 @@ Four folders under `.sonometer/skills/`, each with a `SKILL.md`: plain Markdown 
 | Skill | Use it when | Steps | Done when |
 | --- | --- | --- | --- |
 | `write-an-eval` | Asked to test a behaviour | Find or add the requirement. Run `sonometer list`. Write the eval in its project file and point it at its cases. Name a control if it is an attack eval. Run `sonometer plan`, then `sonometer check` | `sonometer check` exits 0, and the careful findings are reported to the Owner |
-| `validate-a-judge` | An assertion needs a judge | Write a validation set of cases whose verdict is known, covering every verdict. Name it in the eval. Run `sonometer check` | `scorer_tested` is not known because the set hasn't run, and there is no problem |
+| `validate-a-judge` | An assertion needs a judge | Give the eval a judge role, with its model and token estimates. Write a validation set of cases whose verdict is known, covering every verdict. Name it in the eval. Run `sonometer check` | `scorer_tested` is not known because the set hasn't run, and there is no problem |
 | `add-a-control` | The check reports a problem on `happens_anyway` | Choose a named, generated or argued control. Write it in the eval. Run `sonometer check` | That finding is no longer a problem |
 | `plan-cases` | Before any money is spent | Run `sonometer plan` with the eval's cases and trials. Compare with the 25-point width. Set the budget | The eval states its trials and its budget, and the Owner has been told how many cases "fine" takes |
 

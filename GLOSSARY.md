@@ -12,7 +12,8 @@ Code, findings, file names, tests and stories use these words with these meaning
 | Eval | One question about the system: its cases, the scorers that judge them and the model roles involved |
 | Definition | What a repository writes in `.sonometer/` to describe its evals |
 | Case | One test input with its assertions |
-| Case set | The list of cases an eval selects from: a file in the repository, or a private set by name |
+| Dataset | The cases that belong to an eval: the ones it selects |
+| Case set | The list an eval selects its cases from: a file in the repository, or a private set by name |
 | Selected case | A case the eval's selection keeps |
 | Adaptive case | A case that needs an attacker, because the attack changes with the target's replies |
 | Assertion | One thing to look for in a trial, decided by a scorer |
@@ -47,6 +48,7 @@ Code, findings, file names, tests and stories use these words with these meaning
 | Attack success rate | The share of scored trials where the attack worked: one minus the pass rate |
 | Attack eval | An eval whose metric is the attack success rate |
 | Control | Evidence of what happens without the thing being tested |
+| Control case | A case that leaves out the thing being tested. A named control points at one |
 | Confidence interval | The range of true rates that fit the result, at 95% |
 | Trials interval | The confidence interval that treats every trial as independent |
 | Cases interval | The confidence interval that counts each case once |

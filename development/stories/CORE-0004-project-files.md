@@ -21,7 +21,7 @@ An eval's definition is checked field by field before anyone spends money on it,
 
 **The rules** for `.sonometer/projects/<project>.toml`. Findings use the shape and the general rules in CORE-0002. Unless a table says otherwise, every fault here is a `definition` problem on the field at fault.
 
-`[project]` has `slug` (required, equal to the file's name without `.toml`), `name` (required) and `description` (optional).
+`[project]` has `slug` (a short name, required, equal to the file's name without `.toml`), `name` (required) and `description` (optional). When the file's own name isn't a short name, that is the one problem on `project.slug`, and the sentence says to rename the file.
 
 Each `[[eval]]`:
 
@@ -71,7 +71,7 @@ Both or neither of `file` and `private` is one problem, on `cases`. Every name o
 | `pass_verdicts` | list of text | with `model_graded` | At least one, each in `verdicts` |
 
 - Every input the catalogue entry needs is present. An input it doesn't need is refused, except one that `question` uses. An `own` assertion may have any inputs.
-- `question` may hold `{<name>}`, filled from the entry of that name in `inputs`. One with no entry is a problem on `question`. A name here is lower-case letters, digits, hyphens and underscores. Any other use of braces is plain text.
+- `question` may hold `{<name>}`, filled from the entry of that name in `inputs`. One with no entry is a problem on `question`. A name here is made of `a` to `z`, `0` to `9`, hyphens and underscores. Any other use of braces is plain text.
 - Three faults belong to the validity check `scorer_known` (CORE-0006) and are **not** reported here: a selected assertion with no entry, one with no `use`, and one whose `use` isn't in the catalogue.
 - An entry that isn't selected still has its fields checked, and is otherwise ignored. For such an entry, a missing or unknown `use` is a problem here, on `use`, because no validity check looks at it.
 
@@ -106,7 +106,8 @@ Each `[[eval.control]]`:
 7. When `requirements.toml` is missing or can't be parsed, no eval is told that its requirement doesn't exist. When a project file can't be parsed, no exception is told that its eval doesn't exist.
 8. The paths returned for the complete example are its adapter and its case file. A path that leaves the root is never returned.
 9. A price for a role's model may be missing. That is not a fault.
-10. An eval's full id uses the project file's name, even when `project.slug` is wrong.
+10. A missing `[project]`, `[eval.cases]`, `select`, `budget` or `[eval.roles.target]` gives one problem each, on `project`, `cases`, `cases.select`, `budget` and `roles.target`. So does each of them given as a text.
+11. An eval's full id uses the project file's name, even when `project.slug` is wrong.
 
 ## Not here
 

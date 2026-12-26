@@ -52,7 +52,7 @@ Results are numbers from 0 to 1. Widths are in points, so 25 means 0.25.
 6. The interval for a rate and the interval for one minus that rate mirror each other.
 7. With one trial for each case, the two intervals are the same.
 8. These are refused as values, not by crashing: no cases, no trials, a rate outside 0 to 1, a rate that isn't a number, and a width that isn't more than 0 and at most 100.
-9. It is right to 0.1 of a point up to 1,000,000 trials in total. More than that is refused with that limit named. It never loops without end.
+9. It is right to 0.1 of a point up to 1,000,000 trials in total. More than that is refused with that limit named, and so is a width that would need more than 1,000,000 cases. It never loops without end.
 
 ## Notes
 

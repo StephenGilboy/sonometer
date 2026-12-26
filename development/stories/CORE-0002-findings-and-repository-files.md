@@ -29,17 +29,18 @@ When something is wrong in `.sonometer/`, a person reads one plain sentence, see
 | `sentence` | One plain sentence |
 | `needs` | One plain sentence saying what would change the state, when something would |
 
-**Field paths.** An item in a list of tables is named by its `slug` or `id`: `eval.planted-text.question`, `requirement.R1.id`. With neither, or with an invalid one, it is named by its position from 1: `exception.1.approved_by`. A list of plain values is named as a whole: `eval.planted-text.requirements`. `field` is left out when a file is missing from `.sonometer/` or a file can't be parsed.
+**Field paths.** An item in a list of tables is named by its `slug` or `id`: `eval.planted-text.question`, `requirement.R1.id`. With neither, or with an invalid one, it is named by its position from 1: `exception.1.approved_by`. A list of plain values is named as a whole: `eval.planted-text.requirements`. `field` is left out when a file is missing from `.sonometer/`, when a file can't be parsed, and for the check `finished`, which reads nothing. When `.sonometer/` itself is missing, `file` is `.sonometer`.
 
 **One fault, one problem.** A fault is reported once, where it was made. Nothing that depends on a faulty value reports it again.
 
-**Order.** Findings come out in the same order every time: `sonometer.toml`, `requirements.toml`, project files by name, `exceptions.toml`, and within a file from top to bottom.
+**Order.** Findings come out in the same order every time: `sonometer.toml`, `requirements.toml`, project files by name, `exceptions.toml`, and within a file in the order of the field tables in the stories. Items in a list keep their position, and an unknown field comes after the known ones beside it, by name.
 
 ## Rules for every field
 
 - A missing required field, an unknown field and a wrong type are each a problem on that field.
+- A required table that is missing, or that isn't a table, is one problem on the table's own name. Nothing inside it is reported. This covers `[project]`, `[eval.cases]`, `select`, `budget` and a required role, for example. The same goes for a list of tables that isn't one.
 - A required text is not blank once spaces are trimmed. A blank one is a problem.
-- A **short name** is lower-case letters, digits and hyphens, and starts with a letter.
+- A **short name** is made of `a` to `z`, `0` to `9` and hyphens, and starts with a letter. An accented letter is not allowed.
 - A **full id** joins short names with `/`.
 - A **path** is relative to the repository's root. One that is absolute, or that leaves the root through `..`, is a problem, and Sonometer never opens it.
 - A whole number may be written `4` or `4.0`.
@@ -95,7 +96,8 @@ The eight validity checks are `saw_it`, `happens_anyway`, `scorer_known`, `score
 7. A missing `requirements.toml` gives one problem that names the file and has no `field`. So does a file that can't be parsed.
 8. `/etc/passwd`, `../other` and `a/../../b` are each a problem as `results`. `a/../b` is not.
 9. The later of two prices is used, and the lower one in the file when the days match.
-10. Every sentence passes the terms test: none of the replaced words in the glossary, as a whole word, in any letter case or in the plural (`criteria` counts). The test also shows that it does catch one, and that `factor` is not caught.
+10. `price = 3` and `requirement = "R1"` each give one problem, on `price` and on `requirement`.
+11. Every sentence passes the terms test: none of the replaced words in the glossary, as a whole word, in any letter case or in the plural (`criteria` counts). The test also shows that it does catch one, and that `factor` is not caught.
 
 ## Choices made here
 

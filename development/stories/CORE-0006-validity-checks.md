@@ -27,7 +27,7 @@ For every eval, one finding from each of the eight checks. `check` is the name, 
 | `picked_fairly`: are the trials picked fairly? | `stopping_rule` | Fine for `fixed`. Careful for the other three |
 | `independent`: are the trials independent? | `trials_per_case` | Fine when a case has at most one trial. Otherwise not known, because only a run shows whether failures bunch in one case |
 | `finished`: did they all finish? | None | Not known |
-| `enough`: are there enough? | `cases` | Fine if the cases interval at zero failures is 25 points wide or less, which takes 13 cases. Careful otherwise, saying how many are needed. Never a problem |
+| `enough`: are there enough? | `cases` | Fine if the cases interval at zero failures is 25 points wide or less, which takes 13 cases. Careful otherwise, saying how many are needed. Never a problem. The sentence also says how many of the file's cases are selected |
 
 **`happens_anyway`.** A control is evidence of what caused a result. An attack eval claims a cause, so every selected case needs one, and a case with none is a problem. A `pass_rate` eval claims no cause, so with no control it is fine, and the sentence says why. If it does name one, only the cases that control covers are judged. For the cases that have a control: careful if it is argued, not known if it is named or generated.
 
@@ -35,11 +35,22 @@ For every eval, one finding from each of the eight checks. `check` is the name, 
 
 **When two states fit,** the first of these wins: problem, careful, not known, fine. An eval with one argued and one named control is careful.
 
-**When an input is missing or already has a problem,** the check returns not known and the sentence says which input. It doesn't report the fault again.
+**When an input is missing or already has a problem,** the check returns not known and the sentence says which input. It doesn't report the fault again. These are the inputs:
 
-- `happens_anyway` and `enough` need the cases. They return not known when the cases can't be read or when any field under `cases` has a problem, and `happens_anyway` also when a control has one.
-- When no case is selected, `scorer_known` and `scorer_tested` return not known as well.
-- The other checks read only the definition. A private case set doesn't change them, so a judged eval on a private set still has a problem when it names no validation set.
+| Check | Inputs |
+| --- | --- |
+| `saw_it` | `metric`, `planted_text` |
+| `happens_anyway` | `metric`, the cases with every field under `cases`, and every field of the eval's controls |
+| `scorer_known` | `cases.select`, `cases.select.assertions`, and `use` of each selected assertion |
+| `scorer_tested` | The inputs of `scorer_known`, then `scorer` of each selected assertion that is the repository's own, and `judge.validation_set` when a judge scores one |
+| `picked_fairly` | `stopping_rule` |
+| `independent` | `stopping_rule`, then `reached_trials` and `spare_trials` under `until_reached`, or `trials_per_case` under any other |
+| `finished` | None |
+| `enough` | The cases, with every field under `cases` |
+
+- An input that a check's own row calls a problem, such as an attack eval with no `planted_text`, is reported by that check. This rule is for faults reported elsewhere.
+- `happens_anyway` and `enough` also return not known when the cases can't be read.
+- A private case set doesn't change the other checks, so a judged eval on a private set still has a problem when it names no validation set.
 - When `scorer_known` is a problem for one assertion, `scorer_tested` returns not known, unless another selected assertion is scored by a judge with no validation set.
 
 **How many trials a case may have.** Under `until_reached` it is `reached_trials` plus `spare_trials`. Otherwise it is `trials_per_case`.
@@ -61,12 +72,13 @@ For every eval, one finding from each of the eight checks. `check` is the name, 
 4. A `pass_rate` eval with no control is fine on `happens_anyway`. With one argued control for one of its six cases, it is careful. The same definition as an attack eval is a problem, for the five that have none.
 5. An attack eval with one case left without a control gives one problem, with that `case`. With two, the sentence names both and there is no `case`.
 6. `until_reached` with `reached_trials` 1 and `spare_trials` 0 is fine on `independent`, whatever `trials_per_case` says. With `spare_trials` 1 it is not known.
-7. For each check, a fault in its input gives not known, a sentence naming the input, and no second problem.
-8. A private case set gives not known for `happens_anyway` and `enough`, and the usual answer for the rest.
-9. An approved `does_not_apply` removes one finding for one eval and nothing else. The same exception awaiting approval removes nothing.
-10. An approved `threshold` of 50 makes 6 cases fine, and the sentence says 50.
-11. An eval always has eight findings, less one for each approved `does_not_apply`.
-12. Every sentence passes the terms test.
+7. For each check but `finished`, a fault in each of its inputs gives not known, a sentence naming the input, and no second problem.
+8. With `select.assertions = ["line-absent", "line-absnt"]`, where no case uses the second and it has no entry, the only problem is the one on `cases.select.assertions`.
+9. A private case set gives not known for `happens_anyway` and `enough`, and the usual answer for the rest.
+10. An approved `does_not_apply` removes one finding for one eval and nothing else. The same exception awaiting approval removes nothing.
+11. An approved `threshold` of 50 makes 6 cases fine, and the sentence says 50.
+12. An eval always has eight findings, less one for each approved `does_not_apply`.
+13. Every sentence passes the terms test.
 
 ## Not here
 

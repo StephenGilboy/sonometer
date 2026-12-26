@@ -2,7 +2,7 @@
 id: CLI-0001
 title: sonometer plan
 status: ready
-depends_on: [CORE-0001]
+depends_on: [CORE-0001, CORE-0002]
 paths:
   - crates/sonometer-core/src/plan/**
   - crates/sonometer-wasm/**
@@ -21,11 +21,11 @@ Before writing an eval or spending money, a person asks "if I run this many case
 
 Two forms. Both work in any folder, with no `.sonometer/`.
 
-**`sonometer plan --cases <n> --trials <n> [--rate <0 to 1>] [--json]`** gives both confidence intervals. `--trials` is trials for each case. `--rate` is the eval's metric, and without it the rate is 0, which means zero failures.
+**`sonometer plan --cases <n> --trials <n> [--rate <0 to 1>] [--json]`** gives both confidence intervals. `--trials` is trials for each case. `--rate` is any rate the person expects, such as a pass rate or an attack success rate, and the intervals are for that same rate. Without it, the intervals are for the share of trials that fail, when none do.
 
 **`sonometer plan --width <points> [--json]`** gives the cases needed for a cases interval that narrow at zero failures. It isn't combined with the other three.
 
-Plain text says which result it assumes, gives both intervals as percentages to one decimal place, and explains in one line each:
+Plain text opens by saying what the figures are for. With `--rate 0.2`: "If the rate comes out at 20%:". Without it: "If no trial fails, the true share of trials that fail could still be:". It gives both intervals as percentages, and explains in one line each:
 
 - what a confidence interval is
 - that the trials interval is right if repeated trials of a case are independent, and the cases interval if they always agree, so the right width is usually between the two
@@ -39,8 +39,8 @@ This is also the first command with types worth sharing, so it sets up how the J
 
 ## Acceptance
 
-1. `--cases 5 --trials 4 --rate 0.2` prints 5.7% to 43.7% and 0.5% to 71.6%.
-2. `--cases 6 --trials 4` prints 0% to 14.2% and 0% to 45.9%, and says it assumes zero failures.
+1. `--cases 5 --trials 4 --rate 0.2` prints 5.7% to 43.7% and 0.5% to 71.6%, and never says that the rate is a failure or a success.
+2. `--cases 6 --trials 4` prints 0% to 14.2% and 0% to 45.9%, and says these are for the share of trials that fail, when none do.
 3. `--width 25` prints 13.
 4. For each of those, the JSON has exactly the fields named, and its numbers come from the core.
 5. Each of these exits 2 with its own sentence: no arguments, `--cases` without `--trials`, `--cases 0`, `--trials 1.5`, `--rate 1.2`, `--rate 20%`, `--width 0`, `--width 25 --cases 5`, `--cases 5 --cases 6`, `--colour`.
@@ -51,4 +51,4 @@ This is also the first command with types worth sharing, so it sets up how the J
 ## Notes
 
 - Whether an argument is a number is for TypeScript to settle. Whether that number makes sense is for the core.
-- The core's upper bound for 0 of 24 is 14.25%, so one decimal place could read 14.2% or 14.3%. Pick the formatting once, test it, and use it for every percentage.
+- A bound of exactly 0 or 1 prints as `0%` or `100%`. Every other one has one decimal place, rounded once from the core's figure. The upper bound for 0 of 24 is 14.247%, so it prints 14.2%.

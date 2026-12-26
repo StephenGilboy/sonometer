@@ -18,7 +18,7 @@ Another repository can install Sonometer from a file, without it being published
 
 ## What to build
 
-**The packed file.** A command that makes one installable file from the package. `pnpm verify` installs that file into an empty invented repository, outside the workspace, and runs the four commands there.
+**The packed file.** A command that makes one installable file from the package. `pnpm verify` installs that file into an empty invented repository, outside the workspace, and runs the four commands there. That install uses no network, so the TOML parser travels inside the file, with its own licence. The plan says how.
 
 **The kit.** A command that builds the test's repository in a folder it is given:
 
@@ -36,7 +36,7 @@ Another repository can install Sonometer from a file, without it being published
 
 ## Acceptance
 
-1. The packed file holds the built package, its licence and the skills, and no source, test, fixture or path from the machine that built it.
+1. The packed file holds the built package, both licence files and the skills, and no source, test, fixture or path from the machine that built it.
 2. Installed from that file with no access to the workspace, `init`, `check`, `list` and `plan` all work.
 3. The kit's repository passes `sonometer check` with no evals, before any session touches it.
 4. The judge says fail for the untouched kit, for an eval that has a problem and for one that reads another case file. It says pass for the complete example put into the kit.

@@ -20,7 +20,7 @@ A person or an agent runs one command and learns everything that is wrong with t
 **`sonometer check [--json]`.** It uses the reader from CLI-0002, calls the core once more for the whole answer, prints it and exits with its `exit_code`.
 
 - **JSON** is the core's answer as it is, on standard output, for every exit code.
-- **Plain text** has one line for each finding, giving its state, eval, check, file, field and sentence, then what it needs. After the findings come each eval's status and estimated cost, the requirements with no eval, and the approved exceptions. It says that the cost is the most the eval could cost and leaves out roles that aren't needed and the judge's validation set. It ends with a one-line count of each state.
+- **Plain text** has one line for each finding, giving its state, eval, check, file, field and sentence, then what it needs. After the findings come each eval's status and estimated cost, the requirements with no eval (or that this isn't known, naming the file that couldn't be read), and the approved exceptions. It says that the cost is the most the eval could cost and leaves out roles that aren't needed and the judge's validation set. It ends with a one-line count of each state.
 - With no evals, it says so.
 - An unknown argument exits 2, as in CLI-0001.
 
@@ -128,7 +128,8 @@ argument = "Only the planted document contains the line, so the chat cannot say 
 6. With a case file that isn't valid JSON and a fault elsewhere, it exits 2 and prints both.
 7. For every fixture, the plain text and the JSON hold the same findings.
 8. Every sentence printed for every fixture passes the terms test.
-9. The command writes nothing, calls no network and never loads the adapter.
+9. The example with an empty project list, as a new clone of a repository after `init` has it, exits 0.
+10. The command writes nothing, calls no network and never loads the adapter.
 
 ## Not here
 

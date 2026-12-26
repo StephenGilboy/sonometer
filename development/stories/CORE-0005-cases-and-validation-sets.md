@@ -13,13 +13,13 @@ paths:
 
 ## Intent
 
-Sonometer works with the case files a repository already has, in the shape they already have, and never writes to them. It works out which cases an eval really tests and catches a definition that doesn't fit its cases, so that a typing mistake can't quietly leave a case out.
+Sonometer works with the case files a repository already has, in the shape they already have, and never writes to them. It works out which cases an eval really tests and catches a definition that doesn't fit its cases, and says how many cases it left out, so that a mistake is easy to see.
 
 ## What to build
 
-**Reading a case file.** Take the list, and from each case its id, its kind, its assertions' names, and the fields the definition names. Ignore every other field. Kinds are the repository's own labels and mean nothing to Sonometer.
+**Reading a case file.** Take the list, and from each case its id, its kind, its assertions' names, and the fields the definition names. Ignore every other field. Kinds are the repository's own labels and mean nothing to Sonometer. An id, a kind and an assertion's name are texts that aren't blank. Any other value, a number included, counts as missing and is reported where a missing one would be.
 
-**Selecting.** A case is selected when it has at least one assertion named in `select.assertions`, its kind is in `select.kinds` if that is given, and its id isn't in `select.exclude`. A case is scored only on the selected assertions.
+**Selecting.** A case is selected when it has at least one assertion named in `select.assertions`, its kind is in `select.kinds` if that is given, and its id isn't in `select.exclude`. A case is scored only on the selected assertions. A case with no assertions field is allowed and never selected, because a control case may have none.
 
 **Faults.** Each is one `definition` problem in the project file, on a field under the eval:
 
@@ -28,7 +28,7 @@ Sonometer works with the case files a repository already has, in the shape they 
 | The file, or the key named by `list`, doesn't hold a list | `cases.list` when it is given, otherwise `cases.file` |
 | An item in the list isn't a table, a selected case has no id, or an id is used twice | `cases.file` |
 | A case has no kind, when `select.kinds` is given | `cases.kind` |
-| A case's assertions field isn't a list | `cases.assertions` |
+| A case's assertions field is there and isn't a list | `cases.assertions` |
 | An assertion in a case has no name | `cases.assertion_name` |
 | No case is selected | `cases.select` |
 | No case in the file uses a name in `select.assertions` | `cases.select.assertions` |
@@ -36,11 +36,12 @@ Sonometer works with the case files a repository already has, in the shape they 
 | A control's `cases` holds an id that isn't in the file | `control.<n>.cases` |
 | A case is covered by two controls | `control.<n>.cases`, of the second |
 | A named control's `case` isn't in the file. It need not be selected | `control.<n>.case` |
-| A selected case lacks the field that `planted_text` names | `planted_text` |
+| In a selected case, the field that `planted_text` names is missing, blank or not a text | `planted_text` |
 | A selected case, or its assertion, lacks the field that an input names, or holds the wrong type | `assertions.<name>.inputs.<input>` |
 | The case named by `cost`'s `reference` isn't in the file | `assertions.<name>.inputs.reference` |
 | A selected case is adaptive and there is no attacker role | `roles.attacker` |
 
+- When the list can't be found or holds something that isn't a table, that is the only problem reported from this table.
 - When no case is selected, that is the only problem on `cases` and `assertions`.
 - A field whose value is null is missing. A case is adaptive when the field named by `adaptive` is there and not null.
 - One fault in several cases is one finding, and the sentence names the cases. `case` is set only when one case is concerned.
@@ -58,7 +59,7 @@ An empty list is reported once, as an empty set.
 
 **Files that can't be parsed.** A case file or validation set that isn't valid JSON gives one `definition` problem whose `file` is that file, with no `field` and no `eval`, even when several evals use it. A file the definition names that doesn't exist was reported by CORE-0004 and isn't reported again.
 
-**What later stories need from this one:** for each eval, whether its cases could be read, which are selected, which control covers each, and which fields already have a problem.
+**What later stories need from this one:** for each eval, whether its cases could be read, which are selected and how many the file holds, which control covers each, and which fields already have a problem.
 
 ## Acceptance
 
@@ -71,7 +72,8 @@ An empty list is reported once, as an empty set.
 7. An adaptive field that is null, or absent from every selected case, asks for no attacker.
 8. For a private case set, nothing here is a problem: no id, field or adaptive case can be checked.
 9. A validation set for two judged assertions passes with every verdict of both, and gives one problem when one verdict of one of them is missing.
-10. No sentence copies a planted text or any other value from a case beyond its id. Ids and names are shown as they are, and the command layer makes them safe to print.
+10. A case whose id is the number 7 gives one problem on `cases.file` when it is selected. A planted value of 7, and a blank one, each give one problem on `planted_text`.
+11. No sentence copies a planted text or any other value from a case beyond its id. Ids and names are shown as they are, and the command layer makes them safe to print.
 
 ## Not here
 

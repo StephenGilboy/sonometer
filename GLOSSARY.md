@@ -52,6 +52,7 @@ Code, findings, file names, tests and stories use these words with these meaning
 | Confidence interval | The range of true rates that fit the result, at 95% |
 | Trials interval | The confidence interval that treats every trial as independent |
 | Cases interval | The confidence interval that counts each case once |
+| Cases needed | The fewest cases that make the cases interval as narrow as a chosen width when nothing fails |
 
 ## Trust
 

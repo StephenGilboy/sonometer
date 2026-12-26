@@ -4,6 +4,7 @@
 mod fields;
 pub mod finding;
 pub mod repository;
+pub mod statistics;
 
 /// The definition format this version of Sonometer reads.
 pub const DEFINITION_FORMAT: u32 = 1;

@@ -1,0 +1,42 @@
+story = "CORE-0001"
+kind = "plan"
+round = 1
+pull_request = 4
+commit = "51f20e04652825a42dfc67d75f2e23d7c6382034"
+verdict = "approve"
+reviewed_on = 2026-12-26
+broke = []
+not_checked = [
+  "The author's own figures for the furthest difference, such as 0.99 for puruspe. Other pairs were used here, and they gave the same ranking.",
+  "Whether inv_beta_reg in statrs ever fails to return. It answered on all 143 pairs tried. Its source has no limit on its steps, as the plan says.",
+]
+
+# The two claims the author asks to be believed:
+# - The example rows: true. The trials intervals were worked out from exact fractions with the binomial sum, and the cases
+#   intervals with mpmath at 40 digits, neither using statrs. All six rows, the seven upper bounds in line 2 and the 13 cases
+#   in line 3 match the story. The plan's method, written from its description, is within 0.0000000000001 of them.
+# - The other crates: true. puruspe 0.4.4 was off by more than 0.1 of a point in 13 of 143 pairs with its own search and in 37
+#   with a halving search. special 0.14.2 gave no answer within 2 seconds for a rate of 0.000000001 with 1, 2, 5 or 7 trials.
+#
+# Also tried with the pinned tools, and true:
+# - 6,160 intervals from 1 to 1,000,000 trials, whole and fractional, were never further than 0.000000000002 from SciPy 1.18.1,
+#   with every bound in order. SciPy overflowed on 16 bounds with counts below 1e-317, and those were compared with nothing.
+#   60 more, up to 1,000 trials, were within 0.00000000000001 of mpmath.
+# - statrs 0.19.1 without default features builds for wasm32-unknown-unknown, and the six rows match when run there in Node.
+# - It is MIT, not yanked, and came out on 2026-08-11. Everything it brings is under MIT, Apache-2.0 or both, except unicode-ident,
+#   which adds Unicode-3.0 and is used only when building. None of these conflicts with this repository's licence.
+#
+# Every acceptance line has a test in the plan, every rule is in the core, and nothing there is for a later step.
+# Neither finding blocks. The builder settles both while building, so no second plan round is needed.
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0001.md:32"
+what = "The plan doesn't say how a width in points is compared with a bound from 0 to 1. Dividing the width by 100 rounds the wrong way for some widths. Tried: for 10 of 3,004 numbers of cases, among them 14, 32 and 34, a width equal to that number's own interval gave one case too many, which breaks acceptance 4."
+fix = "Multiply the bound by 100 and compare it with the width as given. That was right for all 3,004. Keep the planned test of every number of cases from 1 to 3,000, and work out its widths the same way, because it is the test that notices."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0001.md:58"
+what = "The plan expects a conflict with CORE-0002 only in Cargo.lock. Both stories also add lines at the same places in Cargo.toml, crates/sonometer-core/Cargo.toml and src/lib.rs. A trial merge with each story's lines added at the natural place conflicted in all four files. The two Cargo.toml files are also outside the story's paths."
+fix = "Whoever merges second keeps both sets of lines in those three files, regenerates Cargo.lock and runs pnpm verify again. Name the two Cargo.toml files in the notes as changes outside the paths, with the reason. No module or type name clashes."

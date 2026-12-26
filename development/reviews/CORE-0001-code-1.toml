@@ -1,0 +1,59 @@
+story = "CORE-0001"
+kind = "code"
+round = 1
+pull_request = 4
+commit = "2f2bc50eae7cdcb3232b563dec3365520be52506"
+verdict = "approve"
+reviewed_on = 2026-12-26
+# 43 changes to statistics/mod.rs, one at a time, each against every test in the core. The numerical code was built with light
+# optimisation to save time. The unchanged code passed the same way. Each entry names one test that failed; many failed several.
+broke = [
+  # Swapped inputs.
+  "Lower and upper swapped, or a case interval worked out from the trials: 'the_published_intervals_are_matched_to_a_tenth_of_a_point'",
+  "The trials interval and the cases interval swapped: the same test",
+  "The two beta parameters swapped, either one off by 1, or the search keeping the wrong half: the same test",
+  "The cases needed worked out for a rate of 1, its two halves swapped, one case too few returned, or its search stopped early: 'a_width_needs_the_known_number_of_cases'",
+  # Constants and formulas.
+  "The count rounded, 0.025 changed to 0.02501, or the range halved 25 times: 'small_large_and_fractional_counts_match_a_second_source_to_a_billionth'",
+  "0.025 changed to 0.05, or the formula for everything counted changed to 1 or given one trial more: 'the_published_upper_bounds_when_nothing_fails_are_matched_to_a_tenth_of_a_point'",
+  "The formula for everything counted left out: 'when_nothing_fails_the_upper_bound_is_the_exact_formula'",
+  "The high end of the search returned, or a count of 0 not treated on its own: 'both_intervals_hold_the_rate_and_stay_between_0_and_1'",
+  # Refusals and limits.
+  "No cases or no trials let through: 'no_cases_and_no_trials_are_refused_and_one_of_each_is_accepted'",
+  "A rate below 0, above 1 or not a number let through, or a rate of 1 refused: 'a_rate_outside_0_to_1_is_refused_and_both_ends_are_accepted'",
+  "A width of 0, over 100 or not a number let through, or a width of 100 refused: 'a_width_that_is_not_more_than_0_and_at_most_100_is_refused'",
+  "The limit one higher, one lower, refusing 1,000,000 itself, looking at cases alone, or with a product that wraps: 'a_million_trials_in_total_are_accepted_and_more_are_refused'",
+  "A width that is too narrow given 1,000,000 cases: 'a_width_that_needs_a_million_cases_is_accepted_and_a_narrower_one_is_refused'",
+  "The width divided by 100, or compared with < in place of <=: 'the_cases_needed_are_enough_and_one_fewer_is_not'",
+  "The two sentences about the rate given the same words, or the limit left out of the one about a narrow width: 'each_refusal_is_one_plain_sentence'",
+  # Not noticed.
+  "NOT NOTICED: the range halved 40 or 30 times in place of 60. It moves a bound by at most a billionth, against the 0.1 of a point the story asks for",
+  "NOT NOTICED: <= in place of < in the search for a bound. It matters only when a value is exactly 0.025, and then the search still closes in on the same place",
+]
+not_checked = [
+  "The licences of statrs and what it brings, and its release date. The plan review checked them.",
+  "The builder's own count of 50 changes. The 43 here were chosen separately.",
+]
+
+# The two faults the notes leave unnoticed: both reasons hold, and neither needs a test.
+#
+# The figures, checked without statrs:
+# - 9,218 intervals, from 1 to 1,000,000 trials: every whole count up to 40 cases, fractional counts, no passes, all passes,
+#   one case, and rates as near to 0 and 1 as a number can be. The beta distribution was summed as a plain series, written for
+#   this review. Every bound was within 0.0000000002 of the true one, and in order around the rate. SciPy 1.18.1 was never
+#   further away than 0.000000000002.
+# - The six trials intervals of acceptance 1, from exact fractions and the binomial sum: 2.5% is left out at each end.
+# - Cases needed, for 15,004 widths against the formula at 40 digits: none wrong. For every number of cases from 1 to
+#   1,000,000, its own width gives that number back, and each width is narrower than the one before.
+# - Built for WebAssembly and run in Node: the same bounds as the native build on 763 inputs, to the last digit.
+#
+# Every search ends. The one for a bound takes 60 steps, each with at most 140 terms, and the one for cases takes at most 20.
+# The slowest answer took a third of a millisecond.
+#
+# Every acceptance line has a test, and every refusal has an accepted neighbour. Both findings of the plan review are settled.
+# The two Cargo.toml files changed only to add statrs, and the story and the notes say so. Nothing private is in the diff.
+# pnpm verify passes on this commit (16 Rust and 59 TypeScript tests), and check is green on it.
+#
+# main moved during the review: CORE-0002 merged. This branch now conflicts with it in Cargo.lock,
+# crates/sonometer-core/Cargo.toml and src/lib.rs, as the notes expected. This approval does not cover the commit that
+# settles that.

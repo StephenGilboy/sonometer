@@ -323,8 +323,6 @@ fn a_second_exception_for_one_eval_and_check_is_a_problem_and_so_is_a_third() {
     let other = with(removes(), json!({ "reason": "Another reason." }));
     let exceptions = [removes(), widens(), other.clone(), removes()];
     assert_eq!(check_exceptions(&exceptions), [repeat(3), repeat(4)]);
-    let exceptions = [removes(), widens(), widens()];
-    assert_eq!(check_exceptions(&exceptions), [repeat(3)]);
     // The first is sound, so it still counts.
     let checks: Vec<_> = counted(&exceptions)
         .into_iter()
@@ -337,6 +335,9 @@ fn a_second_exception_for_one_eval_and_check_is_a_problem_and_so_is_a_third() {
             "Six cases are all there are."
         ]
     );
+
+    let second_repeated = [removes(), widens(), widens()];
+    assert_eq!(check_exceptions(&second_repeated), [repeat(3)]);
 
     let awaiting = with(removes(), json!({ "approved_by": null }));
     let found = check_exceptions(&[awaiting.clone(), awaiting]);

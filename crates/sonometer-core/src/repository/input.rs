@@ -28,6 +28,7 @@ pub enum Blocked {
 
 /// What `.sonometer/` holds.
 pub struct Definitions {
+    pub sonometer: SourceFile,
     pub requirements: SourceFile,
     /// The files in `projects/`, by file name.
     pub projects: Folder<BTreeMap<String, SourceFile>>,

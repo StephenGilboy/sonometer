@@ -1,26 +1,27 @@
 //! `requirements.toml`: what the system must do or must never do.
 
 use crate::fields::{
-    Fault, Field, Kind, Place, Table, check_fields, check_items, check_unknown, items, sound,
+    Fault, Field, Kind, Place, Table, check_fields, check_items, check_unknown, items, required,
+    sound,
 };
 use crate::finding::Finding;
 
 const REQUIREMENT: &[Field] = &[
-    Field {
-        name: "id",
-        kind: Kind::Text,
-        needs: "Write the name this repository gives the requirement, such as `R1`.",
-    },
-    Field {
-        name: "text",
-        kind: Kind::Text,
-        needs: "Write one sentence that says what the system must do or must never do.",
-    },
-    Field {
-        name: "source",
-        kind: Kind::Text,
-        needs: "Write the path or link that this requirement comes from.",
-    },
+    required(
+        "id",
+        Kind::Text,
+        "Write the name this repository gives the requirement, such as `R1`.",
+    ),
+    required(
+        "text",
+        Kind::Text,
+        "Write one sentence that says what the system must do or must never do.",
+    ),
+    required(
+        "source",
+        Kind::Text,
+        "Write the path or link that this requirement comes from.",
+    ),
 ];
 
 pub fn check(file: &str, table: &Table) -> Vec<Finding> {

@@ -1,21 +1,101 @@
 //! What a field may hold.
 
+use crate::DEFINITION_FORMAT;
 use serde_json::Value;
 
 #[derive(Clone, Copy)]
 pub enum Kind {
     Text,
+    ShortName,
+    Path,
+    Date,
+    Format,
+    Dollars,
 }
 
 impl Kind {
     /// What is wrong with a value, to follow the field's name in a sentence.
     pub fn fault(self, value: &Value) -> Option<&'static str> {
         match self {
-            Kind::Text => match value.as_str() {
-                None => Some("is not text"),
-                Some(text) if text.trim().is_empty() => Some("is blank"),
-                Some(_) => None,
+            Kind::Text => text_fault(value, |_| None),
+            Kind::ShortName => text_fault(value, |text| {
+                (!is_short_name(text)).then_some("is not a short name")
+            }),
+            Kind::Path => text_fault(value, path_fault),
+            // A TOML date arrives as text, so nobody is told to add quotes.
+            Kind::Date if !value.is_string() => Some("is not a date"),
+            Kind::Date => text_fault(value, |text| {
+                (!is_date(text)).then_some("is not a real date")
+            }),
+            Kind::Format => match value.as_f64() {
+                Some(number) if number == f64::from(DEFINITION_FORMAT) => None,
+                Some(number) if number.fract() == 0.0 => {
+                    Some("is a definition format that this version of Sonometer cannot read")
+                }
+                _ => Some("is not a whole number"),
+            },
+            Kind::Dollars => match value.as_f64() {
+                Some(amount) if amount >= 0.0 => None,
+                Some(_) => Some("is less than 0"),
+                None => Some("is not a number"),
             },
         }
+    }
+}
+
+fn text_fault(value: &Value, rule: impl Fn(&str) -> Option<&'static str>) -> Option<&'static str> {
+    match value.as_str() {
+        None => Some("is not text in quotes"),
+        Some(text) if text.trim().is_empty() => Some("is blank"),
+        Some(text) => rule(text),
+    }
+}
+
+fn is_short_name(text: &str) -> bool {
+    text.starts_with(|first: char| first.is_ascii_lowercase())
+        && text
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+}
+
+/// Reads `\` and `C:` as Windows does, so that no path gets out there either.
+fn path_fault(path: &str) -> Option<&'static str> {
+    let has_drive =
+        path.starts_with(|first: char| first.is_ascii_alphabetic()) && path[1..].starts_with(':');
+    if has_drive || path.starts_with(['/', '\\']) {
+        return Some("does not start from the repository's root");
+    }
+    let depth = path
+        .split(['/', '\\'])
+        .try_fold(0_usize, |depth, part| match part {
+            "" | "." => Some(depth),
+            ".." => depth.checked_sub(1),
+            _ => Some(depth + 1),
+        });
+    depth.is_none().then_some("leads outside the repository")
+}
+
+fn is_date(text: &str) -> bool {
+    let number = |part: &str, digits: usize| {
+        let written_right = part.len() == digits && part.chars().all(|c| c.is_ascii_digit());
+        part.parse::<u32>().ok().filter(|_| written_right)
+    };
+    let [year, month, day] = text.split('-').collect::<Vec<_>>()[..] else {
+        return false;
+    };
+    match (number(year, 4), number(month, 2), number(day, 2)) {
+        (Some(year), Some(month), Some(day)) => (1..=days_in(year, month)).contains(&day),
+        _ => false,
+    }
+}
+
+fn days_in(year: u32, month: u32) -> u32 {
+    let leap = year.is_multiple_of(4) && (!year.is_multiple_of(100) || year.is_multiple_of(400));
+    match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if leap => 29,
+        2 => 28,
+        _ => 0,
     }
 }

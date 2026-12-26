@@ -2,19 +2,25 @@
 
 mod input;
 mod requirements;
+mod sonometer;
 
 use crate::fields::{Fault, Table, file_problem};
 use crate::finding::Finding;
 pub use input::{Blocked, Definitions, Folder, SourceFile};
+pub use sonometer::{Price, Prices};
 use std::collections::BTreeMap;
 
 const ROOT: &str = ".sonometer";
+const SONOMETER: &str = ".sonometer/sonometer.toml";
 const REQUIREMENTS: &str = ".sonometer/requirements.toml";
 const PROJECTS: &str = ".sonometer/projects";
 
 #[derive(Debug)]
 pub struct Repository {
     pub findings: Vec<Finding>,
+    /// The folder results are written to. `None` when it can't be told.
+    pub results: Option<String>,
+    pub prices: Prices,
 }
 
 pub fn check_repository(root: &Folder<Definitions>) -> Repository {
@@ -28,12 +34,21 @@ pub fn check_repository(root: &Folder<Definitions>) -> Repository {
         )],
         Folder::Blocked(why) => vec![file_problem(ROOT, why.fault(ROOT, "folder"))],
         Folder::Open(definitions) => [
+            check_file(SONOMETER, &definitions.sonometer, sonometer::check),
             check_file(REQUIREMENTS, &definitions.requirements, requirements::check),
             check_projects(&definitions.projects),
         ]
         .concat(),
     };
-    Repository { findings }
+    let sonometer = match root {
+        Folder::Open(definitions) => definitions.sonometer.table(SONOMETER).ok(),
+        _ => None,
+    };
+    Repository {
+        findings,
+        results: sonometer.and_then(sonometer::results),
+        prices: sonometer.map(sonometer::prices).unwrap_or_default(),
+    }
 }
 
 fn check_file(

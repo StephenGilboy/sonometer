@@ -10,6 +10,7 @@ publish = false
 
 [workspace.dependencies]
 sonometer-core = { path = "crates/sonometer-core" }
+statrs = { version = "=0.19.1", default-features = false }
 # The wasm-bindgen command must be this version too. `pnpm verify` checks it.
 wasm-bindgen = "=0.2.130"
 

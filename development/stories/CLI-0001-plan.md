@@ -5,10 +5,16 @@ status: ready
 depends_on: [CORE-0001, CORE-0002]
 paths:
   - crates/sonometer-core/src/plan/**
+  - crates/sonometer-core/src/statistics/**
+  - crates/sonometer-core/tests/plan*
+  - crates/sonometer-core/Cargo.toml
+  - crates/sonometer-types/**
   - crates/sonometer-wasm/**
   - packages/sonometer/**
   - scripts/**
   - package.json
+  - Cargo.toml
+  - .gitignore
 ---
 
 # `sonometer plan`
@@ -50,5 +56,6 @@ This is also the first command with types worth sharing, so it sets up how the J
 
 ## Notes
 
+- `--cases=5` means the same as `--cases 5`.
 - Whether an argument is a number is for TypeScript to settle. Whether that number makes sense is for the core.
-- A bound of exactly 0 or 1 prints as `0%` or `100%`. Every other one has one decimal place, rounded once from the core's figure. The rate prints as a percentage with no zeros at the end, so 0.2 is `20%` and 0.125 is `12.5%`. The upper bound for 0 of 24 is 14.247%, so it prints 14.2%.
+- A bound of exactly 0 or 1 prints as `0%` or `100%`. Every other one has one decimal place, rounded once from the core's figure. The rate prints as a percentage with no zeros at the end, so 0.2 is `20%`, 0.125 is `12.5%`, 0.07 is `7%` and 0.57 is `57%`. The upper bound for 0 of 24 is 14.247%, so it prints 14.2%.

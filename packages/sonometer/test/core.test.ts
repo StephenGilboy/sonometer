@@ -10,18 +10,24 @@ function answered<T>(reply: Reply<T>): T {
   return reply.answer;
 }
 
+/** Takes only numbers, so a type that isn't `number` stops `tsc`. */
+const numbers = (...values: number[]) => values;
+
 /** A bound as it was published: in points, to one decimal place. */
 const points = (bound: number) => Number((bound * 100).toFixed(1));
 
 test("the intervals reach TypeScript under the names the Rust types give them", () => {
   const answer = answered(plannedIntervals(5, 4, 0.2));
-  assert.deepEqual([answer.format, answer.cases, answer.trials, answer.rate], [1, 5, 4, 0.2]);
   assert.deepEqual(
-    [answer.trials_interval.lower, answer.trials_interval.upper].map(points),
+    numbers(answer.format, answer.cases, answer.trials, answer.rate),
+    [1, 5, 4, 0.2],
+  );
+  assert.deepEqual(
+    numbers(answer.trials_interval.lower, answer.trials_interval.upper).map(points),
     [5.7, 43.7],
   );
   assert.deepEqual(
-    [answer.cases_interval.lower, answer.cases_interval.upper].map(points),
+    numbers(answer.cases_interval.lower, answer.cases_interval.upper).map(points),
     [0.5, 71.6],
   );
 });
@@ -33,7 +39,7 @@ test("a rate that is left out is 0", () => {
 
 test("the cases needed reach TypeScript under the names the Rust types give them", () => {
   const { format, width, cases_needed } = answered(casesNeeded(25));
-  assert.deepEqual([format, width, cases_needed], [1, 25, 13]);
+  assert.deepEqual(numbers(format, width, cases_needed), [1, 25, 13]);
 });
 
 test("a refusal is a sentence and not an exception", () => {

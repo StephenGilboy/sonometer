@@ -1,0 +1,38 @@
+story = "CORE-0001"
+kind = "code"
+round = 2
+pull_request = 4
+commit = "7585b0480cd17ef1bb9efb1c35c0ca1456793dc8"
+verdict = "approve"
+reviewed_on = 2026-12-26
+# This round covers what changed since round 1: the merge of main (ef6991b) and the test for replaced words (7585b04).
+# Each change was made alone, in the code and the test alike, so that only the new line could notice it.
+broke = [
+  "A replaced word put into the sentence for no cases: 'each_refusal_is_one_plain_sentence'",
+  "The same for no trials: the same test",
+  "The same for too many trials: the same test",
+  "The same for a rate that isn't a number: the same test",
+  "The same for a rate outside 0 to 1: the same test",
+  "The same for a width out of range: the same test",
+  "The same for a width that is too narrow: the same test",
+]
+not_checked = [
+  "The figures. Round 1 checked them, and the code that works them out hasn't changed since.",
+]
+
+# The test covers all seven sentences, which is every kind of StatisticsError. Unchanged, it passes. With the new line taken
+# out, a replaced word in the first sentence goes unnoticed, so it is the new line that catches it.
+#
+# The merge drops nothing and adds nothing. What it changes on the branch is what CORE-0002 changed on main, line for line,
+# and what it changes on main is what this branch had changed. The core has 32 Rust tests: 16 from this branch and 17 from
+# main, less the one that both had.
+#
+# Cargo.lock differs from main's by seven packages and the line that lists statrs for the core: statrs, approx, autocfg,
+# libm, num-traits, thiserror and thiserror-impl. All seven are in the tree of statrs. No package that main had changed.
+# Letting cargo add statrs to main's lockfile gives the same file, byte for byte.
+#
+# pnpm verify passes on this commit (32 Rust and 59 TypeScript tests) and git status then shows nothing. check is green on
+# it. Nothing private is in the diff.
+#
+# main moved during the review, to dc6e73c (part 2 of CORE-0002). It touches none of this branch's files. The two merged
+# without a conflict, and pnpm verify passed on the result (47 Rust and 59 TypeScript tests).

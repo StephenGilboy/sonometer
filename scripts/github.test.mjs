@@ -26,6 +26,7 @@ test("the workflow's token can only read the repository's contents", () => {
   assert.equal(block("permissions"), "\n  contents: read");
   assert.equal(workflow.match(/permissions:/g)?.length, 1);
   assert.doesNotMatch(workflow, /secrets\./);
+  assert.match(workflow, /persist-credentials: false/);
 });
 
 test("every action is pinned by its full commit id", () => {
@@ -39,15 +40,31 @@ test("the last thing the check does is `pnpm verify`", () => {
   assert.match(workflow, /- run: pnpm verify\n$/);
 });
 
+/** @type {{ enforcement: string, bypass_actors: unknown[], rules: { type: string, parameters?: any }[] }} */
+const ruleset = JSON.parse(read("development/github/main-ruleset.json"));
+
 test("the rules for main require the check that the workflow runs", () => {
   const jobs = [...block("jobs").matchAll(/^ {2}(\S+):$/gm)].map(([, name]) => name);
   assert.deepEqual(jobs, ["check"]);
-  const { rules } = JSON.parse(read("development/github/main-ruleset.json"));
-  /** @type {{ type: string, parameters?: any }[]} */
-  const list = rules;
-  const required = list.find(({ type }) => type === "required_status_checks")?.parameters;
+  const rule = ruleset.rules.find(({ type }) => type === "required_status_checks");
+  assert.deepEqual(rule?.parameters.required_status_checks, [
+    { context: jobs[0], integration_id: 15368 },
+  ]);
+});
+
+test("the rules for main are active, bind everyone and allow only squash merges", () => {
+  assert.equal(ruleset.enforcement, "active");
+  assert.deepEqual(ruleset.bypass_actors, []);
   assert.deepEqual(
-    required.required_status_checks.map((/** @type {any} */ { context }) => context),
-    jobs,
+    ruleset.rules.map(({ type }) => type),
+    [
+      "deletion",
+      "non_fast_forward",
+      "required_linear_history",
+      "pull_request",
+      "required_status_checks",
+    ],
   );
+  const rule = ruleset.rules.find(({ type }) => type === "pull_request");
+  assert.deepEqual(rule?.parameters.allowed_merge_methods, ["squash"]);
 });

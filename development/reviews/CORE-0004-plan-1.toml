@@ -1,0 +1,70 @@
+story = "CORE-0004"
+kind = "plan"
+round = 1
+pull_request = 9
+commit = "da99b226e24f1d852ce6ddfd45012082f60f10fe"
+verdict = "changes"
+reviewed_on = 2026-12-26
+broke = []
+not_checked = [
+  "The estimates of lines. They are guesses until the code exists.",
+  "CLI-0001's own changes. No plan for it was read, so clashes were judged from its paths.",
+  "How a real TOML parser hands over dates and odd numbers. CLI-0002 chooses the parser.",
+]
+
+# The plan is sound in its shape, and two of its rules need a correction in words. Neither changes the approach.
+#
+# - The picture of `main` is true at 315cc11, which is still the newest `main`.
+# - Three pull requests: accepted. Each can pass pnpm verify alone, and every acceptance line lands in one or more of them.
+#   Part 1 has to know the names `assertions`, `roles`, `judge` and `control` without checking them, or the complete example
+#   would be told of unknown fields. No command reads the core's answer before the whole story is in.
+# - The changes outside the story's paths are needed. They don't touch CLI-0001's: src/plan, sonometer-wasm and packages/.
+#   Both may add lines to lib.rs, the glossary and the lockfiles, which is a small merge.
+# - `name()`: right, and in the part that first needs it.
+# - Every rule is in the core. Nothing there is only for a later step. No simpler way was found.
+# - `found` as an argument, holding the paths that were found: right. A caller that forgets one gets a problem, not silence.
+# - The changes to the story leave the Intent alone. All but the first finding's row are accepted.
+# - `approved_by`: the rule was written out and tried. It refuses a date, a date with a time, a time, nan and inf with any
+#   sign. It accepts Ada, Ada 2, Nan, Inf and a name in Chinese. It fails as the second finding says.
+
+[[finding]]
+blocking = true
+where = "development/plans/CORE-0004.md:57"
+what = "The row says that an input that isn't needed is not reported when the assertion's `question` is missing or faulty. `not_contains`, `contains_any` and `cost` never have a `question`, so for them it is always missing. Read as written, `use = \"not_contains\"` with an extra input is never refused, which breaks the story's rule and acceptance 3. The planned tests name no case that would show it."
+fix = "Limit the row to `model_graded`, the only entry whose inputs depend on `question`. Add tests: an extra input is refused with each of the other three entries, refused with a sound `question` that doesn't use it, accepted with one that does and with `own`, and not reported when a `model_graded` entry's `question` is missing or faulty."
+
+[[finding]]
+blocking = true
+where = "development/plans/CORE-0004.md:36"
+what = "The rule refuses any text that starts with a real date. `approved_by = \"2026-12-26 Ada Example\"` does name someone, and is a natural way to sign. Its writer would be told that `approved_by` does not name anyone, which is false, and the exception wouldn't count."
+fix = "Refuse a date only when nothing or a time follows it: `T`, `t` or a space, then a time with or without an offset. Test `2026-12-26 Ada Example` and `Ada, 2026-12-26` as accepted, beside `2026-12-26T07:32:00Z` and `2026-12-26 07:32:00-06:00` as refused."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0004.md:36"
+what = "The plan gives the sentence for a refused `approved_by` and not its `needs`. Someone who wrote a date probably meant the day of the approval, and has to learn that a name goes there instead."
+fix = "Reuse the advice there is, that the Owner writes their name here, or say that a name belongs here and not a date or a number. Compare it in the tests, as for the others."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0004.md:49"
+what = "A wrong `project.slug` isn't in this row. In a file `chat.toml` with the slug `the-chat`, an exception for `the-chat/planted-text` is told that its eval doesn't exist, beside the problem on `project.slug`. If the file's name is what is wrong, that is one fault reported twice, and the second advice misleads."
+fix = "Add to the row a project file whose `project.slug` is missing, faulty or not the file's name, or say in the story why such an exception is told."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0004.md:32"
+what = "A requirement is looked up only when every id in `requirements.toml` is sound. `requirement = \"R1\"` has no ids, so every one of them is sound in the empty sense, and `requirements.rs` today reads such a list as empty. Each eval would then be told that its requirement doesn't exist. The planned tests name the like case for `eval` and not this one."
+fix = "Say that a `requirement` that isn't a list of tables also stops the look-up, and test it."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0004.md:34"
+what = "`validation_set = \"private:\"`, with no name or a blank one, isn't mentioned. It is also a sound path, so it could be returned as a file to look for and then reported as not found."
+fix = "Make it a problem on `judge.validation_set` that asks for the set's name, never return it as a path, and add it to the changes to the story."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0004.md:85"
+what = "Accepting `？` and `؟` at the end of a question is a choice a user sees, and it is only under the risks. The story says a question mark, so the next reader won't know. Acceptance 5 and 9 have no test in the list either."
+fix = "Add the question marks to the changes to the story. Test that an attack eval with no `planted_text`, and a role's model with no price, each give nothing."

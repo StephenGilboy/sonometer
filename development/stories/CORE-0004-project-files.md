@@ -103,7 +103,7 @@ Each `[[eval.control]]`:
 4. An eval with a missing or invalid `slug` is named by its position in `field`, such as `eval.2.slug`, and its findings have no `eval`. Two evals with one slug give one problem, on the second.
 5. An attack eval with no `planted_text` gives no finding here, because it belongs to `saw_it`. A blank one, or one of any other form, is a problem here.
 6. A judged assertion that isn't selected needs no `judge` role.
-7. When `requirements.toml` is missing or can't be parsed, no eval is told that its requirement doesn't exist. When a project file can't be parsed, no exception is told that its eval doesn't exist.
+7. When `requirements.toml` is missing or can't be read, no eval is told that its requirement doesn't exist. When `projects/` or a project file can't be read, no exception is told that its eval doesn't exist.
 8. The paths returned for the complete example are its adapter and its case file. A path that leaves the root is never returned.
 9. A price for a role's model may be missing. That is not a fault.
 10. A missing `[project]`, `[eval.cases]`, `select`, `budget` or `[eval.roles.target]` gives one problem each, on `project`, `cases`, `cases.select`, `budget` and `roles.target`. So does each of them given as a text.

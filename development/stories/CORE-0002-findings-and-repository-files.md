@@ -29,7 +29,7 @@ When something is wrong in `.sonometer/`, a person reads one plain sentence, see
 | `sentence` | One plain sentence |
 | `needs` | One plain sentence saying what would change the state, when something would |
 
-**Field paths.** An item in a list of tables is named by its `slug` or `id`: `eval.planted-text.question`, `requirement.R1.id`. With neither, or with an invalid one, it is named by its position from 1: `exception.1.approved_by`. A list of plain values is named as a whole: `eval.planted-text.requirements`. `field` is left out when a file is missing from `.sonometer/`, when a file can't be parsed, and for the check `finished`, which reads nothing. When `.sonometer/` itself is missing, `file` is `.sonometer`.
+**Field paths.** An item in a list of tables is named by its `slug` or `id`: `eval.planted-text.question`, `requirement.R1.id`. With neither, or with an invalid one, it is named by its position from 1: `exception.1.approved_by`. A list of plain values is named as a whole: `eval.planted-text.requirements`. `field` is left out when a file is missing from `.sonometer/`, when a file can't be read, and for the check `finished`, which reads nothing. When `.sonometer/` itself is missing, `file` is `.sonometer`.
 
 **One fault, one problem.** A fault is reported once, where it was made. Nothing that depends on a faulty value reports it again.
 
@@ -47,7 +47,7 @@ When something is wrong in `.sonometer/`, a person reads one plain sentence, see
 
 ## The files
 
-The core receives each file already parsed, or the fact that it is missing or can't be parsed. A missing `sonometer.toml` or `requirements.toml` is a problem. `exceptions.toml` may be missing. A file that can't be parsed is a problem naming the file, and the others are still judged.
+The core receives each file already parsed, or the fact that it is missing, or the fact that it can't be read and why. A file **can't be read** when it can't be parsed, can't be opened, or is a link that leads outside the repository. `projects/` and `.sonometer/` themselves can be in that state too. It is never treated as missing or as empty. A missing `sonometer.toml` or `requirements.toml` is a problem. `exceptions.toml` may be missing. A file or folder that can't be read is one problem naming its path, with the reason in the sentence, and the others are still judged.
 
 **`sonometer.toml`**
 
@@ -93,7 +93,7 @@ The eight validity checks are `saw_it`, `happens_anyway`, `scorer_known`, `score
 4. Two requirements with the id `R1` give one problem on `requirement.R1.id`.
 5. An exception with no `approved_by`, and one with a blank `approved_by`, each give one problem on `exception.1.approved_by` in `.sonometer/exceptions.toml`, with the exception's eval.
 6. Three faults in two files give three problems in one answer, in the order above.
-7. A missing `requirements.toml` gives one problem that names the file and has no `field`. So does a file that can't be parsed.
+7. A missing `requirements.toml` gives one problem that names the file and has no `field`. So does each reason that a file can't be read, for each of the three files, for a project file and for `projects/`. The sentences differ by reason. A missing `exceptions.toml` gives none.
 8. `/etc/passwd`, `../other` and `a/../../b` are each a problem as `results`. `a/../b` is not.
 9. The later of two prices is used, and the lower one in the file when the days match.
 10. `price = 3` and `requirement = "R1"` each give one problem, on `price` and on `requirement`.

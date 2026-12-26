@@ -31,7 +31,7 @@ Plain text opens by saying what the figures are for. With `--rate 0.2`: "If the 
 - that the trials interval is right if repeated trials of a case are independent, and the cases interval if they always agree, so the right width is usually between the two
 - that neither covers cases unlike the ones tested
 
-JSON is one object: `format`, `cases`, `trials`, `rate`, `trials_interval` and `cases_interval`, or `format`, `width` and `cases_needed`. An interval has `lower` and `upper`, from 0 to 1, unrounded. `format` is 1. `trials` is trials for each case.
+JSON is one object: `format`, `cases`, `trials`, `rate`, `trials_interval` and `cases_interval`, or `format`, `width` and `cases_needed`. An interval has `lower` and `upper`, from 0 to 1, unrounded. `format` is 1. `trials` is trials for each case. Without `--rate`, `rate` is 0.
 
 Exit 0 with an answer. A missing, invalid, repeated or unknown argument exits 2, with one plain sentence on standard error and nothing on standard output, with or without `--json`.
 
@@ -51,4 +51,4 @@ This is also the first command with types worth sharing, so it sets up how the J
 ## Notes
 
 - Whether an argument is a number is for TypeScript to settle. Whether that number makes sense is for the core.
-- A bound of exactly 0 or 1 prints as `0%` or `100%`. Every other one has one decimal place, rounded once from the core's figure. The upper bound for 0 of 24 is 14.247%, so it prints 14.2%.
+- A bound of exactly 0 or 1 prints as `0%` or `100%`. Every other one has one decimal place, rounded once from the core's figure. The rate prints as a percentage with no zeros at the end, so 0.2 is `20%` and 0.125 is `12.5%`. The upper bound for 0 of 24 is 14.247%, so it prints 14.2%.

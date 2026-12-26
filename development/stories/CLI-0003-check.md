@@ -129,7 +129,8 @@ argument = "Only the planted document contains the line, so the chat cannot say 
 7. For every fixture, the plain text and the JSON hold the same findings.
 8. Every sentence printed for every fixture passes the terms test.
 9. The example with an empty project list, as a new clone of a repository after `init` has it, exits 0.
-10. The command writes nothing, calls no network and never loads the adapter.
+10. With a project file, or `projects/` itself, that is a link leading outside the repository, it exits 2 and names it. It never says there are no evals.
+11. The command writes nothing, calls no network and never loads the adapter.
 
 ## Not here
 

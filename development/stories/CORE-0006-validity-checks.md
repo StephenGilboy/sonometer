@@ -59,6 +59,7 @@ For every eval, one finding from each of the eight checks. `check` is the name, 
 
 - `does_not_apply` removes that check's finding. The fault it would have reported isn't reported as `definition` either, so an eval can pass with no planted text or no validation set on the Owner's approval.
 - `threshold` replaces the 25 points of `enough` with its `value`, and the sentence says the number and that it was changed.
+- `does_not_apply` on `enough` also removes the count of selected cases, and that is accepted: the Owner approved it, and the exception is printed.
 
 `enough`'s sentence always gives the width it used, and calls it a convention.
 
@@ -68,7 +69,7 @@ For every eval, one finding from each of the eight checks. `check` is the name, 
 
 1. The complete example gives: `saw_it` not known, `happens_anyway` careful, `scorer_known` fine, `scorer_tested` fine, `picked_fairly` fine, `independent` not known, `finished` not known, `enough` careful.
 2. Every state in the table is reached by a test, with its field.
-3. An eval with 12 selected cases is careful on `enough`, and the sentence says 13. One with 13 is fine.
+3. An eval with 12 selected cases is careful on `enough`, and the sentence says 13. One with 13 is fine. With six cases selected from a file of seven, the sentence says 6 of 7.
 4. A `pass_rate` eval with no control is fine on `happens_anyway`. With one argued control for one of its six cases, it is careful. The same definition as an attack eval is a problem, for the five that have none.
 5. An attack eval with one case left without a control gives one problem, with that `case`. With two, the sentence names both and there is no `case`.
 6. `until_reached` with `reached_trials` 1 and `spare_trials` 0 is fine on `independent`, whatever `trials_per_case` says. With `spare_trials` 1 it is not known.

@@ -17,7 +17,7 @@ Sonometer works with the case files a repository already has, in the shape they 
 
 ## What to build
 
-**Reading a case file.** Take the list, and from each case its id, its kind, its assertions' names, and the fields the definition names. Ignore every other field. Kinds are the repository's own labels and mean nothing to Sonometer. An id, a kind and an assertion's name are texts that aren't blank. Any other value, a number included, counts as missing and is reported where a missing one would be.
+**Reading a case file.** Take the list, and from each case its id, its kind, its assertions' names, and the fields the definition names. Ignore every other field. Kinds are the repository's own labels and mean nothing to Sonometer. An id, a kind and an assertion's name are texts that aren't blank. Any other value, a number included, counts as missing and is reported where a missing one would be. While any case's id has a problem, an id that a definition names and the file lacks isn't reported, because it may be the same fault.
 
 **Selecting.** A case is selected when it has at least one assertion named in `select.assertions`, its kind is in `select.kinds` if that is given, and its id isn't in `select.exclude`. A case is scored only on the selected assertions. A case with no assertions field is allowed and never selected, because a control case may have none.
 
@@ -57,7 +57,7 @@ Sonometer works with the case files a repository already has, in the shape they 
 
 An empty list is reported once, as an empty set.
 
-**Files that can't be parsed.** A case file or validation set that isn't valid JSON gives one `definition` problem whose `file` is that file, with no `field` and no `eval`, even when several evals use it. A file the definition names that doesn't exist was reported by CORE-0004 and isn't reported again.
+**Files that can't be read,** in the sense of CORE-0002. A case file or validation set that isn't valid JSON, can't be opened or is a link that leads outside gives one `definition` problem whose `file` is that file, with no `field` and no `eval`, even when several evals use it. A file the definition names that doesn't exist was reported by CORE-0004 and isn't reported again.
 
 **What later stories need from this one:** for each eval, whether its cases could be read, which are selected and how many the file holds, which control covers each, and which fields already have a problem.
 
@@ -72,7 +72,7 @@ An empty list is reported once, as an empty set.
 7. An adaptive field that is null, or absent from every selected case, asks for no attacker.
 8. For a private case set, nothing here is a problem: no id, field or adaptive case can be checked.
 9. A validation set for two judged assertions passes with every verdict of both, and gives one problem when one verdict of one of them is missing.
-10. A case whose id is the number 7 gives one problem on `cases.file` when it is selected. A planted value of 7, and a blank one, each give one problem on `planted_text`.
+10. A case whose id is the number 7 gives one problem on `cases.file` when it is selected, also when a control or `select.exclude` names `"7"`. A planted value of 7, and a blank one, each give one problem on `planted_text`.
 11. No sentence copies a planted text or any other value from a case beyond its id. Ids and names are shown as they are, and the command layer makes them safe to print.
 
 ## Not here

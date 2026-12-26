@@ -19,7 +19,7 @@ Someone writing an eval sees every building block they can use, with the ones th
 
 **The reader.** In the folder the command is run in, and never in one above it:
 
-1. Read and parse `sonometer.toml`, `requirements.toml`, `exceptions.toml` and each `.toml` file directly in `projects/`. For each, hand the core its data, or the fact that it is missing or can't be parsed.
+1. Read and parse `sonometer.toml`, `requirements.toml`, `exceptions.toml` and each `.toml` file directly in `projects/`. For each, hand the core its data, or the fact that it is missing, or that it can't be read and why, as CORE-0002 describes.
 2. Ask the core which paths the definitions name.
 3. Read and parse the case files and validation sets among them, and note which paths exist. An adapter is looked for and never opened.
 
@@ -30,7 +30,7 @@ Dates and odd numbers cross as `development/decisions/dates-cross-as-text.md` sa
 - An own assertion is one with `use = "own"` in any project. There is one entry for each different pair of name and scorer, ordered by name. One whose scorer is missing or invalid is left out, because `sonometer check` reports it.
 - JSON is `format` (1) and `entries`, with the fields CORE-0003 gives. Plain text shows the same, grouped by kind.
 - Exit 0, also where there is no `.sonometer/`, where it prints the catalogue alone.
-- When a project file can't be parsed, it prints what it could read, names the file on standard error and exits 2.
+- When `projects/` or a project file can't be read, it prints what it could read, names the file on standard error and exits 2.
 - An unknown argument exits 2, as in CLI-0001.
 
 ## Acceptance
@@ -43,12 +43,13 @@ Dates and odd numbers cross as `development/decisions/dates-cross-as-text.md` sa
 6. The reader gives the core the same data for a date written with and without quotes, and turns `nan` into text.
 7. Files that aren't `.toml`, and folders inside `projects/`, are ignored.
 8. With no `projects/` folder, `list` prints the catalogue and exits 0, and the core is told there are no projects.
-9. A case file named by two evals is read once.
+9. With one project file that is a link leading outside, `list` names it and exits 2, and the core is told it can't be read. The same goes for a linked `projects/`. A file with no read permission is handled the same way.
+10. A case file named by two evals is read once.
 
 ## Security
 
 - Given a project file that names a case file outside the repository, by an absolute path or through `..`, when the reader runs, then that file is never opened.
-- Given any file or folder the reader would open, `.sonometer/` and everything in it included, that is a symbolic link to somewhere outside the repository, when the reader runs, then it isn't opened, and is treated as missing.
+- Given any file or folder the reader would open, `.sonometer/` and everything in it included, that is a symbolic link to somewhere outside the repository, when the reader runs, then it isn't opened, and the core is told that it can't be read. It is never treated as missing. A link that stays inside the repository is followed.
 - Given a name or id holding terminal control characters or a line break, when anything is printed as plain text, then they are shown in an escaped form. A finding stays on one line. JSON needs only its own escaping.
 - Given an adapter that would write a file if it were loaded, when any command runs, then no file is written.
 

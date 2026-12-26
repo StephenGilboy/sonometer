@@ -29,10 +29,10 @@ One call to the core answers everything `sonometer check` prints, so the plain t
 | Field | Holds |
 | --- | --- |
 | `format` | 1 |
-| `exit_code` | 2 when `.sonometer/` is missing or any file can't be parsed, otherwise 1 with at least one problem, otherwise 0 |
+| `exit_code` | 2 when `.sonometer/` is missing or any file or folder can't be read, otherwise 1 with at least one problem, otherwise 0 |
 | `findings` | Every finding, fine ones included |
 | `evals` | One entry for each eval that has a valid slug |
-| `requirements_not_tested` | The ids of requirements that no eval names. Null when a project file or `requirements.toml` is missing or can't be parsed, because then it isn't known |
+| `requirements_not_tested` | The ids of requirements that no eval names. Null when it isn't known: when `requirements.toml` is missing, when it, `projects/` or a project file can't be read, or when an eval's `requirements` or the list of requirements has a wrong type. With no project files, it is every requirement |
 | `exceptions` | The approved ones, with the fields they have in the file |
 
 Each entry of `evals` has `id`, `cases` (the case file's path, or `private:<name>`, or null when neither can be told), `status` and `estimated_cost` (an unrounded number, or the text `not recorded`).
@@ -50,8 +50,8 @@ A missing `.sonometer/` is one `definition` problem that says to run `sonometer 
 3. A judge role that isn't needed adds nothing. When a judge scores the assertion, it adds its share.
 4. A model with no price, and a private case set, each give `not recorded` and no problem. A fault in a field the cost uses gives `not recorded` and only the problem already reported for that field.
 5. A price of 0 gives a cost of 0, not `not recorded`.
-6. Not known and careful findings alone give exit code 0. One problem gives 1. A file that can't be parsed gives 2, even with a problem elsewhere, and the findings from the other files are still there.
-7. A requirement that no eval names is listed, and is not a problem. When one of two project files can't be parsed, the answer is null and not a list.
+6. Not known and careful findings alone give exit code 0. One problem gives 1. A file that can't be read gives 2, even with a problem elsewhere, and the findings from the other files are still there.
+7. A requirement that no eval names is listed, and is not a problem. When one of two project files can't be read, or an eval has `requirements = "R1"`, the answer is null and not a list. With no project files, every requirement is listed.
 8. An approved exception is listed, with its reason and who approved it. One awaiting approval is not.
 9. The same input gives the same answer, byte for byte, with the project files handed over in any order.
 10. A repository with no projects or no evals gets a valid answer with exit code 0, given valid `sonometer.toml` and `requirements.toml`.

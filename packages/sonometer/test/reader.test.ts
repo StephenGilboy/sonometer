@@ -159,10 +159,9 @@ test("only the .toml files directly in projects/ count", (t) => {
     ".sonometer/projects/back\\slash.toml": "a = 1",
   });
   symlinkSync("more", join(root, ".sonometer/projects/linked.toml"));
-  assert.deepEqual(Object.keys(opened(projects(root))).sort(), [
-    "back\\slash.toml",
-    "the-chat.toml",
-  ]);
+  const files = opened(projects(root));
+  assert.deepEqual(Object.keys(files).sort(), ["back\\slash.toml", "the-chat.toml"]);
+  assert.deepEqual(table(files["back\\slash.toml"]), { a: 1 });
 });
 
 test("each value of approved_by without quotes reaches the core as a text", (t) => {
@@ -315,6 +314,32 @@ test("a file name that is no text spoils nothing but itself", (t) => {
   assert.ok("evals/cases.json" in read.files);
 });
 
+test("two project files whose names look the same are not taken for one", (t) => {
+  const root = repository(t, { ".sonometer/projects/\ufffd.toml": "a = 1" });
+  // Node writes what isn't UTF-8 in a name like this too. macOS allows no such name.
+  const listed = ["the-chat.toml", "\ufffd.toml", "\ufffd.toml"];
+  const { mock } = t.mock.method(fs, "readdirSync", () => listed);
+  syncBuiltinESMExports();
+  const read = readProjects(root);
+  mock.restore();
+  syncBuiltinESMExports();
+  const files = opened(opened(read));
+  assert.deepEqual(Object.keys(files), ["the-chat.toml", "\ufffd.toml"]);
+  assert.deepEqual(files["\ufffd.toml"], CANNOT_OPEN);
+});
+
+test("a file too long for one text cannot be opened, and is not called invalid", (t) => {
+  const root = repository(t);
+  // It would take 512 MB, so the decoder says it of a short one.
+  const { mock } = t.mock.method(TextDecoder.prototype, "decode", () => {
+    throw new RangeError("Cannot create a string longer than 0x1fffffe8 characters");
+  });
+  // This way of reading doesn't ask the core, which has a decoder of its own.
+  const read = readProjects(root);
+  mock.restore();
+  assert.deepEqual(opened(opened(read)), { "the-chat.toml": CANNOT_OPEN });
+});
+
 test("a path that leaves the repository is never opened", (t) => {
   const outside = repository(t);
   const root = repository(t);
@@ -428,20 +453,33 @@ test("a file with several uses is opened once", (t) => {
   assert.equal(paths.filter((opened) => opened === path).length, 1);
 });
 
-test("an adapter is there only when it is a file, or a link that leads outside", (t) => {
-  const outside = repository(t);
+test("an adapter is there only when a file is, inside or outside", (t) => {
+  const outside = repository(t, { "only.ts": "" });
   const root = repository(t);
   symlinkSync(join(outside, "evals/cases.json"), join(root, "outside.ts"));
   symlinkSync("evals/cases.json", join(root, "inside.ts"));
   symlinkSync("nowhere", join(root, "broken.ts"));
-  const names = ["outside.ts", "inside.ts", "evals/cases.json", "broken.ts", "evals", "none.ts"];
+  symlinkSync("/dev/zero", join(root, "device.ts"));
+  symlinkSync(join(outside, "evals"), join(root, "out"));
+  // A `..` counts from where the link leads, and not from where it stands.
+  const there = ["outside.ts", "inside.ts", "evals/cases.json", "out/cases.json", "out/../only.ts"];
+  const nowhere = [
+    "broken.ts",
+    "evals",
+    "none.ts",
+    "device.ts",
+    "out",
+    "out/none.ts",
+    "out/..",
+    "out/../inside.ts",
+  ];
+  const names = [...there, ...nowhere];
   write(root, { [CHAT]: project(...names.map((adapter) => ({ adapter }))) });
   const paths = openedBy(t, root, () =>
-    assert.deepEqual(readRepository(root).files, {
-      "outside.ts": "not_opened",
-      "inside.ts": "not_opened",
-      "evals/cases.json": "not_opened",
-    }),
+    assert.deepEqual(
+      readRepository(root).files,
+      Object.fromEntries(there.map((name) => [name, "not_opened"])),
+    ),
   );
   assert.ok(!paths.some((path) => path.includes("cases.json")), paths.join());
 });

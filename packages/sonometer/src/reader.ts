@@ -1,7 +1,7 @@
 // The one reader of `.sonometer/` that every command shares. It opens only
 // what it should, never writes, and says of everything that it couldn't read
 // that it couldn't. What the files say is for the core to judge.
-import { readdirSync, readFileSync, realpathSync } from "node:fs";
+import { readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
 import type {
   Blocked,
   DataFile,
@@ -49,15 +49,17 @@ function projects(root: string): Folder<ProjectFiles> {
   const names = openFolder(root, [ROOT, "projects"], list);
   if (names === "missing" || "blocked" in names) return names;
   if (names.open === undefined) return CANNOT_OPEN;
-  const files = names.open
-    .filter((name) => name.endsWith(".toml"))
-    .flatMap((name): [string, SourceFile][] => {
-      const text = readText(root, [ROOT, "projects", name]);
-      if (text === "folder") return [];
-      // It was listed, so it is there.
-      // On Windows, a name can hold what the core refuses as text.
-      return [[name.toWellFormed(), text === "missing" ? CANNOT_OPEN : sourceFile(text)]];
-    });
+  const files = new Map<string, SourceFile>();
+  for (const listed of names.open.filter((name) => name.endsWith(".toml"))) {
+    const text = readText(root, [ROOT, "projects", listed]);
+    if (text === "folder") continue;
+    // On Windows, a name can hold what the core refuses as text.
+    const name = listed.toWellFormed();
+    // It was listed, so it is there. Two odd names can look the same as text,
+    // and then nobody can tell which file was read.
+    const isUnclear = text === "missing" || files.has(name);
+    files.set(name, isUnclear ? CANNOT_OPEN : sourceFile(text));
+  }
   return { open: Object.fromEntries(files) };
 }
 
@@ -88,8 +90,18 @@ function dataFiles(root: string, definitions: Folder<Definitions>): Reading["fil
 function adapter(root: string, names: string[]): DataFile | undefined {
   const place = find(root, names);
   if (place === "missing") return undefined;
-  const isThere = "blocked" in place ? place.blocked === "leads_outside" : place.stats.isFile();
-  return isThere ? "not_opened" : undefined;
+  if (!("blocked" in place)) return place.stats.isFile() ? "not_opened" : undefined;
+  if (place.blocked !== "leads_outside") return undefined;
+  return isFile([root, ...names].join("/")) ? "not_opened" : undefined;
+}
+
+/** Looks at the path as it is written, since `join` would take out a `..` that follows a link. */
+function isFile(path: string): boolean {
+  try {
+    return statSync(path).isFile();
+  } catch {
+    return false;
+  }
 }
 
 type Text = "missing" | "folder" | "not_text" | { blocked: Blocked } | { text: string };
@@ -109,10 +121,14 @@ function readText(root: string, names: string[]): Text {
   try {
     // Node's usual way replaces what isn't UTF-8 without a word.
     return { text: new TextDecoder("utf-8", { fatal: true }).decode(bytes) };
-  } catch {
-    return "not_text";
+  } catch (error) {
+    // The other reason is a file too long for one text.
+    return isNotUtf8(error) ? "not_text" : CANNOT_OPEN;
   }
 }
+
+const isNotUtf8 = (error: unknown) =>
+  error instanceof Error && "code" in error && error.code === "ERR_ENCODING_INVALID_ENCODED_DATA";
 
 function sourceFile(text: Text): SourceFile {
   if (text === "folder") return CANNOT_OPEN;

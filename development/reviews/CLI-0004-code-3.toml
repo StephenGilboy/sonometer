@@ -1,0 +1,90 @@
+# Part 3: `src/writer.ts`, which writes new files and adds lines, and the findings on part 2.
+# This is round 1 for this part. The number follows on from the reviews of the parts before it.
+story = "CLI-0004"
+kind = "code"
+round = 3
+pull_request = 42
+commit = "479723b4d7f74abb650531afa6fb1f6f8445c634"
+verdict = "approve"
+reviewed_on = 2026-12-27
+# 57 changes, each made alone in a copy: 53 to writer.ts, run against writer.test.ts, and 4 to `start/`, run against tests/start.rs.
+# The unchanged copy passed both. A test failed for all but the six in the last line below.
+broke = [
+  "A new file: `wx` in place of `ax`: 'text that somebody else adds in the meantime is never lost'. `a` in place of `ax`: 'what somebody else makes in the meantime is theirs'",
+  "Taking a new file away: without the length: 'text that somebody else adds in the meantime is never lost'. Without `ino`: 'a file that somebody else puts in place of ours is not removed'. Without `dev`: 'a file on another disk is not ours, whatever its number'. Never, turned round, and said to be done when it wasn't: 'a write that stops halfway leaves no part behind' and 'a part that can't be taken back is named'",
+  "Cutting a line back: without the length, with a wider one, to nothing, too far along, turned round, and said to be done when it wasn't: the same tests. When nothing was written: 'nothing is said of a part when none was written'",
+  "Opening to append: without O_APPEND, without O_NOFOLLOW, with O_CREAT, without a look at what kind it is, and without asking again: 'the file is read again when it is opened to append' and 'text that somebody else adds ...'",
+  "The look afterwards left out, or its answer taken for written: 'a line that isn't there on its own afterwards is not reported as written'",
+  "Already there taken for a failure, for a file and for a folder, no look before, and no look at a folder just made: 'what somebody else makes in the meantime is theirs' and 'a folder that isn't there once it is made is not written in'",
+  "Links and kinds: a `.gitignore` that is a link followed, every link refused, the sentence swapped, and each check of the kind left out: the tests of links and 'something of the wrong kind is left where it is'",
+  "Comparing: the two texts swapped, either half ignored, an empty file and one that isn't UTF-8 not told apart, the line not looked for in a file that isn't UTF-8, and one added there: 'a file that is there is left as it is, and what differs is told' and 'a line goes to the end, and every byte before it stays'",
+  "Filling: one go only, from the start each time, and the count lost: 'a write that takes several goes is finished' and 'a write that stops halfway leaves no part behind'",
+  "Sentences: the system's reason not escaped, the wrong folder named when one can't be made, the part of a line not named, and an unreadable file that throws: 'what the system refuses is named with the reason, and the next run does it' and its neighbours",
+  "In the core: every blank taken off the end of a line again, none taken off, letter case, and spaces taken off a folder's name: the four tests of tests/start.rs that the notes speak of",
+  "NO TEST FAILED: the first name in the way (the second finding), a path not escaped, `to_do` given back when what somebody made is gone again, a link that appears just before a line is added taken for written, the new file's folder not followed, and a file left open. The last two change nothing that can be seen",
+]
+not_checked = [
+  "macOS and Windows, and any git other than 2.43.0. The first finding is about Windows, and was tried with invented file numbers.",
+  "The command, which isn't built yet: the order of the steps, the skills, what is printed and the exit codes.",
+]
+
+# Nothing blocks. The two findings that had to be settled before this part are settled. Both were tried, not only read.
+#
+# 1. Finding 1 of CLI-0004-plan-2, text lost in a new file. A new file is opened with `ax`.
+#    - A second thread added its line to the same file while `write` ran: 6,000 files, half of them new. It got in before our text
+#      268 times in a new file and 2,994 times in one that was there. Its line was never lost, and ours was there each time that
+#      `written` was the answer.
+#    - Taking a part away: somebody adds before the failure, after a part of the text, or puts their own file in its place. Each time
+#      their text stays and the sentence says to look. Only the first finding below gets past it.
+#    - A small disk that was really full, with a part of the text written: the new file was removed, `AGENTS.md` was byte for byte as
+#      before, and nothing was left behind.
+# 2. Finding 1 of CLI-0004-code-2, a line followed by a tab. 27 states of `.gitignore`, each before and after `write`, with
+#    `git check-ignore`. After a tab, a no-break space, a wide space, a form feed or a vertical tab, git ignores nothing, and now the
+#    line is added and git ignores the results. After spaces, a Windows line end or a byte order mark, git ignores them already, and
+#    nothing is added. Of all 27, `written` or `there` was answered without git ignoring the results only where a later line takes it
+#    back, which was agreed. A second run never added a second line.
+#
+# Also settled: finding 2 of CLI-0004-plan-2 (every file and line is looked at again by its path, for a line stuck to somebody's text
+# and for a file replaced), its finding 3 (the split), and findings 3, 4 and 5 of CLI-0004-code-2. With the `# ` taken off the lines
+# below, all three examples can be parsed.
+#
+# Left for part 4:
+# - CLI-0004-code-1: all three. `list --help` and `check --help`, the sentence when no file was read, and `init --help` that writes
+#   nothing, broken on purpose to see its test fail.
+# - CLI-0004-code-2, finding 2: no output says that the results are ignored. The notes name it. Nothing prints yet.
+# - CLI-0003-code-3, finding 3: a failed write isn't blamed on the folder. The writer gives a sentence, but for the third finding
+#   below. Part 4 gives it exit code 2.
+# - The findings below.
+#
+# Size. 260 lines of code and 537 of tests, where AGENTS.md aims at about 400. Kept whole is right. The part has one job, every test
+# is about it, and the plan's own part 3 is already split in two, as the review asked. A cut between new files and lines would part
+# the shared look and the sentences from half of their tests. It is a little larger than the two parts merged before it.
+#
+# By hand as a user who isn't root: folders and files that may not be read, written or opened each gave one sentence with the path and
+# the reason, but for the third finding. The tests passed 30 times in a row. `pnpm verify` passed on this commit, with 356 Rust and 295
+# TypeScript tests, and `check` on GitHub is green on it. `main` hasn't moved since (02167a2). No `## Intent` changed, no dependency and
+# nothing of the gate. Nothing in the diff is private.
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/writer.ts:129"
+what = "`ino` is read as a JavaScript number, which is exact only up to 2^53. Windows gives larger ones, and then two files can seem to have the same number. Tried with invented numbers one apart: a write failed, somebody had put their own file in place, and it was removed. The length doesn't help, because only the length of our own opening is compared. It doesn't block, because it takes a failed write, a file replaced in that instant and two such numbers at once."
+fix = "Read both with `{ bigint: true }`, and compare the length of what is at the path too. Test it with two numbers above 2^53 that are one apart. In the risks of the plan or in the notes, name the instant between this check and the removal, as finding 1 of CLI-0004-plan-2 asked."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/test/writer.test.ts:174"
+what = "No test has something in the way two or more folders above a file, so with `names` in place of `path` in `folderAt` every test passes. The sentence for `.sonometer/skills/a/SKILL.md` would then name `.sonometer/skills/a` when `.sonometer` is the link. The code is right today. Part 4 says such a sentence only once, so it depends on this. Three more go unnoticed: a path that isn't escaped, `to_do` given back by `write`, and a link that appears just before a line is added."
+fix = "Add a step with a deeper path to the rows for `.sonometer` in LINKS and in the test of the wrong kind, and a path with an escape character. Let somebody make the file and remove it again before the look, and see that the answer is a sentence and never `to_do`."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/writer.ts:38"
+what = "`look` and `write` throw for `.gitignore` when the user may not enter the folder that `init` runs in, because `isLink` isn't guarded. Tried: `EACCES: permission denied, lstat`. The other steps give a sentence there. In the command it would end the run with exit code 3, where the story asks for which file, why, and exit code 2."
+fix = "Let `isLink` give `false` when it throws, so that `find` answers with its sentence. Test it beside the other refusals."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/writer.ts:103"
+what = "When somebody adds to a new definition file just after it was made, `write` answers `differs`. That is so, but the command would list the file under `Left as they are` and never say that it made it. Nothing is lost."
+fix = "In part 4, accept it and say so in the notes, or let the sentence say that it changed while `sonometer init` was writing."

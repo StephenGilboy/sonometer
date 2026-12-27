@@ -4,6 +4,8 @@ mod assertions;
 mod cases;
 mod control;
 mod eval;
+mod judge;
+mod roles;
 
 use crate::fields::{
     Fault, Field, Kind, Place, Table, check_fields, check_items, check_table, check_unknown,

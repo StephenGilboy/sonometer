@@ -382,12 +382,15 @@ fn faults_come_out_in_the_order_of_the_fields() {
         "cases.select.exclude",
         "assertions.line-absent.use",
         "assertions.line-absent.inputs",
+        "roles.target",
+        "judge.validation_set",
         "control.0.cases",
         "control.0.kind",
         "control.0.case",
         "control.0.argument",
     ];
-    let file = paths.iter().rev().fold(example(), |file, path| {
+    let judge = eval_with("judge", Some(json!({})));
+    let file = paths.iter().rev().fold(judge, |file, path| {
         changed(file, &format!("eval.0.{path}"), Some(json!(true)))
     });
     let named = paths.map(|path| format!("eval.1.{}", path.replace("control.0", "control.1")));

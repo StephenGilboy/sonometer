@@ -8,6 +8,8 @@ mod cases;
 mod control;
 #[path = "project/eval.rs"]
 mod eval;
+#[path = "project/roles.rs"]
+mod roles;
 mod terms;
 
 use serde_json::{Value, json};

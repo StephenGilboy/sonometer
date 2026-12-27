@@ -38,6 +38,8 @@ pub enum Kind {
     Verdicts,
     /// Where an input is: `case:<field>` or `assertion:<field>`.
     Input,
+    /// A path, or `private:<name>`.
+    ValidationSet,
     /// A table, whose own fields are checked apart.
     Table,
     /// Nothing: the field does not belong here, for the reason given.
@@ -121,6 +123,13 @@ impl Kind {
                     .iter()
                     .any(|source| names_a_field(text, source));
                 (!is_known).then_some("does not say which field holds it")
+            }),
+            Kind::ValidationSet => text_fault(value, |text| match text.strip_prefix("private:") {
+                Some(name) => name
+                    .trim()
+                    .is_empty()
+                    .then_some("is a private set with no name"),
+                None => path_fault(text),
             }),
             Kind::Table => (!value.is_object()).then_some("is not a table"),
             Kind::Refused(why) => Some(why),

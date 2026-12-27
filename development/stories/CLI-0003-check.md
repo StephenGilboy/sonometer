@@ -4,6 +4,11 @@ title: sonometer check
 status: ready
 depends_on: [CORE-0007, CLI-0002]
 paths:
+  - crates/sonometer-core/src/finding/**
+  - crates/sonometer-core/src/project/**
+  - crates/sonometer-core/src/validity/**
+  - crates/sonometer-core/tests/**
+  - crates/sonometer-types/**
   - crates/sonometer-wasm/**
   - packages/sonometer/**
   - fixtures/**
@@ -129,7 +134,7 @@ argument = "Only the planted document contains the line, so the chat cannot say 
 7. For every fixture, the plain text and the JSON hold the same findings.
 8. Every sentence printed for every fixture passes the terms test.
 9. The example with an empty project list, as a new clone of a repository after `init` has it, exits 0.
-10. With a project file, or `projects/` itself, that is a link leading outside the repository, it exits 2 and names it. It never says there are no evals.
+10. With a project file, `projects/` or `.sonometer/` itself, that is a link leading outside the repository, it exits 2 and names it. It never says there are no evals.
 11. The command writes nothing, calls no network and never loads the adapter.
 12. With a generated control in place of the argued one, the text gives the same cost, says that trials run only for a control aren't included, and doesn't call it the most the eval could cost.
 13. With `eval = "x"` in the only project file, it exits 1 and names the file as one that may hold evals. It doesn't say that the file couldn't be read, or that there are no evals.

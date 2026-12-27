@@ -120,6 +120,8 @@ test("a question that the core cannot read is an error and not an answer", () =>
 type Schema = {
   type?: string | string[];
   anyOf?: Schema[];
+  oneOf?: Schema[];
+  const?: string;
   items?: Schema;
   enum?: string[];
   $ref?: string;
@@ -128,17 +130,27 @@ type Schema = {
   $defs?: Record<string, Schema>;
 };
 
-/** The type of each field in a schema, and in the objects inside it, in order. */
+/**
+ * The type of each field in a schema, and in the objects inside it, in order.
+ * One that may be left out has a question mark, and comes after the others.
+ */
 function fieldTypes(schema: Schema, all = schema.$defs ?? {}): unknown {
   if (schema.$ref !== undefined)
     return fieldTypes(all[schema.$ref.replace("#/$defs/", "")] ?? {}, all);
   if (schema.anyOf !== undefined) return schema.anyOf.map((one) => fieldTypes(one, all));
   if (schema.enum !== undefined) return schema.enum;
+  if (schema.const !== undefined) return [schema.const];
   if (schema.items !== undefined) return [schema.type, fieldTypes(schema.items, all)];
-  if (schema.type !== "object") return schema.type;
+  const either = (schema.oneOf ?? []).map((one) => fieldTypes(one, all));
+  if (schema.type !== "object") return schema.type ?? either;
   const { properties = {}, required = [] } = schema;
-  assert.deepEqual(Object.keys(properties).sort(), [...required].sort(), "a field is optional");
-  return required.map((name) => [name, fieldTypes(properties[name] ?? {}, all)]);
+  const others = Object.keys(properties).filter((name) => !required.includes(name));
+  const typed = (name: string) => fieldTypes(properties[name] ?? {}, all);
+  return [
+    ...required.map((name) => [name, typed(name)]),
+    ...others.map((name) => [`${name}?`, typed(name)]),
+    ...either,
+  ];
 }
 
 const bounds = [
@@ -199,6 +211,62 @@ test("the schema of the list has the fields of an entry, all of them required, w
   assert.deepEqual(fieldTypes(readSchema("list")), [
     ["format", "integer"],
     ["entries", ["array", entry]],
+  ]);
+});
+
+test("the schema of the check has the fields of the answer, and only four may be left out", () => {
+  const finding = [
+    [
+      "check",
+      [
+        "definition",
+        "saw_it",
+        "happens_anyway",
+        "scorer_known",
+        "scorer_tested",
+        "picked_fairly",
+        "independent",
+        "finished",
+        "enough",
+      ],
+    ],
+    ["state", ["fine", "careful", "problem", "not known"]],
+    ["file", "string"],
+    ["sentence", "string"],
+    // Texts, so none of them is ever null.
+    ["case?", "string"],
+    ["eval?", "string"],
+    ["field?", "string"],
+    ["needs?", "string"],
+  ];
+  const evals = [
+    ["id", "string"],
+    ["cases", ["string", "null"]],
+    ["status", ["Not run yet"]],
+    ["estimated_cost", ["number", ["not recorded"]]],
+    ["may_run_more_for_controls", "boolean"],
+  ];
+  const exception = [
+    ["eval", "string"],
+    ["check", finding[0]?.[1]],
+    ["reason", "string"],
+    ["approved_by", "string"],
+    [["change", ["does_not_apply"]]],
+    [
+      ["change", ["threshold"]],
+      ["threshold", [["fine_width"]]],
+      ["value", "number"],
+    ],
+  ];
+  assert.deepEqual(fieldTypes(readSchema("check")), [
+    ["format", "integer"],
+    ["exit_code", "integer"],
+    ["findings", ["array", finding]],
+    ["evals", ["array", evals]],
+    ["files_hiding_evals", ["array", "string"]],
+    ["requirements_not_tested", [["array", "null"], "string"]],
+    ["files_hiding_requirements", ["array", "string"]],
+    ["exceptions", ["array", exception]],
   ]);
 });
 

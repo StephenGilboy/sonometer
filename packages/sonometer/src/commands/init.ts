@@ -72,10 +72,6 @@ function readSkills(): { files: Step[] } | { failed: string } {
     return { files };
   } catch (error) {
     if (!(error instanceof Error)) throw error;
-    // A package may have none.
-    if ("code" in error && error.code === "ENOENT" && "path" in error && error.path === SKILLS) {
-      return { files: [] };
-    }
     return {
       failed: `Sonometer can't read its own skills, so nothing was written: ${escaped(error.message)}. Install Sonometer again.`,
     };

@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 import type { Command, Outcome } from "./command.ts";
 import { check } from "./commands/check.ts";
 import { init } from "./commands/init.ts";
@@ -29,11 +28,6 @@ function usage(): string {
 }
 
 function main([name, ...args]: string[]): Outcome {
-  // Without Temporal, the TOML parser calls every file a mistake.
-  if (!("Temporal" in globalThis)) {
-    const { node } = process.versions;
-    return { stderr: `Sonometer needs Node 26 or newer, and this is Node ${node}.\n`, exitCode: 2 };
-  }
   if (name === undefined) return { stderr: usage(), exitCode: 2 };
   const command = commands.get(name);
   if (command === undefined) {

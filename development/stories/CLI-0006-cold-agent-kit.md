@@ -8,6 +8,10 @@ paths:
   - scripts/**
   - fixtures/cold-agent/**
   - development/cold-agent.md
+  - README.md
+  - development/decisions/what-init-writes-is-yours.md
+  - development/followups/gaps-in-the-gate.md
+  - development/notes/PLAT-0001.md
 ---
 
 # The packed file and the cold-agent kit
@@ -18,7 +22,9 @@ Another repository can install Sonometer from a file, without it being published
 
 ## What to build
 
-**The packed file.** A command that makes one installable file from the package. `pnpm verify` installs that file into an empty invented repository, outside the workspace, and runs the four commands there. That install uses no network, so the TOML parser travels inside the file, with its own licence. The plan says how.
+**The packed file.** A command that makes one installable file from the package. `pnpm verify` installs that file into an empty invented repository, outside the workspace, and runs the four commands there. That install uses no network, so the TOML parser travels inside the file, with its own licence. The plan says how. The WebAssembly holds code of other people's crates and of Rust's standard library, so their notices are in the file too. The build takes the paths of the machine that ran it out of the WebAssembly.
+
+**A damaged install.** When a file of the package is missing or broken, every command says so in one sentence and exits 3. So does a Node that is too old. `init` exits 2 when the package has lost its skills, as it does when it can't read them.
 
 **The kit.** A command that builds the test's repository in a folder it is given:
 
@@ -32,7 +38,7 @@ Another repository can install Sonometer from a file, without it being published
 
 **The pass rule.** `sonometer check` exits 0, and `sonometer check --json` lists at least one eval whose `cases` is `evals/cases.json`. All three sessions must pass. A command judges a finished folder by this rule and prints pass or fail with the reason.
 
-`development/cold-agent.md` says how to run the test and has a place for its result.
+`development/cold-agent.md` says how to run the test and has a place for its result. The result of each session also says which skills it opened, and whether it read inside the installed package. An earlier session read the texts in the WebAssembly, and its eval then doesn't show that the skills are enough. This changes neither the task nor the pass rule.
 
 ## Acceptance
 

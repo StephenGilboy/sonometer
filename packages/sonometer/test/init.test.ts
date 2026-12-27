@@ -352,7 +352,15 @@ test("skills that can't be read stop it before it writes", (t) => {
   assert.deepEqual(readdirSync(folder), []);
 });
 
-test("a skill that leads nowhere is not taken for a package with none", (t) => {
+test("a package that has lost its skills stops it before it writes", (t) => {
+  const folder = named(t, "a");
+  const { exitCode, stdout, stderr } = sonometer(folder, ["init"], withSkills(t, {}));
+  assert.deepEqual([exitCode, stdout], [2, ""]);
+  assert.match(stderr, /^Sonometer can't read its own skills, so nothing was written: ENOENT/);
+  assert.deepEqual(readdirSync(folder), []);
+});
+
+test("a skill that leads nowhere stops it before it writes", (t) => {
   const folder = named(t, "a");
   const from = withSkills(t, { "skills/plan/SKILL.md": "# Plan\n" });
   symlinkSync(join(from, "nowhere"), join(from, "skills/plan/a\u001b.md"));

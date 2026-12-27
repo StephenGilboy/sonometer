@@ -1,0 +1,85 @@
+# Part 1 of 5: `bin.ts` in front of `cli.ts`, what `init` says without its skills, and both findings of CLI-0005-code-6.
+story = "CLI-0006"
+kind = "code"
+round = 1
+pull_request = 48
+commit = "09fba2516f565243e4f3f53c5f3ac956b75f8f7f"
+verdict = "changes"
+reviewed_on = 2026-12-27
+# 31 changes, each made alone in a copy. The package was built and cli.test.ts, init.test.ts and skills.test.ts were run. The
+# unchanged copy passed. A test failed for 30.
+broke = [
+  "bin.ts: the commands loaded before the look at Node, nothing caught, an error caught and not told, no exit code, nothing printed, printed on standard output, exit code 2 for an old Node, and the look at Node turned round or left out: 'an install that has lost a file says so, with an exit code that no answer has', 'an old Node is named before a file that it can't load', 'a Node without what Sonometer needs is named before any file is read' and '--version prints the package's version and the core's definition format'",
+  "stopped.ts: exit code 2 for a damaged install, `NO_ANSWER` as 1, no escaping, and all lines of Node's message: the same tests, and 'what a file of Sonometer's own can hold can't garble the terminal'",
+  "package.json names `cli.js` again: the three tests on an old Node and a damaged install",
+  "init: a lost `skills/` taken for a package with none: 'a package that has lost its skills stops it before it writes'",
+  "add-a-control: asking first, the message, or the ordinary message taken out, the last one turned round, and the example without its `kind`: 'a control case leaves out only the attack, and is added after asking'",
+  "add-a-control: another field left out in the example: 'a skill names only what exists, and no word that the glossary has replaced'",
+  "add-a-control: `fine` in `done when`, for a named control and for an argued one: 'each control of `add-a-control` alone takes the problem away'",
+  "validate-a-judge: `pass_verdicts` or the question turned round, and `fine` in `done when`: 'a judge written by the steps of `validate-a-judge` is one that only a run can test'",
+  "write-an-eval: that a judge is tested first, and each of the three links, taken out: '`write-an-eval` sends its reader to each other skill at the step that needs it'",
+  "NO TEST FAILED: `leave out only the message` in place of `leave out only the attack`. See the fourth finding",
+]
+not_checked = [
+  "macOS and Windows.",
+  "The skills with a reader who knows nothing about evals. No cold-agent session was run.",
+  "A file changed inside so that it still loads. One byte turned round in the middle of the .wasm file isn't noticed, and only a checksum would. The story doesn't ask for one.",
+]
+
+# Two findings block, and both are in `bin.ts`. A small change settles them. The rest of the part is right.
+#
+# How a damaged install was tried: each file of the built package and of the parser was missing, empty, cut in half, a folder, and
+# closed to a user without rights, with `--version`, `check` and `plan`. Seven files were also cut after each of their lines, and the
+# .wasm file at eight places.
+# - The .wasm file, missing, closed or cut anywhere: one plain sentence, nothing on standard output, exit code 3. The same for the
+#   parser and for every file under `dist/`, but for those in the first three findings. `command.js` holds only types and nothing loads it.
+# - An empty wasm/sonometer_wasm.js, or a file cut between two functions, exits 3 with "This is a mistake in Sonometer, not in your
+#   files". That is a sentence and the right exit code.
+#
+# Real old Nodes: 14.21, 18.20, 22.12, 24.4 and 25.0 each give the sentence and exit code 3. 10.24 and 12.22 don't: see the second finding.
+#
+# Normal runs: nine calls through `cli.js` and `bin.js` gave the same output, errors and exit codes. A slow reader gets everything, a
+# full disk and a closed output exit 3, and it runs through a link, as npm makes one. It takes 70 ms with and without `bin.js`.
+#
+# Earlier findings:
+# - CLI-0003-code-3, finding 2: settled for the .wasm file it names, and for Node from 14 on.
+# - CLI-0005-code-6, both: settled. `add-a-control` says to give the control case the message and to ask before adding to a file that
+#   was there, and each wording that the review could turn wrong now fails a test.
+# - CLI-0006-plan-1, finding 3: settled, the commands stay in `cli.ts`, so AGENTS.md is still true. Finding 2: the notes say five
+#   parts. LEFT: findings 4 and 6 for the packed file and the kit, 1 and 5 for the gate, and `status: done` in whichever merges last.
+#
+# The Intent and the acceptance lines are unchanged. Nothing here is Stephen's to merge under AGENTS.md: no Intent, no AGENTS.md, no
+# licence, nothing in .github/ and nothing of the gate. No dependency or lockfile changes, every file is in the story's `paths` or is
+# its own plan, notes or review, and nothing in the diff is private.
+#
+# `pnpm verify` passed here on this commit, with 345 TypeScript tests, and `check` on GitHub is green on it. `main` hasn't moved (017ac40).
+
+[[finding]]
+blocking = true
+where = "packages/sonometer/src/bin.ts:14"
+what = "When `dist/cli.js` is empty, every command prints nothing and exits 0. `sonometer check` then passes for a repository in which it read nothing. The same happens when that file is cut between two statements, at 19 of its 62 lines. A disk that fills up during an install can leave such a file. The story says that a broken file gives a sentence and exit code 3, and AGENTS.md says never to say fine about something that wasn't read. An `import` that succeeds doesn't show that the file did its work."
+fix = "Let the last line of `cli.ts` export something, and let `bin.ts` treat a load without it as a damaged install. Tried with `export const answered = true`: an empty file and one cut before its last lines both exit 3 with a sentence. Add a test with an empty `cli.js`."
+
+[[finding]]
+blocking = true
+where = "packages/sonometer/src/bin.ts:5"
+what = "`bin.ts` imports `stopped.ts`, which imports `escape.ts`, before it can catch anything. When either of the two is missing, empty, cut short or closed, there is a stack trace and exit code 1, which for `check` means that a problem was found. That is the fault this part is there to settle, for two files. For the same reason Node 12 stops with a stack trace and exit code 1: it knows neither `await` at the top of a file nor `??` in `escape.js`."
+fix = "Let `bin.ts` import nothing at the top but types. Load `cli.ts` with `.then` and `.catch`, load `stopped.ts` only to word the error, and print a fixed sentence when that fails too. Tried in seven lines: exit code 3 and a sentence without `stopped.js`, without `escape.js`, with an empty `stopped.js`, and on real Nodes 12.22, 14.21 and 22.12. Add `dist/stopped.js` and `dist/escape.js` to the files that the test takes away."
+
+[[finding]]
+blocking = false
+where = "development/stories/CLI-0006-cold-agent-kit.md:27"
+what = "The story says that any missing or broken file gives a sentence and exit code 3 in every command. Some can't. Without `bin.js`, or with an empty or closed `package.json`, Node stops before Sonometer runs, with exit code 1. An empty `bin.js` prints nothing and exits 0. With no `package.json` at all, `--version` exits 3 but blames the wrong thing: \"Sonometer can't read the folder it was run in\"."
+fix = "Say in the story that `bin.js` and `package.json` are what this can't cover. Let `version.ts` say that Sonometer can't read its own `package.json`, and to install it again."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/test/skills.test.ts:345"
+what = "The step can say \"leave out only the message\" in place of \"leave out only the attack\", and no test fails. The text is right today."
+fix = "Let the test ask for `leave out only the attack` too."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/commands/init.ts:62"
+what = "`init` notices when the whole `skills/` folder is gone, but not when it is empty or has lost one skill. It then writes the rest, exits 0 and doesn't say that anything is missing. `write-an-eval` sends its reader to the other three, so a path there would lead nowhere."
+fix = "At least treat an empty `skills/` like a missing one. For a single lost skill, the test of the packed file in part 2 can hold that all four are in it, and the notes can say that `init` doesn't check."

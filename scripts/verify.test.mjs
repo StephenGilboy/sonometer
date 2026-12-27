@@ -9,6 +9,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { copyRepository, REPOSITORY, temporaryFolder } from "./copy.mjs";
@@ -161,7 +162,7 @@ describe("in a copy of the repository", () => {
     "tests",
     file,
     add("export {};\n"),
-    new RegExp(`would never run.*\\n${file.replace(/[[\]{}.]/g, "\\$&")}\\n`, "s"),
+    new RegExp(`would never run.*\\n${file.replace(/[[\](){}.]/g, "\\$&")}\\n`, "s"),
   ];
 
   /** @type {[fault: string, step: string, file: string, change: (text: string) => string, says: RegExp][]} */
@@ -188,11 +189,14 @@ describe("in a copy of the repository", () => {
       "src/fault.spec.ts",
       "test/fault.tests.ts",
       "test/fault-test.ts",
+      "test/fault_test.ts",
+      "test/fault.specs.ts",
       "test/Fault.Test.ts",
       "test/fault.test.tsx",
       "test/test.ts",
       "test/[id]/fault.test.ts",
       "test/{a,b}/fault.test.ts",
+      "test/(a)/fault.test.ts",
     ].map((file) => wouldNotRun(`packages/sonometer/${file}`)),
     [
       "a type error in the source",
@@ -302,6 +306,59 @@ describe("in a copy of the repository", () => {
     });
   }
 
+  const refuse = { name: "tests", actions: step("tests").actions.slice(0, 1) };
+
+  test("a file that uses node:test is refused, whatever its name", () => {
+    const uses = [
+      'import { test } from "node:test";\n',
+      "import {\n  test,\n} from 'node:test';\n",
+      'import "node:test";\n',
+      'const { test } = await import("node:test");\n',
+      'const { test } = require("node:test");\n',
+    ];
+    for (const file of ["packages/sonometer/test/fault.ts", "scripts/deep/faultTest.mjs"]) {
+      for (const text of uses) {
+        withChange(file, add(text), () => {
+          const { passed, output } = run([refuse], root);
+          assert.equal(passed, false, text);
+          assert.match(output, new RegExp(`would never run:\n${file.replace(".", "\\.")}\n`));
+        });
+      }
+    }
+  });
+
+  test("a file that only looks a little like a test is no reason to stop", () => {
+    const files = {
+      "src/latest.ts": "// This doesn't use node:test.\n",
+      "src/contest.ts": "\n",
+      "test/specs/names.ts": "// Nor this.\n",
+      "test/a.md": 'import "node:test";\n',
+    };
+    for (const [file, text] of Object.entries(files)) {
+      withChange(`packages/sonometer/${file}`, add(text), () => {
+        const { passed, output } = run([refuse], root);
+        assert.equal(passed, true, output);
+      });
+    }
+  });
+
+  test("a failing Rust test is noticed when cargo is told to run something else", () => {
+    const rustTests = { name: "tests", actions: step("tests").actions.slice(1, 2) };
+    const host = /^host: (.*)$/m.exec(
+      spawnSync("rustc", ["-vV"], { encoding: "utf8" }).stdout,
+    )?.[1];
+    assert.ok(host);
+    const runner = `CARGO_TARGET_${host.toUpperCase().replaceAll("-", "_")}_RUNNER`;
+    const fault = add(
+      "\n#[cfg(test)]\nmod fault {\n    #[test]\n    fn fails() {\n        assert_eq!(1, 2);\n    }\n}\n",
+    );
+    withChange(CORE, fault, () => {
+      const { passed, output } = run([rustTests], root, { ...process.env, [runner]: "true" });
+      assert.equal(passed, false);
+      assert.match(output, /fault::fails/);
+    });
+  });
+
   test("a failing TypeScript test is noticed when NODE_OPTIONS asks for fewer tests", () => {
     const typeScriptTests = { name: "tests", actions: step("tests").actions.slice(-1) };
     const fault = add(
@@ -338,6 +395,17 @@ describe("in a copy of the repository", () => {
         assert.match(output, /used `unwrap\(\)`/);
       });
     }
+  });
+
+  test("unwrap() in code that only the packaged build has stops the lints", () => {
+    const fault = add(
+      '\n#[cfg(all(target_arch = "wasm32", not(debug_assertions)))]\npub fn fault(value: Option<u32>) -> u32 {\n    value.unwrap()\n}\n',
+    );
+    withChange(CORE, fault, () => {
+      const { passed, output } = run([step("formatting and lints")], root);
+      assert.equal(passed, false);
+      assert.match(output, /used `unwrap\(\)`/);
+    });
   });
 
   test('an unsafe block in the binding stops the step "formatting and lints"', () => {
@@ -393,8 +461,13 @@ test('the build packages the core as it is now, and a field renamed in Rust stop
   assert.ok(answers.includes(field), "the field to rename is gone");
   writeFileSync(plan, answers.replace(field, `    #[serde(rename = "renamed")]\n${field}`));
   writeFileSync(join(root, "packages/sonometer/src/left-out.test.ts"), "");
-  // Cargo is also told to put its output somewhere else.
-  const env = { ...process.env, CARGO_TARGET_DIR: join(root, "elsewhere") };
+  // Cargo is also told to put its output somewhere else, and given other flags.
+  const env = {
+    ...process.env,
+    CARGO_TARGET_DIR: join(root, "elsewhere"),
+    RUSTFLAGS: "--cap-lints=allow",
+    CARGO_ENCODED_RUSTFLAGS: "--cap-lints=allow",
+  };
   const { passed, output } = run([step("build")], root, env);
   assert.equal(passed, true, output);
   const dist = join(root, "packages/sonometer/dist");
@@ -403,6 +476,13 @@ test('the build packages the core as it is now, and a field renamed in Rust stop
   });
   assert.match(version.stdout, /definition format 77/);
   assert.equal(existsSync(join(dist, "left-out.test.js")), false, "a test was packaged");
+  const wasm = readFileSync(join(root, "packages/sonometer/wasm/sonometer_wasm_bg.wasm"), "latin1");
+  assert.ok(wasm.includes("/cargo/registry/"), "no path was replaced");
+  const { stdout } = spawnSync("rustc", ["--print", "sysroot"], { encoding: "utf8" });
+  const cargo = process.env.CARGO_HOME ?? join(homedir(), ".cargo");
+  for (const path of [cargo, root, stdout.trim(), homedir()]) {
+    assert.ok(!wasm.includes(path), `the WebAssembly names ${path}`);
+  }
   const types = run([step("types")], root, env);
   assert.equal(types.passed, false);
   assert.match(types.output, /'cases_interval' does not exist/);

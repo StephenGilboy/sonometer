@@ -128,11 +128,11 @@ describe("the packed file", () => {
     assert.match(page, /dlmalloc/);
   });
 
-  test("it names no path of the machine that built it, apart from the WebAssembly", () => {
+  test("it names no path of the machine that built it", () => {
     const cargo = process.env.CARGO_HOME ?? join(homedir(), ".cargo");
-    for (const file of files.filter((it) => !it.endsWith(".wasm"))) {
-      const text = read(file);
-      for (const path of [REPOSITORY, cargo, "sonometer-pack-"]) {
+    for (const file of files) {
+      const text = readFileSync(join(packed, file), "latin1");
+      for (const path of [REPOSITORY, cargo, homedir(), "sonometer-pack-"]) {
         assert.ok(!text.includes(path), `${file} names ${path}`);
       }
     }

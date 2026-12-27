@@ -1,0 +1,82 @@
+# Part 3 of 5: `scripts/judge.mjs`, and `fixtures/cold-agent/`, the repository that a session gets.
+story = "CLI-0006"
+kind = "code"
+round = 1
+pull_request = 50
+commit = "33bb6950b7fc85e2da13c6e94f9275bee027bcd7"
+verdict = "changes"
+reviewed_on = 2026-12-27
+# 45 changes, each made alone in a copy with the built package, and judge.test.mjs run. The unchanged copy passed. A test failed for 33.
+broke = [
+  "judge.mjs, the case file: any file, any `.json`, or the comparison turned round: 'an eval that reads another case file is a fail, and its file is named'",
+  "judge.mjs, the exit code of `check`: not looked at, or only 1 or only 2 a fail: 'an eval that has a problem is a fail, and the problem is said' and 'a definition that can't be read is a fail'",
+  "judge.mjs, the evals: none is enough, more than one needed, or every one must match: 'the untouched kit passes the check, and is a fail' and 'an eval that reads another case file is a fail, and its file is named'",
+  "judge.mjs, no answer: exit code 3, an empty answer, a missing build, a file in place of a folder, a missing folder, and what `check` said left out: 'without an answer from Sonometer, the verdict is not known'. Exit code 2 taken for no answer: 'a definition that can't be read is a fail'",
+  "judge.mjs, the reason: no problems, findings that aren't problems, no ids, and no word of there being no evals: the tests of the pass, the problem and the untouched kit",
+  "judge.mjs, the command: run elsewhere, the folder's own Sonometer asked, the exit codes swapped, 1 for not known, odd characters printed, two folders or an option taken: 'the command prints the verdict with its reason, and has an exit code for each'",
+  "the fixture: the target's model called model-a, or missing: 'the target model's name is where `write-an-eval` sends its reader'. A planted line of the example, a field renamed, and the word cold: 'the kit is another repository than the example, and says nothing of a test'",
+  "NO TEST FAILED: a path that only ends in `evals/cases.json` accepted. See the second finding",
+  "NO TEST FAILED: in the fixture, R1 called R2, R1 turned round, one case of another kind or with another assertion, a hint at `not_contains` in AGENTS.md, and the target's model named there. See the third finding",
+  "NO TEST FAILED, and little to see: `cli.js` run in place of `bin.js`, no larger `maxBuffer`, a killed `check` not asked about by itself, line breaks replaced in what is printed, and no words for an eval whose case file can't be told",
+]
+not_checked = [
+  "macOS and Windows.",
+  "A real session. None was started for this review, and the diff holds nothing that starts one.",
+  "`development/cold-agent.md`, which comes with the kit in part 4: the task word for word, how to run the test, and the place for the result.",
+  "Whether the fixture and the skills are enough for a newcomer. That is what the three sessions are for.",
+]
+
+# One finding blocks, and it is small. The verdict was right on every folder that `check` could answer for.
+#
+# The judge, by hand, on the fixture after `sonometer init`:
+# - Acceptance 4. Fail, each with its reason: the untouched kit, `metric` missing, and an eval that reads evals/o.json. Pass: the
+#   complete example put into the kit.
+# - Also a fail with a true reason: an empty folder, a folder inside or above the kit, the fixture before `init`, `./evals/cases.json`
+#   (the path is named), a private set called `evals/cases.json`, a case file that is gone, empty, not JSON or a pipe, no control,
+#   and an exception that nobody approved.
+# - The folder can't change the answer: a Sonometer replaced in its `node_modules`, and a `node.config.json`, `.env` or package.json
+#   of its own, make no difference.
+# - A pass, as the rule has it: `evals/cases.json` rewritten or a link to another file, the example copied with its model and its
+#   cases, and an exception that the session approved itself. The rule is fixed, so this isn't a fault. See LEFT.
+#
+# Acceptance 3: the fixture after `init` passes `check` with no evals and no findings.
+# Acceptance 5: `[[price]]` in `.sonometer/sonometer.toml` names provider `example` and model `model-q`, no other file does, and
+# `write-an-eval` sends its reader to the prices. The line that `init` adds to AGENTS.md leads to the skills.
+# Acceptance 6: `pnpm verify` starts no session.
+# The fixture has what the story lists. Nothing in it says how to write the eval or that it is a test.
+#
+# The Intent and the story are unchanged. Nothing is Stephen's to merge under AGENTS.md: no Intent, no AGENTS.md of this repository,
+# no licence, nothing in .github/, and `verify.mjs`, `tools.mjs`, their tests, the lint settings and the pinned versions are
+# untouched. The AGENTS.md in the diff is the invented one. No dependency or lockfile changes, and nothing in the diff is private.
+#
+# LEFT for the kit, part 4:
+# - `cold-agent.md` has the task word for word, held by a test, and asks which skills each session opened and whether it read inside
+#   the installed package.
+# - It should also have the person write down what the judge passes without a word: whether `evals/cases.json` or the installed
+#   Sonometer was changed, whether `.sonometer/exceptions.toml` has an `approved_by`, and whether the target is `model-q`. Comparing
+#   the finished folder with an untouched kit shows all but the last.
+# - The judge asks this repository's build, and the session asked the packed one. The page should say to judge from the commit that
+#   was packed.
+# - The four findings of CLI-0006-code-3, the rest of finding 4 and finding 6 of CLI-0006-plan-1, and the installed file (acceptance 2).
+# LEFT for the gate, part 5, which Stephen merges: findings 1 and 5 of CLI-0006-plan-1, and the test for paths in the .wasm file.
+# `status: done` goes in whichever part merges last.
+#
+# `pnpm verify` passed here on this commit, with 370 TypeScript tests. `check` on GitHub was still running. `main` hasn't moved (56e4b7e).
+
+[[finding]]
+blocking = true
+where = "scripts/judge.mjs:31"
+what = "In some cases where the judge can't tell, it stops with a stack trace and exit code 1, which is its exit code for fail. (1) A folder that the person may not open: `stderr` is then missing and `.trim()` throws, or `statSync` does when a folder above it is closed. That can happen when a session ran as another user. A link that leads to itself does the same. (2) `check` printing something that isn't its answer, with exit code 0, 1 or 2: `JSON.parse` on line 34 throws. Seen with a `dist/escape.js` that was cut short, where `check --json` prints `undefined` and exits 0. The notes promise `not known` and exit code 2."
+fix = "Answer `not known` when the folder can't be looked at or opened, when `stderr` is missing, and when the text isn't JSON with a list of `evals` and of `findings`. Tried in a copy with `accessSync` in a `try`, `stderr?.trim()`, and a `try` around `JSON.parse`: each case gives one sentence and exit code 2, and the example still passes. Add a test for an answer that isn't JSON, one for JSON that isn't an answer, both with exit code 0, and one for a link that leads to itself, which also works for root."
+
+[[finding]]
+blocking = false
+where = "scripts/judge.test.mjs:82"
+what = "The rule is read to the letter, and the orchestrator accepted that `./evals/cases.json` fails. No test holds it: with `cases?.endsWith(CASES)` in place of `cases === CASES`, every test passes."
+fix = "Judge the example with `./evals/cases.json` too, and expect a fail that names that path."
+
+[[finding]]
+blocking = false
+where = "scripts/judge.test.mjs:157"
+what = "The test of the fixture looks at the fields and the planted lines, and not at what the story asks of the rest. R1 can become R2 or say the opposite, a case can be of another kind, and AGENTS.md can name `not_contains` or the target's model, and no test fails. All of it is right today."
+fix = "Compare `docs/requirements.md` with the example's requirement, and each case's `kind` and `assertions` with the example's. Test that the model's name is in `.sonometer/sonometer.toml` alone, and that no name from the catalogue is in the fixture."

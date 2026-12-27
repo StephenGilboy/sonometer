@@ -1,0 +1,52 @@
+# A follow-up after the story was done: misspelt lists. It settles a-misspelt-list-is-reported-twice.md and both findings of
+# CORE-0007-code-3.toml. This is its first round.
+story = "CORE-0007"
+kind = "code"
+round = 4
+pull_request = 35
+commit = "ac1d079722039a67010275a6bf8262e5eeb9783f"
+verdict = "approve"
+reviewed_on = 2026-12-27
+# 25 changes, each made alone in a copy, with every test of the core run each time. The unchanged copy passed. 24 were noticed,
+# and the last entry is the other. The new tests were also run on the source from before this change: six tests failed, in all
+# four files that changed.
+broke = [
+  "What counts as holding an item: a single table never, a list never, every item having to be a table, any list, anything that isn't a list, and known fields too: 'a project file that hides something is named', 'a list of controls with its name misspelt may need more', 'a misspelt list of requirements is one problem' and others",
+  "The rule without the case where the right name is missing, and without the case where it is there: 'a project file that hides something is named', 'requirements that cannot be told are not listed' and others",
+  "Evals: the ids for exceptions without the rule, the ids for the answer without it, and the project's slug not compared with the file's name: 'no exception is told that its eval does not exist when the evals cannot be told'",
+  "Requirements: without the rule, asked about another name, repeated ids kept, and ids that can't be told taken as none: 'a misspelt list of requirements is one problem', 'requirements that cannot be told are not listed', 'a requirement with an id used twice is listed once'",
+  "Controls: the top of the file ignored, the eval's own fields ignored, both needed, the mark ignored, the mark flipped, and the eval's own rule asked about `requirements`, which round 2 found unnoticed: 'a list of controls with its name misspelt may need more' and 'a control under a misspelt eval may belong to any eval of the file'",
+  "The top of the file, for controls: asked about another name, `project` not known, and only when there is no `eval`: 'a control under a misspelt eval may belong to any eval of the file'",
+  "An empty table, such as [evals] with nothing below it, not counted: nothing failed. Either answer is sound, so it isn't worth a test",
+]
+not_checked = [
+  "The answer as it comes out of the WebAssembly. No command prints it yet.",
+]
+
+# Nothing blocks. The follow-up and both earlier findings are settled. 30 small repositories, written as TOML, were put through
+# the whole answer:
+# - [[requirements]], [requirements], [[evals]] and [evals], alone and beside a sound list, each give one problem, on the
+#   misspelt field, and nobody is told to correct an id that is right.
+# - A sound file is never named, and neither is one with an unknown text or a list of texts beside the sound list.
+# - No answer went from a problem to none. A wrong id beside an unknown table is held back, but the unknown table is a problem
+#   itself, so the exit code stays 1, and the wrong id is reported once the table is corrected or removed.
+#
+# Is it right that an unrelated table at the top, such as [colour], makes the core say that it can't tell? Yes. The core can't
+# know what a name it doesn't know was meant to be, and saying that all evals are there would be a guess. The file already has a
+# problem on that very field, and one correction clears both.
+#
+# Checked too: `pnpm verify` passed on this commit, with 336 Rust and 133 TypeScript tests, and on the result merged with main at
+# 7537762, with 137 TypeScript tests. `check` on GitHub is green on this commit. No `## Intent` changed, nothing Stephen has to
+# merge is in the diff, and nothing private.
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/project/definition.rs:129"
+what = "A misspelt list of controls is still reported twice. An attack eval whose only control is under [[eval.controls]] or [eval.controls] has a problem on `controls`, and `happens_anyway` adds a second one, \"No control shows what happens without the attack\", which says to add a control that is already there. With [[evals.control]], every attack eval in the file that has no other control gets it. This was so before this change, and the follow-up was only about ids, so it doesn't block. But the notes now say that \"each misspelt list is one problem\", which isn't true of controls."
+fix = "Let `Definition::controls` give what it gives for a faulty list when `may_miss_controls` is true, so that `happens_anyway` is not known, as CORE-0006 asks for a field with a problem. Until then, write a follow-up, or say in the notes that this is true of evals and requirements."
+
+[[finding]]
+blocking = false
+where = "development/stories/CORE-0007-cost-and-the-whole-answer.md:78"
+what = "Acceptance point 11 lists what makes `may_run_more_for_controls` true and ends with \"It is false otherwise\". Any unknown table now makes it true too, such as [eval.colour] or [colour] beside a sound control. The rule further up in the story says so, but this point doesn't."
+fix = "The next time the story changes, say that any unknown table in the eval or at the top of its file makes it true."

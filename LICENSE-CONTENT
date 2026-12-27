@@ -9,7 +9,7 @@ Attribution-NonCommercial-ShareAlike 4.0 International licence
     https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode
 
 The code, and the repository as a whole except for the content below,
-is licensed under the PolyForm Noncommercial License 1.0.0 in LICENSE.
+is licensed under the Big Time Public License 2.0.2 in LICENSE.
 
 What counts as content:
 
@@ -25,6 +25,8 @@ tests, workflows), which is code under LICENSE. Code examples inside
 documentation may also be used under LICENSE. Files from third parties
 keep their own licences.
 
-Commercial use of the content or the code needs a separate licence
-from Stephen Gilboy. Commercial licences are available on request:
-ask through https://github.com/StephenGilboy.
+Commercial use of the content needs a separate licence from Stephen
+Gilboy. LICENSE says when commercial use of the code does. Ask for
+either one by opening an issue titled "Commercial licence" at:
+
+    https://github.com/StephenGilboy/sonometer/issues/new

@@ -267,7 +267,7 @@ const choices = (words: string[]) => words.filter((word) => /^\w+$/.test(word));
 function hasValue(field: string, words: string[], value: unknown, known: Known): boolean {
   if (known.numbers.has(field)) return typeof value === "number";
   // A field that takes a table has one on the page, and is held to that.
-  if ([value].flat().some(isTable)) return false;
+  if ([value].flat(Infinity).some(isTable)) return false;
   if (typeof value !== "string") return choices(words).length === 0;
   const [prefix] = /^(case|assertion|private):/.exec(value) ?? [];
   if (prefix !== undefined) {

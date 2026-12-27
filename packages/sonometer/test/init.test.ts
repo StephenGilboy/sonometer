@@ -19,6 +19,7 @@ import { type Files, temporaryFolder, write } from "./repository.ts";
 import { assertPlain } from "./terms.ts";
 
 const PACKAGE = join(import.meta.dirname, "..");
+const SKILL = ".sonometer/skills/write-an-eval/SKILL.md";
 const LINE = "Before measuring how a model behaves, read .sonometer/skills/.";
 const AGAIN = "Correct this and run `sonometer init` again. It keeps what is there.\n";
 
@@ -69,6 +70,7 @@ test("an empty folder gets the whole setup, and a second run changes nothing", (
   .sonometer/requirements.toml
   .sonometer/exceptions.toml
   ${FIELDS}
+  ${SKILL}
   .gitignore, with the line \`.sonometer/results/\`
   AGENTS.md, with the line \`${LINE}\`
 `,
@@ -86,6 +88,7 @@ test("an empty folder gets the whole setup, and a second run changes nothing", (
       [REQUIREMENTS, files[REQUIREMENTS]],
       [".sonometer/skills", undefined],
       [".sonometer/skills/write-an-eval", undefined],
+      [SKILL, readFileSync(join(PACKAGE, "skills/write-an-eval/SKILL.md"), "utf8")],
       [FIELDS, files[FIELDS]],
       [".sonometer/sonometer.toml", files[".sonometer/sonometer.toml"]],
       ["AGENTS.md", `${LINE}\n`],

@@ -1,6 +1,6 @@
 //! An eval's own fields, its budget and its parameters.
 
-use super::{SLUG, cases, control};
+use super::{SLUG, assertions, cases, control};
 use crate::catalogue::{Metric, StoppingRule};
 use crate::fields::{
     Fault, Field, Kind, Place, Table, check_fields, check_table, check_unknown, listed, only_with,
@@ -126,9 +126,17 @@ pub fn check(
         .iter()
         .chain(AFTER_BUDGET)
         .map(|field| field.name)
-        .chain([BUDGET.name, PARAMETERS.name, cases::CASES.name])
-        .chain(["assertions", "roles", "judge", "control"])
+        .chain([
+            BUDGET.name,
+            PARAMETERS.name,
+            cases::CASES.name,
+            assertions::ASSERTIONS.name,
+            "roles",
+            "judge",
+            "control",
+        ])
         .collect();
+    let selected = cases::selected_assertions(eval);
     let rule = |name: &str| match name {
         "slug" if is_repeat => Some(Fault {
             sentence: "More than one eval in this project has this `slug`.".into(),
@@ -143,6 +151,9 @@ pub fn check(
         check_fields(place, eval, AFTER_BUDGET, |_| None),
         check_table(place, eval, &PARAMETERS, check_parameters),
         check_table(place, eval, &cases::CASES, cases::check),
+        check_table(place, eval, &assertions::ASSERTIONS, |place, table| {
+            assertions::check(place, table, selected.as_deref())
+        }),
         control::check(place, eval),
         check_unknown(place, eval, &known),
     ]

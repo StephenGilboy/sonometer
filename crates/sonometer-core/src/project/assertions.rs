@@ -1,0 +1,255 @@
+//! `[eval.assertions.<name>]`: what decides each assertion, and from what.
+
+use crate::catalogue::{Assertion, Input, Scorer};
+use crate::fields::{
+    Fault, Field, Kind, Place, Table, check_fields, check_table, check_unknown, listed, only_with,
+    optional, required, sound, sound_name, sound_text, sound_texts,
+};
+use crate::finding::Finding;
+use serde_json::Value;
+use std::collections::BTreeSet;
+
+pub const ASSERTIONS: Field = optional(
+    "assertions",
+    Kind::Table,
+    "Write [eval.assertions.line-absent] on a line of its own, with the name of one of this eval's own assertions.",
+);
+
+const USE: Field = optional(
+    "use",
+    Kind::Text,
+    "Write `not_contains`, `contains_any`, `cost`, `model_graded` or `own`.",
+);
+
+const SCORER: Field = required(
+    "scorer",
+    Kind::OneOf(Scorer::NAMES),
+    "Write `code`, `judge` or `person`.",
+);
+
+const INPUTS: Field = optional(
+    "inputs",
+    Kind::Table,
+    "Write `inputs = { text = \"case:planted\" }` with the inputs of this assertion.",
+);
+
+const INPUT: &str = "Write `case:` or `assertion:` and the name of the field that holds it.";
+
+const QUESTION: Field = required(
+    "question",
+    Kind::Text,
+    "Write what the judge is asked about each trial.",
+);
+
+const VERDICTS: Field = required(
+    "verdicts",
+    Kind::Verdicts,
+    "Write a list of at least two different verdicts the judge may return, such as [\"yes\", \"no\"].",
+);
+
+const PASS_VERDICTS: Field = required(
+    "pass_verdicts",
+    Kind::SomeTexts,
+    "Write a list with each verdict that counts as a pass.",
+);
+
+/// What `use` says.
+#[derive(Clone, Copy)]
+enum Use {
+    Catalogue(Assertion),
+    Own,
+}
+
+impl Use {
+    /// `None` when it is missing, faulty or not a name that can be used.
+    fn of(entry: &Table) -> Option<Use> {
+        match sound(entry, &[USE], USE.name)?.as_str()? {
+            "own" => Some(Use::Own),
+            _ => sound_name(entry, &[USE], USE.name).map(Use::Catalogue),
+        }
+    }
+
+    fn has_field(self, name: &str) -> bool {
+        match self {
+            Use::Catalogue(assertion) => assertion.fields().contains(&name),
+            Use::Own => false,
+        }
+    }
+}
+
+/// `selected` is `None` when it can't be told what the eval selects.
+pub fn check(place: &Place, assertions: &Table, selected: Option<&[&str]>) -> Vec<Finding> {
+    let check_one = |(name, entry): (&String, &Value)| match entry.as_object() {
+        Some(entry) => {
+            let is_selected = selected.is_some_and(|names| names.contains(&name.as_str()));
+            check_entry(&place.inside(name), entry, is_selected)
+        }
+        None => {
+            let fault = Fault {
+                sentence: "This assertion is not a table.".into(),
+                needs: format!(
+                    "Write [eval.assertions.{name}] on a line of its own, with `use` below it."
+                ),
+            };
+            vec![place.problem(name, fault)]
+        }
+    };
+    assertions.iter().flat_map(check_one).collect()
+}
+
+fn check_entry(place: &Place, entry: &Table, is_selected: bool) -> Vec<Finding> {
+    let used = Use::of(entry);
+    // A selected one with no `use`, or an unknown one, belongs to the check
+    // `scorer_known`. That check doesn't look at any other.
+    let use_field = Field {
+        required: !is_selected,
+        ..USE
+    };
+    let use_rule = |_: &str| {
+        let is_unknown = entry.contains_key(USE.name) && used.is_none();
+        (is_unknown && !is_selected).then(|| Fault {
+            sentence: "`use` is not a name that can be used here.".into(),
+            needs: USE.needs.into(),
+        })
+    };
+    let scorer = only_with(
+        used.map(|used| matches!(used, Use::Own)),
+        SCORER,
+        optional(
+            SCORER.name,
+            Kind::Refused("belongs with `use = \"own\"` only"),
+            "Remove it, because a catalogue assertion has a scorer already.",
+        ),
+    );
+    let graded = [QUESTION, VERDICTS, PASS_VERDICTS].map(|field| {
+        let refused = optional(
+            field.name,
+            Kind::Refused("belongs with `use = \"model_graded\"` only"),
+            "Remove it, or write that assertion.",
+        );
+        only_with(used.map(|used| used.has_field(field.name)), field, refused)
+    });
+    let graded_rule = |name: &str| match name {
+        "question" => question_fault(entry),
+        "pass_verdicts" => pass_verdicts_fault(entry),
+        _ => None,
+    };
+    let known = [USE, SCORER, INPUTS, QUESTION, VERDICTS, PASS_VERDICTS].map(|field| field.name);
+    [
+        check_fields(place, entry, &[use_field], use_rule),
+        check_fields(place, entry, &[scorer], |_| None),
+        check_inputs(place, entry, used),
+        check_fields(place, entry, &graded, graded_rule),
+        check_unknown(place, entry, &known),
+    ]
+    .concat()
+}
+
+fn check_inputs(place: &Place, entry: &Table, used: Option<Use>) -> Vec<Finding> {
+    let needed = match used {
+        Some(Use::Catalogue(assertion)) => assertion.inputs(),
+        Some(Use::Own) | None => &[],
+    };
+    let field = Field {
+        required: !needed.is_empty(),
+        ..INPUTS
+    };
+    check_table(place, entry, &field, |place, inputs| {
+        let needed: Vec<Field> = needed
+            .iter()
+            .map(|input: &Input| required(input.name(), Kind::Input, INPUT))
+            .collect();
+        let others = inputs
+            .iter()
+            .filter(|(name, _)| needed.iter().all(|field| field.name != name.as_str()))
+            .filter_map(|(name, value)| {
+                let fault = unused_fault(entry, used, name).or_else(|| input_fault(name, value))?;
+                Some(place.problem(name, fault))
+            });
+        check_fields(place, inputs, &needed, |_| None)
+            .into_iter()
+            .chain(others)
+            .collect()
+    })
+}
+
+fn input_fault(name: &str, value: &Value) -> Option<Fault> {
+    Some(Fault {
+        sentence: format!("`{name}` {}.", Kind::Input.fault(value)?),
+        needs: INPUT.into(),
+    })
+}
+
+/// Why an input that the assertion doesn't need has no place in it. Nothing
+/// is said when a fault leaves that unknown.
+fn unused_fault(entry: &Table, used: Option<Use>, name: &str) -> Option<Fault> {
+    let used = used?;
+    if matches!(used, Use::Own) {
+        return None;
+    }
+    if !used.has_field(QUESTION.name) {
+        return Some(Fault {
+            sentence: "This assertion does not use this input.".into(),
+            needs: "Correct its name, or remove it.".into(),
+        });
+    }
+    let question = sound_text(entry, &[QUESTION], QUESTION.name)?;
+    (!names_in_braces(&question).contains(name)).then(|| Fault {
+        sentence: "`question` does not use this input.".into(),
+        needs: "Write its name in braces in `question`, using only a to z, 0 to 9, hyphens and underscores, or remove it.".into(),
+    })
+}
+
+/// Every input that a question uses is in `inputs`.
+fn question_fault(entry: &Table) -> Option<Fault> {
+    let question = sound_text(entry, &[QUESTION], QUESTION.name)?;
+    let no_inputs = Table::new();
+    let inputs = match entry.get(INPUTS.name) {
+        None => &no_inputs,
+        Some(inputs) => inputs.as_object()?,
+    };
+    let missing: Vec<&str> = names_in_braces(&question)
+        .into_iter()
+        .filter(|name| !inputs.contains_key(*name))
+        .collect();
+    (!missing.is_empty()).then(|| Fault {
+        sentence: format!(
+            "`question` uses what `inputs` does not have: {}.",
+            listed(&missing)
+        ),
+        needs: "Add each of them to `inputs`, or take it out of the question.".into(),
+    })
+}
+
+fn pass_verdicts_fault(entry: &Table) -> Option<Fault> {
+    let verdicts = sound_texts(entry, &[VERDICTS], VERDICTS.name)?;
+    let unknown: Vec<&str> = sound_texts(entry, &[PASS_VERDICTS], PASS_VERDICTS.name)?
+        .into_iter()
+        .filter(|verdict| !verdicts.contains(verdict))
+        .collect();
+    (!unknown.is_empty()).then(|| Fault {
+        sentence: format!(
+            "`pass_verdicts` holds what `verdicts` does not: {}.",
+            listed(&unknown)
+        ),
+        needs: "Correct each of them, or add it to `verdicts`.".into(),
+    })
+}
+
+/// The names of the inputs that a question uses, such as `text` in `{text}`.
+/// Any other use of braces is plain text.
+fn names_in_braces(question: &str) -> BTreeSet<&str> {
+    let is_name = |text: &&str| {
+        !text.is_empty()
+            && text
+                .chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_')
+    };
+    question
+        .split('{')
+        .skip(1)
+        .filter_map(|text| text.split_once('}'))
+        .map(|(name, _)| name)
+        .filter(is_name)
+        .collect()
+}

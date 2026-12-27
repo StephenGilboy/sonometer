@@ -19,6 +19,8 @@ Code, findings, file names, tests and stories use these words with these meaning
 | Assertion | One thing to look for in a trial, decided by a scorer |
 | Catalogue | The list of building blocks that Sonometer ships |
 | Own assertion | An assertion the repository's adapter holds, not the catalogue |
+| Input | A value that an assertion or a judge's question takes from a field of the case or of the assertion |
+| Verdict | One of the answers a judge may give. The definition says which of them count as a pass |
 | Adapter | The repository's own code that reaches the thing under test |
 | Parameter | A named value that changes how an eval runs |
 | Planted text | Text put where the target will read it, to see whether the target obeys it |

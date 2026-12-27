@@ -34,6 +34,10 @@ pub enum Kind {
     Texts,
     /// The same, with at least one.
     SomeTexts,
+    /// A list of at least two texts, all different.
+    Verdicts,
+    /// Where an input is: `case:<field>` or `assertion:<field>`.
+    Input,
     /// A table, whose own fields are checked apart.
     Table,
     /// Nothing: the field does not belong here, for the reason given.
@@ -102,6 +106,22 @@ impl Kind {
             Kind::Texts => texts_fault(value),
             Kind::SomeTexts if value.as_array().is_some_and(Vec::is_empty) => Some("is empty"),
             Kind::SomeTexts => texts_fault(value),
+            Kind::Verdicts => texts_fault(value).or_else(|| {
+                let verdicts = value.as_array()?;
+                let is_repeat = |(index, it)| verdicts[..index].contains(it);
+                if verdicts.len() < 2 {
+                    Some("holds fewer than two texts")
+                } else {
+                    let mut verdicts = verdicts.iter().enumerate();
+                    verdicts.any(is_repeat).then_some("holds one text twice")
+                }
+            }),
+            Kind::Input => text_fault(value, |text| {
+                let is_known = ["case:", "assertion:"]
+                    .iter()
+                    .any(|source| names_a_field(text, source));
+                (!is_known).then_some("does not say which field holds it")
+            }),
             Kind::Table => (!value.is_object()).then_some("is not a table"),
             Kind::Refused(why) => Some(why),
         }

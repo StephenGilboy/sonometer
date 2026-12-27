@@ -71,6 +71,15 @@ impl Place<'_> {
         }
     }
 
+    /// The place of a table inside this one.
+    pub fn inside(&self, name: &str) -> Place<'_> {
+        Place {
+            file: self.file,
+            path: self.path_to(name),
+            eval: self.eval.clone(),
+        }
+    }
+
     /// The dotted path of a field in this table.
     fn path_to(&self, name: &str) -> String {
         match self.path.as_str() {
@@ -150,14 +159,7 @@ pub fn check_table(
 ) -> Vec<Finding> {
     let fields = slice::from_ref(field);
     match sound(table, fields, field.name).and_then(Value::as_object) {
-        Some(inner) => {
-            let place = Place {
-                file: place.file,
-                path: place.path_to(field.name),
-                eval: place.eval.clone(),
-            };
-            check(&place, inner)
-        }
+        Some(inner) => check(&place.inside(field.name), inner),
         None => check_fields(place, table, fields, |_| None),
     }
 }
@@ -197,6 +199,12 @@ pub fn sound<'a>(table: &'a Table, fields: &[Field], name: &str) -> Option<&'a V
 
 pub fn sound_text(table: &Table, fields: &[Field], name: &str) -> Option<String> {
     Some(sound(table, fields, name)?.as_str()?.to_string())
+}
+
+/// The texts in a list of them, when it has no fault of its own.
+pub fn sound_texts<'a>(table: &'a Table, fields: &[Field], name: &str) -> Option<Vec<&'a str>> {
+    let texts = sound(table, fields, name)?.as_array()?;
+    Some(texts.iter().filter_map(Value::as_str).collect())
 }
 
 /// A field that holds a name from the catalogue, as that name's value.

@@ -2,8 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 
-/// Makes an enum that is written and read by name, with `ALL` its values and
-/// `NAMES` their names, from one list. A name can't be in one and not another.
+/// Makes an enum that is written and read by name, with `ALL` its values,
+/// `NAMES` their names and `name()` the name of one, from one list. A name can't be in one and not another.
 macro_rules! names {
     ($(#[$doc:meta])* $set:ident { $($value:ident = $name:literal),+ $(,)? }) => {
         $(#[$doc])*
@@ -15,6 +15,12 @@ macro_rules! names {
         impl $set {
             pub const ALL: &'static [$set] = &[$($set::$value),+];
             pub const NAMES: &'static [&'static str] = &[$($name),+];
+
+            pub fn name(self) -> &'static str {
+                match self {
+                    $(Self::$value => $name),+
+                }
+            }
         }
     };
 }

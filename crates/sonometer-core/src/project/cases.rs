@@ -2,6 +2,7 @@
 
 use crate::fields::{
     Fault, Field, Kind, Place, Table, check_fields, check_table, check_unknown, optional, required,
+    sound_texts,
 };
 use crate::finding::Finding;
 
@@ -106,6 +107,12 @@ fn source_fault(cases: &Table) -> Option<Fault> {
         }),
         _ => None,
     }
+}
+
+/// The names in `select.assertions`, or `None` when a fault leaves them unknown.
+pub fn selected_assertions(eval: &Table) -> Option<Vec<&str>> {
+    let select = eval.get(CASES.name)?.get(SELECT.name)?.as_object()?;
+    sound_texts(select, SELECT_FIELDS, "assertions")
 }
 
 fn check_select(place: &Place, select: &Table) -> Vec<Finding> {

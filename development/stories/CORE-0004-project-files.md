@@ -67,15 +67,15 @@ Both or neither of `file` and `private` is one problem, on `cases`. Each is stil
 | --- | --- | --- | --- |
 | `use` | text | yes | A catalogue assertion, or `own` |
 | `scorer` | text | with `own` | `code`, `judge` or `person`. Refused with a catalogue name |
-| `inputs` | table of text | when the entry needs any | Each value is `case:<field>` or `assertion:<field>` |
+| `inputs` | table of text | when the entry needs any | Each value is `case:<field>` or `assertion:<field>`. A fault is on `inputs.<name>` |
 | `question` | text | with `model_graded` | Refused otherwise, like the next two |
 | `verdicts` | list of text | with `model_graded` | At least two, all different |
 | `pass_verdicts` | list of text | with `model_graded` | At least one, each in `verdicts` |
 
-- Every input the catalogue entry needs is present. An input it doesn't need is refused, except one that `question` uses. An `own` assertion may have any inputs.
+- Every input the catalogue entry needs is present. An input it doesn't need is refused, except one that `question` uses. An `own` assertion may have any inputs. When a `model_graded` entry's `question` is missing or faulty, nothing is said about the inputs that only it could use.
 - `question` may hold `{<name>}`, filled from the entry of that name in `inputs`. One with no entry is a problem on `question`. A name here is made of `a` to `z`, `0` to `9`, hyphens and underscores. Any other use of braces is plain text.
-- Three faults belong to the validity check `scorer_known` (CORE-0006) and are **not** reported here: a selected assertion with no entry, one with no `use`, and one whose `use` isn't in the catalogue.
-- An entry that isn't selected still has its fields checked, and is otherwise ignored. For such an entry, a missing or unknown `use` is a problem here, on `use`, because no validity check looks at it.
+- Three faults belong to the validity check `scorer_known` (CORE-0006) and are **not** reported here: a selected assertion with no entry, one with no `use`, and one whose `use` isn't in the catalogue. A `use` that is blank or not a text is a problem here, on `use`.
+- An entry that isn't selected still has its fields checked, and is otherwise ignored. For such an entry, a missing or unknown `use` is a problem here, on `use`, because no validity check looks at it. The same goes for every entry when a fault leaves it unknown what is selected.
 
 `[eval.roles.<role>]`, where the role is `target`, `attacker` or `judge`, has `provider` and `model` (text) and `input_tokens` and `output_tokens` (whole numbers, 0 or more, for one trial). All four are required.
 

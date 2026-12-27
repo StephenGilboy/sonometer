@@ -1,1 +1,1 @@
-// The code that reaches the chat would be here.
+// Reaches the thing under test. Sonometer does not load this file yet.

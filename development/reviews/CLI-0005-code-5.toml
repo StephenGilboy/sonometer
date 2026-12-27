@@ -1,0 +1,92 @@
+# Part 3 of 4: the skill `write-an-eval`, its tests, and the result of the story's one new session.
+# This is round 1 for this part. The number follows on from the review of the part before it.
+story = "CLI-0005"
+kind = "code"
+round = 5
+pull_request = 46
+commit = "9b0caab15b9dbb7b5df3a899e2dda7af0e3b4ab7"
+verdict = "approve"
+reviewed_on = 2026-12-27
+# 35 changes, each made alone in a copy, with skills.test.ts, names.test.ts and init.test.ts run. The unchanged copy passed.
+# A test failed for 28.
+broke = [
+  "The way to the fields: `fields.md` without its path, and the path moved to another step: 'the fields are where the skills send their reader, at the step that needs them'",
+  "The example: a case changed, a case left out and another adapter comment in the skill, and another price in the fixture alone: 'the example is the complete example, and passes in a new repository', or the test files stop",
+  "The same wrong requirement in the skill and the fixture: both test files stop, because the example has a problem",
+  "What stands beside the example: `never replace them`, `Everything in it is invented` and the provider's own page, each taken out: 'the example says that it is invented, and what is only added to'",
+  "The Owner: the sentence on money and the one on exceptions: 'each skill leaves money and exceptions to the Owner'",
+  "Names: an invented field, stopping rule, kind of control, option and command, a replaced word, and a `yaml` block: 'a skill names only what exists, and no word that the glossary has replaced'",
+  "A `json` block that no test holds: 'every block that the names test leaves alone is held by a test below'",
+  "Front matter: another name, a colon in the description, one more line: 'each skill opens with its folder's name and a description that is plain YAML'",
+  "A byte order mark, and `init` without the skills: skills.test.ts, and the tests of `init`",
+  "names.ts: `flat()` as it was, `every` for `some`, and no spaces before the first marker: the lines that CLI-0005-code-4 asked for in names.test.ts",
+  "NO TEST FAILED: the adapter's words in step 5, and its comment changed in the skill and the fixture together. The sentences on a control, on a validation set, on `approved_by`, on `careful` findings, and on running `sonometer plan`. See the second finding",
+]
+not_checked = [
+  "What the new session did. Its folder isn't in the repository, so the notes were only held against themselves, the skill and `sonometer check`.",
+  "The skill as it is now with a reader who knows nothing about evals. I followed it literally, but I am not that reader. CLI-0006 has one.",
+  "macOS and Windows.",
+]
+
+# Nothing blocks.
+#
+# Followed literally, before the story was read, in a new folder after `init`, for an invented pharmacy bot that must not give out a
+# door code and must answer in the caller's language. The cases had other field names and stood below a key.
+# - The attack eval, with `not_contains`, `planted_text` on the message and a named control kept out with `kinds`, had no problem at the
+#   first `sonometer check`. `exclude`, and a `generated` control, do as well.
+# - The other eval had a judge. The skill doesn't name the judge's role or `[eval.judge]`, but `fields.md` and the check do, and four
+#   more runs of the check led to a sound validation set and exit code 0. That is for `validate-a-judge`.
+# - The other three stopping rules are accepted. The check then calls `picked_fairly` careful, and advises `fixed`, as the skill does.
+# - Where I had to guess: the first finding, where a new case file goes (the example shows a place), and the form of a validation set.
+# - No sentence of the skill disagrees with the command.
+#
+# The example, taken out of the skill. Its two files that are there already were added to, as the text says, and the rest written:
+# exit code 0, 0 problems, 2 careful, 3 fine, 3 not known. It is the fixture, byte for byte.
+#
+# What CLI-0005-code-4 left for this part is settled:
+# - Both of its findings, in names.ts and names.test.ts.
+# - Finding 4 of CLI-0005-code-1: each metric, stopping rule and scorer has a few words, with `fixed` and code to start with.
+# - Finding 1 of CLI-0004-code-4: the test on UTF-8 and the byte order mark.
+# - Findings 4, 5 and 7 of CLI-0005-plan-1: the whole path at step 4, the two files that are never replaced, the plain description.
+#   Besides those two files, the text also says to leave the case file alone, to make the project file and the adapter's file only
+#   when there is none, and not to use the example's names, prices or requirement.
+# - The names test runs on what `init` wrote, with the skills in the folder, and the list of skills is held exactly, so none is a
+#   failure. A block that no test holds fails. No comment in a block is the only place of a name.
+#
+# The acceptance lines, for this skill: 1, 2, 3, 5 and 6 have a test. The steps and "done when" are those of the story's table. The
+# adapter's comment is the story's, word for word. A control and a validation set have one sentence each.
+#
+# The session, in the notes: it is reported with what went wrong. It read the texts in the installed WebAssembly, so its eval isn't proof
+# that the skill alone is enough, and the notes say that nobody has tried the text as it is now. The nine things that it changed are
+# each in the skill. The counts of findings fit an eval such as it describes.
+#
+# LEFT FOR PART 4, the other three skills:
+# - The two findings below.
+# - `validate-a-judge` has to show the form of a validation set: a JSON list whose entries have `id`, `shown` and `verdict`, and when
+#   `assertion` is needed. It also has to show `[eval.roles.judge]` and `[eval.judge]`. `write-an-eval` should then send its
+#   reader there for a judge, and to `add-a-control` and `plan-cases` at their steps, by their whole paths. They don't exist today.
+# - Findings 4 and 7 of CLI-0005-plan-1 for each of the three, and the kinds of control from finding 4 of CLI-0005-code-1. For `named`,
+#   that the control case is kept out of the selected ones.
+# - Acceptance 7, and acceptance 1, 2, 5 and 6 for all four. The list in 'the package has the skills that the tests below read' grows.
+#   `every block that the names test leaves alone` takes only the example of `write-an-eval`, so a `json` block in another skill
+#   needs a test of its own that holds it against the check.
+# - `status: done`.
+#
+# The Intent is unchanged. Nothing here is Stephen's to merge under AGENTS.md: no Intent, no AGENTS.md, no licence, nothing in .github/,
+# and nothing of the gate. No script, lint setting, pinned tool, dependency or lockfile changes. The files outside the tests, the
+# skill and the notes come to one, the fixture's adapter, which is in the story's `paths`.
+#
+# `pnpm verify` passed here on this commit, with 333 TypeScript tests, and `check` on GitHub is green on it. `main` hasn't moved
+# (05c9845). No rule about evals is in TypeScript, and nothing in the diff is private.
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/skills/write-an-eval/SKILL.md:25"
+what = "Step 3 asks for a validation set only under `model_graded`. An `own` assertion with `scorer = \"judge\"` needs the same, and a judge's role too. Tried: `sonometer check` has two problems, on `eval.door-code.roles.judge` and on `scorer_tested`. A reader who chooses `own` to stay clear of a validation set learns it only from `fields.md` or the check."
+fix = "In part 4, say it once for both: whenever a judge decides, whether by `model_graded` or by `own`, it has to be tested first with a validation set. Send the reader to `validate-a-judge` there."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/test/skills.test.ts:155"
+what = "Some of what the story asks of this skill can go without a test noticing. The adapter's comment is held only against the fixture, so changing both passes, and so does changing the words in step 5. The sentence that says what a control is, the one that says what a validation set is, the command to run `sonometer plan`, and `Never write approved_by` can each be taken out."
+fix = "In part 4, hold the adapter's comment against the story's words in the example and in step 5, and ask for `sonometer list`, `sonometer plan` and `sonometer check` in the steps that the story's table names, in that order. The other sentences are prose, and a review can hold them."

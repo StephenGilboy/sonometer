@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, cpSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -32,10 +32,13 @@ test("--version prints whatever format the core returns", (t) => {
   const folder = mkdtempSync(join(tmpdir(), "sonometer-"));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
   cpSync(join(PACKAGE, "package.json"), join(folder, "package.json"));
-  cpSync(join(PACKAGE, "dist"), join(folder, "dist"), { recursive: true });
-  mkdirSync(join(folder, "wasm"));
-  writeFileSync(join(folder, "wasm/package.json"), '{ "type": "commonjs" }');
-  writeFileSync(join(folder, "wasm/sonometer_wasm.js"), 'exports.definition_format = () => "7";');
+  for (const built of ["dist", "wasm"]) {
+    cpSync(join(PACKAGE, built), join(folder, built), { recursive: true });
+  }
+  appendFileSync(
+    join(folder, "wasm/sonometer_wasm.js"),
+    '\nexports.definition_format = () => "7";\n',
+  );
   assert.equal(
     sonometer(["--version"], folder).stdout,
     `sonometer ${version} (definition format 7)\n`,

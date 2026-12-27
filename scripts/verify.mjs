@@ -59,7 +59,7 @@ const checkTools = ({ root, env }) => {
 
 /** @type {Action} */
 const removeOldOutput = ({ root }) => {
-  for (const folder of ["dist", "wasm"]) {
+  for (const folder of ["dist", "types", "wasm"]) {
     rmSync(join(root, PACKAGE, folder), { recursive: true, force: true });
   }
   return undefined;
@@ -74,7 +74,7 @@ const markWasmAsCommonJs = ({ root }) => {
   return undefined;
 };
 
-const NOT_OURS = /(^|\/)(node_modules|\.git)$|^target$|^packages\/[^/]+\/(dist|wasm)$/;
+const NOT_OURS = /(^|\/)(node_modules|\.git)$|^target$|^packages\/[^/]+\/(dist|types|wasm)$/;
 
 /**
  * Every file in the repository, leaving out what is installed or built.
@@ -148,6 +148,10 @@ export const STEPS = [
       ),
       command("wasm-bindgen", "--target", "nodejs", "--out-dir", join(PACKAGE, "wasm"), WASM),
       markWasmAsCommonJs,
+      command(
+        ...["cargo", "run", "--locked", "--package", "sonometer-types", "--"],
+        join(PACKAGE, "types"),
+      ),
       runInstalled("tsc", "--project", join(PACKAGE, "tsconfig.build.json")),
     ],
   },

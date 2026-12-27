@@ -1,0 +1,66 @@
+story = "CLI-0001"
+kind = "plan"
+round = 1
+pull_request = 10
+commit = "2f0cfb899ab514c051dd1a58b464f89084cddee2"
+verdict = "approve"
+reviewed_on = 2026-12-26
+broke = []
+not_checked = [
+  "The estimates of lines. They are guesses until the code exists.",
+  "The whole of `pnpm verify` with the plan's changes. The build, both clippy runs and the types step were run in a scratch copy, and the tests step was not.",
+]
+
+# It meets the Intent, and each of the eight acceptance lines has a test planned. The picture of `main` is true at 315cc11.
+# Every rule about evals is in the core. TypeScript judges only the form of the arguments, as the story's notes say.
+#
+# The plan's shape was built again from its words, on 315cc11 merged with pull request 7 at 3da8202, with the pinned tools:
+# - The gate change is needed, because nothing in `pnpm verify` runs a program that writes files. It is one more command in the
+#   build, and the new folder's name in two places. The types step of pull request 7 reads the new folder with no change.
+# - A stale generated file can't pass. The folder is removed first, and a generator that fails stops the build with no folder left.
+# - schemars 1.2.3 and ts-rs 12.0.1 are the newest on crates.io, both MIT and released when the plan says. Every crate
+#   they bring has a permissive licence. Acceptance 6 asks for both outputs, and neither crate gives both.
+# - Neither is in the WebAssembly in any amount that matters. The file was 112,447 bytes with the derives and without them, and
+#   holds no text from either crate. It asks the outside for nothing that reads a file or the environment.
+# - The generated types say `number`, also when TS_RS_LARGE_INT asks for bigint.
+# - The figures of acceptances 1 to 3 come through the WebAssembly, and 1.5 cases is refused with the planned sentence.
+# - The finding on line 54 in STEP-1-plan-3.toml is settled. Every rate from 0 to 1 in steps of 0.0001 prints as it should.
+# - parseArgs in the planned mode reports every argument without throwing, and takes --cases=5 and --cases -1 as values.
+#
+# None of the findings below blocks. Each can be settled while building.
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0001.md:128"
+what = "Renaming a field stops the types step only if some TypeScript reads that field by name. In the first pull request nothing in src/ does, and assert.deepEqual takes any type. With cases_interval renamed in Rust and no reader, the types step passed. Acceptance 6 would then rest on the tests step alone until the second pull request."
+fix = "In the first pull request, have a TypeScript test read `answer.cases_interval.lower` as a property, and rename that field in the gate's test. Don't loosen the gate's test if it passes when it should fail."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0001.md:41"
+what = "Intl.NumberFormat prints minus zero as \"-0%\". `--rate -0` is a decimal number by the plan's rule, and the core accepts it, so the text would open with \"If the rate comes out at -0%:\"."
+fix = "Turn minus zero into 0 in the core's `intervals`, and test `--rate -0` beside `--rate 0`."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0001.md:40"
+what = "parseArgs reports a bare `--` as a kind of its own, neither an option nor a stray value. Code that handles only those two would pass over it, and `--cases 5 --trials 4 --` would be answered. The story refuses every unknown argument."
+fix = "Refuse `--` with the sentence for an unknown argument, and add it to the tests."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0001.md:26"
+what = "Numbers now cross to the core as numbers. The comments at the top of crates/sonometer-wasm/src/lib.rs and packages/sonometer/src/core.ts say that everything crosses as JSON text, and the notes on PLAT-0001 tell later builders to do that. The plan doesn't mention them."
+fix = "Correct both comments in the first pull request, and say in the notes when a function should take plain numbers and when JSON text."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0001.md:30"
+what = "`package.json` is to ship the types folder, but no acceptance line asks for it, and nothing in the built command reads it. The package has no entry point to import, so the types would describe functions that nobody can call."
+fix = "Leave the folder out of `files` until a story needs it there, or say in the notes who reads it."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0001.md:30"
+what = "scripts/verify.test.mjs names the built folders in three places. The plan covers the test for old output. The copy that the fault tests break also needs the types folder, or its types step fails, and the test that built folders are skipped lists only dist and wasm."
+fix = "Add the types folder to all three."

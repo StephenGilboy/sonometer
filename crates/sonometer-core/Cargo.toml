@@ -6,9 +6,11 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 statrs.workspace = true
+ts-rs.workspace = true
 
 [lints]
 workspace = true

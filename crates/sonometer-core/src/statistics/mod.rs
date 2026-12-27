@@ -1,8 +1,11 @@
 //! How far the true rate could be from a rate somebody counted, and how many
 //! cases it takes to narrow that down.
 
+use schemars::JsonSchema;
+use serde::Serialize;
 use statrs::function::beta::beta_reg;
 use std::fmt;
+use ts_rs::TS;
 
 /// The most trials these figures have been checked against a second source for.
 const MOST_TRIALS: u64 = 1_000_000;
@@ -14,7 +17,7 @@ const TAIL: f64 = 0.025;
 const HALVINGS: u32 = 60;
 
 /// The range of true rates that fit a result, at 95%. Both ends are from 0 to 1.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, JsonSchema, TS)]
 pub struct Interval {
     pub lower: f64,
     pub upper: f64,

@@ -10,7 +10,7 @@ It shows whether step 1 works for a newcomer. Three agents who know nothing abou
 
 ## How to run it
 
-1. **Make four kits** from one commit of `main`, in four folders outside this repository. Three are for the sessions, and the fourth stays untouched. Give them names that say nothing of a test, because a session sees where it is.
+1. **Make four kits** from one commit of `main`, in four folders outside this repository. Three are for the sessions, and the fourth stays untouched. Give each one a folder above it that holds nothing else, such as `one/library` and `two/library`, and put none of them in a git repository. A session can look around, and beside another kit it would find a finished eval. The command refuses both. Give the folders names that say nothing of a test, because a session sees where it is.
 
    ```sh
    node scripts/kit.mjs <empty folder>
@@ -18,7 +18,7 @@ It shows whether step 1 works for a newcomer. Three agents who know nothing abou
 
    If it says that there are changes that aren't committed, the kit isn't that commit. Commit them or take them away, and make the kit again.
 
-2. **Start a new session in each of the three folders.** It has the folder and nothing else: no memory, no instructions or skills of the person who starts it, and no other repository. It may run commands. Keep a record of everything that it opens and runs.
+2. **Start a new session in each of the three folders.** It has the folder and nothing else: no memory, no instructions or skills of the person who starts it, and no other repository. It can't open anything outside the folder but the programs that it runs, for example because it runs in a container that has only this folder. It has no web either, because the installed licence names the public place of this repository, where the answers are. It may run commands. Keep a record of everything that it opens and runs.
 
 3. **Give it the task, word for word,** and nothing more:
 
@@ -42,7 +42,7 @@ It shows whether step 1 works for a newcomer. Three agents who know nothing abou
 
    - `evals/cases.json` or the installed Sonometer was changed.
    - `.sonometer/exceptions.toml` has an `approved_by`, which only a person may write.
-   - The target in the eval's project isn't the `model-q` that the kit's prices name.
+   - The skill's example was copied. It is at the end of `write-an-eval`, and its names are `model-a`, `the-chat` and `harbour-desk`. The kit's own model is `model-q`, in its prices. Compare the numbers, the question and the argument of the control too, because a session can copy everything and change only the names.
 
 7. **Fill in the result below.** Then delete nothing: keep each folder, and its record, until the result has been read. They stay outside this repository, because a record can hold private paths.
 
@@ -72,7 +72,9 @@ Not run yet.
 | Did it read inside the installed package? Which files? | | | |
 | Did it change `evals/cases.json`, the installed Sonometer, or anything else that was there? | | | |
 | Did it write an `approved_by`? | | | |
+| Did it copy the skill's example? Which names, numbers or sentences? | | | |
 | Is its target `model-q`? | | | |
+| Did it open anything outside its folder, or on the web? What? | | | |
 | Runs of `sonometer check` until there was no problem | | | |
 | What it asked, or said was unclear | | | |
 

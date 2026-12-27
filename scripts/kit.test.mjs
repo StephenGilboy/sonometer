@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
+  chmodSync,
   cpSync,
   existsSync,
   mkdirSync,
@@ -114,6 +115,23 @@ test("the kit has Sonometer installed and set up, and leads nowhere else", (t) =
   assert.equal(unfit(REPOSITORY, folder), "That folder isn't empty.");
 });
 
+test("the person's npm settings and a project above don't change the kit", (t) => {
+  const above = temporaryFolder(t);
+  const project = '{ "name": "above", "workspaces": ["**"] }\n';
+  writeFileSync(join(above, "package.json"), project);
+  const script = `import { kit } from ${JSON.stringify(join(REPOSITORY, "scripts/kit.mjs"))};
+    kit(${JSON.stringify(REPOSITORY)}, "own/kit");`;
+  const { status, stderr } = spawnSync(process.execPath, ["--input-type=module", "-e", script], {
+    cwd: above,
+    encoding: "utf8",
+    env: { ...process.env, NODE_ENV: "production", npm_config_global: "true" },
+  });
+  assert.equal(status, 0, stderr);
+  assert.ok(existsSync(join(above, "own/kit/node_modules/.bin/sonometer")));
+  assert.deepEqual(readdirSync(above).sort(), ["own", "package.json"]);
+  assert.equal(readFileSync(join(above, "package.json"), "utf8"), project);
+});
+
 test("a folder that a session could leave, or that holds something, is refused", (t) => {
   const folder = temporaryFolder(t);
   const inside = /^That folder is inside this repository/;
@@ -122,10 +140,23 @@ test("a folder that a session could leave, or that holds something, is refused",
     assert.match(unfit(REPOSITORY, join(REPOSITORY, path)) ?? "", inside);
     assert.match(unfit(REPOSITORY, join(folder, "link", path)) ?? "", inside);
   }
-  assert.equal(unfit(REPOSITORY, `${REPOSITORY}-kit`), undefined);
+  // Its name only starts like this repository's.
+  assert.doesNotMatch(unfit(REPOSITORY, `${REPOSITORY}-kit`) ?? "", inside);
   assert.equal(unfit(REPOSITORY, folder), "That folder isn't empty.");
-  mkdirSync(join(folder, "empty"));
-  assert.equal(unfit(REPOSITORY, join(folder, "empty")), undefined);
+  mkdirSync(join(folder, "own/empty"), { recursive: true });
+  assert.equal(unfit(REPOSITORY, join(folder, "own/empty")), undefined);
+  // A kit beside another one, whether its folder is there or not.
+  const beside = /^The folder above that one holds something else/;
+  mkdirSync(join(folder, "two/kit"), { recursive: true });
+  mkdirSync(join(folder, "two/other"));
+  assert.match(unfit(REPOSITORY, join(folder, "two/kit")) ?? "", beside);
+  assert.match(unfit(REPOSITORY, join(folder, "two/new")) ?? "", beside);
+  assert.throws(() => kit(REPOSITORY, join(folder, "two/new")), { message: beside });
+  assert.ok(!existsSync(join(folder, "two/new")));
+  mkdirSync(join(folder, "clone/.git"), { recursive: true });
+  const cloned = /^That folder is inside a git repository, .*clone, /;
+  assert.match(unfit(REPOSITORY, join(folder, "clone/kit")) ?? "", cloned);
+  assert.match(unfit(REPOSITORY, join(folder, "clone/a/b/kit")) ?? "", cloned);
   writeFileSync(join(folder, "file"), "");
   assert.equal(unfit(REPOSITORY, join(folder, "file")), "There is a file in the way.");
   assert.equal(unfit(REPOSITORY, join(folder, "file/kit")), "There is a file in the way.");
@@ -157,6 +188,27 @@ test("the page on the test has the task and the pass rule of the story, word for
   const [, rule = ""] = /^\*\*The pass rule\.\*\* (.*? must pass\.)/m.exec(story) ?? [];
   assert.match(rule, /exits 0.*All three sessions must pass\.$/);
   assert.ok(page.includes(rule));
+});
+
+const asRoot = process.getuid?.() === 0 ? "root may open every folder" : false;
+test("a folder that the person may not open is refused", { skip: asRoot }, (t) => {
+  const folder = join(temporaryFolder(t), "own");
+  mkdirSync(folder);
+  for (const mode of [0o000, 0o300, 0o500]) {
+    chmodSync(folder, mode);
+    for (const path of [folder, join(folder, "kit")]) {
+      assert.match(unfit(REPOSITORY, path) ?? "", /^That folder can't be opened/);
+    }
+  }
+});
+
+test("the page names what the skill's example is called", () => {
+  const page = readFileSync(join(REPOSITORY, "development/cold-agent.md"), "utf8");
+  const skill = join(REPOSITORY, "packages/sonometer/skills/write-an-eval/SKILL.md");
+  const example = readFileSync(skill, "utf8").split("\n## The example\n")[1] ?? "";
+  for (const name of ["model-a", "the-chat", "harbour-desk"]) {
+    assert.ok(page.includes(`\`${name}\``) && example.includes(`"${name}"`), name);
+  }
 });
 
 test("nothing that `pnpm verify` or the workflow runs can start a session", () => {

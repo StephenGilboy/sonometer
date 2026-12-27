@@ -1,0 +1,84 @@
+# After part 4 of 5: the four findings of CLI-0006-code-6, in `scripts/kit.mjs` and `development/cold-agent.md`.
+story = "CLI-0006"
+kind = "code"
+round = 1
+pull_request = 52
+commit = "34864393ba35f20fb38a604924eea1e6f6e781e2"
+verdict = "approve"
+reviewed_on = 2026-12-27
+# 22 changes, each made alone in a copy with the built package. 20 ran with kit.test.mjs and pack.test.mjs as root, and the unchanged
+# copy passed. The changes to opening a folder ran as another user too, because root skips their test. A test failed for 16.
+broke = [
+  "kit.mjs, the look for `.git` left out, or only one level up; the look beside the kit left out, or turned round; `kit` not asking `unfit`: 'a folder that a session could leave, or that holds something, is refused'",
+  "kit.mjs, nothing taken away after an error; the person's own empty folder taken away too; a new folder left; the error swallowed: 'neither the packed file nor the kit takes a file that git doesn't know'",
+  "kit.mjs, without `--include=dev`, `--workspaces=false` or `--global=false`: 'the person's npm settings and a project above don't change the kit'",
+  "kit.mjs, as another user: an error taken for a folder that fits, no question whether it can be written, no question at all: 'a folder that the person may not open is refused'",
+  "cold-agent.md, one name of the example: 'the page names what the skill's example is called'",
+  "NO TEST FAILED: `.git`, or what is beside the kit, looked for along the path as it was typed and not where its links lead. See the third finding",
+  "NO TEST FAILED: a folder not asked whether it may be read, or entered. Reading it then fails with the same sentence",
+  "NO TEST FAILED: in cold-agent.md, the sentence on opening nothing outside, and the row for it, taken out. It is a page for a person, and it was read",
+]
+not_checked = [
+  "macOS and Windows.",
+  "A real session. None was started for this review, and the task was given to nobody.",
+  "A container that shuts a session in. The page leaves the choice of one to the person who runs the test.",
+]
+
+# Nothing blocks. The four findings of CLI-0006-code-6 are settled in what they asked for. The first two below are worth settling before
+# Stephen is asked for the three sessions. They are sentences on the page.
+#
+# Folders tried:
+# - Refused: inside a clone, a worktree (where `.git` is a file), and a clone reached through a link; with another kit, a hidden file or
+#   anything else beside it, whether the kit's folder is there or not; directly in `/tmp`; inside this repository.
+# - Refused as another user, in one sentence: a parent that can't be read, entered or written, and one that belongs to somebody else. A
+#   `.git` further up is found even where that folder can't be listed.
+# - Made: a new folder in a new folder, an empty folder in one of its own, one reached through a link, one with a space and an accent in
+#   its path. The command itself exits 0, and the kit passes `sonometer check` with no evals. The judge says fail, as it should.
+# - Refused by the command before the build, with exit code 2: the same folder again, and one beside it.
+# - Two kits from one commit are the same in every byte. So is one made with `NODE_ENV=production` and `omit=dev`.
+# - After an error nothing of the kit is left, but new folders above it stay, empty. The next try works.
+#
+# The page, read as the person who runs the test: the steps are in order, and each command works as written. The names of the example are
+# the ones in `write-an-eval`. The task and the pass rule are the story's, word for word.
+#
+# The change holds only what the findings need. The story, with its Intent, isn't in the diff. Nothing is Stephen's to merge under
+# AGENTS.md: no Intent, no AGENTS.md, no licence, nothing in .github/, and the gate's own files, the lint settings and the pinned
+# versions are untouched. No dependency changes, and nothing in the diff is private.
+#
+# `pnpm verify` passed here on this commit, with 384 TypeScript tests, two of them skipped for root. `check` on GitHub is green on it,
+# with none skipped. `main` hasn't moved (29614ff).
+#
+# LEFT for the gate, part 5, which Stephen merges:
+# - Findings 1 and 5 of CLI-0006-plan-1, and the test for paths in the .wasm file (acceptance 1). Make the four kits only after that.
+# - The gaps in `gaps-in-the-gate.md`, and `status: done`.
+# - The findings below. None is the gate's, and none needs a pull request of its own.
+
+[[finding]]
+blocking = false
+where = "development/cold-agent.md:21"
+what = "The page says that a session can't open anything outside its folder and has no web, but not that nothing here makes that so. The notes say it, and the page is what the person reads. The page also doesn't say what follows when the row for it is filled in: whether a session that read an answer elsewhere still shows anything. `What a pass doesn't show` has only the skills and the installed package, so the person has to guess."
+fix = "Add to step 2: `No command here checks this. You set it up, so try it first: from the folder, a file outside it and a web page must both fail to open.` Add a third point to `What a pass doesn't show`: `That a newcomer can do it, if a session opened an answer outside its folder or on the web.` Then `Neither` becomes `None of these`."
+
+[[finding]]
+blocking = false
+where = "development/cold-agent.md:13"
+what = "`The command refuses both` promises more than it does. It looks one folder up for another kit, and for a `.git`. So `kits/one/library` and `kits/two/library`, which is how the page's own example looks when made in one place, are both made, and a session sees the other kit two folders up. A new folder deep inside a finished kit is accepted, and so is one inside a bare repository, where `git log` works. A session that is shut in as step 2 asks reaches none of them."
+fix = "Say what it does: `The command refuses a folder beside something else, or inside a clone. It doesn't look further up, so step 2 is what keeps a session in.` If the bare repository should be refused too, `git rev-parse --git-dir` in the nearest folder that exists answers for every kind."
+
+[[finding]]
+blocking = false
+where = "scripts/kit.mjs:32"
+what = "No test holds that links are followed in the two new checks. With the path as it was typed, `above = target` or `dirname(target)`, every test passes, and a kit behind a link into a clone would be made."
+fix = "In the test, link to `clone` and to `two` from a folder of their own, and expect the same two sentences."
+
+[[finding]]
+blocking = false
+where = "scripts/kit.mjs:72"
+what = "Some of the person's npm settings still decide. `location=global` beats `--global=false`: npm then puts Sonometer into the person's global folder, outside the kit, and the command ends with `spawnSync … ENOENT`. `bin-links=false` and `dry-run=true` end the same way, and `workspace=…` with npm's own error. `package-lock=false` and `save=false` make a kit without a lockfile and say nothing. All are rare, and none leaves half a kit."
+fix = "Give npm none of the person's settings: an environment without `NODE_ENV` and without names that start with `npm_config_`, in any case, and with `npm_config_userconfig` and `npm_config_globalconfig` naming two different files that don't exist. Tried with `location`, `bin-links`, `dry-run`, `workspace` and `NODE_ENV` at once: the kit is the same as a plain one in every byte."
+
+[[finding]]
+blocking = false
+where = "scripts/kit.mjs:62"
+what = "When the folder is a link that leads nowhere, `unfit` takes it for a folder that isn't there. The copying then fails, and the clean-up removes the person's link, which the command didn't make."
+fix = "Refuse it in `unfit`: `lstatSync` finds something where `existsSync` doesn't. `There is a file in the way.` is true enough."

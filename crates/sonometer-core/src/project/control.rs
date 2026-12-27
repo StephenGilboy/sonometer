@@ -2,7 +2,7 @@
 
 use crate::catalogue::Control;
 use crate::fields::{
-    Fault, Field, Kind, Place, Table, check_fields, check_items, check_unknown, only_with,
+    Fault, Field, Kind, Place, Table, check_fields, check_items, check_unknown, items, only_with,
     optional, required, sound, sound_name, sound_texts,
 };
 use crate::finding::Finding;
@@ -35,6 +35,12 @@ pub fn covers(control: &Table) -> Option<Covers<'_>> {
         _ if ids.contains(&EVERY_CASE) => None,
         _ => Some(Covers::Ids(ids)),
     }
+}
+
+/// The kind of each control, or `None` when a fault leaves one unknown.
+pub fn kinds(eval: &Table) -> Option<Vec<Control>> {
+    let kind = |control| sound_name(control, &[KIND], KIND.name);
+    items(eval, CONTROL)?.into_iter().map(kind).collect()
 }
 
 /// The control case of a named control.

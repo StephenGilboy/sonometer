@@ -1,5 +1,7 @@
 //! What the eight validity checks say of an eval before a run.
 
+#[path = "validity/control.rs"]
+mod control;
 #[path = "validity/run.rs"]
 mod run;
 #[path = "validity/scorers.rs"]
@@ -21,8 +23,9 @@ const CASES: &str = "evals/cases.json";
 const THE_CHAT: &str = ".sonometer/projects/the-chat.toml";
 
 /// The checks, in the order they are shown.
-const ORDER: [Check; 6] = [
+const ORDER: [Check; 7] = [
     Check::SawIt,
+    Check::HappensAnyway,
     Check::ScorerKnown,
     Check::ScorerTested,
     Check::PickedFairly,
@@ -118,7 +121,8 @@ fn answer(projects: &[(&str, Value)], files: &BTreeMap<String, DataFile>) -> Rep
     let found = checks.map(|it| (it.check, it.eval.as_deref(), it.file.as_str()));
     assert!(found.eq(expected), "{:?}", answer.validity_checks);
     for finding in &answer.validity_checks {
-        assert_eq!(finding.case, None);
+        // No other check is about a case.
+        assert!(finding.case.is_none() || finding.check == Check::HappensAnyway);
         if finding.state == State::Fine {
             assert_eq!(finding.needs, None);
         }

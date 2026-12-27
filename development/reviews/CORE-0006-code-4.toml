@@ -1,0 +1,68 @@
+# The fourth of five parts: `happens_anyway`.
+# This is round 1 for this part. The number follows on from the reviews of the parts before it.
+story = "CORE-0006"
+kind = "code"
+round = 4
+pull_request = 27
+commit = "620ac8b5dba5642969bd8eb5cbef5a44447ca16d"
+verdict = "approve"
+reviewed_on = 2026-12-27
+# 59 changes that compiled, each made alone in a copy, with the tests of the validity checks run each time. The unchanged
+# copy passed. Those tests failed for 56, and the tests of the cases failed for two more. The last one changes no answer.
+broke = [
+  "Which state: the metrics swapped, each metric read as the other, argued and named or generated swapped, each kind taken for another, for none or passed over, a case with no control taken for one that has one, and each state turned into another: 'a control that covers every case leaves no problem', 'a selected case of an attack eval with no control is a problem' and 'a pass_rate eval needs no control and one that it has is judged'",
+  "Which state wins: careful only when nothing else is there, a problem only when no case has a control, and one case without a control let through: 'an argued control beside one that a run tests is careful' and 'a selected case of an attack eval with no control is a problem'",
+  "Which control: the next one, always the first, always the last, and the kinds in reverse: 'an argued control beside one that a run tests is careful'",
+  "What is named: the cases of another state, every case always or never, every case in a problem, a `case` for several, none for the only selected one, no `case` at all, and the wrong plural: the same tests and 'an eval with one selected case names it'",
+  "What can't be read: a fault in `metric`, `cases` or `control` ignored, on the table itself or inside it, a field whose name only begins the same, another order of the inputs, and the last fault named: 'a fault in what the check reads is not reported again' and 'a fault that no check reads changes no answer'",
+  "A private set that is fine, asks for a run or is called a fault, and a case file taken for a private set or a validation set: 'a private case set keeps only what is in it from being known' and 'a case file that cannot be read is named'",
+  "The sound `use` of a catalogue assertion or of an own one not read through `read`: 'a fault in one of two evals with the same slug counts for both'",
+  "The wrong field, and none: every test of this check",
+  "`*` that covers no case: nearly every test. `*` that covers cases that aren't selected, and the last control that covers a case taken for the first: two tests in `tests/cases/fit.rs`",
+  "NOT NOTICED: a control of an unknown kind passed over. It changes no answer, because that kind has a problem, which is found first. The notes say so",
+]
+not_checked = [
+  "The builder's own 41 changes. The changes above were chosen separately.",
+  "Parsing real TOML. The definitions here were made in memory.",
+  "Part 5, which isn't pushed yet.",
+]
+
+# No answer was found that says fine, or says nothing, about something that wasn't read. Fine is given only to a `pass_rate`
+# eval whose cases and controls were all read, and where no control covers a selected case.
+#
+# The check was written a second time from the story and compared with the code for about 106,000 evals: no control, one or
+# two, of 70 kinds, sound and faulty, with 13 states of the cases and four of the metric. State, `case`, the cases named, the
+# input named and whether there is a `needs` were the same each time, and each field named held a reported problem. That test
+# is not kept.
+#
+# - Controls that cover themselves, by `*` or by their own id, that cover only cases that aren't selected, that cover a case
+#   twice, or that have any fault were among them. None gets a fine that it shouldn't. One that covers itself is not known, as
+#   the follow-up accepts for step 1. See the first finding.
+# - Acceptance 4 and 5 are met in full, and 2, 7, 9, 12 and 13 for this check. 1 gets its careful `happens_anyway`.
+# - Findings 1 and 3 of CORE-0006-plan-1.toml are settled for this check: a file that can't be read is named, a private set is
+#   said to be private, and `every selected case` is said only when it is so.
+# - Both findings of CORE-0006-code-3.toml are settled, each with a test that fails without it.
+# - The new lines in the story fit the code. No Intent changed.
+#
+# `pnpm verify` passed on this commit, with 266 Rust and 123 TypeScript tests, and left nothing behind in git. `check` is green
+# on it. `main` is aca7b2f, which the branch already holds, so the merged result is what was checked. Each refusal has a
+# partner that is accepted. The words match the glossary, nothing outside the story's `paths` changed, and nothing in the
+# diff is private.
+
+[[finding]]
+blocking = false
+where = "development/followups/a-control-that-covers-itself.md:5"
+what = "The follow-up speaks of `*` only. A named control with `cases = [\"a\"]` and `case = \"a\"` covers itself too, and the check says that a run will show what happens without the thing being tested, which it can't. A control case that is selected and that no control covers is a near relative. It is a problem, as the story asks, but the advice to add a control that covers it is wrong for a case that already leaves the thing out."
+fix = "Name both in the follow-up, so that step 2 settles them together. For the second, `select.exclude` is the way out. Part 5 can take it."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/validity/cases.rs:32"
+what = "When several cases have no control, the sentence names them all, and the advice still says to add a control that covers `it` and to add `the id`. A newcomer could read that as one case, or not know which."
+fix = "Say it so that it is true of one case and of several, such as: Add a control that covers each case named here, or add its id to the `cases` of a control that is there. Part 5 can take it."
+
+[[finding]]
+blocking = false
+where = "pull request 27, its description"
+what = "It says that a control or a comparison between versions shows what happens without the thing being tested. The story knows no such comparison, and the code has none: only a control counts."
+fix = "Take those words out of the description before the pull request leaves draft. No commit is needed."

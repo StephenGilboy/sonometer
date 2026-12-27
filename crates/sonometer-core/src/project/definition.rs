@@ -2,8 +2,9 @@
 //! draws a conclusion from a field reads it here, so that nothing is concluded
 //! from a field with a problem.
 
-use super::{Eval, assertions, cases, eval, judge};
-use crate::catalogue::{Metric, Scorer, StoppingRule};
+use super::control::{self, CONTROL};
+use super::{Cases, Eval, assertions, cases, eval, judge};
+use crate::catalogue::{Control, Metric, Scorer, StoppingRule};
 use crate::fields::Table;
 use crate::finding::{Finding, State};
 use serde_json::Value;
@@ -22,6 +23,9 @@ pub enum Unusable {
     /// The path under the eval of a field that is missing or has a problem, or
     /// of a table that should hold it.
     Field(String),
+    /// The path of the case file, which is there and can't be read.
+    CaseFile(String),
+    PrivateCases,
     /// The path of the validation set, which is there and can't be read.
     ValidationSet(String),
 }
@@ -71,6 +75,18 @@ impl<'a> Definition<'a> {
         }
     }
 
+    /// Whether a table, with every field inside it, has no problem.
+    fn check_whole(&self, table: &str) -> Result<(), Unusable> {
+        let is_inside = |field: &&&str| {
+            let rest = field.strip_prefix(table);
+            rest.is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
+        };
+        match self.problems.iter().find(is_inside) {
+            Some(field) => Err(Unusable::Field(field.to_string())),
+            None => Ok(()),
+        }
+    }
+
     pub fn metric(&self) -> Result<Metric, Unusable> {
         self.read("metric", eval::metric(self.table))
     }
@@ -90,6 +106,23 @@ impl<'a> Definition<'a> {
         }
     }
 
+    pub fn cases(&self) -> Result<&'a Cases, Unusable> {
+        self.check_whole(cases::CASES.name)?;
+        let table = self.table.get(cases::CASES.name).and_then(Value::as_object);
+        self.eval.cases.as_ref().ok_or_else(|| {
+            let file = table.and_then(cases::file);
+            file.map_or(Unusable::PrivateCases, |path| {
+                Unusable::CaseFile(path.to_string())
+            })
+        })
+    }
+
+    /// The kind of each control, in their order.
+    pub fn controls(&self) -> Result<Vec<Control>, Unusable> {
+        self.check_whole(CONTROL)?;
+        self.read(CONTROL, control::kinds(self.table))
+    }
+
     /// The names in `select.assertions`.
     pub fn selected_assertions(&self) -> Result<Vec<&'a str>, Unusable> {
         // An empty selection is a problem on `select` itself.
@@ -107,8 +140,13 @@ impl<'a> Definition<'a> {
             }
             assertions::Scoring::NoUse => Ok(Scoring::Unknown(used)),
             assertions::Scoring::Faulty => self.read(&used, None),
-            assertions::Scoring::Catalogue(scorer) => Ok(Scoring::By(Ok(scorer))),
+            // Another eval with the same slug may have a problem on `use`.
+            assertions::Scoring::Catalogue(scorer) => {
+                self.read(&used, Some(()))?;
+                Ok(Scoring::By(Ok(scorer)))
+            }
             assertions::Scoring::Own(scorer) => {
+                self.read(&used, Some(()))?;
                 Ok(Scoring::By(self.read(&format!("{entry}.scorer"), scorer)))
             }
         }

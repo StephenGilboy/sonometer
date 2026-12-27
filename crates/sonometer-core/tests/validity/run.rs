@@ -194,6 +194,8 @@ fn a_fault_that_no_check_reads_changes_no_answer() {
     for (field, value) in [
         ("name", Value::Null),
         ("colour", json!("red")),
+        ("casefile", json!("evals/cases.json")),
+        ("controls", json!([])),
         ("budget.amount", json!(0)),
     ] {
         let answer = the_chat(with([(field, value)]));

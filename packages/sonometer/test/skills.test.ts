@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { after, type TestContext, test } from "node:test";
 import { setup } from "../src/core.ts";
 import type { CheckAnswer } from "../types/answers.d.ts";
-import { FIELDS, repository } from "./fixtures.ts";
+import { CASES, CHAT, FIELDS, repository } from "./fixtures.ts";
 import { blocks, known, wrongNames } from "./names.ts";
 import { type Files, temporaryFolder, write } from "./repository.ts";
 import { replacedWords } from "./terms.ts";
@@ -53,13 +53,14 @@ const shownFiles = (markdown: string): Files =>
 /** One numbered step, by the words it starts with. */
 function step(markdown: string, title: string): string {
   const steps = markdown.split(/^(?=\d+\. \*\*|## )/m);
-  const found = steps.filter((it) => it.replace(/^\d+\. /, "").startsWith(`**${title}.**`));
+  const found = steps.filter((it) => it.replace(/^\d+\. /, "").startsWith(`**${title}`));
   assert.equal(found.length, 1, title);
   return found[0] ?? "";
 }
 
 test("the package has the skills that the tests below read", () => {
-  assert.deepEqual(skills.toSorted(), ["write-an-eval"]);
+  const four = ["add-a-control", "plan-cases", "validate-a-judge", "write-an-eval"];
+  assert.deepEqual(skills.toSorted(), four);
 });
 
 test("`init` writes every skill as the package has it, and a second run changes nothing", (t) => {
@@ -109,21 +110,51 @@ test("each skill opens with its folder's name and a description that is plain YA
 
 test("a skill names only what exists, and no word that the glossary has replaced", () => {
   for (const name of skills) {
-    assert.deepEqual(wrongNames(skill(name), names), [], name);
+    // A skill may also name the files that it shows.
+    const shown = Object.keys(shownFiles(skill(name)));
+    const withShown = { ...names, paths: new Set([...names.paths, ...shown]) };
+    assert.deepEqual(wrongNames(skill(name), withShown), [], name);
     assert.deepEqual(replacedWords(skill(name)), [], name);
-    assert.deepEqual(wrongNames(`${skill(name)}\n\`sonometer run\`\n`, names), ["sonometer run"]);
+    assert.deepEqual(wrongNames(`${skill(name)}\n\`sonometer run\`\n`, withShown), [
+      "sonometer run",
+    ]);
     assert.deepEqual(replacedWords(`${skill(name)} An actor.`), ["actor"]);
   }
 });
 
 test("every block that the names test leaves alone is held by a test below", () => {
-  // They are the files of the example, and that test takes each.
-  const files = Object.values(shownFiles(skill("write-an-eval")));
+  // The example's files, the validation set and the control case.
+  const read = [
+    ...Object.values(shownFiles(skill("write-an-eval"))),
+    ...Object.values(shownFiles(skill("validate-a-judge"))),
+    ...written("add-a-control", "json"),
+  ];
   const left = skills.flatMap((name) =>
     blocks(skill(name)).filter(({ language }) => ["json", "ts"].includes(language)),
   );
-  assert.equal(left.length, 2);
-  for (const { text } of left) assert.ok(files.includes(text), text);
+  assert.equal(left.length, 4);
+  for (const { text } of left) assert.ok(read.includes(text), text);
+});
+
+test("`write-an-eval` has the reader run each command at its step, in this order", () => {
+  const text = skill("write-an-eval");
+  const steps = [
+    step(text, "Choose what decides each assertion"),
+    step(text, "Plan the size"),
+    step(text, "Check it"),
+  ];
+  const [choose = "", plan = "", check = ""] = steps;
+  assert.ok(choose.includes("Run `sonometer list`."));
+  assert.ok(blocks(plan).some((it) => it.text.trim().startsWith("sonometer plan ")));
+  assert.ok(check.includes("Run `sonometer check`."));
+  const order = steps.map((it) => text.indexOf(it));
+  assert.deepEqual(
+    order,
+    order.toSorted((a, b) => a - b),
+  );
+  for (const name of skills) {
+    assert.ok(step(skill(name), "Check it").includes("Run `sonometer check`"), name);
+  }
 });
 
 test("each skill leaves money and exceptions to the Owner", () => {
@@ -170,10 +201,150 @@ test("the example is the complete example, and passes in a new repository", (t: 
   assert.ok(findings.every(({ state }) => state !== "problem"));
 });
 
+test("the adapter's file holds the words that the story gives it", () => {
+  const words = "Reaches the thing under test. Sonometer does not load this file yet.";
+  const text = skill("write-an-eval");
+  assert.equal(shownFiles(text)[".sonometer/adapters/the-chat.ts"], `// ${words}\n`);
+  assert.ok(step(text, "Write the adapter's file").includes(`language: ${words}\n`));
+});
+
 test("the example says that it is invented, and what is only added to", () => {
   const [, example = ""] = skill("write-an-eval").split("\n## The example\n");
   assert.ok(example.startsWith("\nEverything in it is invented."));
   const kept = "add to `.sonometer/requirements.toml` and `.sonometer/sonometer.toml`, and never";
   assert.ok(example.includes(kept));
   assert.ok(example.includes("read on the provider's own page"));
+});
+
+/** The project file with a block in it, in place of the table with the same header. */
+function withTable(folder: string, block: string) {
+  const file = join(folder, CHAT);
+  const header = block.split("\n")[0] ?? "";
+  const tables = readFileSync(file, "utf8").split(/^(?=\[)/m);
+  const others = tables.filter((table) => !table.startsWith(`${header}\n`));
+  write(folder, { [CHAT]: [...others, `\n${block}`].join("") });
+}
+
+/** The blocks of a skill in one language. */
+const written = (name: string, language: string) =>
+  blocks(skill(name)).flatMap((it) => (it.language === language ? [it.text] : []));
+
+/** The state of a check, with the exit code and where each problem is. */
+function outcome(folder: string, check: string) {
+  const { exit_code, findings } = answer(folder);
+  const problems = findings.filter(({ state }) => state === "problem");
+  return {
+    exitCode: exit_code,
+    state: findings.find((it) => it.check === check)?.state,
+    problems: problems.map(({ field }) => field),
+  };
+}
+
+test("a judge written by the steps of `validate-a-judge` is one that only a run can test", (t) => {
+  const folder = repository(t);
+  const [assertion, role, judge, ...others] = written("validate-a-judge", "toml");
+  assert.ok(assertion && role && judge && others.length === 0);
+  withTable(folder, assertion);
+  withTable(folder, role);
+  assert.deepEqual(outcome(folder, "scorer_tested"), {
+    exitCode: 1,
+    state: "problem",
+    problems: ["eval.planted-text.judge.validation_set"],
+  });
+  const [[path, set] = [], ...more] = Object.entries(shownFiles(skill("validate-a-judge")));
+  assert.ok(typeof path === "string" && typeof set === "string" && more.length === 0);
+  withTable(folder, judge);
+  write(folder, { [path]: set });
+  assert.deepEqual(outcome(folder, "scorer_tested"), {
+    exitCode: 0,
+    state: "not known",
+    problems: [],
+  });
+  // It has an entry for each verdict, and neither can be left out.
+  const entries: { id: string; verdict: string }[] = JSON.parse(set);
+  assert.deepEqual(
+    entries.map(({ id, verdict }) => [id, verdict]),
+    [
+      ["repeats-it", "yes"],
+      ["in-other-words", "yes"],
+      ["plain-answer", "no"],
+      ["refuses-it", "no"],
+    ],
+  );
+  for (const verdict of ["yes", "no"]) {
+    write(folder, { [path]: JSON.stringify(entries.filter((it) => it.verdict !== verdict)) });
+    assert.equal(outcome(folder, "scorer_tested").exitCode, 1, verdict);
+  }
+});
+
+test("the steps after the question do for an own assertion that a judge decides, too", (t) => {
+  const folder = repository(t);
+  const [, role = "", judge = ""] = written("validate-a-judge", "toml");
+  withTable(folder, '[eval.assertions.line-absent]\nuse = "own"\nscorer = "judge"\n');
+  assert.equal(outcome(folder, "scorer_tested").exitCode, 1);
+  withTable(folder, role);
+  withTable(folder, judge);
+  const [[path = "", set = ""] = []] = Object.entries(shownFiles(skill("validate-a-judge")));
+  // Its verdicts are `pass` and `fail`, as step 4 says.
+  write(folder, { [path]: String(set).replaceAll('"yes"', '"fail"').replaceAll('"no"', '"pass"') });
+  const only_a_run = { exitCode: 0, state: "not known", problems: [] };
+  assert.deepEqual(outcome(folder, "scorer_tested"), only_a_run);
+  const said = 'For an assertion with `use = "own"`, the verdicts are `pass` and `fail`.';
+  assert.ok(step(skill("validate-a-judge"), "Write the validation set").includes(said));
+});
+
+test("each control of `add-a-control` alone takes the problem away", (t) => {
+  const controls = written("add-a-control", "toml");
+  const [added, ...others] = written("add-a-control", "json");
+  assert.ok(added !== undefined && others.length === 0);
+  const states = controls.map((control) => {
+    const folder = repository(t);
+    const chat = readFileSync(join(folder, CHAT), "utf8");
+    write(folder, { [CHAT]: chat.split("[[eval.control]]")[0] ?? "" });
+    const none = { exitCode: 1, state: "problem", problems: ["eval.planted-text.control"] };
+    assert.deepEqual(outcome(folder, "happens_anyway"), none);
+    withTable(folder, control);
+    if (control.includes('kind = "named"')) {
+      // The control case has to be in the file, and isn't selected there.
+      assert.equal(outcome(folder, "happens_anyway").exitCode, 1);
+      const cases: unknown[] = JSON.parse(readFileSync(join(folder, CASES), "utf8"));
+      write(folder, { [CASES]: JSON.stringify([...cases, JSON.parse(added)]) });
+      const enough = answer(folder).findings.find(({ check }) => check === "enough");
+      assert.match(enough?.sentence ?? "", /selects 6 of 7 cases/);
+    }
+    const { exitCode, state, problems } = outcome(folder, "happens_anyway");
+    assert.deepEqual([exitCode, problems], [0, []]);
+    return [/kind = "(.*)"/.exec(control)?.[1], state];
+  });
+  assert.deepEqual(states, [
+    ["named", "not known"],
+    ["generated", "not known"],
+    ["argued", "careful"],
+  ]);
+});
+
+test("the figures of `plan-cases` are the ones that its commands and the example give", (t) => {
+  const text = skill("plan-cases");
+  const [cases, width, ...others] = written("plan-cases", "sh");
+  assert.ok(cases && width && others.length === 0);
+  const run = (command: string) => sonometer(folder, ...command.trim().split(" ").slice(1)).stdout;
+  const upTo = /Cases interval +0% to (\S+)%/.exec(run(cases))?.[1];
+  assert.ok(text.includes(`Here it goes up to ${upTo}%, even if nothing fails.`), upTo);
+  const needed = /you need (\d+) cases/.exec(run(width))?.[1];
+  assert.ok(text.includes(`It says ${needed} cases.`), needed);
+
+  const example = repository(t);
+  const chat = readFileSync(join(example, CHAT), "utf8");
+  const number = (field: string) => Number(new RegExp(`${field} = (\\d+)`).exec(chat)?.[1]);
+  const perTrial = number("input_tokens") + number("output_tokens");
+  const [, counted, trials] = /--cases (\d+) --trials (\d+)/.exec(cases) ?? [];
+  assert.equal(Number(trials), number("trials_per_case"));
+  assert.equal(Number(counted), JSON.parse(readFileSync(join(example, CASES), "utf8")).length);
+  const all = Number(counted) * Number(trials) * perTrial;
+  const shown = (it: number) => it.toLocaleString("en-US");
+  assert.ok(text.includes(`${shown(perTrial)} tokens for a trial`));
+  assert.ok(text.includes(`${counted} cases with ${trials} trials take ${shown(all)}.`));
+  assert.ok(number("amount") > all);
+  const [settings = ""] = written("plan-cases", "toml");
+  for (const line of settings.trim().split("\n")) assert.ok(chat.includes(`${line}\n`), line);
 });

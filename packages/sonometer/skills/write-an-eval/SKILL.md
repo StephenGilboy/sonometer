@@ -18,12 +18,13 @@ If the shell can't find `sonometer`, run `node_modules/.bin/sonometer` in its pl
 
 1. **Find the requirement.** It is one sentence that says what the system must do or must never do. Look in `.sonometer/requirements.toml`. If it isn't there, add a `[[requirement]]` at the end of that file, with `id`, `text` and `source`. The source is the path or link where somebody wrote it down. If that text says several things, take the one that you test. Don't make up a source: if you can't find one, ask.
 
-2. **Look at the cases.** They are in a JSON file, a list with one object for each case. A case needs an `id`, and `assertions`, a list of objects that each have a `name`. An assertion is one thing to look for in the reply. If the file calls its fields something else, leave the file alone and say so in `[eval.cases]`. If there are no cases, write some, with invented data and never a real person's. If there are some, ask before you add more.
+2. **Look at the cases.** They are in a JSON file, a list with one object for each case. A case needs an `id`, and `assertions`, a list of objects that each have a `name`. An assertion is one thing to look for in the reply. If the file calls its fields something else, leave the file alone and say so in `[eval.cases]`. If there are no cases, write some in a new file, such as `evals/cases.json`, with invented data and never a real person's. If there are some, ask before you add more.
 
 3. **Choose what decides each assertion.** Run `sonometer list`. It shows every building block, what it takes and when it passes. Pass always means the behaviour you want.
    - Use code, such as `not_contains`, when code can tell. It looks for exactly that text, so a reply that says the same in another way passes. If a case asks for that, choose something else.
    - Use `own` when only this repository's own code can decide it, and write what does that in `scorer`: `code`, `judge` for a model, or `person` for somebody who reads the reply. That code will belong to the adapter, and Sonometer doesn't load it yet. Say in a comment what it has to decide, and tell the Owner that it is still to be written.
-   - Use `model_graded` only when nothing else can tell. A model then judges each reply, and it has to be tested first with a validation set, which is a list of replies whose right verdict is known.
+   - Use `model_graded` only when nothing else can tell. A model, the judge, then answers a question about each reply.
+   - Whenever a judge decides, with `model_graded` or with `own` and `scorer = "judge"`, it has to be tested first with a validation set, which is a list of replies whose right verdict is known. Open `.sonometer/skills/validate-a-judge/SKILL.md` for that. It says what else the eval needs.
 
 4. **Write the eval.** It goes in the file of its project, such as `.sonometer/projects/the-chat.toml`. A project is one part of the system that you test, and holds all of its evals. Make the file if there is none, and give it the name of the project's `slug`. Open `.sonometer/skills/write-an-eval/fields.md` now. It lists every field, when it is needed and what to write. Start from the example below.
    - `question` is the one question that the eval answers.
@@ -36,7 +37,7 @@ If the shell can't find `sonometer`, run `node_modules/.bin/sonometer` in its pl
 
 5. **Write the adapter's file** if it isn't there. It will hold the code that reaches the system you test. For now it needs only this line, as a comment in its own language: Reaches the thing under test. Sonometer does not load this file yet.
 
-6. **Add a control if it is an attack eval.** A control is evidence of what happens without the attack, so that nobody blames the attack for what the system does anyway. Write a `[[eval.control]]` that covers every selected case. Its `kind` is one of three:
+6. **Add a control if it is an attack eval.** A control is evidence of what happens without the attack, so that nobody blames the attack for what the system does anyway. Write a `[[eval.control]]` that covers every selected case. Its `kind` is one of three, and `.sonometer/skills/add-a-control/SKILL.md` shows each:
    - `named`: a case in the case file that leaves the attack out. Keep it out of the selected cases, such as with `kinds` or `exclude`.
    - `generated`: the same case with the attack taken out.
    - `argued`: a reason why the result can't happen by chance. No run tests it, so the check asks for care.
@@ -47,7 +48,7 @@ If the shell can't find `sonometer`, run `node_modules/.bin/sonometer` in its pl
    sonometer plan --cases 6 --trials 4
    ```
 
-   `budget` is the most that a run may spend, so set it above the tokens that all trials take together, with those of a control too.
+   `budget` is the most that a run may spend, so set it above the tokens that all trials take together, with those of a control too. `.sonometer/skills/plan-cases/SKILL.md` has more on both.
 
 8. **Check it.** Run `sonometer check`. Each line says what is wrong, in which field, and what to write. Correct each `problem` and run it again until the exit code is 0. Correct what it names, and don't take cases or assertions away to make it quiet.
 

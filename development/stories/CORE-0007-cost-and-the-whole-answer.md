@@ -75,7 +75,7 @@ A missing `.sonometer/` is one `definition` problem that says to run `sonometer 
 8. An approved exception is listed, with its reason and who approved it. One awaiting approval is not.
 9. The same input gives the same answer, byte for byte, with the project files handed over in any order.
 10. A repository with no projects or no evals gets a valid answer with exit code 0, given valid `sonometer.toml` and `requirements.toml`.
-11. The cost is the same with a control of any kind and with none. `may_run_more_for_controls` is true for a generated control, for a named one whose case isn't selected or can't be told, for one with a fault, and for `[[eval.controls]]`, `[eval.controls]` and `[[evals.control]]`, also beside a sound `[[eval.control]]`. It is false otherwise.
+11. The cost is the same with a control of any kind and with none. `may_run_more_for_controls` is true for a generated control, for a named one whose case isn't selected or can't be told, and for one with a fault. An unknown field that may hold a control makes it true as well. In an eval with no `control`, that is any unknown field. In one that has it, and at the top of the file, it is a table or a list with a table in it, such as `[[eval.controls]]`, `[eval.controls]`, `[[evals.control]]` or `[eval.colour]`. It is false otherwise.
 12. Each row of the table of what hides an eval or a requirement names its file. A fault that hides nothing names none.
 
 ## Not here

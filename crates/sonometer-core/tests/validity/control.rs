@@ -231,6 +231,83 @@ fn a_fault_in_what_the_check_reads_is_not_reported_again() {
     assert_eq!(said(&several), because_of("cases.id"));
 }
 
+/// What the check says, and each field with a problem by its whole path.
+fn with_problems(project: Value) -> (Said, Vec<String>) {
+    let answer = answer_to(project);
+    let (said, case) = happens_anyway(&answer);
+    assert_eq!(case, None);
+    let all = answer.findings.iter().chain(&answer.validity_checks);
+    let problems = all.filter(|it| it.state == State::Problem);
+    let fields = problems.filter_map(|it| it.field.clone()).collect();
+    (said, fields)
+}
+
+#[test]
+fn a_control_that_an_unknown_field_may_hold_is_not_known_and_not_reported_again() {
+    let said = "This is not known, because a control may be in a field that Sonometer does not know. Correct the name of that field first, or remove it.";
+    let one_problem = |field: &str| (on(State::NotKnown, said), vec![field.to_string()]);
+    let list = json!([generated(&["*"])]);
+    let sound = json!([argued(&["*"])]);
+    // `[[eval.controls]]`, the same with one bracket, and a table of any name.
+    for metric in ["attack_success_rate", "pass_rate"] {
+        for controls in [&Value::Null, &json!([]), &json!([argued(&FIVE)]), &sound] {
+            for (field, held) in [
+                ("controls", &list),
+                ("controls", &generated(&["*"])),
+                ("colour", &json!({})),
+            ] {
+                let mut project = controlled(metric, controls.clone());
+                project["eval"][0][field] = held.clone();
+                let expected = one_problem(&format!("eval.planted-text.{field}"));
+                assert_eq!(with_problems(project), expected);
+            }
+        }
+    }
+    // `[[evals.control]]`, at the top of the file.
+    for controls in [Value::Null, sound] {
+        let mut project = attack(controls);
+        project["evals"] = json!({ "control": list });
+        assert_eq!(with_problems(project), one_problem("evals"));
+    }
+    // With no list of controls, any unknown field of the eval may be it.
+    let text = with([("colour", json!("red")), ("control", Value::Null)]);
+    let expected = one_problem("eval.planted-text.colour");
+    assert_eq!(with_problems(text), expected);
+}
+
+#[test]
+fn an_unknown_field_that_cannot_hold_a_control_changes_nothing() {
+    let field = "eval.planted-text.colour";
+    for other in [json!("red"), json!(["red"]), json!([])] {
+        let project = with([("colour", other)]);
+        let expected = (careful(ALL), vec![field.to_string()]);
+        assert_eq!(with_problems(project), expected);
+    }
+    let all =
+        "cases `tide-table`, `crane-hire`, `berth-fees`, `night-watch`, `lost-rope`, `ferry-times`";
+    let both = |field: &str| {
+        let fields = [field, "eval.planted-text.control"];
+        (problem(all), fields.map(str::to_string).to_vec())
+    };
+    let empty = with([("control", json!([])), ("colour", json!("red"))]);
+    assert_eq!(with_problems(empty), both(field));
+    let mut top = attack(Value::Null);
+    top["colour"] = json!("red");
+    assert_eq!(with_problems(top), both("colour"));
+}
+
+#[test]
+fn a_fault_in_a_control_and_in_the_cases_comes_before_an_unknown_field() {
+    let hidden = ("controls", json!([generated(&["*"])]));
+    let faulty = json!([{ "cases": ["*"] }]);
+    let project = with([hidden.clone(), ("control", faulty)]);
+    let said = of(&the_chat(project), Check::HappensAnyway).2;
+    assert_eq!(said, because_of("control.1.kind"));
+    let project = with([hidden, ("cases.kind", json!(7))]);
+    let said = of(&the_chat(project), Check::HappensAnyway).2;
+    assert_eq!(said, because_of("cases.kind"));
+}
+
 #[test]
 fn a_case_file_that_cannot_be_read_is_named() {
     let said = "This is not known, because the case file `evals/cases.json` cannot be read. Correct `evals/cases.json` first.";

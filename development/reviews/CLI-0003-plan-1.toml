@@ -1,0 +1,85 @@
+story = "CLI-0003"
+kind = "plan"
+round = 1
+pull_request = 36
+commit = "30f6bcecaaaac8fc47b01859fab8b3828cc64e82"
+verdict = "approve"
+reviewed_on = 2026-12-27
+broke = []
+not_checked = [
+  "The estimates of lines. They are guesses until the code exists.",
+  "`pnpm verify`, because the plan changes no code.",
+  "The command itself, which doesn't exist yet. Its text was judged from the plan.",
+  "Part 6 of CLI-0002 as it will be merged. It has had no code review yet, and it was read as its builder left it.",
+  "Windows and macOS.",
+]
+
+# How it was checked: a scratch copy of `main` at dd9723b with parts 5 and 6 of CLI-0002, the plan's part 1, a rough binding, and
+# the complete example typed out from the story. 41 changed copies went through the reader and the built WebAssembly.
+#
+# The picture of `main` is true, apart from the first finding:
+# - The complete example gives 0 problems, 2 careful, 3 fine, 3 not known, 0.03168 and exit code 0. Each row of the table of
+#   faults gives its one problem, with the `check` and field of the story. Acceptances 3 to 6, 9, 10, 12 and 13 hold in the core.
+# - `[[eval.controls]]` gives one problem after part 1, and all the tests of the core still pass.
+# - With the change to `Finding`, its schema has four texts that aren't required and are never null. Every field at the top of the
+#   answer is required.
+# - 80 MB of `0,0,0` throws `RuntimeError: unreachable`. Under `node --permission` the reader and the core work, and a write and a
+#   connection are refused.
+#
+# The three choices:
+# - Exit code 3 with a sentence and nothing on standard output: right. `plan` and `list` use only 0 and 2, and `check` gives 0, 1
+#   and 2 meanings that would each be false here. The story asks for JSON for every exit code of an answer, and here there is none.
+# - One sentence on why a cost isn't recorded: right. No finding speaks of a missing price. The third finding corrects its words.
+# - An unknown table makes `happens_anyway` not known: right, and it can't lead to exit code 0, because the unknown field is
+#   itself a problem. The first finding is about a case that goes further than the plan says.
+#
+# The earlier findings are settled: the second of STEP-1-plan-3 for line 10, both of CORE-0007-code-4 (the first finding here gives
+# the exact words for the second), and the first of CLI-0002-code-4.
+#
+# No part needs a change to the gate. The copies that `scripts/verify.test.mjs` makes take every file that git knows, so
+# `fixtures/` comes along. Links are made in temporary folders. Nothing belongs to a later step, no rule moves to TypeScript, the
+# Intent is unchanged, and nothing in the diff is private.
+#
+# None of the findings blocks. Each can be settled while building, without another round here.
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0003.md:143"
+what = "Part 1 also hides a real problem beside an unknown field that is no table. When an eval has no `control` at all, `may_miss_controls` is true for any unknown field. Tried: an attack eval with no control and `colour = \"red\"` gives two problems on `main`, and after part 1 only the one on `colour`, with `happens_anyway` not known. The exit code stays 1, and the missing control is reported once `colour` is corrected. The plan speaks only of unknown tables, and its tests leave this case out."
+fix = "Either is sound, but choose and test it. The simplest is to keep the core's one rule, and say in acceptance 11 of CORE-0007 and in CORE-0006: any unknown field when the eval has no `control`, and an unknown table or list with a table in it when it has one. At the top of the file only a table or such a list counts, because there is an `eval`."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0003.md:35"
+what = "`--json` can still upset a terminal. `JSON.stringify` escapes the control characters below U+0020, but not U+007F to U+009F or the marks that turn the direction of text. Tried: a case id with U+009B, which starts a command in some terminals, came out of it raw. `sonometer list --json` prints the same way."
+fix = "Write those characters as `\\u009b` in the JSON text, which every parser reads back as the same answer. Do it in one shared function that `list` uses too, and test that the parsed output still equals the core's answer. `escaped` itself won't do, because `\\u{9b}` isn't JSON."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0003.md:70"
+what = "The sentence on costs isn't true in every case. When `sonometer.toml` isn't valid TOML, or a price in it has a fault, the model may well have a [[price]] there. And a figure too large for a number is `not recorded` with no reason in the list, and with exit code 0."
+fix = "Say `when no price for a model could be read from .sonometer/sonometer.toml`, and add `or when it is too large to work out`. Test the sentence with a `sonometer.toml` that can't be read."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0003.md:72"
+what = "With no `.sonometer/`, `files_hiding_evals` holds `.sonometer`, so the text would say that it may hold evals that are not shown. It isn't there, so it holds nothing."
+fix = "Use words that are true of all: `There may be evals that are not shown. The problems above say why, in: ...`. That also matches the sentence for requirements. Test it exactly for a missing `.sonometer/`."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0003.md:81"
+what = "Any error would be blamed on size. The step that may throw covers the reader and the core, so a mistake in Sonometer, such as `Sonometer misread its own question`, would tell a person to make a small case file smaller. The error's own text and the path also come from outside the command."
+fix = "Give the advice on size only for a `WebAssembly.RuntimeError` or a `RangeError`, and otherwise only the first sentence. Put the error's text and the path through `escaped`. Test one error of each kind."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0003.md:79"
+what = "The obvious settings of `Intl.NumberFormat` don't give these figures. With 12 significant digits and 2 decimals at least, 0.3 prints as `$0.3`, and with `lessPrecision` 0.0000001 prints as `$0.00`, which is the one thing the plan rules out."
+fix = "Round first with `Number(dollars.toPrecision(12))`, then format with 2 to 100 decimals. Tried: that gives $0.00, $0.0396, $1,234.50, $0.30 and $0.0000001 for the plan's five figures."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0003.md:43"
+what = "A project file's name or a case's id may hold ` | `, which would shift the columns of a line or look like another state. The test that reads the text back would also misread it."
+fix = "Have `|` in the file and the case written as `\\u{7c}`, or say in the notes that only the JSON is for programs. Test one such name."

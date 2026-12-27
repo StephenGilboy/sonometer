@@ -1,0 +1,56 @@
+# Part 1 of 3: a misspelt list of controls is one problem. It settles both findings of CORE-0007-code-4.toml and the first of
+# CLI-0003-plan-1.toml.
+story = "CLI-0003"
+kind = "code"
+round = 1
+pull_request = 36
+commit = "9ac00598cb896618f1f11528f4e28ef5a6d31ae2"
+verdict = "approve"
+reviewed_on = 2026-12-27
+# 24 changes, each made alone in a copy, with every test of the core run each time. The unchanged copy passed, and all 24 were
+# noticed. "The new test" is 'a control that an unknown field may hold is not known and not reported again'.
+broke = [
+  "The mark ignored, asked only when there are no controls, and asked only when there are some: the new test, and 'a list of controls with its name misspelt may need more'",
+  "The mark flipped, and controls always hidden: 'a selected case of an attack eval with no control is a problem', 'the complete example gives the whole answer' and others",
+  "The reason given as a fault in `control`, and as a private case set: the new test",
+  "The unknown field asked about before a fault in a control, and faults in a control not asked about: 'a fault in a control and in the cases comes before an unknown field'",
+  "The controls read before the cases, and before the metric: 'a fault in a control and in the cases comes before an unknown field'",
+  "The answer careful, a problem, fine, and with nothing about what to do: the new test",
+  "Hidden controls taken as none, for a pass_rate eval and for an attack eval: the new test",
+  "`may_run_more_for_controls` false when the controls aren't known: 'a list of controls with its name misspelt may need more' and others",
+  "The top of the file ignored, the eval's own fields ignored, and the rule asked about `requirements`: the new test and others",
+  "Known fields counted as unknown: 'a selected case of an attack eval with no control is a problem' and others",
+  "Any unknown field counted beside a list of controls: 'an unknown field that cannot hold a control changes nothing'",
+  "Only a table counted when there is no list of controls: the new test",
+]
+not_checked = [
+  "The answer as it comes out of the WebAssembly, which is part 2.",
+]
+
+# Nothing blocks.
+#
+# 2,714 project files were put through the whole answer, on `main` at 9b9bd22 and on this commit, and the two were compared.
+# Nearly all were written as TOML with every mix of: the metric, seven kinds of `control`, eleven unknown or misplaced tables,
+# seven other fields, and a readable or a private case set. The others had two evals, some with one slug between them.
+# - Only `happens_anyway` differs, and only by the new sentence. No finding came or went, and every exit code, cost and
+#   `may_run_more_for_controls` is the same.
+# - A file with no unknown field, in the eval or at the top, has the same answer as before. So an attack eval that has no control
+#   is still told so.
+# - Wherever the new sentence is, an unknown field is a problem and the exit code is 1. It can't be otherwise: the mark and the
+#   problem use the same list of known names.
+# - A slip in one eval leaves the other eval's missing control reported. One at the top of the file holds back both.
+#
+# One problem does wait: an attack eval with no control at all and an unknown field, such as `colour = "red"`, is told of its
+# control once that field is corrected. The plan's review allowed this, the notes and the stories say so, and a test holds it.
+#
+# Both findings of CORE-0007-code-4 are settled. The new words of acceptance 11 are true of the code: an unknown text or an empty
+# list at the top of the file, or beside a list of controls, changes nothing.
+#
+# `pnpm verify` passed on this commit, with 172 TypeScript tests, and `check` on GitHub is green on it. `main` hasn't moved since.
+# No `## Intent` changed, no dependency and nothing of the gate, and nothing in the diff is private.
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/validity/mod.rs:70"
+what = "The sentence says \"a field that Sonometer does not know\" and then \"that field\", but not which one. The finding's own `field` is `control`, which may be sound. CORE-0006 asks that the sentence say which input. When the slip is at the top of the file, every eval in it gets the sentence and none of them names the place. The problem on the unknown field does name it, so a person can still find it."
+fix = "Nothing has to change now. When part 3 prints the findings and it reads badly there, name the first such field in the sentence, or say that the problem on that field is in this list."

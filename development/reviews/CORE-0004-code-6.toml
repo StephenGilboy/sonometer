@@ -1,0 +1,44 @@
+# The last of five parts, reviewed for the second time. This round is about what changed since 604abcb.
+story = "CORE-0004"
+kind = "code"
+round = 6
+pull_request = 14
+commit = "be026f554bd2f89ce0838e77e8d0493dd597cd77"
+verdict = "approve"
+reviewed_on = 2026-12-27
+# 44 changes, each made alone in a copy, with the tests of the project file, the repository and the catalogue run each time.
+# All of them compiled, and a test failed for every one.
+broke = [
+  "Finding 1. The comparison of `project.slug` with the file's name dropped, taking the evals' ids from either name, and a missing or faulty slug passed over: 'no exception is told that its eval does not exist when the evals cannot be told'",
+  "Finding 2. The eval's full id left out of every finding about `assertions`, and only from those with the advice for `inputs`: 'every finding inside an eval has its full id'. Left out for `cases`, `control` and `judge`: that test or others",
+  "Finding 3. A private set called not known beside a faulty `file` or any `file`, and `file` looked for beside a faulty `private` or any `private`: 'a case file beside a private set is neither looked for nor called private'",
+  "Finding 3. Both of them a fault only when both are sound, and neither checked by itself when both are there: the same test and 'cases have a file or a private set and never both'",
+  "Finding 4. The plus or the minus not known in a time, and the plus not known before `nan`: 'an exception is approved by somebody and not by a date or a number'",
+  "Acceptance 2 and 3. A missing value never reported, rules beyond a field's own value not asked, a field that doesn't belong accepted, and one that belongs refused: many tests",
+  "Acceptance 4. A repeated slug not reported or reported on each use, and positions from 0: 'evals with one slug are one problem on the second' and others",
+  "Acceptance 5. A missing `planted_text` reported, any text accepted, and `adapter` refused: 'a fault in an evals own field is one problem that says what to write' and others",
+  "Acceptance 6. A judge asked for by an assertion that isn't selected, and never asked for: 'a judge is required when a judge scores a selected assertion' and others",
+  "Acceptance 7. Requirements that can't be told, a blocked `projects/`, a project file that can't be read, and a faulty slug of an eval each taken as known: 'no eval is told of a requirement when the requirements cannot be told' and 'no exception is told that its eval does not exist when the evals cannot be told'",
+  "Acceptance 8. A path that leaves the root accepted, the case file not named, the adapter named as cases, and a file not found not reported: 'a faulty path is never returned and is one problem', 'the complete example names its adapter and its case file' and others",
+  "Acceptance 10. `[project]`, `[eval.cases]`, `select` and `[eval.roles.target]` each optional: 'a missing project table or a text in its place is one problem' and others",
+  "Acceptance 11. No full id when `project.slug` is wrong: 'a slug that is not the files name is a problem and the full id uses the files name'",
+  "An exception for an absent eval not reported, and a private set called a problem: 'an exception for an eval that does not exist is a problem and changes nothing' and 'a private set is not known and names no file'",
+]
+not_checked = [
+  "The code as a whole again. It is what round 5 read, and nothing in it changed.",
+  "The builder's own changes. The changes above were chosen separately.",
+  "How a real TOML parser hands over dates and odd numbers. CLI-0002 chooses the parser.",
+]
+
+# No code changed since 604abcb. The difference is three test files, the notes and the last verdict. No test was loosened:
+# each edit adds a case, and the one that was reworked still asks what it asked before.
+#
+# Findings 1 to 4 of CORE-0004-code-5.toml are settled, each with the test it asked for. Finding 5 is for the builder of
+# CLI-0002 and is still open. Nothing here had to change for it.
+#
+# Every acceptance line has a test. For 1 it is 'the complete example gives no findings'. For 9 it is the accepted models in
+# 'a fault in a role is one problem that says what to write', where no price names either one. No check in this story
+# compares a role with the prices, so there was nothing to break for 9.
+#
+# `pnpm verify` passed on this commit, with 144 Rust and 59 TypeScript tests, and `check` is green on it. `main` is still
+# e3507e9, where the branch starts, so the merged result is what was checked. Nothing in the diff is private.

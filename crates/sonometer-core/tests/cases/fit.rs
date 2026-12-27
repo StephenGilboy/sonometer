@@ -368,7 +368,8 @@ fn faults_from_the_cases_stand_in_the_order_of_the_fields() {
     project["eval"][0]["colour"] = json!("red");
     project["eval"][0]["control"] = json!([named(json!(["none"]), "none")]);
     project["eval"][0]["cases"]["select"]["exclude"] = json!(["none"]);
-    project["eval"][0]["assertions"]["line-absent"] = json!({ "use": "own" });
+    project["eval"][0]["assertions"]["line-absent"] =
+        json!({ "use": "own", "inputs": { "line": "case:line" } });
     let mut file = cases_with(&[1], "attack", Some(json!({})));
     file[2]["planted"] = json!(7);
     let expected = [
@@ -376,6 +377,7 @@ fn faults_from_the_cases_stand_in_the_order_of_the_fields() {
         "planted_text",
         "cases.select.exclude",
         "assertions.line-absent.scorer",
+        "assertions.line-absent.inputs.line",
         "roles.attacker",
         "control.1.cases",
         "control.1.case",

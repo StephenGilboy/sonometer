@@ -78,12 +78,14 @@ fn a_file_that_cannot_be_read_is_one_problem_that_says_why_however_many_evals_us
         ),
     ];
     let sound = || DataFile::Parsed(cases());
+    let entry = json!({ "id": "one", "shown": "Hello.", "verdict": "pass" });
+    let sound_set = || DataFile::Parsed(json!([entry]));
     let project = || definitions(two_evals(CASES, SET));
     for (file, (sentence, needs)) in reasons {
         let files = [
             (ADAPTER, DataFile::NotOpened),
             (CASES, file.clone()),
-            (SET, sound()),
+            (SET, sound_set()),
         ];
         assert_eq!(check(project(), files), [problem(CASES, sentence, needs)]);
         let files = [
@@ -96,7 +98,7 @@ fn a_file_that_cannot_be_read_is_one_problem_that_says_why_however_many_evals_us
     let files = [
         (ADAPTER, DataFile::NotOpened),
         (CASES, sound()),
-        (SET, sound()),
+        (SET, sound_set()),
     ];
     assert_eq!(check(project(), files), []);
 }

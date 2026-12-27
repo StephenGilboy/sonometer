@@ -208,6 +208,50 @@ fn an_input_of_a_question_or_an_own_assertion_may_hold_anything_but_nothing() {
 }
 
 #[test]
+fn every_input_of_an_assertion_is_looked_for() {
+    let inputs = json!({ "a": "case:one", "b": "case:two" });
+    let own = json!({ "use": "own", "scorer": "code", "inputs": inputs });
+    for entry in [graded("Is {a} like {b}?", inputs.clone()), own] {
+        let project = with_assertions(&[("a", entry)]);
+        let sound = file(json!([{ "name": "a" }]), json!({ "one": 1, "two": 2 }));
+        assert_eq!(with_cases(project.clone(), sound.clone()), []);
+        let on_a = "assertions.a.inputs.a";
+        let on_b = "assertions.a.inputs.b";
+        let no_one = at(1, "one", None, &sound);
+        assert_eq!(fields_of(project.clone(), no_one.clone()), [on_a]);
+        let no_two = at(1, "two", None, &sound);
+        assert_eq!(fields_of(project.clone(), no_two), [on_b]);
+        let neither = at(1, "two", None, &no_one);
+        assert_eq!(fields_of(project, neither), [on_a, on_b]);
+    }
+}
+
+#[test]
+fn the_name_of_a_field_and_a_reference_are_taken_as_they_are_written() {
+    let text = |field: &str| {
+        let inputs = json!({ "text": format!("case:{field}") });
+        with_assertions(&[("a", takes("not_contains", inputs))])
+    };
+    for field in ["a:b", " a", "a "] {
+        let holds = |name: &str| file(json!([{ "name": "a" }]), json!({ name: "It rains." }));
+        assert_eq!(with_cases(text(field), holds(field)), []);
+        for other in ["a", "b"] {
+            let found = with_cases(text(field), holds(other));
+            assert_eq!(fields(&found), ["assertions.a.inputs.text"]);
+            assert!(found[0].2.starts_with(&format!("The field `{field}` ")));
+        }
+    }
+    let project = with_assertions(&[("a", cost("case:base"))]);
+    let holds = |id: &str| {
+        let fields = json!({ "times": 2, "calls": 3, "base": id });
+        file(json!([{ "name": "a" }]), fields)
+    };
+    assert_eq!(with_cases(project.clone(), holds("tide-table")), []);
+    let on = ["assertions.a.inputs.reference"];
+    assert_eq!(fields_of(project, holds("tide-table ")), on);
+}
+
+#[test]
 fn only_an_input_that_is_used_and_has_no_fault_is_looked_for() {
     let file = file(json!([{ "name": "a" }]), json!({}));
     let mut nothing_known = graded("", json!({ "line": "case:none" }));
@@ -282,6 +326,20 @@ fn an_input_can_be_a_field_of_each_assertion_of_that_name() {
             assert_eq!(with_cases(project.clone(), file), expected);
         }
     }
+}
+
+#[test]
+fn two_faults_in_assertions_of_one_name_are_two_findings() {
+    let entry = takes("not_contains", json!({ "text": "assertion:line" }));
+    let project = with_assertions(&[("a", entry)]);
+    let sound = file(json!([{ "name": "a", "line": "It rains." }]), json!({}));
+    assert_eq!(with_cases(project.clone(), sound.clone()), []);
+    let both = json!([{ "name": "a", "line": 7 }, { "name": "a" }]);
+    let field = "`line` of the assertion";
+    let expected = [missing(field, CASE, "`a`"), not_text(field, CASE, "`a`")]
+        .map(|said| problem("assertions.a.inputs.text", Some("crane-hire"), &said));
+    let found = with_cases(project, at(1, "assertions", Some(both), &sound));
+    assert_eq!(found, expected.concat());
 }
 
 #[test]
@@ -391,6 +449,22 @@ fn what_is_said_of_the_planted_text_is_not_said_again_of_an_input() {
     for value in no_texts() {
         on_planted(&with_cases(example(), cases_with(&[1], "planted", value)));
     }
+    // A field of the assertion is another one, whatever its name is.
+    let text = takes("not_contains", json!({ "text": "assertion:planted" }));
+    let mut apart = with_assertions(&[("line-absent", text)]);
+    apart["eval"][0]["planted_text"] = json!("case:planted");
+    let named = json!([{ "name": "line-absent", "planted": "It rains." }]);
+    let sound = file(named, json!({}));
+    assert_eq!(with_cases(apart.clone(), sound.clone()), []);
+    let neither = at(
+        1,
+        "assertions",
+        cases()[1].get("assertions").cloned(),
+        &sound,
+    );
+    let neither = at(1, "planted", None, &neither);
+    let expected = ["planted_text", "assertions.line-absent.inputs.text"];
+    assert_eq!(fields_of(apart, neither), expected);
     // Another field that the same case lacks is another fault.
     let text = takes("not_contains", json!({ "text": "case:line" }));
     let mut other = with_assertions(&[("line-absent", text)]);

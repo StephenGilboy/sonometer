@@ -2,7 +2,7 @@ import type { Entry, EntryKind } from "../../types/answers.d.ts";
 import { readArguments } from "../arguments.ts";
 import type { Command } from "../command.ts";
 import { list as ask } from "../core.ts";
-import { escaped } from "../escape.ts";
+import { escaped, json } from "../escape.ts";
 import { readProjects } from "../reader.ts";
 
 const HEADINGS: Record<EntryKind, string> = {
@@ -21,7 +21,7 @@ export const list: Command = {
     const question = readArguments("list", args, {});
     if (typeof question === "string") return { stderr: `${question}\n`, exitCode: 2 };
     const answer = ask(readProjects(process.cwd()));
-    const text = question.json ? JSON.stringify(answer.list) : written(answer.list.entries);
+    const text = question.json ? json(answer.list) : written(answer.list.entries);
     return {
       stdout: `${text}\n`,
       stderr: answer.unread.map((sentence) => `${escaped(sentence)}\n`).join(""),

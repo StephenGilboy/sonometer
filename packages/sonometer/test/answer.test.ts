@@ -17,6 +17,7 @@ import {
   PROJECTS,
   repository,
 } from "./fixtures.ts";
+import { fits, readSchema } from "./schema.ts";
 import { assertPlain } from "./terms.ts";
 
 const ask = (t: TestContext, fixture: Partial<Fixture> = {}): CheckAnswer =>
@@ -130,6 +131,7 @@ test("a cost that can't be told is not recorded, and never zero", (t) => {
   for (const [fixture, cases] of [
     [OTHERS.noPrice, CASES],
     [OTHERS.privateCases, "private:spring"],
+    [OTHERS.noCases, null],
   ] as const) {
     assert.deepEqual(ask(t, fixture).evals, [{ ...EVAL, cases, estimated_cost: "not recorded" }]);
   }
@@ -257,5 +259,22 @@ test("the type of the answer names every field that comes, and no other", (t) =>
       exceptions: answer.exceptions.map(readException),
     };
     assert.deepEqual(answer, read, fixture.name);
+  }
+});
+
+test("every answer fits its schema, and one with a fault doesn't", (t) => {
+  const schema = readSchema("check");
+  for (const fixture of ALL) assert.ok(fits(schema, ask(t, fixture)), fixture.name);
+  const answer = ask(t, OTHERS.widthChanged);
+  const { format, ...without } = answer;
+  for (const faulty of [
+    without,
+    { ...answer, format: String(format) },
+    { ...answer, colour: "red" },
+    { ...answer, findings: answer.findings.map((it) => ({ ...it, needs: null })) },
+    { ...answer, evals: [{ ...EVAL, estimated_cost: "free" }] },
+    { ...answer, exceptions: answer.exceptions.map((it) => ({ ...it, value: undefined })) },
+  ]) {
+    assert.ok(!fits(schema, JSON.parse(JSON.stringify(faulty))), JSON.stringify(faulty));
   }
 });

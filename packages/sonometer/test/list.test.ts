@@ -242,19 +242,26 @@ test("characters that would garble the terminal are escaped, and other letters a
   const root = repository(t, {
     ".sonometer/projects/a.toml": owning(
       "\u001b[31mred\nline",
-      "a\u2028b\u202ec\u009bd",
+      "a\u2028b\u202ec\u009bd\u2029e",
       "é 日本 👩‍🚀",
     ),
     ".sonometer/projects/b\u0007\n.toml": "b = ",
   });
   const { stdout, stderr, exitCode } = list(root);
   assert.equal(exitCode, 2);
-  for (const name of ["\\u{1b}[31mred\\u{a}line", "a\\u{2028}b\\u{202e}c\\u{9b}d", "é 日本 👩‍🚀"]) {
+  for (const name of [
+    "\\u{1b}[31mred\\u{a}line",
+    "a\\u{2028}b\\u{202e}c\\u{9b}d\\u{2029}e",
+    "é 日本 👩‍🚀",
+  ]) {
     assert.ok(stdout.includes(`\n  ${name}${OWN}\n`), name);
   }
   assert.match(stderr, /^`\.sonometer\/projects\/b\\u\{7\}\\u\{a\}\.toml` is not .*\n$/);
-  const names = (JSON.parse(list(root, "--json").stdout) as List).entries.map(({ name }) => name);
+  const json = list(root, "--json").stdout;
+  assert.doesNotMatch(json.trimEnd(), /[\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]/u);
+  const names = (JSON.parse(json) as List).entries.map(({ name }) => name);
   assert.ok(names.includes("\u001b[31mred\nline"));
+  assert.ok(names.includes("a\u2028b\u202ec\u009bd\u2029e"));
 });
 
 test("anything but --json is refused with one sentence", (t) => {

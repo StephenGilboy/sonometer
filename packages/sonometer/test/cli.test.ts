@@ -1,6 +1,16 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { appendFileSync, cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
+import {
+  appendFileSync,
+  closeSync,
+  cpSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -53,7 +63,7 @@ test("--help prints the commands to standard output and succeeds", () => {
   assert.equal(exitCode, 0);
   assert.match(stdout, LIST);
   assertPlain(stdout);
-  for (const command of ["plan", "list"])
+  for (const command of ["plan", "list", "check"])
     assert.match(stdout, new RegExp(`^  ${command} +\\S`, "m"));
   assert.equal(stderr, "");
 });
@@ -100,5 +110,82 @@ test("a Node without what Sonometer needs is named before any file is read", (t)
       `Sonometer needs Node 26 or newer, and this is Node ${process.versions.node}.\n`,
     );
     assertPlain(result.stderr);
+  }
+});
+
+const BUILT = join(PACKAGE, "dist/cli.js");
+
+test("a long answer reaches a slow reader whole", async (t) => {
+  const folder = temporaryFolder(t);
+  const own = (index: number) =>
+    `[[eval]]\nassertions.own-${index} = { use = "own", scorer = "code" }\n`;
+  write(folder, {
+    ".sonometer/projects/long.toml": Array.from({ length: 5000 }, (_, index) => own(index)).join(
+      "",
+    ),
+    ".sonometer/projects/broken.toml": "eval = ",
+  });
+  const slow = spawn(process.execPath, [BUILT, "list", "--json"], { cwd: folder });
+  // By now the answer is on its way, and more than a pipe holds is waiting.
+  await once(slow.stderr, "data");
+  slow.stdout.setEncoding("utf8");
+  let text = "";
+  slow.stdout.on("data", (part) => {
+    text += part;
+  });
+  const [exitCode] = await once(slow, "close");
+  assert.equal(exitCode, 2);
+  assert.ok(text.length > 500_000);
+  assert.equal(JSON.parse(text).entries.at(-1).name, "own-999");
+});
+
+test("an answer that nobody waits for ends quietly, with an exit code that no answer has", async (t) => {
+  const folder = temporaryFolder(t);
+  for (const args of [["check"], ["check", "--json"], ["list"], ["plan", "--width", "25"]]) {
+    const command = spawn(process.execPath, [BUILT, ...args], { cwd: folder });
+    command.stdout.destroy();
+    let said = "";
+    command.stderr.on("data", (part) => {
+      said += part;
+    });
+    const [exitCode] = await once(command, "close");
+    assert.deepEqual([exitCode, said], [3, ""], args.join(" "));
+  }
+});
+
+test("an answer that can't be printed is one sentence, with the same exit code", (t) => {
+  const folder = temporaryFolder(t);
+  write(folder, { file: "" });
+  // Nothing can be written to a file that is open for reading.
+  const unwritable = openSync(join(folder, "file"), "r");
+  t.after(() => closeSync(unwritable));
+  const run = (stdio: ("ignore" | "pipe" | number)[], command = "check") =>
+    spawnSync(process.execPath, [BUILT, command], { cwd: folder, encoding: "utf8", stdio });
+  const { status, stderr } = run(["ignore", unwritable, "pipe"]);
+  assert.equal(status, 3);
+  assert.match(stderr, /^Sonometer couldn't print its answer: EBADF\b[^\n]*\.\n$/);
+  assertPlain(stderr);
+  // With nowhere left to say so, the exit code still does.
+  assert.equal(run(["ignore", "pipe", unwritable], "frob").status, 3);
+  assert.equal(run(["ignore", unwritable, unwritable]).status, 3);
+});
+
+test("a folder that has gone is said to be one that can't be read", (t) => {
+  for (const args of [["check"], ["check", "--json"], ["list"]]) {
+    const gone = join(temporaryFolder(t), "gone");
+    write(gone, { file: "" });
+    const leave =
+      "data:text/javascript,import { rmSync } from 'node:fs'; rmSync(process.cwd(), { recursive: true })";
+    const { status, stdout, stderr } = spawnSync(
+      process.execPath,
+      ["--import", leave, BUILT, ...args],
+      { cwd: gone, encoding: "utf8" },
+    );
+    assert.deepEqual([status, stdout], [3, ""]);
+    assert.match(
+      stderr,
+      /^Sonometer can't read the folder it was run in: ENOENT\b[^\n]*\. Run it in a folder that is there and that you may open\.\n$/,
+    );
+    assertPlain(stderr);
   }
 });

@@ -1,0 +1,76 @@
+story = "CORE-0006"
+kind = "plan"
+round = 1
+pull_request = 21
+commit = "a9a078494be0c6c0e6254a5e6302d05d99c3d014"
+verdict = "approve"
+reviewed_on = 2026-12-27
+broke = []
+not_checked = [
+  "The estimates of lines. They are guesses until the code exists.",
+  "The three sentences for a careful `picked_fairly`, and the others that the first finding lists. The plan doesn't give them.",
+  "`pnpm verify`, because the plan changes no code. `check` was still running on this commit.",
+]
+
+# The plan meets the Intent, and its picture of `main` is true. `main` has since moved to 5786241 (the gate), which touches
+# nothing this story reads.
+#
+# - Every check and every acceptance line lands in a part. 1 is finished in part 5, with each state shown earlier. 2, 7, 9 and
+#   13 grow with parts 2 to 4. 3, 4, 5 and the rest of 9 are in part 4. 6 is in part 2. 8 is in part 3. 10, 11 and 12 are in
+#   part 5.
+# - Each part can pass `pnpm verify` alone. Until part 5 an exception changes nothing and an eval may have fewer than eight
+#   findings. No command uses the answer yet, so nobody is misled.
+# - Part 1 takes the finding of CORE-0005-code-6.toml and the first and third of CORE-0002-code-4.toml. The second of those
+#   was settled in CORE-0004.
+# - No path was found where a check says fine about something it didn't read. A value counts only when it is sound and has no
+#   problem, and one that is missing without a problem is not known. A case file that can't be read, a private set and a
+#   validation set that can't be read all end there.
+# - Exceptions act on the finished answers, so one that counts can't change another check. An eval with no full id gets none.
+# - The figures in the tests are right: 13 cases for 25 points, 6 for 50 and 28 for 12.5. 0.0001 needs more than 1,000,000.
+# - A list of its own for the answers suits CORE-0007, which puts it after `findings` and has to count both for `exit_code`.
+# - Every rule is in the core, nothing is only for a later step, and no simpler way was found.
+# - The changes to the story leave the Intent alone and are accepted, with the second finding for one of the rows.
+#
+# The findings below are for the build. Each says what to do, so none needs another plan review.
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0006.md:38"
+what = "The table of sentences leaves out some that matter most, because they say what wasn't looked at. There is none for a case file or a validation set that can't be read. Those problems are on the file and have no field to name. There is none for a private case set, for an input that is missing with no problem reported, for a fine `enough`, or for a changed width, which acceptance 11 needs. It also isn't said which input is named when two have a problem."
+fix = "For a file that can't be read, name the file. For a private set, say that it is private. A fine `enough` also gives the width, calls it a convention and says how many of the file's cases are selected. When two inputs have a problem, name the first in the order of the story's table, or all of them, and test it."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0006.md:34"
+what = "A problem on any table that holds an input makes the check not known. With both `file` and `private`, or neither, the problem is on `cases` itself, though `select.assertions` below it is sound. It was tried on `main`: such an eval gets that problem, and the core still reads which assertion a judge scores. By the plan's rule `scorer_known` and `scorer_tested` would then say not known, and a missing validation set would come out only after the first fault is fixed. The story doesn't list `cases` among their inputs, and CORE-0002 promises every fault at once."
+fix = "Let a problem on a table count only when the value inside it can't be read because of it, or when the story lists that table as an input, as it does `cases.select`. Test a judged eval with no validation set and both `file` and `private`: two problems."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0006.md:46"
+what = "The careful sentence of `happens_anyway` says that the control for every selected case is an argument. That is untrue when one control is argued and another named, and for a `pass_rate` eval with one argued control for one of six cases, as in acceptance 4."
+fix = "Say it of the cases whose control is argued, and name them, or say \"every\" only when it is so. Expect the exact sentence in the tests of both."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0006.md:93"
+what = "Matching a finding by `field` alone isn't enough across files. Two project files may each have an eval `planted-text`, and both use the field `eval.planted-text`. A fault in one would then make the other not known. The plan's tests of another eval name only one in the same file."
+fix = "Match the file as well as the field. Test two project files with the same eval slug, with a fault in one, and an exception that names only one of them."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0006.md:32"
+what = "A whole number may be written `4.0`, and `main` accepts it. Read as an integer in the usual way, it comes out as nothing, and the plan then turns that into not known with no problem reported. `independent` would say so of `trials_per_case = 1.0`, which should be fine."
+fix = "Read a count as the check of the field does. Test 1.0 and 2.0 for `trials_per_case`, and 1.0 with 0.0 under `until_reached`."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0006.md:31"
+what = "CORE-0007 needs two things from here that the plan keeps inside `validity/`: the most trials a case may have, which its story takes from this one, and whether a field has a problem, because then the cost isn't recorded. Written in `run.rs` and `inputs.rs` for the checks alone, they would be copied."
+fix = "Put the most trials in one function in `project/`, and let the rest of the crate call it and the one that reads an input. Name both in the notes. Nothing needs to be public, and nothing about cost belongs here."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0006.md:83"
+what = "The better advice for `threshold` leaves the same bad advice on `value`. On `main`, `change = \"threshold\"` for `saw_it` with neither field gives two problems, and the second says to write a width in points, which could never work either. The row also names a missing and a misspelt `threshold`, but not one of a wrong type, such as 3."
+fix = "When the check is sound and isn't `enough`, give the one problem on `threshold` whatever it holds, and don't ask for `value`. One that is there still has its own rule checked, as with a faulty `change`. Write it in CORE-0002, and test missing, misspelt and wrong type with and without `value`."

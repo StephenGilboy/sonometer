@@ -7,7 +7,7 @@ mod scorers;
 
 use crate::finding::{Check, Finding, State};
 use crate::project::{Definition, Eval, Unusable};
-use crate::repository::{Change, Exception};
+use crate::repository::{Change, Exception, Threshold};
 
 /// What a check says of one eval.
 struct Answer {
@@ -107,7 +107,10 @@ pub fn check(definition: &Definition, exceptions: &[Exception]) -> Vec<Finding> 
         match exception.change {
             Change::DoesNotApply => does_not_apply.push(exception.check),
             // It belongs to `enough` only.
-            Change::FineWidth(width) => changed_width = Some(width),
+            Change::Threshold {
+                threshold: Threshold::FineWidth,
+                value,
+            } => changed_width = Some(value),
         }
     }
     let answered = CHECKS

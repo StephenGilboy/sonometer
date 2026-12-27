@@ -1,6 +1,7 @@
 //! The files in `.sonometer/` that describe the repository itself.
 
 mod exceptions;
+mod hidden;
 mod input;
 mod requirements;
 mod sonometer;
@@ -12,7 +13,7 @@ use crate::finding::Finding;
 use crate::project::{self, Definition, Known};
 pub use crate::project::{Cases, Eval, FileKind, NamedFile, SelectedCase};
 use crate::validity;
-pub use exceptions::{Change, Exception};
+pub use exceptions::{Change, Exception, Threshold};
 pub use input::{Blocked, DataFile, Definitions, Folder, SourceFile};
 pub use sonometer::{Price, Prices};
 use std::collections::{BTreeMap, BTreeSet};
@@ -38,6 +39,14 @@ pub struct Repository {
     pub validity_checks: Vec<Finding>,
     /// What each eval could cost, in the order of `evals`.
     pub estimated_costs: Vec<EstimatedCost>,
+    /// Whether `.sonometer/` is missing, or a file or folder is there and
+    /// can't be read.
+    pub has_unread: bool,
+    /// The files that may hold an eval with no full id.
+    pub files_hiding_evals: Vec<String>,
+    /// The id of each requirement that no eval names, or, when they can't all
+    /// be told, the files that are the reason.
+    pub requirements_not_tested: Result<Vec<String>, Vec<String>>,
 }
 
 /// Every file that the definitions name. The caller looks for each of them,
@@ -121,6 +130,9 @@ pub fn check_repository(
     Repository {
         validity_checks,
         estimated_costs,
+        has_unread: has_unread(root, found),
+        files_hiding_evals: hidden::files_hiding_evals(root),
+        requirements_not_tested: hidden::requirements_not_tested(root),
         findings,
         results: sonometer.and_then(sonometer::results),
         prices,
@@ -130,6 +142,23 @@ pub fn check_repository(
             .map(|(eval, _)| eval)
             .collect(),
     }
+}
+
+fn has_unread(root: &Folder<Definitions>, found: &BTreeMap<String, DataFile>) -> bool {
+    let definitions = match root {
+        Folder::Missing | Folder::Blocked(_) => return true,
+        Folder::Open(definitions) => definitions,
+    };
+    let in_projects = match &definitions.projects {
+        Folder::Missing => false,
+        Folder::Blocked(_) => true,
+        Folder::Open(files) => files.values().any(SourceFile::is_unread),
+    };
+    in_projects
+        || definitions.sonometer.is_unread()
+        || definitions.requirements.is_unread()
+        || definitions.exceptions.is_unread()
+        || !check_data_files(root, found).is_empty()
 }
 
 fn evals_with_cases<'a>(

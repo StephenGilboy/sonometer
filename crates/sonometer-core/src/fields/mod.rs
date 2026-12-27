@@ -216,6 +216,13 @@ pub fn check_unknown(place: &Place, table: &Table, known: &[&str]) -> Vec<Findin
         .collect()
 }
 
+/// Whether a field that isn't there may be one of the unknown ones, with its
+/// name misspelt.
+pub fn may_be_misspelt(table: &Table, name: &str, known: &[&str]) -> bool {
+    let is_unknown = |it: &String| !known.contains(&it.as_str());
+    !table.contains_key(name) && table.keys().any(is_unknown)
+}
+
 /// A field's value, when it is there and has no fault of its own.
 pub fn sound<'a>(table: &'a Table, fields: &[Field], name: &str) -> Option<&'a Value> {
     let field = fields.iter().find(|field| field.name == name)?;

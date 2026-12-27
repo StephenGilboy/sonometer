@@ -139,6 +139,16 @@ pub fn file(cases: &Table) -> Option<&str> {
     path.filter(|_| !cases.contains_key("private"))
 }
 
+/// Where the cases are: the case file's path, or `private:` and the name of a
+/// private set. `None` when it can't be told.
+pub fn case_set(cases: &Table) -> Option<String> {
+    if cases.contains_key("file") {
+        return file(cases).map(str::to_string);
+    }
+    let name = sound(cases, FIELDS, "private")?.as_str()?;
+    Some(format!("private:{name}"))
+}
+
 /// The names in `select.assertions`, or `None` when a fault leaves them unknown.
 pub fn selected_assertions(eval: &Table) -> Option<Vec<&str>> {
     let select = eval.get(CASES.name)?.get(SELECT.name)?.as_object()?;

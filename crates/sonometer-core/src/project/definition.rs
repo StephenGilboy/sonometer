@@ -134,13 +134,21 @@ impl<'a> Definition<'a> {
     /// Whether a run may add trials for a control alone, which are no trials of
     /// a selected case. Only sound controls can rule it out.
     pub fn may_run_more_for_controls(&self) -> bool {
-        let Ok(kinds) = self.controls() else {
-            return true;
+        let kinds = match self.controls() {
+            Ok(kinds) if !eval::may_be_misspelt(self.table, CONTROL) => kinds,
+            _ => return true,
         };
-        let selected = self.eval.cases.iter().flat_map(|cases| &cases.selected);
-        let selected: Vec<&str> = selected.filter_map(|case| case.id.as_deref()).collect();
+        let is_selected = |id: &&str| {
+            let cases = self.cases();
+            cases.is_ok_and(|cases| {
+                cases
+                    .selected
+                    .iter()
+                    .any(|it| it.id.as_deref() == Some(*id))
+            })
+        };
         let named = control::control_cases(self.table);
-        kinds.contains(&Control::Generated) || named.iter().any(|case| !selected.contains(case))
+        kinds.contains(&Control::Generated) || !named.iter().all(is_selected)
     }
 
     pub fn role(&self, role: Role) -> Result<RoleEstimate<'a>, Unusable> {

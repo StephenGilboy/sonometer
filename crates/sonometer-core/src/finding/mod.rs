@@ -1,31 +1,37 @@
 //! The one shape every answer about a definition has.
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use ts_rs::TS;
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema, TS)]
 pub struct Finding {
     pub check: Check,
     pub state: State,
     /// The eval's full id, when the finding is about one eval.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
     pub eval: Option<String>,
     /// The case's id, when exactly one case is concerned.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
     pub case: Option<String>,
     /// The path from the repository's root.
     pub file: String,
     /// The dotted path in that file.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
     pub field: Option<String>,
     pub sentence: String,
     /// What would change the state, when something would.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
     pub needs: Option<String>,
 }
 
 /// The eight validity checks, and `Definition` for any other rule.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize, JsonSchema, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum Check {
     Definition,
@@ -47,7 +53,7 @@ impl Check {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum State {
     Fine,

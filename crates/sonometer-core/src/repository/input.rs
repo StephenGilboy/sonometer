@@ -70,6 +70,14 @@ impl Blocked {
 }
 
 impl SourceFile {
+    /// Whether it is there and can't be read.
+    pub(super) fn is_unread(&self) -> bool {
+        match self {
+            SourceFile::Missing | SourceFile::Parsed(_) => false,
+            SourceFile::Blocked(_) | SourceFile::NotToml { .. } => true,
+        }
+    }
+
     pub(super) fn table(&self, path: &str) -> Result<&Table, Fault> {
         match self {
             SourceFile::Parsed(table) => Ok(table),

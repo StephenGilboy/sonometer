@@ -3,8 +3,8 @@
 use super::{Known, SLUG, assertions, cases, control, files, judge, roles};
 use crate::catalogue::{Metric, StoppingRule};
 use crate::fields::{
-    Fault, Field, Kind, Place, Table, check_fields, check_table, check_unknown, listed, only_with,
-    optional, required, sound, sound_name,
+    self, Fault, Field, Kind, Place, Table, check_fields, check_table, check_unknown, listed,
+    only_with, optional, required, sound, sound_name,
 };
 use crate::finding::Finding;
 use serde_json::Value;
@@ -113,9 +113,9 @@ fn before_budget(eval: &Table) -> [Field; 9] {
     ]
 }
 
-pub fn check(place: &Place, eval: &Table, is_repeat: bool, known: &Known) -> Vec<Finding> {
-    let before = before_budget(eval);
-    let names: Vec<&str> = before
+/// Every field that an eval may have.
+fn names(before_budget: &[Field]) -> Vec<&str> {
+    before_budget
         .iter()
         .chain(AFTER_BUDGET)
         .map(|field| field.name)
@@ -128,7 +128,12 @@ pub fn check(place: &Place, eval: &Table, is_repeat: bool, known: &Known) -> Vec
             judge::JUDGE.name,
             control::CONTROL,
         ])
-        .collect();
+        .collect()
+}
+
+pub fn check(place: &Place, eval: &Table, is_repeat: bool, known: &Known) -> Vec<Finding> {
+    let before = before_budget(eval);
+    let names = names(&before);
     let after_budget_rule = |name: &str| match name {
         "adapter" => files::fault(name, adapter(eval)?, known),
         _ => None,
@@ -185,6 +190,25 @@ pub fn count(eval: &Table, name: &str) -> Option<f64> {
 pub fn planted_field(eval: &Table) -> Option<&str> {
     let place = sound(eval, AFTER_BUDGET, "planted_text")?.as_str()?;
     place.strip_prefix("case:")
+}
+
+/// Whether a field that isn't there may be an unknown one, with its name
+/// misspelt.
+pub fn may_be_misspelt(eval: &Table, name: &str) -> bool {
+    fields::may_be_misspelt(eval, name, &names(&before_budget(eval)))
+}
+
+/// The ids in `requirements`, or `None` when it isn't a list of texts or may
+/// have its name misspelt. Without it, an eval names none.
+pub fn named_requirements(eval: &Table) -> Option<Vec<&str>> {
+    let name = "requirements";
+    if may_be_misspelt(eval, name) {
+        return None;
+    }
+    match eval.get(name) {
+        None => Some(Vec::new()),
+        Some(ids) => ids.as_array()?.iter().map(Value::as_str).collect(),
+    }
 }
 
 fn unknown_requirements(named: &Value, known: &BTreeSet<&str>) -> Option<Fault> {

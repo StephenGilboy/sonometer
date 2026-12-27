@@ -15,7 +15,7 @@ mod validation_set;
 
 use crate::fields::{
     Fault, Field, Kind, Place, Table, check_fields, check_items, check_table, check_unknown,
-    is_short_name, item_places, items, optional, required, sound,
+    is_short_name, item_places, items, may_be_misspelt, optional, required, sound,
 };
 use crate::finding::Finding;
 use crate::repository::DataFile;
@@ -23,6 +23,7 @@ pub use assertions::use_advice;
 pub use case_file::{Cases, SelectedCase};
 pub use definition::{Definition, Scoring, Unusable};
 pub use files::{FileKind, NamedFile, named_files};
+use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 
 const PROJECT: Field = required(
@@ -51,6 +52,9 @@ const SLUG: Field = required(
     Kind::ShortName,
     "Write a name made of a to z, 0 to 9 and hyphens that starts with a letter.",
 );
+
+/// The fields at the top of the file.
+const TOP: &[&str] = &[PROJECT.name, "eval"];
 
 /// What a project file is compared with.
 pub struct Known<'a> {
@@ -81,6 +85,9 @@ pub struct Eval {
     pub field: String,
     /// The full id, or `None` when a fault leaves it unknown.
     pub id: Option<String>,
+    /// The case file's path, or `private:` and the name of a private set.
+    /// `None` when neither can be told.
+    pub case_set: Option<String>,
     /// `None` when they can't be told, because they can't be read or a problem
     /// was found first.
     pub cases: Option<Cases>,
@@ -102,12 +109,39 @@ pub fn evals_with_cases<'a>(
             file: file.to_string(),
             field: place.path,
             id: full_id(file_name, table),
+            case_set: table
+                .get(cases::CASES.name)
+                .and_then(Value::as_object)
+                .and_then(cases::case_set),
             cases: case_file::cases(table, known),
             has_unreadable_validation_set: validation_set::is_unreadable(table, known),
         };
         (eval, table)
     };
     places.unwrap_or_default().into_iter().map(eval).collect()
+}
+
+/// The full id of each eval, by the file's name, or `None` when one has none
+/// or when the file may hold an eval that can't be seen.
+pub fn full_ids(file_name: &str, table: &Table) -> Option<Vec<String>> {
+    let evals = all_evals(table)?.into_iter();
+    evals.map(|eval| full_id(file_name, eval)).collect()
+}
+
+/// The requirements that the evals name, or `None` when they may name more
+/// than can be seen.
+pub fn named_requirements(table: &Table) -> Option<Vec<&str>> {
+    let evals = all_evals(table)?.into_iter();
+    let named: Option<Vec<_>> = evals.map(eval::named_requirements).collect();
+    Some(named?.concat())
+}
+
+/// `None` when the list has a fault, or may have its name misspelt.
+fn all_evals(table: &Table) -> Option<Vec<&Table>> {
+    if may_be_misspelt(table, "eval", TOP) {
+        return None;
+    }
+    items(table, "eval")
 }
 
 fn full_id(file_name: &str, eval: &Table) -> Option<String> {
@@ -147,7 +181,7 @@ pub fn check(file: &str, file_name: &str, table: &Table, known: &Known) -> Vec<F
             check_project(place, project, table)
         }),
         check_items(&top, table, "eval", slug, check_eval),
-        check_unknown(&top, table, &["project", "eval"]),
+        check_unknown(&top, table, TOP),
     ]
     .concat()
 }

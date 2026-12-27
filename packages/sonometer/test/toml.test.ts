@@ -23,6 +23,7 @@ test("a time and a date with a time become text with no time zone in brackets", 
     "2026-12-26 07:32:00.5": "2026-12-26T07:32:00.5",
     "2026-12-26T07:32:00Z": "2026-12-26T07:32:00+00:00",
     "2026-12-26T07:32:00-06:00": "2026-12-26T07:32:00-06:00",
+    "2026-12-26T07:32:00.5+02:00": "2026-12-26T07:32:00.5+02:00",
   };
   for (const [value, text] of Object.entries(rows)) assert.equal(crossed(value), `"${text}"`);
 });
@@ -47,6 +48,7 @@ test("a whole number too long for JavaScript becomes the nearest number", () => 
 });
 
 test("texts, lists and tables cross as they are, whatever is inside them", () => {
+  for (const text of ['"nan"', '" a "']) assert.equal(crossed(text), text);
   assert.equal(crossed('"é \\u0000 nan"'), '"é \\u0000 nan"');
   assert.equal(
     crossed("[true, [], {}, { on = 2026-12-26, is = nan }]"),
@@ -67,6 +69,7 @@ test("a field named like a part of JavaScript is a field like any other", () => 
 test("a mistake gives its line", () => {
   const rows: Record<string, number> = {
     "a = 1\nb = ": 2,
+    "a = 1\r\nb = ": 2,
     "a = 1\n\na = 2": 3,
     "[a]\nb = 1\n[a]": 3,
     "a = 1\nb = 2026-02-30": 2,

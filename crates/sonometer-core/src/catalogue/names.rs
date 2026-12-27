@@ -1,13 +1,18 @@
 //! The names a definition may use, each written once and nowhere else.
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 /// Makes an enum that is written and read by name, with `ALL` its values,
 /// `NAMES` their names and `name()` the name of one, from one list. A name can't be in one and not another.
+/// Values are in the order of the list.
 macro_rules! names {
     ($(#[$doc:meta])* $set:ident { $($value:ident = $name:literal),+ $(,)? }) => {
         $(#[$doc])*
-        #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+        #[derive(
+            Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Deserialize, Serialize, JsonSchema, TS,
+        )]
         pub enum $set {
             $(#[serde(rename = $name)] $value),+
         }

@@ -1,12 +1,21 @@
 ---
 id: CLI-0002
 title: Reading .sonometer/, and sonometer list
-status: ready
+status: done
 depends_on: [CORE-0003, CORE-0004, CLI-0001]
 paths:
   - crates/sonometer-core/src/catalogue/**
+  - crates/sonometer-core/src/list/**
+  - crates/sonometer-core/src/project/**
+  - crates/sonometer-core/src/lib.rs
+  - crates/sonometer-core/tests/list*
+  - crates/sonometer-types/**
   - crates/sonometer-wasm/**
   - packages/sonometer/**
+  - scripts/verify.test.mjs
+  - Cargo.toml
+  - Cargo.lock
+  - pnpm-lock.yaml
 ---
 
 # Reading `.sonometer/`, and `sonometer list`
@@ -21,16 +30,16 @@ Someone writing an eval sees every building block they can use, with the ones th
 
 1. Read and parse `sonometer.toml`, `requirements.toml`, `exceptions.toml` and each `.toml` file directly in `projects/`. For each, hand the core its data, or the fact that it is missing, or that it can't be read and why, as CORE-0002 describes.
 2. Ask the core which paths the definitions name.
-3. Read and parse the case files and validation sets among them, and note which paths exist. An adapter is looked for and never opened.
+3. Read the case files and validation sets among them, and note which paths exist. The binding parses them. An adapter is looked for and never opened.
 
-Dates and odd numbers cross as `development/decisions/dates-cross-as-text.md` says. A missing `projects/` means no projects, because git doesn't keep an empty folder. The reader never writes and holds no rule about a field.
+Dates and odd numbers cross as `development/decisions/dates-cross-as-text.md` says. A missing `projects/` means no projects, because git doesn't keep an empty folder. A link that leads nowhere can't be read, and is never missing. The reader never writes and holds no rule about a field.
 
 **`sonometer list [--json]`.** Prints the catalogue, then the repository's own assertions, marked. It reads the project files and nothing else, so a fault in any other file doesn't touch it.
 
-- An own assertion is one with `use = "own"` in any project. There is one entry for each different pair of name and scorer, ordered by name. One whose scorer is missing or invalid is left out, because `sonometer check` reports it.
+- An own assertion is one with `use = "own"` in any project. There is one entry for each different pair of name and scorer, ordered by name and then by the catalogue's order of scorers. One whose scorer is missing or invalid is left out, and so is every one in a file whose `eval` isn't a list of tables. An entry with a misspelt `use` isn't taken for an own one. `sonometer check` reports all of these.
 - JSON is `format` (1) and `entries`, with the fields CORE-0003 gives. Plain text shows the same, grouped by kind.
 - Exit 0, also where there is no `.sonometer/`, where it prints the catalogue alone.
-- When `projects/` or a project file can't be read, it prints what it could read, names the file on standard error and exits 2.
+- When `.sonometer/`, `projects/` or a project file can't be read, it prints what it could read, names the file on standard error and exits 2.
 - An unknown argument exits 2, as in CLI-0001.
 
 ## Acceptance
@@ -43,7 +52,7 @@ Dates and odd numbers cross as `development/decisions/dates-cross-as-text.md` sa
 6. The reader gives the core the same data for a date written with and without quotes, and turns `nan` into text.
 7. Files that aren't `.toml`, and folders inside `projects/`, are ignored.
 8. With no `projects/` folder, `list` prints the catalogue and exits 0, and the core is told there are no projects.
-9. With one project file that is a link leading outside, `list` names it and exits 2, and the core is told it can't be read. The same goes for a linked `projects/`. A file with no read permission is handled the same way.
+9. With one project file that is a link leading outside, `list` names it and exits 2, and the core is told it can't be read. The same goes for a linked `projects/`. A link to itself, a folder in a file's place and a file that the system refuses to read are handled the same way. The test makes the refusal up, because the root user can read any file.
 10. A case file named by two evals is read once.
 
 ## Security

@@ -315,24 +315,28 @@ test("a file name that is no text spoils nothing but itself", (t) => {
 });
 
 test("two project files whose names look the same are not taken for one", (t) => {
-  const root = repository(t, { ".sonometer/projects/\ufffd.toml": "a = 1" });
+  const root = repository(t, {
+    ".sonometer/projects/\ufffd.toml": "a = 1",
+    ".sonometer/projects/\ufffd\ufffd.toml/inside.toml": "",
+  });
   // Node writes what isn't UTF-8 in a name like this too. macOS allows no such name.
-  const listed = ["the-chat.toml", "\ufffd.toml", "\ufffd.toml"];
+  const twice = ["\ufffd.toml", "\ufffd\ufffd.toml"];
+  const listed = ["the-chat.toml", ...twice, ...twice];
   const { mock } = t.mock.method(fs, "readdirSync", () => listed);
   syncBuiltinESMExports();
   const read = readProjects(root);
   mock.restore();
   syncBuiltinESMExports();
   const files = opened(opened(read));
-  assert.deepEqual(Object.keys(files), ["the-chat.toml", "\ufffd.toml"]);
-  assert.deepEqual(files["\ufffd.toml"], CANNOT_OPEN);
+  assert.deepEqual(Object.keys(files), ["the-chat.toml", ...twice]);
+  for (const name of twice) assert.deepEqual(files[name], CANNOT_OPEN);
 });
 
 test("a file too long for one text cannot be opened, and is not called invalid", (t) => {
   const root = repository(t);
   // It would take 512 MB, so the decoder says it of a short one.
   const { mock } = t.mock.method(TextDecoder.prototype, "decode", () => {
-    throw new RangeError("Cannot create a string longer than 0x1fffffe8 characters");
+    throw Object.assign(new Error("Too long."), { code: "ERR_STRING_TOO_LONG" });
   });
   // This way of reading doesn't ask the core, which has a decoder of its own.
   const read = readProjects(root);

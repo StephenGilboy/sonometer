@@ -8,6 +8,9 @@
   "bin": {
     "sonometer": "dist/cli.js"
   },
+  "engines": {
+    "node": ">=26"
+  },
   "files": [
     "dist",
     "wasm"

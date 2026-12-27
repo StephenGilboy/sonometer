@@ -1,0 +1,63 @@
+# After part 4 of 5: the five findings of CLI-0006-code-7, in `scripts/kit.mjs`, its test and `development/cold-agent.md`.
+story = "CLI-0006"
+kind = "code"
+round = 1
+pull_request = 53
+commit = "780373f132f1e39b77fdbedac50d606b856b0657"
+verdict = "approve"
+reviewed_on = 2026-12-27
+# 14 changes to kit.mjs, each made alone in a copy with the built package, and kit.test.mjs run. The unchanged copy passed. A test
+# failed for 13.
+broke = [
+  "`.git`, or what is beside the kit, looked for along the path as it was typed: 'a folder that a session could leave, or that holds something, is refused'",
+  "a link that leads nowhere: not looked for, looked for through the link, only at the end of the path, or without asking whether what is above it is a folder: the same test",
+  "npm given the person's environment as it is, `NODE_ENV`, the names that start with `npm_config_`, or those in capitals: 'the person's npm settings and a project above don't change the kit'",
+  "npm without the name of a user's file that isn't there, or without `--workspaces=false`: the same test. One name for both files: that test and 'the kit has Sonometer installed and set up, and leads nowhere else'",
+  "NO TEST FAILED: npm without the name of a machine's file that isn't there. The line works: seen by hand. See the second finding",
+]
+not_checked = [
+  "macOS and Windows.",
+  "A real session. None was started for this review, and the task was given to nobody.",
+  "A container that shuts a session in. The page leaves the choice of one to the person who runs the test.",
+]
+
+# Nothing blocks. The five findings of CLI-0006-code-7 are settled:
+# 1. The page says that no command checks whether a session is shut in, that the person tries it first, and what a pass doesn't show when
+#    a session opened an answer elsewhere.
+# 2. It says no more of what the command refuses than the command does, and that step 2 is what keeps a session in.
+# 3. A test holds that links are followed, for both looks.
+# 4. npm gets none of the person's settings. A kit made with `location`, `bin-links`, `dry-run`, `workspace`, `save`, `package-lock` and
+#    `NODE_ENV` set at once is the same as a plain one in every byte.
+# 5. A link that leads nowhere is refused before the build, with exit code 2, and is still there afterwards.
+#
+# Also tried: a link to itself, a link that leads nowhere further up, one in a folder that can't be opened, a link in the folder above, a
+# space and an accent in the path, and another setting for how pnpm packs. Each is refused in one sentence, or gives the same kit. The
+# command itself exits 0. Its kit passes `sonometer check` with no evals, and names no path of this machine. The judge says fail, as it
+# should. The test of a closed folder, skipped for root, passed without root's right to open every folder.
+#
+# The change holds only what the findings need. The task and the pass rule are the story's, word for word, and the story, with its
+# Intent, isn't in the diff. Nothing is Stephen's to merge under AGENTS.md. No dependency changes, and nothing in the diff is private.
+#
+# `pnpm verify` passed here on this commit, with 384 TypeScript tests, two of them skipped for root. `check` on GitHub was still running
+# when this was written. `main` hasn't moved (06e4acf).
+#
+# The first finding matters for the three sessions. It can be settled when they are set up, without another change to the page first. The
+# other two don't matter for them, and can go into a follow-up.
+
+[[finding]]
+blocking = false
+where = "development/cold-agent.md:21"
+what = "Matters for the three sessions. `Try it first: from the folder, a file outside it and a web page must both fail to open` tries what a program in the folder can reach. A session can also have tools of its own that don't run there, such as a web search on the side of whoever provides the model. The try then fails as it should, and the session still has the web. The page also doesn't say how to try it without a session, and a session as a trial is what its second paragraph forbids."
+fix = "When the sessions are set up, try it with a shell and not with a session, and read the list of tools that the session gets: none may open or search the web. Later, on the page: `Try this with a shell, not with a session. Then look at the tools that the session gets: none may reach the web, wherever it runs.`"
+
+[[finding]]
+blocking = false
+where = "development/notes/CLI-0006.md:79"
+what = "Doesn't matter for the sessions. The notes say that a test would have to write into npm's own folder to see the machine's settings left in. It needn't: npm looks for that file under the folder that `PREFIX` names. With `package-lock=false` in `etc/npmrc` there, the kit has its lockfile, and without the line in `withoutSettings` it has none."
+fix = "In the test, give the second kit a `PREFIX` with such a file in place of `npm_config_globalconfig`, and take the sentence out of the notes."
+
+[[finding]]
+blocking = false
+where = "scripts/kit.mjs:91"
+what = "Doesn't matter for the sessions, and was so before this change. When the folder itself is a link to an empty folder, `unfit` accepts it. The copying then stops after the build with `Cannot overwrite non-directory`. Nothing is made and the link stays, but the sentence doesn't say what to do. A link further up works."
+fix = "Copy to `realpathSync(folder)` when the folder is there, or refuse a link in `unfit` with a sentence of its own."

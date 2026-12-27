@@ -4,14 +4,16 @@ mod exceptions_toml;
 mod sonometer_toml;
 mod terms;
 mod the_chat;
+mod unread;
 
 use serde_json::{Value, json};
 use sonometer_core::finding::{Check, Finding, State};
 use sonometer_core::repository::{
-    Blocked, Definitions, Folder, Repository, SourceFile, check_repository, named_files,
+    Blocked, Definitions, Folder, Repository, SourceFile, named_files,
 };
 use std::collections::BTreeMap;
 use terms::{assert_plain, replaced_words};
+use unread::check_unread;
 
 const REQUIREMENTS: &str = ".sonometer/requirements.toml";
 const PROJECTS: &str = ".sonometer/projects";
@@ -52,8 +54,8 @@ fn valid() -> Definitions {
 
 /// The answer when every file that the definitions name was found.
 fn repository(root: &Folder<Definitions>) -> Repository {
-    let found = named_files(root).into_iter().map(|it| it.path).collect();
-    check_repository(root, &found)
+    let found: Vec<String> = named_files(root).into_iter().map(|it| it.path).collect();
+    check_unread(root, &found)
 }
 
 /// Every test gets its findings here, so every sentence any test reaches

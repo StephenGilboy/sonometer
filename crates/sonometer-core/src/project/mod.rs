@@ -13,8 +13,9 @@ use crate::fields::{
     is_short_name, items, optional, required, sound,
 };
 use crate::finding::Finding;
+use crate::repository::DataFile;
 pub use files::{FileKind, NamedFile, named_files};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 const PROJECT: Field = required(
     "project",
@@ -48,7 +49,7 @@ pub struct Known<'a> {
     /// The ids that exist, or `None` when they can't be told.
     pub requirements: Option<BTreeSet<&'a str>>,
     /// The files that the caller found.
-    pub files: &'a BTreeSet<String>,
+    pub files: &'a BTreeMap<String, DataFile>,
 }
 
 /// The full id of every eval, or `None` when a fault leaves some of them

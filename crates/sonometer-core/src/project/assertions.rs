@@ -82,6 +82,47 @@ impl Use {
     }
 }
 
+/// What an entry says of who scores its assertion.
+pub enum Scoring {
+    NoEntry,
+    /// `use` is missing or is not a name that can be used.
+    NoUse,
+    /// A problem is reported on `use`, or on a table that should hold it.
+    Faulty,
+    Catalogue(Scorer),
+    /// `None` when `scorer` is missing or faulty.
+    Own(Option<Scorer>),
+}
+
+pub fn scoring(eval: &Table, name: &str) -> Scoring {
+    let entry = match eval.get(ASSERTIONS.name).map(Value::as_object) {
+        None => return Scoring::NoEntry,
+        Some(None) => return Scoring::Faulty,
+        Some(Some(assertions)) => match assertions.get(name).map(Value::as_object) {
+            None => return Scoring::NoEntry,
+            Some(None) => return Scoring::Faulty,
+            Some(Some(entry)) => entry,
+        },
+    };
+    match Use::of(entry) {
+        Some(Use::Catalogue(assertion)) => Scoring::Catalogue(assertion.scorer()),
+        Some(used @ Use::Own) => Scoring::Own(used.scorer(entry)),
+        None if entry.contains_key(USE.name) && sound(entry, &[USE], USE.name).is_none() => {
+            Scoring::Faulty
+        }
+        None => Scoring::NoUse,
+    }
+}
+
+/// What to write for an assertion with no `use` that can be used.
+pub fn use_advice(name: &str) -> String {
+    format!(
+        "Each needs `use` in a table named after it, such as [eval.assertions.{}]. {}",
+        toml_key(name),
+        USE.needs
+    )
+}
+
 /// An input that is taken from a case.
 pub struct UsedInput<'a> {
     pub name: &'a str,

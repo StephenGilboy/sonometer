@@ -11,7 +11,7 @@ pub const JUDGE: Field = optional(
 );
 
 /// A judged eval with none belongs to the check `scorer_tested`.
-const VALIDATION_SET: Field = optional(
+pub const VALIDATION_SET: Field = optional(
     "validation_set",
     Kind::ValidationSet,
     "Write the path of the validation set, starting from the repository's root, or `private:` and the name of a private one.",

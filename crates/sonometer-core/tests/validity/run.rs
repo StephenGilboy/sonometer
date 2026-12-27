@@ -96,7 +96,7 @@ fn trials_are_picked_fairly_only_when_their_number_is_fixed() {
         "A case stops after its first success, so how many trials it gets depends on the results.",
     );
     let reached = careful(
-        "A trial that does not finish is replaced by another, so the result leaves out whatever stopped it.",
+        "A trial that does not finish may be replaced while a case has trials to spare, so the result can leave out whatever stopped it.",
     );
     for (project, (state, said)) in [
         (example(), (State::Fine, FIXED.to_string())),
@@ -162,6 +162,11 @@ fn a_fault_in_what_independent_reads_is_not_reported_again() {
         faults.push((reached, "reached_trials"));
         faults.push((until_reached(json!(1), value), "spare_trials"));
     }
+    // Of two, the first is named.
+    let both = the_chat(until_reached(json!(0), json!(-1)));
+    let said = of(&both, Check::Independent).2;
+    assert_eq!(said, because_of("reached_trials"));
+    assert_eq!(problems(&both), ["reached_trials", "spare_trials"]);
     assert_unusable(Check::Independent, "trials_per_case", faults);
 }
 
@@ -238,4 +243,18 @@ fn an_eval_with_no_sound_slug_has_its_checks_too() {
     assert_eq!(first.eval, None);
     assert_eq!(first.field.as_deref(), Some("eval.1.planted_text"));
     assert_eq!(super::said(first).2, because_of("metric"));
+}
+
+#[test]
+fn a_fault_in_one_of_two_evals_with_the_same_slug_counts_for_both() {
+    let mut project = with([("metric", json!(7))]);
+    project["eval"] = json!([project["eval"][0], example()["eval"][0]]);
+    let answer = the_chat(project);
+    assert_eq!(problems(&answer), ["metric", "slug"]);
+    let checks = answer.validity_checks.iter();
+    let saw_it: Vec<_> = checks.filter(|it| it.check == Check::SawIt).collect();
+    assert_eq!(saw_it.len(), 2);
+    for finding in saw_it {
+        assert_eq!(super::said(finding).2, because_of("metric"));
+    }
 }

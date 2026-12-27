@@ -78,7 +78,8 @@ pub fn setup(folder_name: &str, sonometer: &SourceFile) -> Setup {
 /// The text to put at the end of a file so that this line is in it, or `None`
 /// when it is there.
 pub fn addition(there: &str, line: &str) -> Option<String> {
-    if there.lines().any(|it| it.trim_end() == line) {
+    // git passes over spaces at the end of a line, but not over a tab.
+    if there.lines().any(|it| it.trim_end_matches(' ') == line) {
         return None;
     }
     let is_windows = there
@@ -158,8 +159,11 @@ fn ignore_line(folder: &str) -> Result<String, &'static str> {
             _ => parts.push(part),
         }
     }
+    // Some systems take `Projects` for `projects`.
+    let lower: Vec<String> = parts.iter().map(|part| part.to_lowercase()).collect();
+    let lower: Vec<&str> = lower.iter().map(String::as_str).collect();
     if matches!(
-        parts[..],
+        lower[..],
         [] | [".sonometer"] | [".sonometer", "projects" | "adapters" | "skills", ..]
     ) {
         return Err("git would then ignore your definitions or skills too");

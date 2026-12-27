@@ -104,6 +104,7 @@ fn the_name_is_the_folder_name_whatever_it_holds() {
         (r#"a "b" \c"#, r#""a \"b\" \\c""#),
         ("a\nb\u{7f}\u{1}", r#""a\nb\u007f\u0001""#),
         ("日本", r#""日本""#),
+        (" a  b ", r#"" a  b ""#),
         ("{slug}", r#""{slug}""#),
         ("", r#""repository""#),
         (" ", r#""repository""#),
@@ -148,6 +149,8 @@ fn no_line_is_given_that_would_hide_the_definitions_or_can_t_be_written() {
         (".sonometer/projects", hides),
         (".sonometer/adapters", hides),
         (".sonometer\\skills\\x", hides),
+        (".Sonometer/Projects", hides),
+        (".SONOMETER", hides),
         ("a\nb", control),
         ("a/\r", control),
     ] {
@@ -195,6 +198,9 @@ fn a_line_is_added_on_a_line_of_its_own_with_the_line_ends_of_the_file() {
         ("x/a\n", "x/\n"),
         (" x/\n", "x/\n"),
         ("X/\n", "x/\n"),
+        // git takes these for a part of the name.
+        ("x/\t\n", "x/\n"),
+        ("x/\u{a0}\n", "x/\n"),
     ] {
         assert_eq!(addition(there, "x/").as_deref(), Some(added), "{there:?}");
         assert_eq!(addition(&format!("{there}{added}"), "x/"), None);
@@ -203,7 +209,14 @@ fn a_line_is_added_on_a_line_of_its_own_with_the_line_ends_of_the_file() {
 
 #[test]
 fn a_line_that_is_there_is_not_added() {
-    for there in ["x/", "x/\n", "x/\r\n", "a\nx/\nb", "a\nx/ \t\n", "x/\nx/\n"] {
+    for there in [
+        "x/",
+        "x/\n",
+        "x/\r\n",
+        "a\nx/\nb",
+        "a\nx/  \r\n",
+        "x/\nx/\n",
+    ] {
         assert_eq!(addition(there, "x/"), None, "{there:?}");
     }
 }

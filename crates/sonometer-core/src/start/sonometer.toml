@@ -5,7 +5,7 @@ name = "{name}"
 
 # Add a price for each model that your evals use, so that `sonometer check` can
 # say what an eval could cost. Read it from the provider's own page. This one is
-# invented. Take off each `# ` to use it.
+# invented. To use it, take off the `# ` in front of each line below.
 
 # [[price]]
 # provider = "example"

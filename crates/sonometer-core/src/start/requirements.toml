@@ -1,5 +1,6 @@
 # What the system must do or must never do. Each eval names the requirements
-# that it tests. Take off each `# ` to use this example.
+# that it tests. To use this example, take off the `# ` in front of each line
+# below.
 
 # [[requirement]]
 # id = "R1"

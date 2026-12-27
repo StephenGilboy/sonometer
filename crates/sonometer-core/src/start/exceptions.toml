@@ -1,7 +1,7 @@
 # Changes to a validity check, each for one eval and with a reason. An exception
 # counts only once the Owner, who answers for this repository, has added
-# `approved_by` with their name. Nobody else adds it. Take off each `# ` to use
-# this example.
+# `approved_by` with their name. Nobody else adds it. In this example, `value` is
+# a width in points. To use it, take off the `# ` in front of each line below.
 
 # [[exception]]
 # eval = "the-chat/planted-text"

@@ -57,11 +57,10 @@ const PARAMETERS: Field = optional(
 
 /// The fields before `budget`. The stopping rule decides whether two belong.
 fn before_budget(eval: &Table) -> [Field; 9] {
-    let counts_reached =
-        sound_name(eval, &[STOPPING_RULE], STOPPING_RULE.name).map(|rule| match rule {
-            StoppingRule::UntilReached => true,
-            StoppingRule::Fixed | StoppingRule::Budget | StoppingRule::FirstSuccess => false,
-        });
+    let counts_reached = stopping_rule(eval).map(|rule| match rule {
+        StoppingRule::UntilReached => true,
+        StoppingRule::Fixed | StoppingRule::Budget | StoppingRule::FirstSuccess => false,
+    });
     let with_until_reached = |name, kind, needs| {
         only_with(
             counts_reached,
@@ -167,6 +166,19 @@ pub fn check(place: &Place, eval: &Table, is_repeat: bool, known: &Known) -> Vec
 /// The adapter's path, when it has no fault of its own.
 pub fn adapter(eval: &Table) -> Option<&str> {
     sound(eval, AFTER_BUDGET, "adapter")?.as_str()
+}
+
+pub fn metric(eval: &Table) -> Option<Metric> {
+    sound_name(eval, &before_budget(eval), "metric")
+}
+
+pub fn stopping_rule(eval: &Table) -> Option<StoppingRule> {
+    sound_name(eval, &[STOPPING_RULE], STOPPING_RULE.name)
+}
+
+/// A whole number, which may be written `4.0`.
+pub fn count(eval: &Table, name: &str) -> Option<f64> {
+    sound(eval, &before_budget(eval), name)?.as_f64()
 }
 
 /// The field of a case that holds the planted text, when a case holds it.

@@ -270,9 +270,10 @@ fn threshold_and_value_are_refused_with_does_not_apply() {
         let said = format!(
             "`{name}` does not belong with `change = \"does_not_apply\"`. Remove it, or write `change = \"threshold\"`."
         );
-        // On `enough`, so that nothing else is wrong.
-        let exception = with(removes(), json!({ "check": "enough", name: value }));
-        assert_problem(exception, name, &said);
+        for check in ["enough", "saw_it"] {
+            let changes = json!({ "check": check, name: value });
+            assert_problem(with(removes(), changes), name, &said);
+        }
     }
 }
 

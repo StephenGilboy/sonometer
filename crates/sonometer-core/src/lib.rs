@@ -9,6 +9,7 @@ pub mod plan;
 mod project;
 pub mod repository;
 pub mod statistics;
+mod validity;
 
 /// The definition format this version of Sonometer reads.
 pub const DEFINITION_FORMAT: u32 = 1;

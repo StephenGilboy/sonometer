@@ -1,0 +1,67 @@
+# The second of six parts: reading a case file and selecting from it.
+story = "CORE-0005"
+kind = "code"
+round = 1
+pull_request = 16
+commit = "f5a73d4014ab4bdd9902b99d16c37daed256685b"
+verdict = "approve"
+reviewed_on = 2026-12-27
+# 57 changes that compiled, each made alone in a copy, with every Rust test of the core run each time. The unchanged copy
+# passed. A test failed for 50. The last five lines are the other seven.
+broke = [
+  "The list: its key ignored, null taken as an empty list, and a file with no list not reported or put on the wrong field: 'a file with no list is the only problem and its cases are not known'",
+  "An item that isn't a table: dropped without a word, a list accepted as one, counted from 0, put on `list`, and its advice reworded: 'an item that is not a table is the only problem'",
+  "The names of the fields: each of the four given names ignored, and each usual name wrong: 'a list can be under a key and every field can have another name', 'kinds and exclude leave cases out' and others",
+  "Id and kind swapped, an empty or a blank text accepted, a text trimmed, and a missing id shown as an empty one: 'an id that is not text or is blank counts as missing' and others",
+  "Selecting: kinds or `exclude` ignored, `exclude` turned round, the two swapped, an empty `kinds` taken as none given, kinds compared in any letter case, a case with no kind accepted, and one with no id left out: 'kinds and exclude leave cases out', 'when no case is selected nothing else is said of the cases' and others",
+  "A case selected with no selected assertion, scored on one it doesn't have or on one twice, and only the first of its assertions read: 'a case is scored only on the selected assertions'",
+  "The count of selected cases given as the total, and every case listed as selected: the same test and others",
+  "No case selected: not reported, reported only when the file has cases, reported unless all are selected, put on `select.assertions`, and an empty file not told apart: 'when no case is selected nothing else is said of the cases'",
+  "The cases looked at although `cases` has a problem, or never looked at: 'the cases are not looked at when the definition of them has a problem' and others",
+  "`evals`: never listed, reversed in a file, with a short path or id, and an item with no slug counted from 0: 'an eval is listed with its cases or with none when they cannot be told' and others",
+  "The code that moved: unreadable requirements taken as none, and a file beside a private set still used: 'no eval is told of a requirement when the requirements cannot be told' and 'a case file beside a private set is neither looked for nor called private'",
+  "NOT NOTICED: only the first project file's evals listed, and the project files in reverse order. See the first finding",
+  "NOT NOTICED: a case's assertions listed in the order of the case and not of `select.assertions`. See the second finding",
+  "NOT NOTICED: an id in `exclude` compared in any letter case, and an assertion's name in a case compared without the blanks around it. See the second finding",
+  "NOT NOTICED: a file with no list, and a list under `cases` that `list` doesn't name, read as if it did. See the second finding",
+  "NOT NOTICED, and no fault: `cases::check` going on to the case file although it has findings. `case_file::open` asks the same question again, so the answer is the same",
+]
+not_checked = [
+  "The builder's own 56 changes. The changes above were chosen separately.",
+  "The faults that parts 3 to 6 will report. Until then a selected case with no id, an id used twice and the like give no finding, as the plan says.",
+]
+
+# This part does what the plan now gives it, and no fault was found in the code.
+#
+# - `pnpm verify` passed on this commit, with 161 Rust and 59 TypeScript tests, and `check` is green on it. `main` is still
+#   62b5574, where the branch starts, so the merged result is what was checked.
+# - Acceptance 1 and 2 are tested, as is the part of 3, 6, 8 and 10 that belongs here. Each refusal has a partner that is accepted.
+# - Every row of the story's table of faults has a part: no list, an item that isn't a table and no case selected are here. The
+#   other faults on `cases` are part 3, `planted_text`, `control` and `roles.attacker` part 4, inputs and `reference` part 5,
+#   and validation sets part 6. What `evals` still has to gain has none. See the third finding.
+# - No way was found for a file that wasn't read, or a definition with a fault, to give a count. `cases` is then `None`, and
+#   there is always a finding that says why.
+# - The three findings of CORE-0005-code-1.toml are settled for this part: the story says that a path counts as it is written, a
+#   whole file of null, a number, a text, an empty table and an empty list are tested, and the notes cover a file that isn't UTF-8.
+# - The Intent is untouched, every rule is in the core, nothing changed outside the story's paths but the line in `lib.rs`, the
+#   words match the glossary, and nothing in the diff is private.
+#
+# None of the findings below holds up this part. All can be settled in part 3.
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/repository/mod.rs:117"
+what = "No test has two project files when it looks at `evals`. Listing only the first file's evals, or the files in reverse order, breaks no test. CORE-0006 makes its checks from this list, so an eval lost here would have no validity checks and nobody would be told. The code is right today: it was tried with two project files and an unreadable third."
+fix = "Add a test with two project files and one that can't be read. Compare the whole list, each eval with its `file`, `id` and count."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/cases/selecting.rs:163"
+what = "Four small promises have no test. A case's assertions are listed in the order of `select.assertions`, but in the test the case has the same order. Ids in `exclude` and assertions' names are compared exactly, but nothing tries `Tide-table` or ` line-absent`. A file with its list under `cases`, when `list` isn't given, is a likely mistake, and the tests only use `tests`. The notes say that a test noticed every change."
+fix = "Turn the order round in `select.assertions`. Exclude an id that differs only in its letter case, and give one case a name with a blank before it. Add `{ \"cases\": [...] }` to the files that hold no list."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0005.md:21"
+what = "The table gives \"what later stories need\" to this part, but `SelectedCase` doesn't say yet whether a case is adaptive or which control covers it, as line 36 of the plan promises. No later row names them, and neither do the notes. The same goes for whether a validation set could be read, which the fifth finding of CORE-0005-plan-1.toml asks for. CORE-0006 and CORE-0007 need all three."
+fix = "Name them in the table: the control and adaptive cases in part 4, and the validation set in part 6. Say in the notes that `evals` doesn't hold them yet."

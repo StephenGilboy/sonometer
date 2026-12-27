@@ -1,0 +1,12 @@
+# Changes to a validity check, each for one eval and with a reason. An exception
+# counts only once the Owner, who answers for this repository, has added
+# `approved_by` with their name. Nobody else adds it. Take off each `# ` to use
+# this example.
+
+# [[exception]]
+# eval = "the-chat/planted-text"
+# check = "enough"
+# change = "threshold"
+# threshold = "fine_width"
+# value = 50
+# reason = "Six cases are all that exist, and a wide interval is enough to decide."

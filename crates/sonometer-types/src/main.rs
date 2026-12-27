@@ -9,9 +9,10 @@ use sonometer_core::finding::{Check, Finding, State};
 use sonometer_core::list::{List, ListAnswer};
 use sonometer_core::plan::{CasesNeeded, PlannedIntervals, Reply};
 use sonometer_core::repository::{Change, Exception, FileKind, NamedFile, Threshold};
+use sonometer_core::start::{Differences, Line, NewFile, NewLine, Setup};
 use sonometer_core::statistics::Interval;
 use sonometer_wasm::question::{
-    Blocked, DataFile, Definitions, Folder, ProjectFiles, Reading, SourceFile,
+    Blocked, DataFile, Definitions, Folder, Needed, Place, ProjectFiles, Reading, SourceFile, Texts,
 };
 use std::error::Error;
 use std::path::PathBuf;
@@ -64,6 +65,14 @@ fn types() -> String {
         declaration::<Change>(&config),
         declaration::<Exception>(&config),
         declaration::<CheckAnswer>(&config),
+        declaration::<Place>(&config),
+        declaration::<Setup>(&config),
+        declaration::<NewFile>(&config),
+        declaration::<NewLine>(&config),
+        declaration::<Texts>(&config),
+        declaration::<Differences>(&config),
+        declaration::<Line>(&config),
+        declaration::<Needed>(&config),
         declaration::<Interval>(&config),
         declaration::<PlannedIntervals>(&config),
         declaration::<CasesNeeded>(&config),

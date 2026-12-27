@@ -266,7 +266,8 @@ test("characters that would garble the terminal are escaped, and other letters a
 
 test("anything but --json is refused with one sentence", (t) => {
   const folder = temporaryFolder(t);
-  const unknown = (arg: string) => `sonometer list doesn't know "${arg}", only --json.\n`;
+  const unknown = (arg: string) =>
+    `sonometer list doesn't know "${arg}", only --json and --help.\n`;
   const rows: [string[], string][] = [
     [["--colour"], unknown("--colour")],
     [["-json"], unknown("-json")],

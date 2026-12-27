@@ -16,10 +16,9 @@ export function readArguments<Name extends string>(
 ): Arguments<Name> | string {
   const names = Object.keys(numbers);
   const unknown = (arg: string) => {
-    const known = [...names, "json"].map((name) => `--${name}`);
+    const known = [...names, "json", "help"].map((name) => `--${name}`);
     const last = known.pop();
-    const list = known.length === 0 ? last : `${known.join(", ")} and ${last}`;
-    return `sonometer ${command} doesn't know "${escaped(arg)}", only ${list}.`;
+    return `sonometer ${command} doesn't know "${escaped(arg)}", only ${known.join(", ")} and ${last}.`;
   };
   const isNumber = (name: string): name is Name => Object.hasOwn(numbers, name);
   const { tokens } = parseArgs({
@@ -39,6 +38,8 @@ export function readArguments<Name extends string>(
     if (token.kind === "option-terminator") return unknown("--");
     if (token.kind === "positional") return unknown(token.value);
     const { name, rawName, value } = token;
+    // Without a value, `cli.ts` has answered it.
+    if (name === "help") return "--help takes no value.";
     // As it was typed: `-cases` is read as five arguments, the first being `-c`.
     if (name !== "json" && !isNumber(name)) {
       return unknown((args[token.index] ?? rawName).replace(/=.*/s, ""));

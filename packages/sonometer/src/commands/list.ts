@@ -17,6 +17,15 @@ const HEADINGS: Record<EntryKind, string> = {
 
 export const list: Command = {
   summary: "Show what an eval can use, and what this repository adds",
+  help: `Usage: sonometer list [--json]
+
+  --json  Print the answer as JSON
+
+It leaves out an own assertion that has a fault, and \`sonometer check\` says what is wrong with it.
+
+Exit code 0: everything is shown.
+Exit code 2: a file or folder couldn't be read, or an argument is wrong. What could be read is shown.
+Exit code 3: there is no answer.`,
   run: (args) => {
     const question = readArguments("list", args, {});
     if (typeof question === "string") return { stderr: `${question}\n`, exitCode: 2 };

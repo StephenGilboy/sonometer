@@ -5,6 +5,9 @@ status: ready
 depends_on: [CLI-0003]
 paths:
   - crates/sonometer-core/src/start/**
+  - crates/sonometer-core/src/repository/**
+  - crates/sonometer-core/tests/**
+  - crates/sonometer-types/**
   - crates/sonometer-wasm/**
   - packages/sonometer/**
 ---
@@ -31,6 +34,8 @@ Someone adds Sonometer to a repository with one command, gets a setup that passe
 **The name and slug.** `name` is the folder's name. `slug` is made from it: lower-case, every run of other characters that aren't `a` to `z` or `0` to `9` turned into one hyphen, then anything before the first letter and any hyphen at the end removed. If nothing is left, it is `repository`. The rule is in the core.
 
 **Files that are already there.** It never overwrites one. If a file differs from what `init` would write, it leaves it, prints its path and what differs, and carries on. It prints each thing it wrote. The exit code is 0.
+
+**Help for every command.** `sonometer <command> --help` says what the command does, what it takes and what its exit codes mean, does nothing else and exits 0.
 
 ## Acceptance
 

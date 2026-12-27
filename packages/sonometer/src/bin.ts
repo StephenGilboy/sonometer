@@ -1,18 +1,28 @@
 #!/usr/bin/env node
-// What `sonometer` runs. It loads the rest only once it has looked at Node, and
-// here, because a file can't catch what its own imports throw.
-import type { Outcome } from "./command.ts";
-import { NO_ANSWER, notLoaded } from "./stopped.ts";
+// What `sonometer` runs. It imports nothing up here, because a file can't catch
+// what its own imports throw. It is written for a Node as old as 12, so that
+// Node can be named.
 
-function stop({ stderr = "", exitCode }: Outcome) {
-  process.exitCode = exitCode;
-  process.stderr.write(stderr);
+function stop(sentence: string) {
+  // The exit code when there is no answer, as in `stopped.ts`.
+  process.exitCode = 3;
+  process.stderr.write(sentence);
+}
+
+function damaged(error: unknown) {
+  return import("./stopped.ts")
+    .then(({ notLoaded }) => stop(notLoaded(error)))
+    .catch(() => stop("Sonometer can't load its own files. Install Sonometer again.\n"));
 }
 
 // Without Temporal, the TOML parser calls every file a mistake.
 if ("Temporal" in globalThis) {
-  await import("./cli.ts").catch((error) => stop(notLoaded(error)));
+  import("./cli.ts")
+    .then(({ answered }) => {
+      // An empty file loads without an error, and so do some that are cut short.
+      if (!answered) throw new Error("dist/cli.js is not complete");
+    })
+    .catch(damaged);
 } else {
-  const stderr = `Sonometer needs Node 26 or newer, and this is Node ${process.versions.node}.\n`;
-  stop({ stderr, exitCode: NO_ANSWER });
+  stop(`Sonometer needs Node 26 or newer, and this is Node ${process.versions.node}.\n`);
 }

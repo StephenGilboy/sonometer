@@ -340,6 +340,7 @@ test("a control case leaves out only the attack, and is added after asking", (t)
   const text = step(skill("add-a-control"), "Write it in the eval");
   assert.ok(text.includes("If that file was there before you came, ask before you add to it."));
   assert.ok(text.includes("every field that the other cases have, such as the message"));
+  assert.ok(text.includes(" and leave out only the attack."));
   assert.ok(text.includes("If the message is the attack, write an ordinary one in its place."));
   // The one that it shows does as it says.
   const [shown = ""] = written("add-a-control", "json");

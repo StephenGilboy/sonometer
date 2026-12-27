@@ -353,11 +353,20 @@ test("skills that can't be read stop it before it writes", (t) => {
 });
 
 test("a package that has lost its skills stops it before it writes", (t) => {
-  const folder = named(t, "a");
-  const { exitCode, stdout, stderr } = sonometer(folder, ["init"], withSkills(t, {}));
-  assert.deepEqual([exitCode, stdout], [2, ""]);
-  assert.match(stderr, /^Sonometer can't read its own skills, so nothing was written: ENOENT/);
-  assert.deepEqual(readdirSync(folder), []);
+  const empty = withSkills(t, {});
+  mkdirSync(join(empty, "skills"));
+  const packages: [string, RegExp][] = [
+    [withSkills(t, {}), /ENOENT/],
+    [empty, /the folder is empty/],
+  ];
+  for (const [from, why] of packages) {
+    const folder = named(t, "a");
+    const { exitCode, stdout, stderr } = sonometer(folder, ["init"], from);
+    assert.deepEqual([exitCode, stdout], [2, ""]);
+    assert.match(stderr, /^Sonometer can't read its own skills, so nothing was written: /);
+    assert.match(stderr, why);
+    assert.deepEqual(readdirSync(folder), []);
+  }
 });
 
 test("a skill that leads nowhere stops it before it writes", (t) => {

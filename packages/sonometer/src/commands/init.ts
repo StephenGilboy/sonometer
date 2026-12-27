@@ -69,6 +69,7 @@ function readSkills(): { files: Step[] } | { failed: string } {
         path: `.sonometer/skills/${relative(SKILLS, path).replaceAll(sep, "/")}`,
         text: readFileSync(path, "utf8"),
       }));
+    if (files.length === 0) throw new Error("the folder is empty");
     return { files };
   } catch (error) {
     if (!(error instanceof Error)) throw error;

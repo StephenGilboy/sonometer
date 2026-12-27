@@ -24,7 +24,7 @@ Another repository can install Sonometer from a file, without it being published
 
 **The packed file.** A command that makes one installable file from the package. `pnpm verify` installs that file into an empty invented repository, outside the workspace, and runs the four commands there. That install uses no network, so the TOML parser travels inside the file, with its own licence. The plan says how. The WebAssembly holds code of other people's crates and of Rust's standard library, so their notices are in the file too. The build takes the paths of the machine that ran it out of the WebAssembly.
 
-**A damaged install.** When a file of the package is missing or broken, every command says so in one sentence and exits 3. So does a Node that is too old. `init` exits 2 when the package has lost its skills, as it does when it can't read them.
+**A damaged install.** When a file of the package is missing or broken, every command says so in one sentence and exits 3. So does a Node that is too old. Two files can't be covered: `dist/bin.js`, which is what runs first, and `package.json`, which Node reads before that. A file that was changed and still loads isn't noticed. `init` exits 2 when the package has no skills, as it does when it can't read them.
 
 **The kit.** A command that builds the test's repository in a folder it is given:
 

@@ -64,3 +64,6 @@ process.stderr.on("error", () => {
 });
 process.stdout.write(stdout);
 process.stderr.write(stderr);
+
+/** The last line, so that `bin.ts` can tell that this whole file has run. */
+export const answered = true;

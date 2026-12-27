@@ -211,33 +211,66 @@ test("a Node without what Sonometer needs is named before any file is read", (t)
   }
 });
 
+const DAMAGED = /^Sonometer can't load its own files\b[^\n]*\. Install Sonometer again\.\n$/;
+
+/** What each command says in a damaged install, which has to be the same. */
+function saidByDamaged(folder: string): string {
+  const said = [["--version"], ["--help"], ["list"], ["check", "--json"], []].map((args) => {
+    const { exitCode, stdout, stderr } = sonometer(args, folder);
+    assert.deepEqual([exitCode, stdout], [3, ""], stderr);
+    assert.match(stderr, DAMAGED);
+    assertPlain(stderr);
+    return stderr;
+  });
+  assert.equal(new Set(said).size, 1);
+  return said[0] ?? "";
+}
+
 test("an install that has lost a file says so, with an exit code that no answer has", (t) => {
-  const WASM = "wasm/sonometer_wasm_bg.wasm";
   const lost: [file: string, says: RegExp][] = [
-    [WASM, /ENOENT.*sonometer_wasm_bg\.wasm/],
+    ["wasm/sonometer_wasm_bg.wasm", /ENOENT.*sonometer_wasm_bg\.wasm/],
     ["node_modules", /smol-toml/],
     ["dist/reader.js", /reader\.js/],
+    ["dist/cli.js", /cli\.js/],
+    // These word the sentence, so there is a shorter one without them.
+    ["dist/stopped.js", /files\. Install/],
+    ["dist/escape.js", /files\. Install/],
   ];
   for (const [file, says] of lost) {
     const folder = copyPackage(t);
     assert.equal(sonometer(["--version"], folder).exitCode, 0);
     rmSync(join(folder, file));
-    for (const args of [["--version"], ["--help"], ["list"], ["check", "--json"], []]) {
-      const { exitCode, stdout, stderr } = sonometer(args, folder);
-      assert.deepEqual([exitCode, stdout], [3, ""], file);
-      assert.match(
-        stderr,
-        /^Sonometer can't load its own files: [^\n]*\. Install Sonometer again\.\n$/,
-      );
-      assert.match(stderr, says);
-    }
+    assert.match(saidByDamaged(folder), says);
   }
-  // Half a file is no better than none.
+});
+
+test("an install with an empty or half a file is damaged too", (t) => {
   const folder = copyPackage(t);
-  write(folder, { [WASM]: readFileSync(join(folder, WASM)).subarray(0, 1000) });
-  const { exitCode, stderr } = sonometer(["check"], folder);
-  assert.equal(exitCode, 3);
-  assert.match(stderr, /^Sonometer can't load its own files: /);
+  for (const file of ["wasm/sonometer_wasm_bg.wasm", "dist/cli.js", "dist/stopped.js"]) {
+    const whole = readFileSync(join(folder, file));
+    for (const length of [0, Math.floor(whole.length / 2)]) {
+      write(folder, { [file]: whole.subarray(0, length) });
+      saidByDamaged(folder);
+    }
+    write(folder, { [file]: whole });
+  }
+  // Cut between two statements, a file still loads.
+  const cli = readFileSync(join(folder, "dist/cli.js"), "utf8");
+  const [before = "", ...after] = cli.split(/^(?=process\.stdout\.write)/m);
+  assert.equal(after.length, 1);
+  write(folder, { "dist/cli.js": before });
+  assert.match(saidByDamaged(folder), /dist\/cli\.js is not complete/);
+});
+
+test("--version names the package's own file when it can't be read", (t) => {
+  const folder = copyPackage(t);
+  // Node still has to know that these files are modules.
+  cpSync(join(folder, "package.json"), join(folder, "dist/package.json"));
+  rmSync(join(folder, "package.json"));
+  const { exitCode, stdout, stderr } = sonometer(["--version"], folder);
+  assert.deepEqual([exitCode, stdout], [3, ""]);
+  assert.match(stderr, DAMAGED);
+  assert.match(stderr, /ENOENT.*package\.json/);
 });
 
 test("an old Node is named before a file that it can't load", (t) => {
@@ -250,12 +283,12 @@ test("an old Node is named before a file that it can't load", (t) => {
   assert.match(stderr, /^Sonometer needs Node 26 or newer/);
 });
 
-test("what a file of Sonometer's own can hold can't garble the terminal", () => {
-  assert.deepEqual(notLoaded(new Error("no '/a\u001b'\nRequire stack:\n- /b")), {
-    stderr: "Sonometer can't load its own files: no '/a\\u{1b}'. Install Sonometer again.\n",
-    exitCode: 3,
-  });
-  assertPlain(notLoaded("odd").stderr ?? "");
+test("the name of a file of Sonometer's own can't garble the terminal", () => {
+  assert.equal(
+    notLoaded(new Error("no '/a\u001b'\nRequire stack:\n- /b")),
+    "Sonometer can't load its own files: no '/a\\u{1b}'. Install Sonometer again.\n",
+  );
+  assertPlain(notLoaded("odd"));
 });
 
 test("a long answer reaches a slow reader whole", async (t) => {

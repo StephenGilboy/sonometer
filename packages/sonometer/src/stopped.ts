@@ -5,13 +5,10 @@ import { escaped } from "./escape.ts";
 export const NO_ANSWER = 3;
 
 /** What to say when a file of Sonometer itself is missing or broken. */
-export function notLoaded(error: unknown): Outcome {
+export function notLoaded(error: unknown): string {
   // Node puts the files that asked for a missing one in lines of their own.
   const [what = ""] = (error instanceof Error ? error.message : String(error)).split("\n");
-  return {
-    stderr: `Sonometer can't load its own files: ${escaped(what)}. Install Sonometer again.\n`,
-    exitCode: NO_ANSWER,
-  };
+  return `Sonometer can't load its own files: ${escaped(what)}. Install Sonometer again.\n`;
 }
 
 /**

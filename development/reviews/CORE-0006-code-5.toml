@@ -1,0 +1,67 @@
+# The last of five parts: `enough`, and what an approved exception changes. The story is done with it.
+# This is round 1 for this part. The number follows on from the reviews of the parts before it.
+story = "CORE-0006"
+kind = "code"
+round = 5
+pull_request = 28
+commit = "2ef4623bf3aaca47938ac977d0064bfec3c2d03d"
+verdict = "approve"
+reviewed_on = 2026-12-27
+# 56 changes that compiled, each made alone in a copy, with the tests of the validity checks run each time, and every test of
+# the core when those noticed nothing. The unchanged copy passed. The tests of the validity checks failed for 52 and other
+# tests of the core for three more. The last line is the other one.
+broke = [
+  "Which eval an exception is for: any, every other one, any in the same project, and any with the same slug: 'an approved exception removes one answer for one eval' and 'an approved width changes one answer for one eval'",
+  "Which exceptions are used: none, the first only and the last only: 'an eval has eight answers less one for each that was removed' and others",
+  "Which exceptions count: one with a fault, and one with a blank approver: 'an exception that does not count changes nothing'. One approved by a date, none while another project file can't be read, and none returned: tests in `tests/exceptions_toml/mod.rs`",
+  "`does_not_apply`: ignored, ignored for `enough` or for `finished`, taking every check away, taking the others away, taking away only a problem or only what isn't one, and read as a width: 'an approved exception removes one answer for one eval', 'a fault that the owner accepts is reported nowhere' and others",
+  "`threshold`: ignored, taking the check away too, used only when wider or only when narrower, rounded, not said, not said when it is 25, and 25 said in its place: 'an approved width takes the place of 25 points' and others",
+  "The limit: 24, 24.7 and 27 points for 25, one case more asked for, and one fewer accepted: 'it takes 13 cases' and others",
+  "What is counted: every case in the file, for the answer or for fine only, the selected ones given as the total, and the cases still missing given as those needed: 'only the selected cases count and the sentence says how many were left out' and others",
+  "The state: too few cases a problem, and a width too narrow to work out a problem or fine: 'a width that takes too many cases to work out is careful' and others",
+  "What can't be read: a fault in the cases ignored in `enough` or in `Definition::cases`, and a private set taken for a file: 'a fault in the cases is not reported again', 'cases that cannot be read are not counted' and 'a private case set keeps only what is in it from being known'",
+  "The place: `enough` first, on another field and on none: the shared check of the order, and 'it takes 13 cases'",
+  "The earlier parts again: the metrics swapped in `saw_it`, spare trials left out, `trials_per_case` used under `until_reached`, two trials fine, one trial not fine, a fault in another file counted, a judge with no validation set let through, a set that can't be read let through, and an unknown scorer let through: tests in `validity/run.rs` and `validity/scorers.rs`",
+  "NOT NOTICED: an exception also used for an eval whose id only begins with the id it names, so one for `the-chat/planted-text` hides a problem of `the-chat/planted-text-2`. See the first finding",
+]
+not_checked = [
+  "The builder's own 33 changes. The changes above were chosen separately.",
+  "Parsing real TOML. The definitions here were made in memory.",
+]
+
+# No way was found for an exception to hide more than the check and the eval it names, or to count without approval or with a
+# fault. An exception has no date on which it ends. One with a field such as `expires` has an unknown field, which is a
+# problem, so it doesn't count.
+#
+# The rules for `enough` and for exceptions were written a second time from the story and compared with the code for 4,000
+# repositories of three evals in two files, with 1 to 30 cases and up to four exceptions each, sound, unapproved, faulty and
+# repeated. 2,258 exceptions counted. Which checks were gone, the state, the counts, the width and the cases needed were the
+# same each time, and nothing else changed. In 583 answers the cases were exactly as many as the width takes, many with a
+# width set to the interval of that number of cases. Each was fine. That test is not kept.
+#
+# The whole story, against its acceptance:
+# - 1 is 'the complete example gives eight answers and no problem'. 2 and 7 are shown by the tests of each check. 6 is in
+#   `validity/run.rs`, 8 in `validity/scorers.rs`, and 4 and 5 in `validity/control.rs`.
+# - 3 and 11 are in `validity/enough.rs`, 10 and 12 in `validity/exceptions.rs`, and 9 in `validity/control.rs`.
+# - 13 holds for every answer, because the shared function in `tests/validity.rs` takes each one through the terms test.
+#
+# Earlier findings: the first of CORE-0006-plan-1.toml is settled for `enough` too. The two of CORE-0006-code-4.toml that
+# were for the code are settled. Findings 1 and 3 of CORE-0002-code-4.toml and the one of CORE-0005-code-6.toml were settled
+# in part 1, and their tests are there on this commit.
+#
+# `pnpm verify` passed on this commit, with 279 Rust and 123 TypeScript tests, and left nothing behind in git. `check` is
+# green on it. `main` is 504192f, which the branch already holds, so the merged result is what was checked. Each refusal has a
+# partner that is accepted. The words match the glossary, the Intent is untouched, nothing outside the story's `paths`
+# changed but what a story may always change, and nothing in the diff is private.
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/validity/exceptions.rs:36"
+what = "No test has two evals where one id begins with the other. The code compares the whole id and is right. A change that compared only the beginning would let an exception for `planted-text` hide a problem of `planted-text-2`, and every test would pass."
+fix = "Call the second eval `planted-text-2` in `three_evals`. CORE-0007 can take it, since its paths include these tests."
+
+[[finding]]
+blocking = false
+where = "development/stories/CORE-0006-validity-checks.md:59"
+what = "The approved plan says that an exception counts for both of two evals with the same slug. It was tried and it does, so a check that the Owner looked at in one is gone from the other too. The repeated slug is a problem already, so such a repository never passes. The story says this of faults only, and no test shows it for an exception."
+fix = "Add the exception to that line of the story, with a test that the slug is still a problem. CORE-0007 can take it with the first finding."

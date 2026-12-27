@@ -1,0 +1,76 @@
+story = "CLI-0001"
+kind = "code"
+round = 1
+pull_request = 23
+commit = "de52df43c01ed7140e3b322031fdfc4857aee9ac"
+verdict = "approve"
+reviewed_on = 2026-12-27
+# The second and last of the story's two parts: the command. This is round 1 for this pull request.
+# Each change was made alone, in a copy. Then the package was built, its types were checked, and plan.test.ts, core.test.ts,
+# terms.test.ts and cli.test.ts were run. "Not noticed" means that all of those passed. With no change, all of them passed.
+broke = [
+  # packages/sonometer/src/commands/plan.ts: the answers.
+  "Cases and trials swapped on their way to the core, the rate dropped, the two intervals swapped, the two bounds swapped, and the upper bound printed as the lower: 'with a rate, both intervals are for that rate, which is never called a failure or a success', and others",
+  "A rate of 0 read as no rate: 'a rate of 0 that was asked for is named'",
+  "The opening for a rate used without one: 'without a rate, both intervals are for the share of trials that fail, when none do'",
+  "The sentence on confidence intervals left out, two decimal places, and German number format: 'with a rate, both intervals are for that rate, which is never called a failure or a success', and others",
+  "The percentage made by multiplying by 100: 'a rate prints exactly, with no zeros at the end'",
+  "A bound of 1 with a decimal place, and a bound just above 0 as 0%: 'only a bound of exactly 0 or 1 prints without a decimal place'",
+  "The singular lost, no grouping of thousands, and the width rounded to a whole number: 'one case and one point are singular, and a large number is grouped'",
+  "A replaced word in the answer to --width: 'a width gives the cases needed'",
+  "--json ignored, and the reply printed instead of the answer inside it: '--width 25 --json prints one object with the core's own figures', and others",
+  "Exit code 1 for an answer: 'a width gives the cases needed', and others",
+  # The refusals.
+  "Exit code 1 for a refusal, and refusals on standard output: every test named '\"plan ...\" exits 2 with one sentence, with or without --json'",
+  "A bare --, a stray value and an unknown option each passed over: the same test for '--width 25 --', '--width 25 5' and '--colour'",
+  "The last of a repeated argument kept: the same test for '--cases 5 --cases 6'",
+  "--width combined with --cases, --trials or --rate, one at a time: the same test for each of the three",
+  "--cases alone answered, and --rate alone given the general sentence: the same test for '--cases 5' and '--rate 0.2'",
+  "The pattern for a number removed, parseFloat in its place, its end left open, a blank read as missing, and infinity let through: the same test for '--rate=', '--rate 20%', '--rate 0x1' and others",
+  "No leading point, and no capital E, in a number: 'arguments are accepted in any order, with =, and as any decimal number'",
+  "Object.hasOwn made `in`: the same test for '--width 25 --toString'",
+  "--json=yes accepted: '--json is given once, with no value'",
+  # The other files.
+  "The command taken out of the list in cli.ts, and the rate dropped in core.ts: the step \"types\", and tests",
+  "Plurals, capitals, 'criteria' or the glossary's heading lost in test/terms.ts: 'a replaced word is found whole, in any letter case and in the plural'",
+  "In a schema alone, lower renamed inside an interval, rate or cases_needed made a string, and cases_needed no longer required: the two tests of the schemas",
+  # Not noticed.
+  "NOT NOTICED: a replaced word in the command's summary, and the summary made 'Frob'. See the first finding",
+]
+not_checked = ["macOS and Windows."]
+
+# Both parts together finish the story. The built command was run some 70 ways from an empty folder, and also from a copy of
+# only the files the package ships, through a link.
+#
+# 1 to 3. The figures and the sentences are those of the story. Nothing in the text for a rate says failure or success. The
+#    cases needed for five widths came out the same from the formula worked out separately.
+# 4. The JSON has the fields named, in the story's order, with unrounded numbers from the core.
+# 5. Every argument listed exits 2 with one sentence on standard error and nothing on standard output, with or without --json.
+#    `--cases 0`, `--trials 1.5` and `--rate 1.2` get their own sentence once the arguments they need are there. Alone, each is
+#    told what is missing first. That is the order the approved plan gives.
+# 6. Done in the first part. The build test that renames a field in Rust still passes.
+# 7. TypeScript judges the form of the arguments and writes numbers as text. Every figure and limit comes from the core.
+# 8. Every answer and refusal in plan.test.ts goes through the terms test. The summary in the list of commands doesn't, but it holds
+#    no replaced word.
+#
+# The finding of CLI-0001-code-1.toml is settled, and so is the one on a bare `--` in CLI-0001-plan-1.toml.
+#
+# The gate doesn't change: the diff touches development/ and packages/sonometer/ only, with no script, setting, lockfile,
+# manifest or tool version. Nothing outside the story's paths changed, and nothing in the diff is private.
+# `pnpm verify` exits 0 from a fresh clone of this commit, with 230 Rust and 123 TypeScript tests in 2 minutes 33 seconds, and git
+# status then shows nothing. check is green on this commit, from app 15368. main is 396a46f, which this commit holds, so what
+# was checked is the merged result.
+#
+# Neither finding blocks. A later command can settle both.
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/commands/plan.ts:16"
+what = "No test reads the command's summary, which `sonometer --help` prints. With a replaced word in it, or with \"Frob\" in its place, everything passed. Acceptance 8 asks for every sentence to pass the terms test."
+fix = "Put the output of `sonometer --help` through assertPlain in cli.test.ts. That covers the summary of every later command too."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/commands/plan.ts:47"
+what = "With one dash too few, the sentence names something the person didn't type. `-cases 5` gives: sonometer plan doesn't know \"-c\". parseArgs reads it as five short options and reports the first. The list of arguments that follows still shows the right spelling."
+fix = "Name the whole argument as typed, from `args[token.index]`, up to any `=`."

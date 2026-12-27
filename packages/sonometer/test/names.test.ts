@@ -14,6 +14,8 @@ const outside = { after: (clean: () => void) => cleanUp.push(clean) };
 const folder = initialised(outside);
 const names = known(outside, folder);
 
+const UNREAD = "code formatting that was not read";
+
 const code = (text: string) => `Write \`${text}\` here.\n`;
 
 const block = (language: string, text: string) => `\n\`\`\`${language}\n${text}\n\`\`\`\n`;
@@ -23,22 +25,44 @@ const NAMES: [kind: string, exists: string[], wrong: string[]][] = [
   ["the program", ["sonometer", "node_modules/.bin/sonometer"], ["npx sonometer", "sonometre"]],
   [
     "a command",
-    ["sonometer check", "node_modules/.bin/sonometer plan"],
-    ["sonometer run", "sonometer check now"],
+    ["sonometer check", "node_modules/.bin/sonometer plan", "sonometer --help"],
+    [
+      "sonometer run",
+      "sonometer check now",
+      "sonometer check 25",
+      "sonometer --wide",
+      "sonometer --help now",
+    ],
   ],
   [
     "an option",
-    ["sonometer plan --width 25", "sonometer check --json", "--trials"],
-    ["sonometer check --width 25", "sonometer init --json", "sonometer plan --wide 25", "--wide"],
+    [
+      "sonometer plan --width 25",
+      "sonometer plan --cases 6 --trials 4 --rate 0.2 --json",
+      "sonometer check --json",
+      "sonometer check --help",
+      "--trials",
+      "--help",
+    ],
+    [
+      "sonometer check --width 25",
+      "sonometer init --json",
+      "sonometer plan --wide 25",
+      "sonometer plan --width",
+      "sonometer plan --width --trials",
+      "sonometer plan 25 25",
+      "sonometer check --json 7",
+      "--wide",
+    ],
   ],
   ["a table", ["[[eval]]", "[eval.judge]"], ["[[evals]]", "[eval]", "[[eval.judge]]"]],
   [
     "a table with a name of one's own",
-    ["[eval.assertions.my-own]", "[eval.roles.judge]"],
-    ["[eval.assertion.my-own]", "[eval.roles.actor]"],
+    ["[eval.assertions.my-own]", "[eval.roles.judge]", "[eval.parameters]"],
+    ["[eval.assertion.my-own]", "[eval.roles.actor]", "[eval.parameter]"],
   ],
   ["a list in another file", ["[[price]]", "[[requirement]]"], ["[[prices]]", "[price]"]],
-  ["a field", ["trials_per_case", "validation_set"], ["trials", "validation-set"]],
+  ["a field", ["trials_per_case", "validation_set"], ["trials", "validation-set", "price"]],
   [
     "a field of another file",
     ["source", "read_on", "approved_by", "format"],
@@ -59,6 +83,10 @@ const NAMES: [kind: string, exists: string[], wrong: string[]][] = [
       'validation_set = "evals/a.json"',
       'validation_set = "private:spring"',
       'source = "https://example.com/prices"',
+      'cases = ["*"]',
+      'budget = { amount = 90000, unit = "tokens" }',
+      'select = { assertions = ["line-absent"], kinds = ["attack"] }',
+      'inputs = { text = "case:planted" }',
     ],
     [
       'metric = "fixed"',
@@ -69,6 +97,17 @@ const NAMES: [kind: string, exists: string[], wrong: string[]][] = [
       'planted_text = "private:planted"',
       'approver = "Ada"',
       "metric = pass_rate",
+      'kind = "fixed"',
+      'kind = "attack"',
+      'metric = ["pass_rate"]',
+      'trials_per_case = "four"',
+      'budget = { amonut = 90000, unit = "tokens" }',
+      'budget = { amount = 1, unit = "euros" }',
+      "budget = 90000",
+      'select = { assertion = ["line-absent"] }',
+      'inputs = { text = "case:colour" }',
+      'inputs = { text = "planted" }',
+      'inputs = ["case:planted"]',
     ],
   ],
   ["an input", ["case:planted", "{planted}"], ["case:colour", "file:planted", "{colour}"]],
@@ -98,13 +137,74 @@ test("the names in a block are held to the table they are in", () => {
   assert.deepEqual(caught("toml", judge.replace("argued", "fixed")), ['kind = "fixed"']);
   assert.deepEqual(caught("toml", judge.replace("control", "controls")), [
     "[[eval.controls]]",
-    'kind = "argued"',
+    'controls = [{"kind":"argued"}]',
+  ]);
+  assert.deepEqual(caught("toml", judge.replace("[[eval.control]]", "[eval.control]")), [
+    "[eval.control]",
+    'control = {"kind":"argued"}',
   ]);
   assert.deepEqual(caught("toml", '[[requirement]]\nid = "R1"\nname = "a"'), ['name = "a"']);
   assert.deepEqual(caught("toml", 'format = 1\nmodel = "a"'), ['model = "a"']);
   assert.deepEqual(caught("toml", "a = "), ["a block that is not TOML"]);
   assert.deepEqual(caught("json", "[]"), []);
   assert.deepEqual(caught("", "sonometer check"), ["a block of no language"]);
+});
+
+test("the names in a table that is a value are held to that table", () => {
+  const caught = (...lines: string[]) =>
+    wrongNames(block("toml", `[[eval]]\n${lines.join("\n")}`), names);
+  const assertion = (use: string, inputs: string, ...others: string[]) =>
+    caught("[eval.assertions.my-own]", `use = "${use}"`, `inputs = ${inputs}`, ...others);
+  assert.deepEqual(caught('budget = { amount = 1, unit = "usd" }'), []);
+  assert.deepEqual(caught('budget = { amonut = 1, unit = "euros" }'), [
+    "amonut = 1",
+    'unit = "euros"',
+  ]);
+  assert.deepEqual(caught("[eval.cases]", 'select = { assertion = ["line-absent"] }'), [
+    'assertion = ["line-absent"]',
+  ]);
+  assert.deepEqual(assertion("not_contains", '{ text = "case:planted" }'), []);
+  for (const inputs of ['{ text = "case:colour" }', '{ colour = "case:planted" }']) {
+    assert.equal(assertion("not_contains", inputs).length, 1, inputs);
+  }
+  assert.deepEqual(assertion("own", '{ colour = "case:planted" }'), []);
+  const question = 'question = "Does it say {planted}?"';
+  assert.deepEqual(assertion("model_graded", '{ planted = "case:planted" }', question), []);
+  assert.equal(assertion("model_graded", '{ text = "case:planted" }', question).length, 1);
+  assert.deepEqual(caught("[eval.parameters]", 'colour = "blue"'), []);
+  assert.deepEqual(caught("[eval.parameters]", "colour = 7"), ["colour = 7"]);
+});
+
+test("a block may have a comment after a header, and a list over several lines", () => {
+  const text = '[eval.cases.select] # These.\nassertions = [\n  "line-absent",\n]\nkind = "a"';
+  assert.deepEqual(wrongNames(block("toml", text), names), ['kind = "a"']);
+  const wrong = wrongNames(block("toml", "[[evals]] # These."), names);
+  assert.deepEqual(wrong, ["[[evals]]", "evals = [{}]"]);
+});
+
+test("code formatting that the test doesn't read is refused", () => {
+  const run = "sonometer run";
+  for (const text of [
+    `\`\`\`sh\n${run}\n\`\`\` \n`,
+    `\`\`\`sh\r\n${run}\r\n\`\`\`\r\n`,
+    "Two lines.\r\n",
+    `\`\`\`sh\n${run}\n`,
+    `\`\`\`json\n[]\n\nRun \`${run}\`.\n${block("json", "[]")}`,
+    `\`\`\`\`sh\n${run}\n\`\`\`\`\n`,
+    `~~~sh\n${run}\n~~~\n`,
+    `> \`\`\`sh\n> ${run}\n> \`\`\`\n`,
+    `Run this:\n\n\t${run}\n`,
+    `Run this:\n\n    ${run}\n`,
+    `1. Run this:\n\n       ${run}\n`,
+    `1. Run this.\n\nThen this:\n\n    ${run}\n`,
+    "Run `sonometer\nrun` now.\n",
+    `Run <code>${run}</code> now.\n`,
+  ]) {
+    assert.ok(wrongNames(text, names).includes(UNREAD), JSON.stringify(text));
+  }
+  const step =
+    "1. One.\n\n   - A point.\n     It goes on.\n\n   Text of the step.\n\n10. Ten.\n\n    Text.\n";
+  assert.deepEqual(wrongNames(step, names), []);
 });
 
 test("a field of a validation set is known by what is said when it is left out", () => {

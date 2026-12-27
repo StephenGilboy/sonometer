@@ -20,12 +20,16 @@ const PROGRAMS = ["sonometer", "node_modules/.bin/sonometer"];
 type Row = { name: string; words: string[] };
 
 export type Known = {
-  /** The options of each command. */
-  commands: Map<string, string[]>;
+  /** The options of each command, and whether a number comes after each. */
+  commands: Map<string, Map<string, boolean>>;
   /** The fields of each table of a project file, by its header. */
   tables: Map<string, Row[]>;
   /** Whether a table of another file has a field, such as `[[price]]` and `model`. */
   elsewhere: (header: string, field: string) => boolean;
+  /** The inputs that each assertion of the catalogue takes. */
+  inputs: Map<string, string[]>;
+  /** The fields that hold a number in the example. */
+  numbers: Set<string>;
   /** Every other name: catalogue, checks, states and what the example uses. */
   names: Set<string>;
   /** The fields that the example's cases have. */
@@ -42,9 +46,11 @@ function output(...args: string[]): string {
   return stdout;
 }
 
+const SPAN = /`([^`\n]+)`/g;
+
 /** The pieces of code formatting outside blocks, in order. */
 export const spans = (markdown: string): string[] =>
-  [...withoutBlocks(markdown).matchAll(/`([^`\n]+)`/g)].map(([, text]) => text ?? "");
+  [...withoutBlocks(markdown).matchAll(SPAN)].map(([, text]) => text ?? "");
 
 export type Block = { language: string; text: string };
 
@@ -55,6 +61,31 @@ const withoutBlocks = (markdown: string) => markdown.replaceAll(BLOCK, "");
 
 export const blocks = (markdown: string): Block[] =>
   [...markdown.matchAll(BLOCK)].map(([, language = "", text = ""]) => ({ language, text }));
+
+/**
+ * Whether there is code formatting that `spans` and `blocks` don't see. They
+ * read the plainest form of each, and a skill has to keep to that.
+ */
+function hasUnread(markdown: string): boolean {
+  // A fence inside a block means that an earlier one was never closed.
+  if (blocks(markdown).some(({ text }) => text.includes("```"))) return true;
+  const rest = withoutBlocks(markdown).replaceAll(SPAN, "");
+  return /[`\r]|~~~|<(code|pre)\b/i.test(rest) || hasIndentedCode(rest);
+}
+
+/** Whether a line starts four columns after the text that it belongs to. */
+function hasIndentedCode(markdown: string): boolean {
+  let start = 0;
+  for (const line of markdown.split("\n")) {
+    const [indent = ""] = /^\s*/.exec(line) ?? [];
+    if (indent === line) continue;
+    if (indent.includes("\t") || indent.length >= start + 4) return true;
+    // The text of a list's step starts after its marker.
+    const [marker] = /^ *([-*+]|\d+[.)]) +/.exec(line) ?? [];
+    start = marker?.length ?? Math.min(start, indent.length);
+  }
+  return false;
+}
 
 /** The tables in `fields.md`. A field's words are what its row has in code. */
 function tablesOf(page: string): Map<string, Row[]> {
@@ -84,8 +115,9 @@ function asks(t: Test) {
     });
     const { findings } = check(readRepository(folder));
     const about = findings.filter((it) => it.file === file && it.field?.split(".").includes(field));
-    if (about.length === 0) throw new Error(`Nothing is said about ${field} in ${file}.`);
-    return !about.some(({ sentence }) => sentence === UNKNOWN);
+    // An empty list is wrong for every field but `price` and its like. Those
+    // have a header to be named by.
+    return about.length > 0 && !about.some(({ sentence }) => sentence === UNKNOWN);
   };
 }
 
@@ -133,6 +165,23 @@ function texts(value: unknown): string[] {
   return Object.values(value).flatMap(texts);
 }
 
+/** The name of every field that holds a number, at any depth. */
+function numbersIn(value: unknown): string[] {
+  if (typeof value !== "object" || value === null) return [];
+  return Object.entries(value).flatMap(([name, it]) =>
+    typeof it === "number" ? [name] : numbersIn(it),
+  );
+}
+
+/** The options in a command's help. `--help` goes with each command. */
+function optionsOf(help: string): Map<string, boolean> {
+  const options = new Map([["--help", false]]);
+  for (const [, name = "", number] of help.matchAll(/(--[a-z]+)( <n>)?/g)) {
+    options.set(name, options.get(name) === true || number !== undefined);
+  }
+  return options;
+}
+
 /** Everything that a skill may name, in a repository where `init` was run. */
 export function known(t: Test, initialised: string): Known {
   const page = readFileSync(join(initialised, FIELDS), "utf8");
@@ -151,11 +200,11 @@ export function known(t: Test, initialised: string): Known {
   });
   const tables = tablesOf(page);
   return {
-    commands: new Map(
-      commands.map((name) => [name, output(name, "--help").match(/--[a-z]+/g) ?? []]),
-    ),
+    commands: new Map(commands.map((name) => [name, optionsOf(output(name, "--help"))])),
     tables,
     elsewhere: asks(t),
+    inputs: new Map(entries.flatMap(({ name, inputs }) => (inputs ? [[name, inputs]] : []))),
+    numbers: new Set(numbersIn(definitions)),
     names: new Set([
       ...entries.flatMap(({ name, inputs, fields }) => [
         name,
@@ -176,63 +225,139 @@ export function known(t: Test, initialised: string): Known {
 
 const OTHER_HEADERS = ["[[price]]", "[[requirement]]", "[[exception]]"];
 
+/** The tables whose names are the reader's own, so the page has no rows for them. */
+const OPEN_HEADERS = ["[eval.assertions]", "[eval.assertions.<name>.inputs]", "[eval.parameters]"];
+
 /** A header as the tables have it, with the reader's own name left open. */
 function general(header: string, known: Known): string {
   const role = /^\[eval\.roles\.(\w+)\]$/.exec(header)?.[1];
   if (role !== undefined && known.tables.get("[eval.roles]")?.some(({ name }) => name === role)) {
     return "[eval.roles.<role>]";
   }
-  return header.replace(/^\[eval\.assertions\.[a-z0-9-]+\]$/, "[eval.assertions.<name>]");
+  return header.replace(
+    /^\[eval\.assertions\.[a-z0-9-]+(\.inputs)?\]$/,
+    "[eval.assertions.<name>$1]",
+  );
 }
 
 const hasHeader = (header: string, known: Known) =>
-  OTHER_HEADERS.includes(header) || known.tables.has(general(header, known));
+  [...OTHER_HEADERS, ...OPEN_HEADERS].includes(general(header, known)) ||
+  known.tables.has(general(header, known));
 
-function hasField(header: string, field: string, known: Known): boolean {
-  const table = known.tables.get(general(header, known)) ?? [];
-  return table.some(({ name }) => name === field) || known.elsewhere(header, field);
-}
+/** The header of the table at a path, such as `eval.control`, when there is one. */
+const headerAt = (path: string, known: Known): string | undefined =>
+  [`[${path}]`, `[[${path}]]`].find((header) => hasHeader(header, known));
+
+type Table = Record<string, unknown>;
+
+const isTable = (value: unknown): value is Table =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** The words that a value has to be one of, when its row names any. */
+const choices = (words: string[]) => words.filter((word) => /^\w+$/.test(word));
 
 /**
  * Whether a value is one that the field's row names, when it names any. A row
  * such as "a path, or `private:` and a name" leaves any other text open.
  */
-function hasValue(words: string[], value: unknown, known: Known): boolean {
-  if (typeof value !== "string") return true;
+function hasValue(field: string, words: string[], value: unknown, known: Known): boolean {
+  if (known.numbers.has(field)) return typeof value === "number";
+  if (typeof value !== "string") return choices(words).length === 0;
   const [prefix] = /^(case|assertion|private):/.exec(value) ?? [];
   if (prefix !== undefined) {
     return words.includes(prefix) && (prefix !== "case:" || isInput(value, known));
   }
-  const choices = words.filter((word) => /^\w+$/.test(word));
-  return choices.length === 0 || choices.includes(value);
+  return choices(words).length === 0 || choices(words).includes(value);
 }
 
 const isInput = (text: string, known: Known) =>
   known.caseFields.has(/^case:([\w-]+)$/.exec(text)?.[1] ?? "");
 
-function parsed(text: string): Record<string, unknown> | undefined {
+function parsed(text: string): Table | undefined {
   const toml = readToml(text);
   return "json" in toml ? JSON.parse(toml.json) : undefined;
 }
 
-/** `field = value`, which has to fit in one table at least. */
+/** The inputs that an assertion takes, or nothing when anybody may choose them. */
+function inputsOf({ use, question }: Table, known: Known): string[] | undefined {
+  if (use === "model_graded") {
+    return [...String(question).matchAll(/\{([^{}]+)\}/g)].map(([, name = ""]) => name);
+  }
+  return known.inputs.get(String(use));
+}
+
+/** The fields in a table that don't exist, or whose value doesn't fit, at any depth. */
+function wrongFields(path: string, table: Table, known: Known): string[] {
+  const header = path === "" ? "" : (headerAt(path, known) ?? "");
+  const rows = known.tables.get(general(header, known)) ?? [];
+  return Object.entries(table).flatMap(([field, value]) => {
+    const wrong = [`${field} = ${JSON.stringify(value)}`];
+    const row = rows.find(({ name }) => name === field);
+    if (path === "eval.parameters") return typeof value === "string" ? [] : wrong;
+    const below = path === "" ? field : `${path}.${field}`;
+    const headerBelow = headerAt(below, known);
+    if (row === undefined && headerBelow === undefined && !known.elsewhere(header, field)) {
+      return wrong;
+    }
+    if (field === "inputs") {
+      const names = inputsOf(table, known);
+      const fits = ([name, from]: [string, unknown]) =>
+        typeof from === "string" &&
+        /^(case|assertion):/.test(from) &&
+        hasValue(name, row?.words ?? [], from, known) &&
+        (names === undefined || names.includes(name));
+      return isTable(value) && Object.entries(value).every(fits) ? [] : wrong;
+    }
+    if (headerBelow === undefined) {
+      return hasValue(field, row?.words ?? [], value, known) ? [] : wrong;
+    }
+    // Above a table such as `[eval.judge]`, the eval may be left unsaid.
+    const isList = headerBelow.startsWith("[[") && !(below === "eval" && isTable(value));
+    const tables = isList ? value : [value];
+    if (!Array.isArray(tables) || !tables.every(isTable)) return wrong;
+    return tables.flatMap((it) => wrongFields(below, it, known));
+  });
+}
+
+const pathOf = (header: string) => header.replace(/^\[+|\]+$/g, "");
+
+/**
+ * `field = value`, which has to fit in one table at least. When a table names
+ * the values of that field, only those count: a skill that means another table
+ * can show a block with its header.
+ */
 function isSetting(text: string, known: Known): boolean {
-  const [[field, value] = [], ...others] = Object.entries(parsed(text) ?? {});
-  if (field === undefined || others.length > 0) return false;
-  const rows = [...known.tables.values()].flat().filter(({ name }) => name === field);
-  if (rows.some(({ words }) => hasValue(words, value, known))) return true;
-  return rows.length === 0 && ["", ...OTHER_HEADERS].some((it) => known.elsewhere(it, field));
+  const table = parsed(text) ?? {};
+  // It is one line, so it can't hold two fields.
+  const [field] = Object.keys(table);
+  if (field === undefined) return false;
+  const places = [...known.tables].flatMap(([header, rows]) => {
+    const row = rows.find(({ name }) => name === field);
+    if (row === undefined) return [];
+    const path = pathOf(header);
+    const isPlain = headerAt(path === "" ? field : `${path}.${field}`, known) === undefined;
+    return [{ path, names: isPlain && choices(row.words).length > 0 }];
+  });
+  const naming = places.filter(({ names }) => names);
+  const paths = (naming.length > 0 ? naming : places).map(({ path }) => path);
+  const elsewhere = ["", ...OTHER_HEADERS.map(pathOf)];
+  return (paths.length > 0 ? paths : elsewhere).some(
+    (path) => wrongFields(path, table, known).length === 0,
+  );
 }
 
 function isCommand(text: string, known: Known): boolean {
   const [program = "", command, ...args] = text.split(" ");
   if (!PROGRAMS.includes(program)) return false;
-  if (command === undefined) return true;
+  if (command === undefined || (command === "--help" && args.length === 0)) return true;
   const options = known.commands.get(command);
-  return (
-    options !== undefined &&
-    args.every((arg) => (arg.startsWith("--") ? options.includes(arg) : /^[\d.]+$/.test(arg)))
-  );
+  if (options === undefined) return false;
+  while (args.length > 0) {
+    const takesNumber = options.get(args.shift() ?? "");
+    if (takesNumber === undefined) return false;
+    if (takesNumber && !/^\d+(\.\d+)?$/.test(args.shift() ?? "")) return false;
+  }
+  return true;
 }
 
 function exists(text: string, known: Known): boolean {
@@ -240,7 +365,7 @@ function exists(text: string, known: Known): boolean {
   if (PROGRAMS.some((program) => text === program || text.startsWith(`${program} `))) {
     return isCommand(text, known);
   }
-  if (text.startsWith("--")) return [...known.commands.values()].some((it) => it.includes(text));
+  if (text.startsWith("--")) return [...known.commands.values()].some((it) => it.has(text));
   if (/^\[.*\]$/.test(text)) return hasHeader(text, known);
   if (text.includes("=")) return isSetting(text, known);
   if (/^\w+:/.test(text)) return isInput(text, known);
@@ -258,19 +383,15 @@ function wrongInBlock({ language, text }: Block, known: Known): string[] {
     case "sh":
       return lines.filter((line) => !isCommand(line, known));
     case "toml": {
-      if (parsed(text) === undefined) return ["a block that is not TOML"];
-      let header = "";
-      return lines.filter((line) => {
-        if (line.startsWith("[")) {
-          header = line;
-          return !hasHeader(line, known);
-        }
-        const field = /^(\w+) = /.exec(line)?.[1];
-        if (field === undefined || !hasField(header, field, known)) return true;
-        const rows = known.tables.get(general(header, known)) ?? [];
-        const row = rows.find(({ name }) => name === field);
-        return !hasValue(row?.words ?? [], parsed(line)?.[field], known);
-      });
+      const table = parsed(text);
+      if (table === undefined) return ["a block that is not TOML"];
+      const headers = lines.flatMap(
+        (line) => /^\[+[a-zA-Z][\w.-]*\]+(?=\s*(?:#|$))/.exec(line) ?? [],
+      );
+      return [
+        ...headers.filter((header) => !hasHeader(header, known)),
+        ...wrongFields("", table, known),
+      ];
     }
     case "json":
     case "ts":
@@ -284,6 +405,7 @@ function wrongInBlock({ language, text }: Block, known: Known): string[] {
 /** Everything in code formatting that doesn't exist, in the order it is found. */
 export const wrongNames = (markdown: string, known: Known): string[] => [
   ...spans(markdown).filter((text) => !exists(text, known)),
+  ...(hasUnread(markdown) ? ["code formatting that was not read"] : []),
   ...blocks(markdown).flatMap((block) => wrongInBlock(block, known)),
 ];
 

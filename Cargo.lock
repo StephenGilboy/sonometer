@@ -204,6 +204,7 @@ dependencies = [
  "schemars",
  "serde_json",
  "sonometer-core",
+ "sonometer-wasm",
  "ts-rs",
 ]
 
@@ -214,6 +215,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sonometer-core",
+ "ts-rs",
  "wasm-bindgen",
 ]
 

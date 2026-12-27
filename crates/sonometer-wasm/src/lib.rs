@@ -2,9 +2,14 @@
 //! question is a few of them, and JSON text otherwise. It returns JSON text,
 //! and holds no rule of its own.
 
+pub mod question;
+
 use serde::Serialize;
+use serde::de::DeserializeOwned;
 use serde_json::json;
+use sonometer_core::list;
 use sonometer_core::plan::{self, Reply};
+use sonometer_core::repository;
 use wasm_bindgen::prelude::wasm_bindgen;
 
 /// The definition format the core reads, as a JSON number.
@@ -23,6 +28,30 @@ pub fn plan_intervals(cases: f64, trials: f64, rate: Option<f64>) -> String {
 #[wasm_bindgen]
 pub fn plan_cases_needed(width: f64) -> String {
     written(Reply::from(plan::cases_needed(width)))
+}
+
+/// A `Reply<ListAnswer>` to a `Folder<Folder<ProjectFiles>>`.
+#[wasm_bindgen]
+pub fn list(question: &str) -> String {
+    answered(question, |root| list::list(&question::projects(root)))
+}
+
+/// A `Reply<Vec<NamedFile>>` to a `Folder<Definitions>`: every file that the
+/// definitions name.
+#[wasm_bindgen]
+pub fn named_files(question: &str) -> String {
+    answered(question, |root| {
+        repository::named_files(&question::definitions(root))
+    })
+}
+
+/// The types of a question are generated for TypeScript, so one that can't be
+/// read is a mistake in Sonometer itself.
+fn answered<Q: DeserializeOwned, A: Serialize>(question: &str, answer: impl Fn(Q) -> A) -> String {
+    written(match serde_json::from_str(question) {
+        Ok(question) => Reply::Answer(answer(question)),
+        Err(error) => Reply::Refused(format!("Sonometer misread its own question: {error}.")),
+    })
 }
 
 /// JSON text with the fields in the order the types give them. `json!` alone

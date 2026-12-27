@@ -2,8 +2,8 @@
 //! what a judge is tested with.
 
 use super::{
-    Row, TEXT, UNKNOWN, assert_eval_rows, assert_rows, changed, eval_with, example, fields, found,
-    text_and,
+    Row, TEXT, UNKNOWN, assert_eval_rows, assert_rows, changed, check, definitions, eval_with,
+    evals, example, fields, found, text_and,
 };
 use serde_json::{Value, json};
 use sonometer_core::catalogue::{Role, Scorer};
@@ -56,7 +56,7 @@ fn a_fault_in_a_role_is_one_problem_that_says_what_to_write() {
                 needs: "Write the provider's own id for the model.",
                 refused: text_and(vec![]),
                 // No price names this one, which is not a fault.
-                accepted: vec![json!("model-z")],
+                accepted: vec![json!("model-z"), json!("org/model-4.1")],
             },
             tokens(
                 "input_tokens",
@@ -121,18 +121,26 @@ fn a_judge_is_required_when_a_judge_scores_a_selected_assertion() {
         let expected = judged.then(|| problem("roles.judge", missing.into()));
         assert_eq!(found(file.clone()), Vec::from_iter(expected));
         let file = changed(file, "eval.0.roles.judge", Some(role()));
-        assert_eq!(found(file), []);
+        assert_eq!(found(file.clone()), []);
+        // A validation set says nothing about whether a judge is there.
+        let tested = changed(
+            file,
+            "eval.0.judge",
+            Some(json!({ "validation_set": "a.json" })),
+        );
+        let tested = changed(tested, "eval.0.roles.judge", None);
+        let expected = judged.then(|| "eval.planted-text.roles.judge".to_string());
+        assert_eq!(fields(tested), Vec::from_iter(expected));
         // One that isn't selected needs none.
         assert_eq!(found(eval_with("assertions.other", Some(entry))), []);
     }
-    // One judged assertion among several is enough.
-    let file = eval_with("assertions.other", Some(graded));
-    let both = json!(["line-absent", "other"]);
-    let file = changed(file, "eval.0.cases.select.assertions", Some(both));
-    assert_eq!(
-        found(file.clone()),
-        [problem("roles.judge", missing.into())]
-    );
+    // One judged assertion among several is enough, wherever it stands.
+    let mut file = eval_with("assertions.other", Some(graded));
+    for both in [["other", "line-absent"], ["line-absent", "other"]] {
+        file = changed(file, "eval.0.cases.select.assertions", Some(json!(both)));
+        let expected = [problem("roles.judge", missing.into())];
+        assert_eq!(found(file.clone()), expected);
+    }
     let neither = changed(file, "eval.0.roles", None);
     let expected = [
         "eval.planted-text.roles.target",
@@ -147,8 +155,28 @@ fn a_faulty_scorer_or_selection_does_not_ask_for_a_judge() {
         fields(scored_by("juge")),
         ["eval.planted-text.assertions.line-absent.scorer"]
     );
+    // The scorer that a catalogue assertion wrongly names is not its scorer.
+    let refused = "eval.planted-text.assertions.line-absent.scorer";
+    for (used, expected) in [("not_contains", vec![refused]), ("contians", vec![])] {
+        let inputs = json!({ "text": "case:planted" });
+        let entry = json!({ "use": used, "scorer": "judge", "inputs": inputs });
+        let file = eval_with("assertions.line-absent", Some(entry));
+        assert_eq!(fields(file), expected);
+    }
     let file = changed(scored_by("judge"), "eval.0.cases.select.assertions", None);
     assert_eq!(fields(file), ["eval.planted-text.cases.select.assertions"]);
+}
+
+#[test]
+fn a_finding_on_a_role_or_on_the_judge_names_the_eval_in_full() {
+    let file = eval_with("roles.target", None);
+    let file = changed(file, "eval.0.roles.attacker", Some(json!("model-a")));
+    let file = changed(file, "eval.0.judge", Some(json!({ "validation_set": 7 })));
+    let expected = ["roles.target", "roles.attacker", "judge.validation_set"].map(|field| {
+        let eval = "the-chat/planted-text".to_string();
+        (Some(eval), format!("eval.planted-text.{field}"))
+    });
+    assert_eq!(evals(check(definitions("the-chat.toml", file))), expected);
 }
 
 #[test]
@@ -183,7 +211,7 @@ fn a_validation_set_is_a_path_or_a_private_set_with_a_name() {
             ),
             (json!("../a.json"), "leads outside the repository"),
         ]),
-        accepted: vec![json!("evals/validation.json"), json!("private:spring")],
+        accepted: vec![json!("evals/validation.json")],
     };
     let judge = json!({ "validation_set": "a.json" });
     let file = eval_with("judge", Some(judge));

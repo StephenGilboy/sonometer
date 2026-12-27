@@ -4,6 +4,7 @@ mod assertions;
 mod cases;
 mod control;
 mod eval;
+mod files;
 mod judge;
 mod roles;
 
@@ -12,6 +13,7 @@ use crate::fields::{
     is_short_name, items, optional, required, sound,
 };
 use crate::finding::Finding;
+pub use files::{FileKind, NamedFile, named_files};
 use std::collections::BTreeSet;
 
 const PROJECT: Field = required(
@@ -41,13 +43,27 @@ const SLUG: Field = required(
     "Write a name made of a to z, 0 to 9 and hyphens that starts with a letter.",
 );
 
-/// `requirements` holds the ids that exist, or is `None` when they can't be told.
-pub fn check(
-    file: &str,
-    file_name: &str,
-    table: &Table,
-    requirements: Option<&BTreeSet<&str>>,
-) -> Vec<Finding> {
+/// What a project file is compared with.
+pub struct Known<'a> {
+    /// The ids that exist, or `None` when they can't be told.
+    pub requirements: Option<BTreeSet<&'a str>>,
+    /// The files that the caller found.
+    pub files: &'a BTreeSet<String>,
+}
+
+/// The full id of every eval, or `None` when a fault leaves some of them
+/// unknown.
+pub fn evals(file_name: &str, table: &Table) -> Option<BTreeSet<String>> {
+    let project = table.get(PROJECT.name)?.as_object().and_then(slug)?;
+    if short_name(file_name) != Some(project) {
+        return None;
+    }
+    let evals = items(table, "eval")?;
+    let id = |eval| Some(format!("{project}/{}", slug(eval)?));
+    evals.into_iter().map(id).collect()
+}
+
+pub fn check(file: &str, file_name: &str, table: &Table, known: &Known) -> Vec<Finding> {
     let top = Place::top(file);
     let project = short_name(file_name);
     let slugs: Vec<Option<&str>> = items(table, "eval")
@@ -66,7 +82,7 @@ pub fn check(
         };
         // Every repeat has the same `field`, so only the first one is reported.
         let uses_before = slugs[..index].iter().filter(|it| **it == slug).count();
-        eval::check(&place, eval, uses_before == 1, requirements)
+        eval::check(&place, eval, uses_before == 1, known)
     };
     [
         check_table(&top, table, &PROJECT, |place, table| {

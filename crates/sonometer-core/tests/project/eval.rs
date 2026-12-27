@@ -296,6 +296,7 @@ fn every_finding_inside_an_eval_has_its_full_id() {
         "budget.amount",
         "cases.id",
         "cases.select.assertions",
+        "assertions.line-absent.inputs",
         "control.0.kind",
     ];
     let file = paths.iter().fold(example(), |file, path| {
@@ -303,7 +304,7 @@ fn every_finding_inside_an_eval_has_its_full_id() {
     });
     let file = changed(file, "eval.0.parameters", Some(json!({ "a": 1 })));
     let findings = check(definitions("the-chat.toml", file));
-    assert_eq!(findings.len(), 6);
+    assert_eq!(findings.len(), 7);
     for finding in findings {
         assert_eq!(finding.eval.as_deref(), Some("the-chat/planted-text"));
     }

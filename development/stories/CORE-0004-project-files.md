@@ -1,7 +1,7 @@
 ---
 id: CORE-0004
 title: Project files
-status: ready
+status: done
 depends_on: [CORE-0002, CORE-0003]
 paths:
   - crates/sonometer-core/src/project/**
@@ -59,7 +59,7 @@ Each `[[eval]]`:
 | `select.kinds` | list of text | no | |
 | `select.exclude` | list of case ids | no | |
 
-Both or neither of `file` and `private` is one problem, on `cases`. Each is still checked by itself. The name of a field, a list or a private set may not be blank. Every name of a field is a name at the top level of the case or assertion, never a path into it.
+Both or neither of `file` and `private` is one problem, on `cases`. Each is still checked by itself, but with both the file isn't looked for and nothing is said of the private set. The name of a field, a list or a private set may not be blank. Every name of a field is a name at the top level of the case or assertion, never a path into it.
 
 `[eval.assertions.<name>]`:
 
@@ -93,7 +93,9 @@ Each `[[eval.control]]`:
 | `case` | case id | with `named` | Refused with any other kind |
 | `argument` | text | with `argued` | Refused with any other kind |
 
-**Two rules that need the project files.** An exception whose `eval` doesn't exist is a problem on that exception's `eval`. An exception that is awaiting approval and also names no such eval has both faults, and both are reported.
+**Two rules that need the project files.** An exception whose `eval` doesn't exist is a problem on that exception's `eval`. An exception that is awaiting approval and also names no such eval has both faults, and both are reported. Neither kind counts.
+
+`approved_by` must name somebody. An unquoted date, time, `nan` or `inf` reaches the core as text, so these are a problem on `approved_by`: a real date with nothing or a time after it, a text with no letter in it, and exactly `nan` or `inf`, with or without a sign. `2026-12-26 Ada Example` names somebody, and so does `Nan`.
 
 **Private sets.** A `private` case set gives one `definition` finding in state `not known` on `cases.private`: "This case set is private and cannot be read here." A private validation set gives the same on `judge.validation_set`, with "validation set". Neither is a problem.
 
@@ -105,7 +107,7 @@ Each `[[eval.control]]`:
 4. An eval with a missing or invalid `slug` is named by its position in `field`, such as `eval.2.slug`, and its findings have no `eval`. Two evals with one slug give one problem, on the second.
 5. An attack eval with no `planted_text` gives no finding here, because it belongs to `saw_it`. A blank one, or one of any other form, is a problem here.
 6. A judged assertion that isn't selected needs no `judge` role.
-7. When `requirements.toml` is missing or can't be read, no eval is told that its requirement doesn't exist. The same goes when `requirement` isn't a list of tables, or a requirement has a faulty `id`. When `projects/` or a project file can't be read, no exception is told that its eval doesn't exist.
+7. When `requirements.toml` is missing or can't be read, no eval is told that its requirement doesn't exist. The same goes when `requirement` isn't a list of tables, or a requirement has a faulty `id`. When `projects/` or a project file can't be read, no exception is told that its eval doesn't exist. The same goes when a project file's `project.slug` isn't sound and the same as the file's name, when its `eval` isn't a list of tables, and when an eval has a faulty slug.
 8. The paths returned for the complete example are its adapter and its case file. A path that leaves the root is never returned.
 9. A price for a role's model may be missing. That is not a fault.
 10. A missing `[project]`, `[eval.cases]`, `select`, `budget` or `[eval.roles.target]` gives one problem each, on `project`, `cases`, `cases.select`, `budget` and `roles.target`. So does each of them given as a text.

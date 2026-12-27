@@ -1,8 +1,9 @@
 //! `[eval.cases]`: where an eval's cases are, and which ones it selects.
 
+use super::{Known, files};
 use crate::fields::{
     Fault, Field, Kind, Place, Table, check_fields, check_table, check_unknown, optional, required,
-    sound_texts,
+    sound, sound_texts,
 };
 use crate::finding::Finding;
 
@@ -79,18 +80,29 @@ const SELECT_FIELDS: &[Field] = &[
     ),
 ];
 
-pub fn check(place: &Place, cases: &Table) -> Vec<Finding> {
-    let known: Vec<&str> = FIELDS
+pub fn check(place: &Place, cases: &Table, known: &Known) -> Vec<Finding> {
+    let names: Vec<&str> = FIELDS
         .iter()
         .map(|field| field.name)
         .chain([SELECT.name])
         .collect();
     let source = source_fault(cases).map(|fault| place.problem_here(fault));
+    let is_private = !cases.contains_key("file") && sound(cases, FIELDS, "private").is_some();
+    let private = is_private.then(|| {
+        place.not_known(
+            "private",
+            "This case set is private and cannot be read here.",
+        )
+    });
+    let rule = |name: &str| match name {
+        "file" => files::fault(name, file(cases)?, known),
+        _ => None,
+    };
     [
-        source.into_iter().collect(),
-        check_fields(place, cases, FIELDS, |_| None),
+        source.into_iter().chain(private).collect(),
+        check_fields(place, cases, FIELDS, rule),
         check_table(place, cases, &SELECT, check_select),
-        check_unknown(place, cases, &known),
+        check_unknown(place, cases, &names),
     ]
     .concat()
 }
@@ -107,6 +119,13 @@ fn source_fault(cases: &Table) -> Option<Fault> {
         }),
         _ => None,
     }
+}
+
+/// The case file's path, when it has no fault of its own. With a private set
+/// beside it, nobody can say which was meant.
+pub fn file(cases: &Table) -> Option<&str> {
+    let path = sound(cases, FIELDS, "file")?.as_str();
+    path.filter(|_| !cases.contains_key("private"))
 }
 
 /// The names in `select.assertions`, or `None` when a fault leaves them unknown.

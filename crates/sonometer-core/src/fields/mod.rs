@@ -92,6 +92,19 @@ impl Place<'_> {
         self.problem_on(self.path_to(name), fault)
     }
 
+    /// A field that says something Sonometer can't look at.
+    pub fn not_known(&self, name: &str, sentence: &str) -> Finding {
+        let fault = Fault {
+            sentence: sentence.into(),
+            needs: String::new(),
+        };
+        Finding {
+            state: State::NotKnown,
+            needs: None,
+            ..self.problem(name, fault)
+        }
+    }
+
     /// A problem with this table as a whole.
     pub fn problem_here(&self, fault: Fault) -> Finding {
         self.problem_on(self.path.clone(), fault)

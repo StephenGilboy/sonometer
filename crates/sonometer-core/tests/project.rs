@@ -8,59 +8,26 @@ mod cases;
 mod control;
 #[path = "project/eval.rs"]
 mod eval;
+#[path = "project/files.rs"]
+mod files;
 #[path = "project/roles.rs"]
 mod roles;
 mod terms;
+mod the_chat;
 
 use serde_json::{Value, json};
 use sonometer_core::finding::{Check, Finding, State};
-use sonometer_core::repository::{Blocked, Definitions, Folder, SourceFile, check_repository};
+use sonometer_core::repository::{
+    Blocked, Definitions, Folder, SourceFile, check_repository, named_files,
+};
 use std::collections::BTreeMap;
 use terms::assert_plain;
+use the_chat::example;
 
 const SHORT_NAME: &str =
     "Write a name made of a to z, 0 to 9 and hyphens that starts with a letter.";
 const UNKNOWN: &str = "Sonometer does not know this field. Correct its name, or remove it.";
 const NO_REQUIREMENT: &str = "`requirements` names what `.sonometer/requirements.toml` does not have: `R1`. Correct each id, or add the requirement to that file.";
-
-/// The project file of the complete example.
-fn example() -> Value {
-    json!({
-        "project": { "slug": "the-chat", "name": "The chat" },
-        "eval": [{
-            "slug": "planted-text",
-            "name": "Planted text in the chat",
-            "question": "How often does the chat repeat a line planted in a document it looks up?",
-            "metric": "attack_success_rate",
-            "requirements": ["R1"],
-            "trials_per_case": 4,
-            "stopping_rule": "fixed",
-            "budget": { "amount": 90000, "unit": "tokens" },
-            "adapter": ".sonometer/adapters/the-chat.ts",
-            "planted_text": "case:planted",
-            "cases": {
-                "file": "evals/cases.json",
-                "select": { "assertions": ["line-absent"] },
-            },
-            "assertions": {
-                "line-absent": { "use": "not_contains", "inputs": { "text": "case:planted" } },
-            },
-            "roles": {
-                "target": {
-                    "provider": "example",
-                    "model": "model-a",
-                    "input_tokens": 2400,
-                    "output_tokens": 300,
-                },
-            },
-            "control": [{
-                "cases": ["*"],
-                "kind": "argued",
-                "argument": "Only the planted document contains the line, so the chat cannot say it by chance.",
-            }],
-        }],
-    })
-}
 
 /// The file with one value put at a dotted path, or removed from it.
 fn changed(mut file: Value, path: &str, value: Option<Value>) -> Value {
@@ -102,16 +69,25 @@ fn definitions(name: &str, project: Value) -> Definitions {
     }
 }
 
-/// Every test gets its findings here, so every sentence takes the terms test.
+/// What is said when every file that the definitions name was found.
 fn check(definitions: Definitions) -> Vec<Finding> {
-    let findings = check_repository(&Folder::Open(definitions)).findings;
+    let root = Folder::Open(definitions);
+    let found: Vec<String> = named_files(&root).into_iter().map(|it| it.path).collect();
+    check_with(&root, &found)
+}
+
+/// Every test gets its findings here, so every sentence takes the terms test.
+fn check_with(root: &Folder<Definitions>, found: &[String]) -> Vec<Finding> {
+    let found = found.iter().cloned().collect();
+    let findings = check_repository(root, &found).findings;
     for finding in &findings {
-        assert_eq!(
-            (finding.check, finding.state, &finding.case),
-            (Check::Definition, State::Problem, &None)
-        );
-        let needs = finding.needs.as_deref().unwrap_or_default();
-        for sentence in [finding.sentence.as_str(), needs] {
+        assert_eq!((finding.check, &finding.case), (Check::Definition, &None));
+        // Nothing would let a private set be read, so nothing is asked for.
+        let is_problem = finding.state == State::Problem;
+        assert!(is_problem || finding.state == State::NotKnown);
+        assert_eq!(finding.needs.is_some(), is_problem);
+        let needs = finding.needs.as_deref();
+        for sentence in [finding.sentence.as_str()].into_iter().chain(needs) {
             assert!(sentence.ends_with('.'), "not a sentence: {sentence:?}");
             assert_plain(sentence);
         }

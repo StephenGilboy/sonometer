@@ -3,10 +3,13 @@
 mod exceptions_toml;
 mod sonometer_toml;
 mod terms;
+mod the_chat;
 
 use serde_json::{Value, json};
 use sonometer_core::finding::{Check, Finding, State};
-use sonometer_core::repository::{Blocked, Definitions, Folder, SourceFile, check_repository};
+use sonometer_core::repository::{
+    Blocked, Definitions, Folder, Repository, SourceFile, check_repository, named_files,
+};
 use std::collections::BTreeMap;
 use terms::{assert_plain, replaced_words};
 
@@ -29,19 +32,34 @@ fn parsed(value: Value) -> SourceFile {
     SourceFile::Parsed(table)
 }
 
+fn projects(files: &[(&str, Value)]) -> Folder<BTreeMap<String, SourceFile>> {
+    let files = files.iter().cloned();
+    Folder::Open(
+        files
+            .map(|(name, file)| (name.to_string(), parsed(file)))
+            .collect(),
+    )
+}
+
 fn valid() -> Definitions {
     Definitions {
         sonometer: parsed(sonometer_toml::valid()),
         requirements: parsed(json!({ "requirement": [valid_requirement("R1")] })),
-        projects: Folder::Open(BTreeMap::new()),
+        projects: projects(&[("the-chat.toml", the_chat::example())]),
         exceptions: parsed(exceptions_toml::valid()),
     }
+}
+
+/// The answer when every file that the definitions name was found.
+fn repository(root: &Folder<Definitions>) -> Repository {
+    let found = named_files(root).into_iter().map(|it| it.path).collect();
+    check_repository(root, &found)
 }
 
 /// Every test gets its findings here, so every sentence any test reaches
 /// takes the terms test, and says what it needs.
 fn check(root: Folder<Definitions>) -> Vec<Finding> {
-    let findings = check_repository(&root).findings;
+    let findings = repository(&root).findings;
     for finding in &findings {
         assert_eq!(
             (finding.check, finding.state),
@@ -70,6 +88,9 @@ fn said(finding: &Finding) -> String {
 fn check_requirements(file: Value) -> Vec<(String, String)> {
     let findings = check(Folder::Open(Definitions {
         requirements: parsed(file),
+        // No eval names one of them.
+        projects: Folder::Missing,
+        exceptions: SourceFile::Missing,
         ..valid()
     }));
     findings
@@ -330,6 +351,7 @@ fn a_projects_folder_that_cannot_be_read_is_one_problem_and_a_missing_one_is_non
     let with = |projects| {
         check(Folder::Open(Definitions {
             projects,
+            exceptions: SourceFile::Missing,
             ..valid()
         }))
     };
@@ -370,7 +392,7 @@ fn a_sonometer_folder_that_is_missing_or_cannot_be_read_is_one_problem() {
         );
     }
     for root in [Folder::Missing, Folder::Blocked(Blocked::CannotOpen)] {
-        let repository = check_repository(&root);
+        let repository = repository(&root);
         assert_eq!(repository.results, None);
         assert_eq!(repository.exceptions, []);
     }

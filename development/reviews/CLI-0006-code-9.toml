@@ -1,0 +1,92 @@
+# Part 5 of 5, the last: the gate. `scripts/verify.mjs`, its test, the test for paths in the packed file, and the notes on PLAT-0001.
+story = "CLI-0006"
+kind = "code"
+round = 1
+pull_request = 54
+commit = "b61cf7e4b0c67d983566474317bf2bd6b86707a8"
+verdict = "approve"
+reviewed_on = 2026-12-27
+# 13 changes to verify.mjs, each made alone in a copy, and the tests that should notice run. A test failed for 11.
+broke = [
+  "Files that use `node:test` not looked for: 'a file that uses node:test is refused, whatever its name'. Every kind of file looked at, not only code: 'a file that only looks a little like a test is no reason to stop'",
+  "Names ending in .specs.ts, or _test.ts, no longer looked for, and round brackets allowed in a path: 'a test that would never run, <file>, stops the step \"tests\"', for the file that fits. Any name whose last letters are test refused: 'a file that only looks a little like a test is no reason to stop'",
+  "The variable that names another runner kept: 'a failing Rust test is noticed when cargo is told to run something else'",
+  "clippy for WebAssembly on the debug build: 'unwrap() in code that only the packaged build has stops the lints'",
+  "Cargo's home not replaced in the build, and the flags given in RUSTFLAGS: 'the build packages the core as it is now, and a field renamed in Rust stops the step \"types\"'. With cargo's home put back and the package built, 'it names no path of the machine that built it' fails too",
+  "The toolchain's folder not replaced, with rustup's `rust-src` installed: the same test of the build",
+  "NO TEST FAILED: the toolchain's folder not replaced, without `rust-src`. See the third finding",
+  "NO TEST FAILED, and nothing to see: the repository's own folder not replaced. The notes say so",
+]
+not_checked = [
+  "macOS and Windows.",
+  "A real session. None was started for this review, and the task was given to nobody.",
+  "Cargo settings in a person's own configuration file, which the notes on PLAT-0001 say are trusted.",
+]
+
+# FOR STEPHEN, before merging:
+# The gate is stricter than before in four ways, no step is gone, and nothing that Sonometer ships is checked less. One narrow thing is
+# no longer looked at: the lints don't read code written only for a debug build of the WebAssembly, which nobody ships and which
+# doesn't exist today. Merging this finishes the story, but not step 1: the three cold-agent sessions still need your yes.
+#
+# The five gaps, each brought back here on this commit and on `main`:
+# 1. Tests that never run. A failing test in faultTest.ts, test-fault.ts, fault.ts, fault.test.e2e.ts and six more places is refused by
+#    name. On `main`, those four passed.
+# 2. Names. `src/latest.ts` is accepted. `fault_test.ts`, `fault.specs.ts` and `(a)/fault.test.ts` are refused. All four have a test.
+# 3. `CARGO_TARGET_…_RUNNER=true` over a failing Rust test: it fails. On `main` it passed.
+# 4. `unwrap()` in code that only a release build has: the lints fail. On `main` they passed.
+# 5. The notes name the three kinds of file that step 5 passes over, as the follow-up asked.
+# So nothing in the deleted follow-up is lost.
+#
+# Paths of the building machine:
+# - Every build but one gave the same bytes: in four plain folders, in one with a space in its name with another home folder, another
+#   cargo home and `rust-src`, and with cargo's home reached through a link or written with a slash at its end. The one is the last
+#   finding. The same try on `main` left 18 lines with such a path.
+# - No file of the packed file holds the home folder, the temporary folder, `.cargo/` or `.rustup`.
+# - The WebAssembly works: all four commands answered from the installed file.
+#
+# The gate is no weaker, but for the first finding. Each of these stopped its step: Rust and TypeScript that isn't formatted, a type
+# error in the package and in `scripts/`, a failing Rust test, a failing TypeScript test, and a generated type file with a fault in it.
+# Without cargo, `pnpm verify` exits 1 at step 1, and the build step alone fails too. No test or lint was removed or loosened. The one
+# thing taken out of a test is the exception for the .wasm file.
+#
+# The acceptance lines:
+# 1. Yes. The packed file was unpacked and listed: both licence files, the four skills, the built package, the parser and the notices.
+#    No source, test, fixture or path.
+# 2. Yes. Installed by npm outside the workspace, with the network cut off by the system and an empty home. `init`, `check`, `list` and
+#    `plan` all answered, and `check` and `plan` exited 0. `pnpm verify` does the same with npm and with pnpm, in two tests that ran here.
+# 3. Yes. A new kit passes `sonometer check` with no evals.
+# 4. Yes. Fail, with a true reason: the untouched kit, `metric` missing, and an eval that reads evals/o.json. Pass: the complete example.
+# 5. Yes. `model-q` is in the kit's `.sonometer/sonometer.toml`.
+# 6. Yes. No step and no script names a program that starts a session, and a test holds that.
+#
+# The Intent is unchanged: the story's only change is `status: done`. No dependency, pinned version, workflow, licence or lint setting
+# changes, and nothing in the diff is private. Every changed file is in the story's `paths`.
+#
+# `pnpm verify` passed here from a clean, full clone of this commit: exit code 0, 391 TypeScript tests, two of them skipped for root, and
+# `git status` showed nothing after. `check` on GitHub is green on it, with none skipped. `main` hasn't moved (d13feec).
+#
+# None of the findings blocks, and none needs another change before the merge. They can go into a follow-up.
+
+[[finding]]
+blocking = false
+where = "scripts/verify.mjs:173"
+what = "The lints for WebAssembly now read the release build in place of the debug build. An `unwrap()` under `#[cfg(all(target_arch = \"wasm32\", debug_assertions))]` was refused on `main` and passes here. There is no such code, and it would never be packaged. The notes say which build is read now, but not that this is no longer seen."
+fix = "Add to the notes on PLAT-0001: `Code that only a debug build for WebAssembly has is no longer linted. Nobody ships it.`"
+
+[[finding]]
+blocking = false
+where = "scripts/verify.mjs:126"
+what = "A helper that only takes a type from `node:test` is refused, such as `import type { TestContext } from \"node:test\"` or `@param {import(\"node:test\").TestContext} t`. It holds no test, and the message tells its author to end the name in .test.ts, which is wrong for a helper. The other way round, `import(`node:test`)` with backticks and an import with a comment before the name are let through. A link that leads nowhere, such as the lock file an editor makes for an open `x.ts`, stops the step with a stack trace. All of it is rare, and the first and last stop the gate and never let something pass."
+fix = "Say in the message what a helper does: `If it is a helper, let it take what it needs without naming node:test, as scripts/copy.mjs does.` Leave out links that lead nowhere before reading."
+
+[[finding]]
+blocking = false
+where = "scripts/verify.test.mjs:482"
+what = "Only a machine with rustup's `rust-src` notices when the line that replaces the toolchain's folder is gone. The check on GitHub and the pinned setup don't have it, so the line could be lost and everything stay green. The line works: seen here with `rust-src`. The notes name the line for the repository's folder as one that no test notices, but not this one."
+fix = "Say so in the notes, or hold the three replacements in a test of their own that reads the flags and doesn't build."
+
+[[finding]]
+blocking = false
+where = "scripts/verify.mjs:83"
+what = "With `CARGO_HOME` set but empty, cargo uses `~/.cargo`, and the build replaces nothing there. The WebAssembly then holds paths of the home folder. `pnpm verify` stops on it in its tests, but `node scripts/pack.mjs` runs no tests and would pack them."
+fix = "`env.CARGO_HOME || join(homedir(), \".cargo\")`, here and in the two tests."

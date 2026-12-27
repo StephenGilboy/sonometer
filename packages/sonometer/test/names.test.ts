@@ -84,6 +84,8 @@ const NAMES: [kind: string, exists: string[], wrong: string[]][] = [
       'validation_set = "private:spring"',
       'source = "https://example.com/prices"',
       'cases = ["*"]',
+      'cases = { file = "evals/cases.json" }',
+      'assertions = { a = { use = "own" } }',
       'budget = { amount = 90000, unit = "tokens" }',
       'select = { assertions = ["line-absent"], kinds = ["attack"] }',
       'inputs = { text = "case:planted" }',
@@ -104,6 +106,11 @@ const NAMES: [kind: string, exists: string[], wrong: string[]][] = [
       'budget = { amonut = 90000, unit = "tokens" }',
       'budget = { amount = 1, unit = "euros" }',
       "budget = 90000",
+      'cases = { flie = "evals/cases.json" }',
+      'cases.flie = "x"',
+      'cases = [{ file = "evals/cases.json" }]',
+      'assertions = { a = { usee = "own" } }',
+      "adapter = { colour = 1 }",
       'select = { assertion = ["line-absent"] }',
       'inputs = { text = "case:colour" }',
       'inputs = { text = "planted" }',
@@ -160,6 +167,7 @@ test("the names in a table that is a value are held to that table", () => {
     "amonut = 1",
     'unit = "euros"',
   ]);
+  assert.deepEqual(caught("adapter = { colour = 1 }"), ['adapter = {"colour":1}']);
   assert.deepEqual(caught("[eval.cases]", 'select = { assertion = ["line-absent"] }'), [
     'assertion = ["line-absent"]',
   ]);
@@ -197,6 +205,11 @@ test("code formatting that the test doesn't read is refused", () => {
     `Run this:\n\n    ${run}\n`,
     `1. Run this:\n\n       ${run}\n`,
     `1. Run this.\n\nThen this:\n\n    ${run}\n`,
+    `-     ${run}\n`,
+    `1.      ${run}\n`,
+    `- -     ${run}\n`,
+    `-\t\t${run}\n`,
+    `> Run this:\n>\n>     ${run}\n`,
     "Run `sonometer\nrun` now.\n",
     `Run <code>${run}</code> now.\n`,
   ]) {

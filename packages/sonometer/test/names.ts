@@ -73,12 +73,16 @@ function hasUnread(markdown: string): boolean {
   return /[`\r]|~~~|<(code|pre)\b/i.test(rest) || hasIndentedCode(rest);
 }
 
+/** A list marker or a quote, with code indented after it on the same line. */
+const INDENTED_AFTER = /^ *(?:(?:[-*+>]|\d+[.)]) *)*(?:[-*+>]|\d+[.)])(?: {5}| *\t)/;
+
 /** Whether a line starts four columns after the text that it belongs to. */
 function hasIndentedCode(markdown: string): boolean {
   let start = 0;
   for (const line of markdown.split("\n")) {
     const [indent = ""] = /^\s*/.exec(line) ?? [];
     if (indent === line) continue;
+    if (INDENTED_AFTER.test(line)) return true;
     if (indent.includes("\t") || indent.length >= start + 4) return true;
     // The text of a list's step starts after its marker.
     const [marker] = /^ *([-*+]|\d+[.)]) +/.exec(line) ?? [];
@@ -262,6 +266,8 @@ const choices = (words: string[]) => words.filter((word) => /^\w+$/.test(word));
  */
 function hasValue(field: string, words: string[], value: unknown, known: Known): boolean {
   if (known.numbers.has(field)) return typeof value === "number";
+  // A field that takes a table has one on the page, and is held to that.
+  if ([value].flat().some(isTable)) return false;
   if (typeof value !== "string") return choices(words).length === 0;
   const [prefix] = /^(case|assertion|private):/.exec(value) ?? [];
   if (prefix !== undefined) {

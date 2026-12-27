@@ -1,0 +1,86 @@
+story = "CORE-0005"
+kind = "plan"
+round = 1
+pull_request = 15
+commit = "a98a7a958447a803833408ddc6b135e9550956e3"
+verdict = "approve"
+reviewed_on = 2026-12-27
+broke = []
+not_checked = [
+  "The estimates of lines. They are guesses until the code exists.",
+  "CLI-0001's code, which isn't pushed yet. Clashes were judged from its paths.",
+  "Nothing was built or run. The rules were traced by hand against the code on `main`.",
+]
+
+# The plan meets the Intent, and its picture of `main` is true at 3769b74, which is still the newest `main`.
+#
+# - Every acceptance line lands in a part. 1 and 2 in part 2. 3 and 4 in parts 2 to 4. 5 in part 4. 6 in parts 2 and 3. 7 in
+#   part 3. 8 in parts 2 to 4. 9 in part 5. 10 in parts 2 and 3. 11 in every part. The files that can't be read are part 1.
+# - Each part can pass `pnpm verify` alone. Until part 5 some faults go unreported. The plan says so, and no command uses the
+#   core for this before CLI-0002.
+# - Only part 1 is near 400 lines. The others are estimated at 580 to 720 with their tests. That is accepted, as it was for
+#   CORE-0004, with the last finding below.
+# - The map in place of the set of paths suits what comes next. CLI-0002 can fill it from one read of each file. A path left
+#   out is still "not found", and a file that wasn't read is never taken as fine. CORE-0006 gets the count, the selected cases
+#   and their controls. CORE-0007 gets the count and which cases are adaptive.
+# - Finding 2 of CORE-0003-code-1 is settled: a verdict must be a text before it is compared, and null and a table are tested.
+# - The changes outside the story's paths are needed. None is in CLI-0001's paths. Both may add a line to lib.rs.
+# - Every rule is in the core, and nothing there is only for a later step. No simpler way was found.
+# - The changes to the story leave the Intent alone and are accepted, with the second finding for two of the rows. The one
+#   about an id of 7 in a case that isn't selected is right: by the old words that fault was reported nowhere.
+#
+# The findings below are for the build. Each says what to do, so none needs another plan review.
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0005.md:39"
+what = "The plan doesn't say what happens when two different faults fall on one field, and it notes that a field gives at most one finding today. `cases.file` can have a selected case with no id and also an id used twice. `control.<n>.cases` can hold an unknown id and also cover a case twice. `inputs.reference` can be missing in one case and name an unknown case in another. In a validation set one entry can lack `shown` while another has a wrong verdict. If only the first is shown, the person learns of the second after fixing the first, and CORE-0002 promises every fault at once. In the same way, two assertions can use one field and need different things of it, such as a text and a list."
+fix = "Give one finding for each different fault, on the same field and in a fixed order, and one finding for one fault in several cases. Name only the assertions that are at fault, and take `field` from the first of those. Test each pair above. Write the rule in the story."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0005.md:67"
+what = "Two rows disagree. When no judge scores a selected assertion, line 67 checks the three fields of every entry. Line 68 looks at no field of an entry for an assertion that isn't selected or that no judge scores. An entry for a code assertion that lacks `shown` is a problem by the first and not by the second."
+fix = "Choose one and write it in the story. The simplest is that line 68 applies only when at least one judged assertion is known, and otherwise line 67 does. Test that entry both ways."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0005.md:37"
+what = "`check_fields` and `check_table` don't reach every field. In `project/assertions.rs`, an input of an `own` assertion and one that only a question uses are reported by the `others` part of `check_inputs`, which makes its problems itself. A finding carried for such an input would be lost without a word. `check_items` and `project::check` also build a new `Place`, which has to keep what is carried."
+fix = "Put out the carried findings in `others` too. Also have one place, or one test, that shows every carried finding came out, so that a field added later can't lose one."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0005.md:28"
+what = "The map holds a path and not its kind, and the plan doesn't say what `Blocked`, `NotJson` or `Parsed` means for a path that is only an adapter. The story speaks only of case files and validation sets. CLI-0002 needs to know what to pass for an adapter that is a link leading outside, and CORE-0007 whether that gives exit code 2."
+fix = "Say it on `DataFile` and in the notes, and test it. For a path that is only an adapter, any entry in the map means that it was found, and nothing is reported. For one that is also a case file or a validation set, the content counts."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0005.md:46"
+what = "Findings by file and field don't show CORE-0006 that a validation set can't be read, because that finding has no field and no eval. `scorer_tested` would say that the set hasn't been run, when its input already has a problem and the sentence should name it."
+fix = "Let each entry of `evals` say whether its validation set could be read, or give CORE-0006 a function that does, and mention it in the notes."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0005.md:83"
+what = "Some shapes of a case are not mentioned. An item in a case's assertions may not be a table, as in `[\"line-absent\"]`, which is a likely shape in a repository's own files. A case may hold the same assertion name twice, with a field missing from only one of them. An unselected case may be listed by two controls. It also isn't said whether `case` is set when an id is used twice, or when a definition names an id that no case has."
+fix = "An item that isn't a table has no name, so it is a problem on `cases.assertion_name`. Look for an input in each assertion of that name, and list the name once in `evals`. Decide the unselected case and write it in the story. Leave `case` out where the id is shared or absent. Test each."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0005.md:91"
+what = "The test for a private case set expects only today's finding. It doesn't show that a validation set is still checked beside one, or beside a case file that can't be read or a fault under `cases`. A validation set depends on the definition alone, so skipping it there would hide its faults."
+fix = "Test a faulty validation set beside each of the three. A fault in `select.assertions` leaves the judged assertions unknown, so there only the shape is checked."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0005.md:77"
+what = "The older tests will leave out the findings about files that can't be opened. A filter that is too wide would hide a real one from all of them."
+fix = "Leave out only the exact finding expected for each path that the test itself passed that way, and fail when it isn't there. Say so in the notes, because it changes what those tests compare."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0005.md:26"
+what = "A further split wouldn't always part a rule from its tests. Part 3 holds three rules that don't depend on each other, and only part 2 has a limit and a planned split. The tests of CORE-0004 came to more than was first guessed."
+fix = "Use the limit of about 800 lines for parts 3 to 5 too. In part 3, `control` can go alone, and `planted_text` can go with the inputs or with `roles.attacker`."

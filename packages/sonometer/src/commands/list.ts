@@ -23,7 +23,7 @@ export const list: Command = {
 
 It leaves out an own assertion that has a fault, and \`sonometer check\` says what is wrong with it.
 
-Exit code 0: everything is shown.
+Exit code 0: every file it needs could be read.
 Exit code 2: a file or folder couldn't be read, or an argument is wrong. What could be read is shown.
 Exit code 3: there is no answer.`,
   run: (args) => {

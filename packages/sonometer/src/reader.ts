@@ -39,6 +39,11 @@ export function readRepository(folder: string): Reading {
   return { root: definitions, files: dataFiles(root, definitions) };
 }
 
+/** What is found of `sonometer.toml` in this folder. */
+export function readSonometer(folder: string): SourceFile {
+  return sourceFile(readText(realpathSync(folder), [ROOT, "sonometer.toml"]));
+}
+
 function openFolder<T>(root: string, names: string[], open: (at: string) => T): Folder<T> {
   const place = find(root, names);
   if (place === "missing" || "blocked" in place) return place;

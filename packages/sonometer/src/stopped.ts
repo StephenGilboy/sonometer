@@ -22,7 +22,7 @@ export function stopped(error: unknown, largest?: string): Outcome {
   const size =
     largest !== undefined
       ? ` A very large case file or validation set can cause this. The largest one here is \`${escaped(largest)}\`. Make it smaller, or split it between evals.`
-      : "";
+      : " A very large file can cause this. If there is none, this is a mistake in Sonometer.";
   const advice = isSize ? size : " This is a mistake in Sonometer, not in your files.";
   const what = escaped(String(error)).replace(/\.$/, "");
   return {

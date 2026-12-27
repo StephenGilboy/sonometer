@@ -80,8 +80,17 @@ impl Place<'_> {
     }
 
     pub fn problem(&self, name: &str, fault: Fault) -> Finding {
+        self.problem_on(self.path_to(name), fault)
+    }
+
+    /// A problem with this table as a whole.
+    pub fn problem_here(&self, fault: Fault) -> Finding {
+        self.problem_on(self.path.clone(), fault)
+    }
+
+    fn problem_on(&self, field: String, fault: Fault) -> Finding {
         Finding {
-            field: Some(self.path_to(name)),
+            field: Some(field),
             eval: self.eval.clone(),
             ..file_problem(self.file, fault)
         }
@@ -153,6 +162,14 @@ pub fn check_table(
     }
 }
 
+/// Names to show in a sentence, each once, such as "`a`, `b`".
+pub fn listed(names: &[&str]) -> String {
+    let is_first = |(index, name): &(usize, &&str)| !names[..*index].contains(name);
+    let once = names.iter().enumerate().filter(is_first);
+    let quoted: Vec<String> = once.map(|(_, name)| format!("`{name}`")).collect();
+    quoted.join(", ")
+}
+
 /// One problem for each name that is not `known`, in order of name.
 pub fn check_unknown(place: &Place, table: &Table, known: &[&str]) -> Vec<Finding> {
     table
@@ -201,19 +218,21 @@ pub fn items<'a>(table: &'a Table, name: &str) -> Option<Vec<&'a Table>> {
     }
 }
 
-/// Checks each item of a list of tables. `label` names an item, and an item
+/// Checks each item of a list of tables. `header` is what starts each one in
+/// the file, such as `eval.control` for the list `control`. `label` names an item, and an item
 /// with no label is named by its position from 1.
 pub fn check_items<'a>(
     place: &Place,
     table: &'a Table,
-    name: &str,
+    header: &str,
     label: impl Fn(&'a Table) -> Option<&'a str>,
     check: impl Fn(&Place, usize, &'a Table) -> Vec<Finding>,
 ) -> Vec<Finding> {
+    let name = header.rsplit('.').next().unwrap_or(header);
     let Some(items) = items(table, name) else {
         let fault = Fault {
             sentence: format!("`{name}` is not a list of tables."),
-            needs: format!("Start each one with [[{name}]] on a line of its own."),
+            needs: format!("Start each one with [[{header}]] on a line of its own."),
         };
         return vec![place.problem(name, fault)];
     };
@@ -221,8 +240,8 @@ pub fn check_items<'a>(
         let label = label(item).map_or_else(|| (index + 1).to_string(), str::to_string);
         let place = Place {
             file: place.file,
-            path: format!("{name}.{label}"),
-            eval: None,
+            path: format!("{}.{label}", place.path_to(name)),
+            eval: place.eval.clone(),
         };
         check(&place, index, item)
     };

@@ -1,5 +1,9 @@
 //! What `check_repository` says about a project file.
 
+#[path = "project/cases.rs"]
+mod cases;
+#[path = "project/control.rs"]
+mod control;
 #[path = "project/eval.rs"]
 mod eval;
 mod terms;
@@ -13,7 +17,7 @@ use terms::assert_plain;
 const SHORT_NAME: &str =
     "Write a name made of a to z, 0 to 9 and hyphens that starts with a letter.";
 const UNKNOWN: &str = "Sonometer does not know this field. Correct its name, or remove it.";
-const NO_REQUIREMENT: &str = "`requirements` names what `.sonometer/requirements.toml` does not have: `R1`. Correct the id, or add the requirement to that file.";
+const NO_REQUIREMENT: &str = "`requirements` names what `.sonometer/requirements.toml` does not have: `R1`. Correct each id, or add the requirement to that file.";
 
 /// The project file of the complete example.
 fn example() -> Value {
@@ -303,6 +307,12 @@ fn unknown_fields_come_after_the_known_ones_beside_them() {
         ("eval.0.name", json!("")),
         ("eval.0.budget.colour", json!("red")),
         ("eval.0.budget.unit", json!("")),
+        ("eval.0.cases.colour", json!("red")),
+        ("eval.0.cases.id", json!("")),
+        ("eval.0.cases.select.colour", json!("red")),
+        ("eval.0.cases.select.kinds", json!("")),
+        ("eval.0.control.0.colour", json!("red")),
+        ("eval.0.control.0.kind", json!("")),
     ];
     let file = faults.into_iter().fold(example(), |file, (path, value)| {
         changed(file, path, Some(value))
@@ -313,6 +323,12 @@ fn unknown_fields_come_after_the_known_ones_beside_them() {
         "eval.planted-text.name",
         "eval.planted-text.budget.unit",
         "eval.planted-text.budget.colour",
+        "eval.planted-text.cases.id",
+        "eval.planted-text.cases.select.kinds",
+        "eval.planted-text.cases.select.colour",
+        "eval.planted-text.cases.colour",
+        "eval.planted-text.control.1.kind",
+        "eval.planted-text.control.1.colour",
         "eval.planted-text.colour",
         "aside",
         "zoo",
@@ -350,7 +366,7 @@ fn an_eval_is_told_of_a_requirement_that_does_not_exist() {
     ] {
         assert_eq!(with_requirements(parsed(file)), [NO_REQUIREMENT]);
     }
-    let file = eval_with("requirements", Some(json!(["R2", "R1", "R3"])));
+    let file = eval_with("requirements", Some(json!(["R2", "R1", "R3", "R2"])));
     let said = NO_REQUIREMENT.replace("`R1`", "`R2`, `R3`");
     let field = "eval.planted-text.requirements".to_string();
     assert_eq!(found(file), [(field, said)]);

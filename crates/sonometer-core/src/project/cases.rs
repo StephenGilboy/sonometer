@@ -1,0 +1,118 @@
+//! `[eval.cases]`: where an eval's cases are, and which ones it selects.
+
+use crate::fields::{
+    Fault, Field, Kind, Place, Table, check_fields, check_table, check_unknown, optional, required,
+};
+use crate::finding::Finding;
+
+pub const CASES: Field = required(
+    "cases",
+    Kind::Table,
+    "Write [eval.cases] on a line of its own, with `file` or `private`, and `select`, below it.",
+);
+
+const FIELDS: &[Field] = &[
+    optional(
+        "file",
+        Kind::Path,
+        "Write the path of the case file, starting from the repository's root.",
+    ),
+    optional(
+        "private",
+        Kind::Text,
+        "Write the name of the private case set.",
+    ),
+    optional(
+        "list",
+        Kind::Text,
+        "Write the name of the key that holds the list of cases, or remove this field if the file is the list.",
+    ),
+    optional(
+        "id",
+        Kind::Text,
+        "Write the name of the field that holds a case's id.",
+    ),
+    optional(
+        "kind",
+        Kind::Text,
+        "Write the name of the field that holds a case's kind.",
+    ),
+    optional(
+        "assertions",
+        Kind::Text,
+        "Write the name of the field that holds a case's assertions.",
+    ),
+    optional(
+        "assertion_name",
+        Kind::Text,
+        "Write the name of the field that holds an assertion's name.",
+    ),
+    optional(
+        "adaptive",
+        Kind::Text,
+        "Write the name of the field that marks a case as adaptive.",
+    ),
+];
+
+const SELECT: Field = required(
+    "select",
+    Kind::Table,
+    "Write `select = { assertions = [\"line-absent\"] }` with the names of this eval's own assertions.",
+);
+
+const SELECT_FIELDS: &[Field] = &[
+    required(
+        "assertions",
+        Kind::SomeTexts,
+        "Write a list with the name of each assertion this eval scores, such as [\"line-absent\"].",
+    ),
+    optional(
+        "kinds",
+        Kind::Texts,
+        "Write a list with the name of each kind of case to select.",
+    ),
+    optional(
+        "exclude",
+        Kind::Texts,
+        "Write a list with the id of each case to leave out.",
+    ),
+];
+
+pub fn check(place: &Place, cases: &Table) -> Vec<Finding> {
+    let known: Vec<&str> = FIELDS
+        .iter()
+        .map(|field| field.name)
+        .chain([SELECT.name])
+        .collect();
+    let source = source_fault(cases).map(|fault| place.problem_here(fault));
+    [
+        source.into_iter().collect(),
+        check_fields(place, cases, FIELDS, |_| None),
+        check_table(place, cases, &SELECT, check_select),
+        check_unknown(place, cases, &known),
+    ]
+    .concat()
+}
+
+fn source_fault(cases: &Table) -> Option<Fault> {
+    match (cases.contains_key("file"), cases.contains_key("private")) {
+        (true, true) => Some(Fault {
+            sentence: "`cases` has both `file` and `private`.".into(),
+            needs: "Keep the one this eval uses, and remove the other.".into(),
+        }),
+        (false, false) => Some(Fault {
+            sentence: "`cases` has neither `file` nor `private`.".into(),
+            needs: "Write `file` and the path of the case file, or `private` and the name of a private case set.".into(),
+        }),
+        _ => None,
+    }
+}
+
+fn check_select(place: &Place, select: &Table) -> Vec<Finding> {
+    let known: Vec<&str> = SELECT_FIELDS.iter().map(|field| field.name).collect();
+    [
+        check_fields(place, select, SELECT_FIELDS, |_| None),
+        check_unknown(place, select, &known),
+    ]
+    .concat()
+}

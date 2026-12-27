@@ -2,13 +2,22 @@
 // cold-agent test gets. It starts no session. `development/cold-agent.md` says
 // how the test is run.
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, realpathSync, statSync } from "node:fs";
+import {
+  accessSync,
+  constants,
+  existsSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  statSync,
+} from "node:fs";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildThen, copyKnown, pack } from "./pack.mjs";
 
 /**
- * Why a kit can't go into this folder, if it can't.
+ * Why a kit can't go into this folder, if it can't. A session may look around,
+ * so nothing near the kit may hold an answer.
  * @param {string} root of this repository
  * @param {string} folder
  * @returns {string | undefined}
@@ -17,30 +26,59 @@ export function unfit(root, folder) {
   const target = resolve(folder);
   let there = target;
   while (!existsSync(there)) there = dirname(there);
-  const real = join(realpathSync(there), relative(there, target));
-  if (`${real}${sep}`.startsWith(`${realpathSync(root)}${sep}`)) {
-    return "That folder is inside this repository, where a session could read the answers.";
-  }
-  if (!statSync(there).isDirectory()) return "There is a file in the way.";
-  if (there === target && readdirSync(target).length > 0) {
-    return "That folder isn't empty.";
+  try {
+    if (!statSync(there).isDirectory()) return "There is a file in the way.";
+    accessSync(there, constants.R_OK | constants.W_OK | constants.X_OK);
+    const real = join(realpathSync(there), relative(there, target));
+    if (`${real}${sep}`.startsWith(`${realpathSync(root)}${sep}`)) {
+      return "That folder is inside this repository, where a session could read the answers.";
+    }
+    if (there === target && readdirSync(target).length > 0) return "That folder isn't empty.";
+    for (let above = real; above !== dirname(above); above = dirname(above)) {
+      if (existsSync(join(above, ".git"))) {
+        return `That folder is inside a git repository, ${above}, where a session could look around.`;
+      }
+    }
+    const parent = dirname(real);
+    if (existsSync(parent) && readdirSync(parent).some((name) => name !== basename(real))) {
+      return "The folder above that one holds something else, such as another kit. Give each kit a folder above it that holds nothing else.";
+    }
+  } catch {
+    return "That folder can't be opened, or nothing can be written there.";
   }
   return undefined;
 }
 
 /**
  * Makes the kit from what is built. Sonometer is installed from a file inside
- * the kit, so that nothing in it leads to this repository.
+ * the kit, so that nothing in it leads to this repository. When something goes
+ * wrong, no half of a kit stays.
  * @param {string} root of this repository
  * @param {string} folder that is empty or not there yet
  */
 export function kit(root, folder) {
-  copyKnown(root, "fixtures/cold-agent", folder);
-  const file = basename(pack(root, join(folder, "vendor")));
-  /** @param {string} program @param {string[]} args */
-  const run = (program, ...args) => execFileSync(program, args, { cwd: folder, stdio: "pipe" });
-  run("npm", "install", "--save-dev", "--offline", "--no-audit", "--no-fund", `./vendor/${file}`);
-  run(join(resolve(folder), "node_modules/.bin/sonometer"), "init");
+  const wrong = unfit(root, folder);
+  if (wrong !== undefined) throw new Error(wrong);
+  const wasThere = existsSync(folder);
+  try {
+    copyKnown(root, "fixtures/cold-agent", folder);
+    const file = basename(pack(root, join(folder, "vendor")));
+    /** @param {string} program @param {string[]} args */
+    const run = (program, ...args) => execFileSync(program, args, { cwd: folder, stdio: "pipe" });
+    run(
+      "npm",
+      ...["install", "--save-dev", "--offline", "--no-audit", "--no-fund"],
+      // Otherwise the person's own settings, or a project above, change what is made.
+      ...["--include=dev", "--workspaces=false", "--global=false"],
+      `./vendor/${file}`,
+    );
+    run(join(resolve(folder), "node_modules/.bin/sonometer"), "init");
+  } catch (error) {
+    // It was empty, so all that is in it now was put there here.
+    const left = wasThere ? readdirSync(folder).map((name) => join(folder, name)) : [folder];
+    for (const path of left) rmSync(path, { recursive: true, force: true });
+    throw error;
+  }
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {

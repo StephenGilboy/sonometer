@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, before, describe, test } from "node:test";
@@ -281,8 +281,16 @@ test("neither the packed file nor the kit takes a file that git doesn't know", (
   writeFileSync(join(root, own, "skills/draft.md"), "");
   assert.throws(() => pack(root, join(root, "to")), /\npackages\/sonometer\/skills\/draft\.md\n/);
   writeFileSync(join(root, "fixtures/cold-agent/.env"), "");
-  assert.throws(() => kit(root, join(root, "kit")), /\nfixtures\/cold-agent\/\.env\n/);
-  assert.ok(!existsSync(join(root, "kit")));
+  const folder = join(temporaryFolder(t), "kit");
+  assert.throws(() => kit(root, folder), /\nfixtures\/cold-agent\/\.env\n/);
+  assert.ok(!existsSync(folder));
+  // This time the packing stops, when part of the kit is there already.
+  rmSync(join(root, "fixtures/cold-agent/.env"));
+  assert.throws(() => kit(root, folder), /\/skills\/draft\.md\n/);
+  assert.ok(!existsSync(folder));
+  mkdirSync(folder);
+  assert.throws(() => kit(root, folder), /\/skills\/draft\.md\n/);
+  assert.deepEqual(readdirSync(folder), []);
 });
 
 test("Rust's own notices, when they aren't installed, are asked for", (t) => {

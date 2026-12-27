@@ -142,7 +142,7 @@ const NOTHING =
 const ALONE = "--width can't be combined with --cases, --trials or --rate.";
 const RATE = "--rate needs a number, such as 0.2.";
 const unknown = (arg: string) =>
-  `sonometer plan doesn't know "${arg}", only --cases, --trials, --rate, --width and --json.`;
+  `sonometer plan doesn't know "${arg}", only --cases, --trials, --rate, --width, --json and --help.`;
 
 const REFUSALS: Record<string, string> = {
   "": NOTHING,

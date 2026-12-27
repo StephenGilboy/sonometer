@@ -1,0 +1,57 @@
+story = "CLI-0004"
+kind = "plan"
+round = 2
+pull_request = 40
+commit = "8973ff9c61c87e51bdd084d54eb04fea2a63e886"
+verdict = "approve"
+reviewed_on = 2026-12-27
+broke = []
+not_checked = [
+  "The estimates of lines. They are guesses until the code exists.",
+  "The command itself, which doesn't exist yet. What was tried is a short script that writes the way the plan describes.",
+  "macOS and Windows, and any git other than 2.43.0.",
+  "`pnpm verify`, which wasn't run here. Only the plan and a review differ from `main`, and `check` on GitHub was still running.",
+]
+
+# All eight findings of round 1 are settled, in the approach and in the tests:
+#
+# 1. Adding a line. Tried with Node 26.14.0, with a second process that writes at the moment named:
+#    - It adds before the read, or between the read and the append: its text is there, and so is the line.
+#    - It adds before an append that fails, or after a part of it: its text is kept, and the file isn't cut.
+#    - Nobody else writes, and the append fails: the file is as it was. A disk that was really full wrote 6 of 60 bytes, then
+#      gave ENOSPC, and the cut worked there too.
+#    - The line appears before the read: it isn't added again. The file is gone: it isn't made. It is a link: refused.
+#    The count of what was written has to come from single writes. Node's `appendFile` doesn't give it when it fails.
+# 2. A `.gitignore` that is a link is left, with exit code 2 and the line to add. Tried again: git doesn't read it.
+# 3. `projects`, `adapters` and `skills` get no line, and `.sonometer/projects-old` does. Tried: its line ignores only itself.
+# 4. `?` is escaped. Tried: `a\[b\]/c\*/d\?/` ignores that folder, and neither `a[b]/c*/dx` nor `ab/cc/dx`.
+# 5. An empty file has its own sentence, and a part that can't be removed is named.
+# 6. The line is found in a file that isn't UTF-8, and a definition or a skill that isn't UTF-8 differs, with exit code 0.
+# 7. A pipe has its row and its test, with a time limit.
+# 8. The output names the folder.
+#
+# The corrections break nothing else that was approved. The picture of `main` (4afe8fa) is true: `find`, `cli.ts`,
+# `readArguments`, `files` in `package.json` and `results` are as described. The Intent is unchanged, every rule about the setup
+# is in the core, nothing belongs to a later step, nothing touches the gate, and nothing in the diff is private.
+#
+# The findings below are for the build, and don't need another plan review. The first has to be settled before part 3 is approved,
+# because text can be lost there. It doesn't block, because the moment is the one between making a new file and filling it, and the
+# repair is one flag and a check that the plan already has for a line. The review of part 3 should try it.
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0004.md:61"
+what = "A new file doesn't have the care that an added line has. `wx` writes from the start of the file. When another program adds text to the new `AGENTS.md` before `init` fills it, `init` writes over that text and reports success. Tried: `# Our rules for agents` was gone. And when the write fails halfway, the file is removed because this run made it, also when somebody else has added to it or put their own file in its place. Tried: both times their text was gone. The Intent is that nothing they wrote is ever lost, and the risks don't name this."
+fix = "Open a new file with `ax`, which also refuses whatever is there, a link that leads nowhere included, and always writes at the end. After a failure, remove it only when its length is exactly what this run wrote and the path still leads to the same file (`dev` and `ino`). Otherwise leave it and say so. Tried: the text is kept in all three cases, and a part that is only ours is still removed. Test the three, and add to the risks the instant between that check and the removal."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0004.md:62"
+what = "The line can be reported as written when it isn't there. If an editor saves by putting a new file in place after `init` has opened the old one, the line goes into the old one. If somebody adds text with no line break after the read, the line is stuck to theirs: `theirsBefore measuring ...`. In a `.gitignore` that breaks their pattern and ours, and the results aren't ignored. Both were tried. No text is lost, but the output says fine about something that isn't so."
+fix = "After the append, read the file again by its path and ask `addition` once more. If the line isn't there on its own, say that the file changed while `init` was writing and which line to check, and exit 2. Test both."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0004.md:123"
+what = "Part 3 is estimated at 610 lines, and AGENTS.md aims at about 400 and expects tests to come to two or three times the first guess. The tests of links and of somebody else writing are the ones that need the closest look."
+fix = "If it grows, split it so that each part is sound by itself. For example, `writer.ts` with its tests first, and then the command."

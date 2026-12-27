@@ -66,6 +66,51 @@ test("--help prints the commands to standard output and succeeds", () => {
   for (const command of ["plan", "list", "check"])
     assert.match(stdout, new RegExp(`^  ${command} +\\S`, "m"));
   assert.equal(stderr, "");
+  assert.match(stdout, /^`sonometer <command> --help` says more about one command\.$/m);
+  assert.equal(sonometer(["--help", "--help"]).stdout, stdout);
+  assert.match(sonometer(["--version", "--help"]).stdout, /^sonometer /);
+});
+
+test("--help after a command says what the command takes, and does nothing else", () => {
+  const taken = {
+    plan: ["--cases", "--trials", "--rate", "--width", "--json"],
+    list: ["--json"],
+    check: ["--json"],
+  };
+  for (const [command, args] of Object.entries(taken)) {
+    const { exitCode, stdout, stderr } = sonometer([command, "--help"]);
+    assert.deepEqual([exitCode, stderr], [0, ""]);
+    assertPlain(stdout);
+    const [summary = "", blank, usage] = stdout.split("\n");
+    assert.ok(sonometer(["--help"]).stdout.includes(`${summary.slice(0, -1)}\n`));
+    assert.deepEqual([blank, usage?.startsWith(`Usage: sonometer ${command} `)], ["", true]);
+    assert.deepEqual(
+      [...stdout.matchAll(/^ {2}(--\w+) +\S/gm)].map(([, arg]) => arg),
+      args,
+    );
+    for (const code of [0, 2, 3]) assert.match(stdout, new RegExp(`^Exit code ${code}: `, "m"));
+    // Wherever it stands, also beside something that is refused.
+    for (const more of [
+      ["--json", "--help"],
+      ["--colour", "--help"],
+      ["--help", "--json"],
+    ]) {
+      assert.deepEqual(sonometer([command, ...more]), { exitCode, stdout, stderr });
+    }
+    assert.deepEqual(sonometer([command, "--help=yes"]), {
+      exitCode: 2,
+      stdout: "",
+      stderr: "--help takes no value.\n",
+    });
+  }
+  assert.match(
+    sonometer(["list", "--help"]).stdout,
+    /own assertion that has a fault.*sonometer check/,
+  );
+  assert.match(
+    sonometer(["check", "--help"]).stdout,
+    /^Exit code 1: there is at least one problem/m,
+  );
 });
 
 test("no command prints the commands to standard error and exits 2", () => {

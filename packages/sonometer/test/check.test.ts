@@ -4,6 +4,7 @@ import { appendFileSync, cpSync, readdirSync, readFileSync, symlinkSync } from "
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { dollars } from "../src/commands/check.ts";
+import { stopped } from "../src/stopped.ts";
 import type { CheckAnswer, Finding } from "../types/answers.d.ts";
 import {
   ALL,
@@ -126,8 +127,8 @@ ${NONE}
 });
 
 test("what follows the findings is said in the words that fit", (t) => {
-  const evals = (cost: string, more = "") => `Evals\n\n${EVAL}${cost}\n\n${ABOUT_COSTS}${more}\n\n`;
-  const unrecorded = evals("not recorded", `\n\n${NOT_RECORDED}`);
+  const evals = (cost: string, about = ABOUT_COSTS) => `Evals\n\n${EVAL}${cost}\n\n${about}\n\n`;
+  const unrecorded = evals("not recorded", NOT_RECORDED);
   const hidden = (file: string) =>
     `There may be evals that are not shown. The problems above say why, in: \`${file}\`.\n\nRequirements that no eval names: not known. The problems above say why, in: \`${file}\`.\n\nApproved exceptions in use: none`;
   const excepted = (line: string) =>
@@ -161,7 +162,7 @@ test("what follows the findings is said in the words that fit", (t) => {
   }
 });
 
-test("each eval has its own cost, beside a file that may hold more", (t) => {
+test("each eval has its own cost, beside files that may hold more", (t) => {
   const chat = readFileSync(join(repository(t), CHAT), "utf8");
   const second = chat
     .replaceAll("the-chat", "the-desk")
@@ -172,6 +173,7 @@ test("each eval has its own cost, beside a file that may hold more", (t) => {
       write: {
         ".sonometer/projects/the-desk.toml": second,
         ".sonometer/projects/broken.toml": "eval = ",
+        ".sonometer/projects/faulty.toml": "eval = ",
         ".sonometer/adapters/the-desk.ts": "",
       },
       replace: [
@@ -194,9 +196,9 @@ ${EVAL}$0.03168, the most this eval could cost
 
 ${ABOUT_COSTS}
 
-There may be evals that are not shown. The problems above say why, in: \`.sonometer/projects/broken.toml\`.
+There may be evals that are not shown. The problems above say why, in: \`.sonometer/projects/broken.toml\`, \`.sonometer/projects/faulty.toml\`.
 
-Requirements that no eval names: not known. The problems above say why, in: \`.sonometer/projects/broken.toml\`.
+Requirements that no eval names: not known. The problems above say why, in: \`.sonometer/projects/broken.toml\`, \`.sonometer/projects/faulty.toml\`.
 
 Approved exceptions in use: none`,
   );
@@ -253,8 +255,8 @@ test("it writes nothing, uses no network, starts nothing and never loads the ada
 });
 
 test("what would garble the terminal is escaped, and the JSON still holds the answer", (t) => {
-  const odd = "a\u001b\u009b\u2028\u2029\u202e\n|b é";
-  const shownOdd = "a\\u{1b}\\u{9b}\\u{2028}\\u{2029}\\u{202e}\\u{a}\\u{7c}b é";
+  const odd = "a\u001b\u009b\u2028\u2029\u202e\n||b é";
+  const shownOdd = "a\\u{1b}\\u{9b}\\u{2028}\\u{2029}\\u{202e}\\u{a}\\u{7c}\\u{7c}b é";
   const quoted = JSON.stringify(odd);
   const root = repository(t, {
     replace: [
@@ -284,8 +286,8 @@ approved_by = ${quoted}
   has(` | eval.planted-text.${shownOdd} | `);
   has(` | the-chat/planted-text, case ${shownOdd} | happens_anyway | `);
   has(` | .sonometer/projects/${shownOdd}.toml | no field | `);
-  has(` | approved by ${shownOdd} | ${shownOdd.replace("\\u{7c}", "|")}`);
-  has(`say why, in: \`.sonometer/projects/${shownOdd.replace("\\u{7c}", "|")}.toml\`.`);
+  has(` | approved by ${shownOdd} | ${shownOdd.replaceAll("\\u{7c}", "|")}`);
+  has(`say why, in: \`.sonometer/projects/${shownOdd.replaceAll("\\u{7c}", "|")}.toml\`.`);
   const unsafe = /[\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]/u;
   for (const line of lines) assert.doesNotMatch(line, unsafe);
   const json = check(root, ["--json"]).stdout;
@@ -293,6 +295,10 @@ approved_by = ${quoted}
   const answer: CheckAnswer = JSON.parse(json);
   assert.equal(answer.exceptions[0]?.reason, odd);
   assert.ok(answer.findings.some((it) => it.case === odd));
+  // A requirement's id is shown only when every project file can be read.
+  const named = repository(t, { replace: [[REQUIREMENTS, 'id = "R1"', `id = ${quoted}`]] });
+  const text = check(named).stdout;
+  assert.ok(text.includes(`eval names: ${shownOdd.replaceAll("\\u{7c}", "|")}\n`), text);
 });
 
 /** The built package, where the core does this instead of answering. */
@@ -315,7 +321,11 @@ test("when the core stops, there is no answer, and the exit code is one that no 
   const rows: [string, string, string][] = [
     [root, "unreachable", `RuntimeError: unreachable.${advice}`],
     [root, "RangeError", `RangeError: Invalid string length.${advice}`],
-    [root, "Error", "Error: Sonometer misread\\u{a}its own question."],
+    [
+      root,
+      "Error",
+      "Error: Sonometer misread\\u{a}its own question. This is a mistake in Sonometer, not in your files.",
+    ],
     [noCases, "unreachable", "RuntimeError: unreachable."],
   ];
   const throws: Record<string, string> = {
@@ -337,22 +347,31 @@ test("when the core stops, there is no answer, and the exit code is one that no 
   assert.deepEqual([exitCode, stdout], [0, check(root).stdout]);
 });
 
+test("what the system says of a folder is escaped", () => {
+  const error = Object.assign(new Error("EACCES: permission denied, '/a\u001b'"), {
+    syscall: "open",
+  });
+  assert.match(stopped(error).stderr ?? "", /permission denied, '\/a\\u\{1b\}'\. Run it/);
+});
+
 test("the largest of several files is the one named", (t) => {
+  const other = "evals/\u001bother.json";
   const root = repository(t, {
-    write: { "evals/other.json": readFileSync(join(repository(t), CASES), "utf8").repeat(2) },
+    write: { [other]: readFileSync(join(repository(t), CASES), "utf8").repeat(2) },
   });
   const chat = readFileSync(join(root, CHAT), "utf8");
   const name = {
-    [CHAT]: `${chat}\n${chat.slice(chat.indexOf("[[eval]]")).replace(CASES, "evals/other.json")}`,
+    [CHAT]: `${chat}\n${chat.slice(chat.indexOf("[[eval]]")).replace(CASES, "evals/\\u001bother.json")}`,
   };
   write(root, name);
   const { stderr } = check(root, [], withCore(t, 'throw new RangeError("too long")'));
-  assert.match(stderr, /The largest one here is `evals\/other\.json`\./);
+  assert.match(stderr, /The largest one here is `evals\/\\u\{1b\}other\.json`\./);
 });
 
-test("anything but --json is refused with one sentence", (t) => {
+test("anything but --json and --help is refused with one sentence", (t) => {
   const root = repository(t);
-  const unknown = (arg: string) => `sonometer check doesn't know "${arg}", only --json.\n`;
+  const unknown = (arg: string) =>
+    `sonometer check doesn't know "${arg}", only --json and --help.\n`;
   for (const [args, stderr] of [
     [["--colour"], unknown("--colour")],
     [["the-chat"], unknown("the-chat")],

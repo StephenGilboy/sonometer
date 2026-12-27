@@ -13,6 +13,18 @@ const CONFIDENCE =
 
 export const plan: Command = {
   summary: "Say how much some cases would tell you, or how many you need",
+  help: `Usage: sonometer plan --cases <n> --trials <n> [--rate <n>] [--json]
+       sonometer plan --width <n> [--json]
+
+  --cases   The number of cases
+  --trials  The number of trials for each case
+  --rate    The rate you expect, from 0 to 1. Without it, the answer is for when no trial fails
+  --width   How wide the cases interval may be, in percentage points, to see how many cases you need
+  --json    Print the answer as JSON
+
+Exit code 0: there is an answer.
+Exit code 2: an argument is missing or wrong.
+Exit code 3: the answer couldn't be worked out or printed.`,
   run: (args) => {
     const question = readArguments("plan", args, EXAMPLES);
     return typeof question === "string" ? refuse(question) : ask(question);

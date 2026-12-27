@@ -23,7 +23,7 @@ const commands = new Map<string, Command>([
 function usage(): string {
   const width = Math.max(...[...commands.keys()].map((name) => name.length));
   const lines = [...commands].map(([name, { summary }]) => `  ${name.padEnd(width)}  ${summary}`);
-  return `Usage: sonometer <command>\n\nCommands:\n${lines.join("\n")}\n`;
+  return `Usage: sonometer <command>\n\nCommands:\n${lines.join("\n")}\n\n\`sonometer <command> --help\` says more about one command.\n`;
 }
 
 function main([name, ...args]: string[]): Outcome {
@@ -36,6 +36,11 @@ function main([name, ...args]: string[]): Outcome {
   const command = commands.get(name);
   if (command === undefined) {
     return { stderr: `There is no command "${escaped(name)}".\n\n${usage()}`, exitCode: 2 };
+  }
+  const { summary, help } = command;
+  // Wherever it stands, so that asking for help never does anything else.
+  if (help !== undefined && args.includes("--help")) {
+    return { stdout: `${summary}.\n\n${help}\n`, exitCode: 0 };
   }
   return command.run(args);
 }

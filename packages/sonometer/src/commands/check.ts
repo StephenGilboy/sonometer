@@ -15,6 +15,16 @@ import { stopped } from "../stopped.ts";
 
 export const check: Command = {
   summary: "Say what is wrong with this repository's evals, and what each could cost",
+  help: `Usage: sonometer check [--json]
+
+  --json  Print the answer as JSON
+
+It reads .sonometer/ and the files that it names. It changes nothing, and calls no model.
+
+Exit code 0: there is no problem.
+Exit code 1: there is at least one problem.
+Exit code 2: something couldn't be read, or an argument is wrong. What could be read is still checked.
+Exit code 3: there is no answer.`,
   run: (args) => {
     const question = readArguments("check", args, {});
     if (typeof question === "string") return { stderr: `${question}\n`, exitCode: 2 };
@@ -72,15 +82,15 @@ function evals({ evals, files_hiding_evals: hiding }: CheckAnswer): string[] {
     `  Status: ${it.status}`,
     `  Estimated cost: ${cost(it)}`,
   ]);
-  const isMissingACost = evals.some((it) => it.estimated_cost === "not recorded");
+  const isMissing = (it: EvalAnswer) => it.estimated_cost === "not recorded";
   return [
-    ...(evals.length === 0
+    ...(evals.length === 0 ? [] : [section("Evals", shown)]),
+    ...(evals.every(isMissing)
       ? []
       : [
-          section("Evals", shown),
           "An estimated cost is right only if the numbers of tokens in the definition are. It leaves out model roles that the eval doesn't need, and running the judge on its validation set.",
         ]),
-    ...(isMissingACost
+    ...(evals.some(isMissing)
       ? [
           "A cost is not recorded when no price for a model could be read from `.sonometer/sonometer.toml`, when the cases can't be read, when nothing says what scores an assertion, when a field it needs has a problem, or when it is too large to work out.",
         ]

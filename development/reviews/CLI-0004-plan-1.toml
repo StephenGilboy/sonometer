@@ -1,0 +1,85 @@
+story = "CLI-0004"
+kind = "plan"
+round = 1
+pull_request = 40
+commit = "71973a7cdc7d63d6949d5941f9d8a4afcfb52b11"
+verdict = "changes"
+reviewed_on = 2026-12-27
+broke = []
+not_checked = [
+  "The estimates of lines. They are guesses until the code exists.",
+  "The command itself, which doesn't exist yet. Its behaviour was judged from the plan.",
+  "A disk that is really full, and two runs at once. Both were judged from the plan and from what Node does.",
+  "macOS and Windows, and any git other than 2.43.0.",
+]
+
+# Two findings block, and each takes a few lines of the plan. The rest of the plan is sound.
+#
+# How it was checked: the last part of CLI-0003 (7757b0e) was built, and `pnpm verify` passed on it. Rows of the tables were tried
+# with git 2.43.0, Node 26.14.0 and `smol-toml` 1.9.1, and a setup like the plan's was given to the built `check`.
+#
+# What the plan says of `main` and of the tools is true:
+# - `find`, `cli.ts`, `readArguments` and `results` are as described. STEP-1-plan-*.toml has one finding for this story, on accents.
+# - `./out/` ignores nothing, `out/` also ignores `src/out/`, `/out/` doesn't, and `a\[b\]/c\*/` ignores the right folder.
+# - `wx` refuses a link that leads nowhere, and makes nothing behind it.
+# - A name written as JSON, with U+007F escaped too, comes back unchanged from the TOML parser. A raw U+007F is refused.
+# - A setup with only comments gives exit code 0 and `There are no evals`.
+#
+# The two choices:
+# - `/out/` is right, for the reason given. The change to the story is recorded.
+# - Writing the rest and then exiting 2 is right. The story asks for 2 when a file can't be written, and says to carry on past one
+#   that differs. Nothing written makes the next run harder.
+#
+# Findings 1, 4 and 5 of CLI-0003-code-3.toml and `help-for-one-command.md` are settled by part 1, and finding 3 by part 3.
+# A run in a subfolder or outside a repository follows the story, which says: in the folder it is run in. git reads a `.gitignore`
+# in a subfolder from there, so the line is right in both.
+# No part needs a change to the gate: no step of `pnpm verify`, lint setting or pinned tool. No rule moves to TypeScript, nothing
+# belongs to a later step, the Intent is unchanged, and nothing in the diff is private.
+
+[[finding]]
+blocking = true
+where = "development/plans/CLI-0004.md:61"
+what = "Adding a line can lose or repeat what somebody else wrote. The text is read in the first look, and just before the write only the path is looked at again. If an editor or another program adds to `AGENTS.md` in between and the append then fails, cutting the file back to `the length it had` takes their text away. Tried with Node: a line added after the length was taken is gone after the cut. Two runs at once would each see no line, and both add it. Node's usual way to append also makes a file that has gone, and follows a link that leads nowhere. The Intent is that nothing they wrote is ever lost."
+fix = "Open the existing file once, to read and append, without the flag that creates it, and with `O_NOFOLLOW` where the system has it. Through that one opening, read the text again, ask `addition` again, and append. After a failure, cut back only when the file is exactly the length read plus the bytes this run wrote, and otherwise leave it and say so. Take `already there` from `wx` or from making a folder as a reason to look again, not as a failure. Test a file that grows between the look and the write, one that grows before a failed append, and a line, a file and a folder that another run adds in between. Say in the risks what little is left."
+
+[[finding]]
+blocking = true
+where = "development/plans/CLI-0004.md:69"
+what = "git doesn't read a `.gitignore` that is a link, wherever it leads. Tried with git 2.43.0: it warns `unable to access '.gitignore': Too many levels of symbolic links`, and the results folder is listed as something to add. The plan adds the line behind the link, reports it as written and exits 0, so somebody would believe that their results stay out of git when they don't."
+fix = "Keep this row for `AGENTS.md` only. Leave a `.gitignore` that is a link as it is, say that git doesn't read one, name the line to add to a real file, and exit 2. Change the test of links that lead inside to match."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0004.md:47"
+what = "Only `.` and `.sonometer` are held back because they would hide the definitions from git. `results = \".sonometer/projects\"` does the same, and `check` accepts it with exit code 0. So do `adapters` and `skills` in `.sonometer/`, and any folder inside these three."
+fix = "Give no line, and the note, for those three folders and what is inside them as well. Test one of them, and that `.sonometer/results` and another name in `.sonometer/` still get their line."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0004.md:45"
+what = "The row on special characters doesn't name `?`. Tried: `/q?/` also ignores a folder called `qx`."
+fix = "Escape `?` too, and add it to the row and its test."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0004.md:62"
+what = "It isn't only a loss of power that leaves part of a file. Opening a new file and writing it are two steps (seen with `strace`), so a run that is killed between them leaves an empty one. An empty `sonometer.toml` gives three problems in `check`, while the next `init` calls it a file that differs and exits 0. The next run then doesn't do the rest. Removing a half-written file can fail too."
+fix = "Correct the sentence. When a file is there and empty, say that it is empty and may come from a run that was stopped, and that deleting it lets `init` write it. When a part can't be removed, say that it is still there. Test both."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0004.md:72"
+what = "A `.gitignore` or `AGENTS.md` that isn't UTF-8 gets no line and exit code 2. A person who then adds the line by hand still gets 2 at every run, because the file still isn't UTF-8. git reads such a file well: with an accent in Latin-1 above it, the line works."
+fix = "Look for the line in the bytes first, and exit 0 when it is there. Say too what happens to a `.toml` file or a skill that isn't UTF-8: it can be read and it differs, so exit code 0 fits the story."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0004.md:71"
+what = "The table has no row for what is neither a file nor a folder, such as a pipe. Reading one waits for ever, which `reader.ts` guards against."
+fix = "Treat it as a file that can't be opened, and test it with the reader's own test as the example."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0004.md:80"
+what = "The output shows paths from the folder it was run in, and never says which folder that is. Somebody who runs it in a subfolder by mistake gets a second setup there and isn't told."
+fix = "Name the folder once, such as `Written in /home/sam/harbour-desk:`, through `escaped`."

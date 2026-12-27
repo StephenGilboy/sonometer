@@ -1,0 +1,91 @@
+# The fourth of six parts: how files cross from TypeScript to the core and back.
+# This is round 1 for this part. The number follows on from the reviews of the parts before it.
+story = "CLI-0002"
+kind = "code"
+round = 4
+pull_request = 33
+commit = "d40ff1cde69fcba42d388b1632983e75ef1e10e2"
+verdict = "approve"
+reviewed_on = 2026-12-27
+# 44 changes, each made alone in a copy, with `tests/question.rs` run each time. When that passed, the WebAssembly and the types
+# were built again and `core.test.ts` and `tsc` were run. The unchanged copy passed. A test or `tsc` failed for 39. The other
+# five are the last lines below.
+broke = [
+  "Folders: a missing one called blocked, a blocked one called missing, and the two reasons swapped each way: 'each state of a folder reaches the core as itself' and others",
+  "Files in `.sonometer/`: a missing one called invalid, a blocked one called missing, the line lost or one too high: 'each state of a file reaches the core as itself' and others",
+  "A table that the core can't take: called missing, taken for an empty table, or given a line of the JSON: 'a table nested too deep is one file that is not valid with no line'",
+  "Case files and validation sets: a link outside called one that can't be opened, bytes that aren't text taken for null, given a line or called unopened, the column for the line, no line, what follows the first value ignored, and an unopened one called invalid: 'each state of a case file and a validation set reaches the core as itself'",
+  "Places: `sonometer.toml` and `requirements.toml` swapped, `requirements.toml` and `exceptions.toml` swapped, the exceptions or the projects dropped, only the first file kept, and file names in capitals: 'sound files reach the core whole and each in its own place' and others",
+  "`list`: its project files dropped, and every repository taken for one with no `.sonometer/`: 'the list reaches TypeScript under the names the Rust types give them'",
+  "The names that cross: `not_text` renamed, the kinds of file written another way, and two kinds swapped: tests in `question.rs`, and 'the files that the definitions name reach TypeScript with their kinds'",
+  "`core.ts`: `list` and `namedFiles` each calling the other's function, and a refusal passed on as an empty answer: tests in `core.test.ts`",
+  "A question that can't be read: another sentence, and an empty one: 'a question that the core cannot read is an error and not an answer'",
+  "The types of a file, a data file, the definitions or a named file not written: `tsc`",
+  "NO TEST FAILED, and none should: a file that wasn't opened passed on as one that can't be opened. The core treats the two alike",
+  "NO TEST FAILED, and none can yet: the type `Reading` not written. Part 5 uses it",
+  "NO TEST FAILED: a byte order mark dropped by the binding. The reader passes over it in part 5, so no answer would change",
+  "NO TEST FAILED: spaces trimmed from the ends of a path",
+  "NO TEST FAILED: `\\` in a path turned into `/`",
+]
+not_checked = [
+  "Real files on a disk. The reader is part 5.",
+  "macOS and Windows.",
+]
+
+# I sent about 60 difficult questions through the built WebAssembly, with a scratch function that calls `check_repository` on a
+# whole `Reading`, as CLI-0003 will:
+#
+# - Bytes that aren't UTF-8 (`not_text`) are a file that isn't valid JSON, with no line. That settles the binding's half of the last
+#   finding of CORE-0005-code-1. The reader's half is part 5.
+# - Refused, each with its line and only for its own file: an empty file, one of spaces, a byte order mark, half a surrogate pair
+#   written as an escape, `1e999`, a number of 400 digits, `NaN`, a bare null character, text after the end, and lists nested 128,
+#   200 or a million deep. Lists nested 127 deep are read.
+# - Read as they are: whole pairs, `\u0000`, a field called `__proto__`, and 9007199254740993, exactly.
+# - Paths called `__proto__`, `constructor` and `1`, and ones with spaces, `\`, a line break, a null character, an accent
+#   written in two ways, a mark that turns the direction of text and 100,000 letters each found their own file.
+# - A single text of 500 MB was read. The first finding is about size.
+#
+# The findings on this part in CLI-0002-plan-1 (the second half of the sixth, on 200 nested lists, and the tenth, on repeated keys) are
+# settled. So is the test of `approved_by` that its first finding asks for, as far as the binding goes. CLI-0002-plan-2 has nothing
+# for this part. All three findings of CLI-0002-code-2 were settled in part 3, or belong to part 6.
+#
+# The decision is right in its choice, and the third finding corrects two of its reasons. The follow-up is true: I sent a repeated
+# id and the last one counted, with nothing said. The binding holds no rule about evals.
+#
+# Nothing changes the gate: no script, lint setting, pinned tool or workflow is in the diff, and the lockfile gains no package.
+# `pnpm verify` passed here on this commit, with 316 Rust and 137 TypeScript tests, and `check` is green on it. The branch starts
+# from `main` at f053a75, still the newest, so the merged result is what was checked. The files outside the story's first `paths`
+# are ones that the plan names, except `Cargo.toml`, which only registers a crate of our own. No test got weaker, the Intent is
+# unchanged, and nothing in the diff is private.
+#
+# None of the findings holds up this part.
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/core.ts:40"
+what = "A very large case file made mostly of short numbers uses up the WebAssembly's memory. `[0,0,0,...]` of 60 MB was read. At 80 MB the call threw 'RuntimeError: unreachable'. Nothing is called fine, and the next call worked. But a command would end with a stack trace that names no file, and with Node's exit code 1. Case files of ordinary texts and decimals were read at 300 MB and more."
+fix = "Nothing in this part. No command passes case files yet. In CLI-0003, turn an error from the core into one sentence and an exit code that can't be taken for an answer of `check`. The decision's last line could name memory as well as time."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/core.ts:32"
+what = "Two things that JavaScript does could still lose or spoil a file in part 5. With `files[path] = ...` on an ordinary object, a file whose path is `__proto__` vanishes without a word, and the core then says that it was not found. And half a surrogate pair in a file name or a table makes the core refuse the whole question, not only that file. Text read strictly as UTF-8 can't hold one, but a file name on Windows can."
+fix = "In part 5, build the maps with `Object.fromEntries`, which kept `__proto__`, and test that path. Treat a file name that isn't well formed (`isWellFormed()`) as one that can't be opened, or say in the notes why it can't happen."
+
+[[finding]]
+blocking = false
+where = "development/decisions/files-cross-as-text.md:5"
+what = "The decision says that JavaScript rounds a long whole number, as if the core's parser didn't. It keeps whole numbers of up to 64 bits exactly and rounds longer ones: 18446744073709551617 becomes 18446744073709552000. It also isn't exact for long decimals: of a million random numbers as JavaScript writes them, 193,525 arrived with a different last digit, such as 13.622395623760585 as ...584. All 200,000 numbers I tried with up to three decimals arrived exactly. No rule reads a number from a case file today, and no cost shown would change."
+fix = "Say in the decision where the exactness ends. The feature `float_roundtrip` of `serde_json` brings no new package, and with it all million arrived exactly. Turn it on in a later part, or before anything compares such numbers."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-wasm/src/question.rs:113"
+what = "`1e999`, half a surrogate pair and lists nested 128 deep are called 'not valid JSON on line 1' and the person is told to correct the JSON. Other tools accept those files, so somebody who checks theirs elsewhere finds nothing wrong. The line helps only when the file isn't all on one line. It is refused and named, which is what matters."
+fix = "Name these three in the decision as files that Sonometer refuses though other tools accept them. A sentence of their own can wait until somebody meets one."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-wasm/tests/question.rs:52"
+what = "No test notices when a path is changed on its way, such as with its spaces trimmed or `\\` turned into `/`. The code changes nothing, and a changed path would at worst be reported as not found."
+fix = "Name one case file with a space at its end and a `\\` in it, here or in part 5."

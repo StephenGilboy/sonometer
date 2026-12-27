@@ -4,6 +4,13 @@ import { escaped } from "./escape.ts";
 /** The exit code when there is no answer. No answer of a command has it. */
 export const NO_ANSWER = 3;
 
+/** What to say when a file of Sonometer itself is missing or broken. */
+export function notLoaded(error: unknown): string {
+  // Node puts the files that asked for a missing one in lines of their own.
+  const [what = ""] = (error instanceof Error ? error.message : String(error)).split("\n");
+  return `Sonometer can't load its own files: ${escaped(what)}. Install Sonometer again.\n`;
+}
+
 /**
  * What to say when something threw. `largest` is the largest file that the
  * core was given, which matters when it ran out of memory.

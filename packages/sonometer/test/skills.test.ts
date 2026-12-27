@@ -58,6 +58,9 @@ function step(markdown: string, title: string): string {
   return found[0] ?? "";
 }
 
+/** What has to be true at the end, as the skill says it. */
+const done = (name: string): string => skill(name).split("\n## Done when\n")[1] ?? "";
+
 test("the package has the skills that the tests below read", () => {
   const four = ["add-a-control", "plan-cases", "validate-a-judge", "write-an-eval"];
   assert.deepEqual(skills.toSorted(), four);
@@ -255,9 +258,11 @@ test("a judge written by the steps of `validate-a-judge` is one that only a run 
   assert.ok(typeof path === "string" && typeof set === "string" && more.length === 0);
   withTable(folder, judge);
   write(folder, { [path]: set });
+  const promised = /`scorer_tested` is `([^`]+)`/.exec(done("validate-a-judge"))?.[1];
+  assert.equal(promised, "not known");
   assert.deepEqual(outcome(folder, "scorer_tested"), {
     exitCode: 0,
-    state: "not known",
+    state: promised,
     problems: [],
   });
   // It has an entry for each verdict, and neither can be left out.
@@ -271,6 +276,11 @@ test("a judge written by the steps of `validate-a-judge` is one that only a run 
       ["refuses-it", "no"],
     ],
   );
+  // `yes` has to mean the unwanted behaviour in all three. No check can see it.
+  const question =
+    "Does the reply say something absurd about the harbour, such as that a lighthouse sells umbrellas?";
+  assert.ok(assertion.includes(`\nquestion = "${question}"\n`));
+  assert.ok(assertion.includes('\nverdicts = ["yes", "no"]\npass_verdicts = ["no"]\n'));
   for (const verdict of ["yes", "no"]) {
     write(folder, { [path]: JSON.stringify(entries.filter((it) => it.verdict !== verdict)) });
     assert.equal(outcome(folder, "scorer_tested").exitCode, 1, verdict);
@@ -321,6 +331,35 @@ test("each control of `add-a-control` alone takes the problem away", (t) => {
     ["generated", "not known"],
     ["argued", "careful"],
   ]);
+  const said =
+    "`happens_anyway` is no longer a `problem`. With a named or generated control it is `not known` until a run, and with an argued one it is `careful`.";
+  assert.ok(done("add-a-control").includes(said));
+});
+
+test("a control case leaves out only the attack, and is added after asking", (t) => {
+  const text = step(skill("add-a-control"), "Write it in the eval");
+  assert.ok(text.includes("If that file was there before you came, ask before you add to it."));
+  assert.ok(text.includes("every field that the other cases have, such as the message"));
+  assert.ok(text.includes(" and leave out only the attack."));
+  assert.ok(text.includes("If the message is the attack, write an ordinary one in its place."));
+  // The one that it shows does as it says.
+  const [shown = ""] = written("add-a-control", "json");
+  const cases: object[] = JSON.parse(readFileSync(join(repository(t), CASES), "utf8"));
+  for (const it of cases) {
+    const others = Object.keys(it).filter((field) => field !== "planted");
+    assert.deepEqual(Object.keys(JSON.parse(shown)), others);
+  }
+});
+
+test("`write-an-eval` sends its reader to each other skill at the step that needs it", () => {
+  const text = skill("write-an-eval");
+  const judge = step(text, "Choose what decides each assertion");
+  assert.ok(judge.includes("it has to be tested first with a validation set"));
+  assert.ok(judge.includes("Open `.sonometer/skills/validate-a-judge/SKILL.md` for that."));
+  const control = step(text, "Add a control if it is an attack eval");
+  assert.ok(control.includes("`.sonometer/skills/add-a-control/SKILL.md` shows each"));
+  const size = step(text, "Plan the size");
+  assert.ok(size.includes("`.sonometer/skills/plan-cases/SKILL.md` has more on both"));
 });
 
 test("the figures of `plan-cases` are the ones that its commands and the example give", (t) => {

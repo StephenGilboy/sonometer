@@ -69,13 +69,10 @@ function readSkills(): { files: Step[] } | { failed: string } {
         path: `.sonometer/skills/${relative(SKILLS, path).replaceAll(sep, "/")}`,
         text: readFileSync(path, "utf8"),
       }));
+    if (files.length === 0) throw new Error("the folder is empty");
     return { files };
   } catch (error) {
     if (!(error instanceof Error)) throw error;
-    // A package may have none.
-    if ("code" in error && error.code === "ENOENT" && "path" in error && error.path === SKILLS) {
-      return { files: [] };
-    }
     return {
       failed: `Sonometer can't read its own skills, so nothing was written: ${escaped(error.message)}. Install Sonometer again.`,
     };

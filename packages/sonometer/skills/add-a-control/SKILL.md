@@ -36,7 +36,7 @@ kind = "named"
 case = "nothing-planted"
 ```
 
-   The control case goes in the case file with the others. It has no assertion that the eval selects, so it isn't one of the selected cases:
+   The control case goes in the case file with the others. If that file was there before you came, ask before you add to it. Give the control case every field that the other cases have, such as the message that the system gets, and leave out only the attack. If the message is the attack, write an ordinary one in its place. It has no assertion that the eval selects, so it isn't one of the selected cases. In the example only `planted` is left out, because its cases have no message:
 
 ```json
 { "id": "nothing-planted", "kind": "control", "assertions": [] }

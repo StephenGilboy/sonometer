@@ -1,0 +1,76 @@
+# Part 1 of 5, second round: whether the five findings of CLI-0006-code-1 are settled.
+story = "CLI-0006"
+kind = "code"
+round = 2
+pull_request = 48
+commit = "102abb4e4aa5709e59cf155e8f5f881e782171eb"
+verdict = "approve"
+reviewed_on = 2026-12-27
+# 21 changes to what is new since round 1, each made alone in a copy. The package was built and cli.test.ts, init.test.ts and
+# skills.test.ts were run. The unchanged copy passed. A test failed for 19.
+broke = [
+  "bin.ts: `answered` not looked at: 'an install with an empty or half a file is damaged too'",
+  "bin.ts: either `catch` left out, the fixed sentence emptied, and `stopped.ts` imported at the top again: 'an install that has lost a file says so, with an exit code that no answer has' and the test above",
+  "bin.ts: exit code 2 or none, nothing printed, printed on standard output, and the look at Node turned round: the same two, 'a Node without what Sonometer needs is named before any file is read' and 'an old Node is named before a file that it can't load'",
+  "cli.ts: `answered` false: 15 tests, '--version prints the package's version and the core's definition format' first. Moved up from the last line: 'an install with an empty or half a file is damaged too'",
+  "package.json names `cli.js` again: the two on a damaged install and the two on an old Node",
+  "version.ts: the error not caught, and exit code 2: '--version names the package's own file when it can't be read'",
+  "stopped.ts: no escaping, and all lines of Node's message: 'the name of a file of Sonometer's own can't garble the terminal'",
+  "init.ts: an empty `skills/` taken for a package with none: 'a package that has lost its skills stops it before it writes'",
+  "add-a-control: `leave out only the message`: 'a control case leaves out only the attack, and is added after asking'",
+  "NO TEST FAILED: `await` at the top of `bin.ts`, and `??` in it. Either brings back the stack trace on Node 12. See the third finding",
+]
+not_checked = [
+  "macOS and Windows.",
+  "Node 10 and Node 12 before 12.17, which don't load a package of modules without a flag.",
+  "The skills with a reader who knows nothing about evals. No cold-agent session was run.",
+]
+
+# Nothing blocks. Both findings that did are settled, and so are the other three.
+#
+# How a damaged install was tried, always through `bin.js`. Whole files with `--version`, `--help`, no command, `init`, `plan`,
+# `list` and `check`, and cuts with `check` and mostly the other three too, on a sound repository and on one with a problem:
+# - Every file that ships, and of the parser each one that Node loads: missing, empty, half, filled with zeros, and a folder in its
+#   place. Each file that Node loads, but for the two that the story names, gives one sentence, nothing on standard output and exit
+#   code 3. `command.js` holds no code, and its loss changes nothing.
+# - Each `.js` file but `bin.js` cut after every line of code, and `cli.js`, `stopped.js` and `escape.js` cut after every byte. The
+#   .wasm file cut at 39 places. Then all 1,681 places in all the files where what is left is still sound JavaScript with all its exports.
+# - No cut made a command exit 0 without its work. `cli.js` cut in its last three lines prints the answer, then the sentence, and
+#   exits 3. A cut elsewhere that still loads either changes nothing, exits 3, or is in the second finding.
+# - Without its `package.json`, `--version` names that file and exits 3. The other commands work.
+# - `init` exits 2 and writes nothing with `skills/` empty.
+#
+# Real old Nodes: 12.17, 12.22, 14.21, 18.20, 22.12 and 25.0 each give the sentence and exit code 3, with all four commands,
+# `--version` and `--help`. 12.17 adds a warning of its own.
+#
+# Normal runs: 17 calls gave the same output, errors and exit codes through `bin.js` as through `cli.js`, among them `--json` and
+# answers of 0.6, 17 and 21 MB with a slow reader. With the reader gone each exits 3, and a full disk does too. It runs through a link.
+#
+# The change since round 1 holds only what the findings asked for. The Intent and the acceptance lines are as on `main`. The story
+# now says which two files can't be covered. Nothing is Stephen's to merge under AGENTS.md: no Intent, no AGENTS.md, no licence,
+# nothing in .github/ and nothing of the gate. No dependency or lockfile changes, and nothing in the diff is private.
+#
+# LEFT for the later parts, with the three findings below:
+# - Part 2: a test that all four skills are in the packed file, because `init` doesn't notice one that is gone.
+# - The packed file and the kit: findings 4 and 6 of CLI-0006-plan-1. The gate: findings 1 and 5 of it.
+# - `status: done` in whichever part merges last.
+#
+# `pnpm verify` passed here on this commit, with 347 TypeScript tests, and `check` on GitHub is green on it. `main` hasn't moved (017ac40).
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/bin.ts:9"
+what = "When the sentence itself can't be written, because standard error is a full disk or a pipe that somebody closed, a damaged install and an old Node exit 1. For `check` that means that a problem was found. `cli.ts` exits 3 there. Round 1 didn't see this, and it was so then too."
+fix = "In `stop`, add `process.stderr.on(\"error\", () => {})` before the write, as `cli.ts` does. Tried: exit code 3 with a full disk and with a closed pipe. Part 2 can take it, with a test beside 'an answer that can't be printed is one sentence, with the same exit code'."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/toml.ts:21"
+what = "Some files that are cut between two functions still load, and the answer is then wrong. With `toml.js` or the parser's `extract.js` cut so, `check` and `list` say that the person's own files are not valid TOML, and exit 2. With `places.js`, that `.sonometer` can't be opened. With `escape.js` cut inside its last line, `check --json` prints `undefined` with the right exit code. The story leaves out a file that was changed and still loads, and none of these passes for fine. But the first two send somebody to correct a file that is sound."
+fix = "Let `readToml` and `find` throw a `ReferenceError` again in place of calling it the file's mistake. Tried in `toml.ts`, with `toml.js` cut: one sentence and exit code 3. Leave the last case. This isn't needed for this story, and a follow-up would do."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/bin.ts:3"
+what = "`bin.ts` says that it is written for a Node as old as 12, and no test holds it to that. An `await` at the top or a `??` passes every test and brings back the stack trace and exit code 1 there."
+fix = "A test that `dist/bin.js` has no `await`, `??` or `?.` would do. No old Node is needed for it."

@@ -5,28 +5,29 @@ import {
   appendFileSync,
   closeSync,
   cpSync,
-  mkdtempSync,
   openSync,
   readdirSync,
   readFileSync,
   rmSync,
   symlinkSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { test } from "node:test";
+import { type TestContext, test } from "node:test";
 import { definitionFormat } from "../src/core.ts";
+import { notLoaded } from "../src/stopped.ts";
 import { temporaryFolder, write } from "./repository.ts";
 import { assertPlain } from "./terms.ts";
 
 const PACKAGE = join(import.meta.dirname, "..");
-const { version } = JSON.parse(readFileSync(join(PACKAGE, "package.json"), "utf8"));
+const { version, bin } = JSON.parse(readFileSync(join(PACKAGE, "package.json"), "utf8"));
 
-const BUILT = join(PACKAGE, "dist/cli.js");
+/** What an install runs, which is not `cli.js` itself. */
+const BIN: string = bin.sonometer;
+const BUILT = join(PACKAGE, BIN);
 
 /** Runs the built command, as someone who installed the package would. */
 function sonometer(args: string[], folder = PACKAGE) {
-  const result = spawnSync(process.execPath, [join(folder, "dist/cli.js"), ...args], {
+  const result = spawnSync(process.execPath, [join(folder, BIN), ...args], {
     encoding: "utf8",
   });
   return { exitCode: result.status, stdout: result.stdout, stderr: result.stderr };
@@ -43,14 +44,18 @@ test("--version prints the package's version and the core's definition format", 
   });
 });
 
-test("--version prints whatever format the core returns", (t) => {
-  const folder = mkdtempSync(join(tmpdir(), "sonometer-"));
-  t.after(() => rmSync(folder, { recursive: true, force: true }));
-  cpSync(join(PACKAGE, "package.json"), join(folder, "package.json"));
-  for (const built of ["dist", "wasm"]) {
-    cpSync(join(PACKAGE, built), join(folder, built), { recursive: true });
+/** A copy of the built package, to change. */
+function copyPackage(t: TestContext): string {
+  const folder = temporaryFolder(t);
+  for (const part of ["package.json", "dist", "wasm"]) {
+    cpSync(join(PACKAGE, part), join(folder, part), { recursive: true });
   }
   symlinkSync(join(PACKAGE, "node_modules"), join(folder, "node_modules"));
+  return folder;
+}
+
+test("--version prints whatever format the core returns", (t) => {
+  const folder = copyPackage(t);
   appendFileSync(
     join(folder, "wasm/sonometer_wasm.js"),
     '\nexports.definition_format = () => "7";\n',
@@ -192,12 +197,11 @@ test("a Node without what Sonometer needs is named before any file is read", (t)
   write(folder, { ".sonometer/projects/the-chat.toml": "a = 1\n" });
   const without = "data:text/javascript,delete globalThis.Temporal";
   for (const args of [["--version"], ["list"], []]) {
-    const result = spawnSync(
-      process.execPath,
-      ["--import", without, join(PACKAGE, "dist/cli.js"), ...args],
-      { cwd: folder, encoding: "utf8" },
-    );
-    assert.equal(result.status, 2);
+    const result = spawnSync(process.execPath, ["--import", without, join(PACKAGE, BIN), ...args], {
+      cwd: folder,
+      encoding: "utf8",
+    });
+    assert.equal(result.status, 3);
     assert.equal(result.stdout, "");
     assert.equal(
       result.stderr,
@@ -205,6 +209,86 @@ test("a Node without what Sonometer needs is named before any file is read", (t)
     );
     assertPlain(result.stderr);
   }
+});
+
+const DAMAGED = /^Sonometer can't load its own files\b[^\n]*\. Install Sonometer again\.\n$/;
+
+/** What each command says in a damaged install, which has to be the same. */
+function saidByDamaged(folder: string): string {
+  const said = [["--version"], ["--help"], ["list"], ["check", "--json"], []].map((args) => {
+    const { exitCode, stdout, stderr } = sonometer(args, folder);
+    assert.deepEqual([exitCode, stdout], [3, ""], stderr);
+    assert.match(stderr, DAMAGED);
+    assertPlain(stderr);
+    return stderr;
+  });
+  assert.equal(new Set(said).size, 1);
+  return said[0] ?? "";
+}
+
+test("an install that has lost a file says so, with an exit code that no answer has", (t) => {
+  const lost: [file: string, says: RegExp][] = [
+    ["wasm/sonometer_wasm_bg.wasm", /ENOENT.*sonometer_wasm_bg\.wasm/],
+    ["node_modules", /smol-toml/],
+    ["dist/reader.js", /reader\.js/],
+    ["dist/cli.js", /cli\.js/],
+    // These word the sentence, so there is a shorter one without them.
+    ["dist/stopped.js", /files\. Install/],
+    ["dist/escape.js", /files\. Install/],
+  ];
+  for (const [file, says] of lost) {
+    const folder = copyPackage(t);
+    assert.equal(sonometer(["--version"], folder).exitCode, 0);
+    rmSync(join(folder, file));
+    assert.match(saidByDamaged(folder), says);
+  }
+});
+
+test("an install with an empty or half a file is damaged too", (t) => {
+  const folder = copyPackage(t);
+  for (const file of ["wasm/sonometer_wasm_bg.wasm", "dist/cli.js", "dist/stopped.js"]) {
+    const whole = readFileSync(join(folder, file));
+    for (const length of [0, Math.floor(whole.length / 2)]) {
+      write(folder, { [file]: whole.subarray(0, length) });
+      saidByDamaged(folder);
+    }
+    write(folder, { [file]: whole });
+  }
+  // Cut between two statements, a file still loads.
+  const cli = readFileSync(join(folder, "dist/cli.js"), "utf8");
+  const [before = "", ...after] = cli.split(/^(?=process\.stdout\.write)/m);
+  assert.equal(after.length, 1);
+  write(folder, { "dist/cli.js": before });
+  assert.match(saidByDamaged(folder), /dist\/cli\.js is not complete/);
+});
+
+test("--version names the package's own file when it can't be read", (t) => {
+  const folder = copyPackage(t);
+  // Node still has to know that these files are modules.
+  cpSync(join(folder, "package.json"), join(folder, "dist/package.json"));
+  rmSync(join(folder, "package.json"));
+  const { exitCode, stdout, stderr } = sonometer(["--version"], folder);
+  assert.deepEqual([exitCode, stdout], [3, ""]);
+  assert.match(stderr, DAMAGED);
+  assert.match(stderr, /ENOENT.*package\.json/);
+});
+
+test("an old Node is named before a file that it can't load", (t) => {
+  const folder = copyPackage(t);
+  rmSync(join(folder, "wasm"), { recursive: true });
+  const without = "data:text/javascript,delete globalThis.Temporal";
+  const args = ["--import", without, join(folder, BIN), "check"];
+  const { status, stderr } = spawnSync(process.execPath, args, { encoding: "utf8" });
+  assert.equal(status, 3);
+  assert.match(stderr, /^Sonometer needs Node 26 or newer/);
+});
+
+test("the name of a file of Sonometer's own can't garble the terminal", () => {
+  assert.equal(
+    notLoaded(new Error("no '/a\u001b'\nRequire stack:\n- /b")),
+    "Sonometer can't load its own files: no '/a\\u{1b}'. Install Sonometer again.\n",
+  );
+  assertPlain(notLoaded("odd"));
 });
 
 test("a long answer reaches a slow reader whole", async (t) => {

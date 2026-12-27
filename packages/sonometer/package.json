@@ -6,7 +6,7 @@
   "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "bin": {
-    "sonometer": "dist/cli.js"
+    "sonometer": "dist/bin.js"
   },
   "engines": {
     "node": ">=26"

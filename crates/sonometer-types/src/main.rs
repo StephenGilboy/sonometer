@@ -3,10 +3,12 @@
 
 use schemars::generate::SchemaSettings;
 use schemars::{JsonSchema, Schema};
+use sonometer_core::answer::{CheckAnswer, Dollars, EvalAnswer, NotRecorded, Status};
 use sonometer_core::catalogue::{Entry, EntryKind, Input, Scorer};
+use sonometer_core::finding::{Check, Finding, State};
 use sonometer_core::list::{List, ListAnswer};
 use sonometer_core::plan::{CasesNeeded, PlannedIntervals, Reply};
-use sonometer_core::repository::{FileKind, NamedFile};
+use sonometer_core::repository::{Change, Exception, FileKind, NamedFile, Threshold};
 use sonometer_core::statistics::Interval;
 use sonometer_wasm::question::{
     Blocked, DataFile, Definitions, Folder, ProjectFiles, Reading, SourceFile,
@@ -51,6 +53,17 @@ fn types() -> String {
         declaration::<Reading>(&config),
         declaration::<FileKind>(&config),
         declaration::<NamedFile>(&config),
+        declaration::<Check>(&config),
+        declaration::<State>(&config),
+        declaration::<Finding>(&config),
+        declaration::<Status>(&config),
+        declaration::<NotRecorded>(&config),
+        declaration::<Dollars>(&config),
+        declaration::<EvalAnswer>(&config),
+        declaration::<Threshold>(&config),
+        declaration::<Change>(&config),
+        declaration::<Exception>(&config),
+        declaration::<CheckAnswer>(&config),
         declaration::<Interval>(&config),
         declaration::<PlannedIntervals>(&config),
         declaration::<CasesNeeded>(&config),
@@ -65,8 +78,9 @@ fn declaration<T: TS>(config: &Config) -> String {
 }
 
 /// One schema for each object that a command prints as JSON.
-fn schemas() -> [(&'static str, Schema); 3] {
+fn schemas() -> [(&'static str, Schema); 4] {
     [
+        ("check", schema::<CheckAnswer>()),
         ("list", schema::<List>()),
         ("plan-intervals", schema::<PlannedIntervals>()),
         ("plan-cases-needed", schema::<CasesNeeded>()),

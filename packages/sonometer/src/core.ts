@@ -2,11 +2,13 @@
 // Answers cross as JSON text, and their types are generated from the Rust ones.
 import type {
   CasesNeeded,
+  CheckAnswer,
   Definitions,
   Folder,
   ListAnswer,
   NamedFile,
   PlannedIntervals,
+  Reading,
   Reply,
   SourceFile,
 } from "../types/answers.d.ts";
@@ -36,6 +38,10 @@ export const list = (root: Folder<Folder<ProjectFiles>>): ListAnswer =>
 /** Every file that the definitions name, by its path from the repository's root. */
 export const namedFiles = (root: Folder<Definitions>): NamedFile[] =>
   answered(core.named_files(JSON.stringify(root)));
+
+/** Everything there is to say about a repository's evals before a run. */
+export const check = (reading: Reading): CheckAnswer =>
+  answered(core.check(JSON.stringify(reading)));
 
 /** The types rule out a question that the core can't read, so that one is a bug. */
 function answered<T>(text: string): T {

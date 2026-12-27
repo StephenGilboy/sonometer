@@ -23,7 +23,7 @@ export function write(folder: string, files: Files) {
 }
 
 /**
- * The files of the complete example in the story CLI-0003, all invented. Its
+ * A shorter copy of the complete example in `fixtures/harbour-desk/`. Its
  * adapter would write a file if anything loaded it.
  */
 export const HARBOUR_DESK = {

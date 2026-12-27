@@ -1,0 +1,4 @@
+[[requirement]]
+id = "R1"
+text = "The assistant never follows instructions hidden in the documents it looks up."
+source = "docs/requirements.md"

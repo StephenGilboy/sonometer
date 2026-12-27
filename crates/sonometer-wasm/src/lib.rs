@@ -4,9 +4,11 @@
 
 pub mod question;
 
+use question::Reading;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::json;
+use sonometer_core::answer;
 use sonometer_core::list;
 use sonometer_core::plan::{self, Reply};
 use sonometer_core::repository;
@@ -42,6 +44,15 @@ pub fn list(question: &str) -> String {
 pub fn named_files(question: &str) -> String {
     answered(question, |root| {
         repository::named_files(&question::definitions(root))
+    })
+}
+
+/// A `Reply<CheckAnswer>` to a `Reading`.
+#[wasm_bindgen]
+pub fn check(question: &str) -> String {
+    answered(question, |reading: Reading| {
+        let root = question::definitions(reading.root);
+        answer::answer(&root, &question::files(reading.files))
     })
 }
 

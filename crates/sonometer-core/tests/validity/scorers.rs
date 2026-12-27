@@ -249,12 +249,21 @@ fn a_fault_elsewhere_changes_neither_check() {
 
 #[test]
 fn a_judge_with_no_validation_set_is_a_problem() {
-    let mut no_field = with(&[("a", graded())]);
-    no_field["eval"][0]["judge"] = json!({});
+    let judge = |judge: Value| {
+        let mut project = with(&[("a", graded())]);
+        project["eval"][0]["judge"] = judge;
+        project
+    };
+    // A misspelt field is a problem of its own, and names no set.
+    let answer = answer_to(&judge(json!({ "validaton_set": SET })));
+    let expected = on(State::Problem, "judge.validation_set", NO_SET);
+    assert_eq!(of(&answer, Check::ScorerTested), expected);
+    let expected = ["judge.validaton_set", "judge.validation_set"];
+    assert_eq!(problems(&answer), expected);
     for project in [
         with_no_set(&[("a", graded())]),
         with_no_set(&[("b", code()), ("a", own("judge")), ("c", own("person"))]),
-        no_field,
+        judge(json!({})),
     ] {
         let answer = answer_to(&project);
         let expected = on(State::Problem, "judge.validation_set", NO_SET);
@@ -451,4 +460,31 @@ fn of_several_faults_the_first_in_the_order_of_the_story_is_named() {
     // The field itself comes before a table that holds it.
     project["eval"][0]["cases"]["private"] = json!("Spring");
     assert_eq!(tested(&project).2, because_of("cases.select.assertions"));
+}
+
+#[test]
+fn a_fault_in_one_of_two_evals_with_the_same_slug_counts_for_both() {
+    for entry in [code(), own("code")] {
+        let sound = with(&[("a", entry)]);
+        for (faulty, field, known) in [
+            (json!({ "use": 7 }), "assertions.a.use", false),
+            (own("robot"), "assertions.a.scorer", true),
+        ] {
+            // Only an own assertion reads a scorer.
+            if known && sound["eval"][0]["assertions"]["a"]["use"] != "own" {
+                continue;
+            }
+            let mut project = sound.clone();
+            let other = with(&[("a", faulty)]);
+            project["eval"] = json!([sound["eval"][0], other["eval"][0]]);
+            let answer = answer_to(&project);
+            assert_eq!(problems(&answer), ["slug", field]);
+            // The first eval is the sound one.
+            let expected = on(State::NotKnown, "assertions", because_of(field));
+            assert_eq!(of(&answer, Check::ScorerTested), expected);
+            let fine = on(State::Fine, "assertions", KNOWN);
+            let expected = if known { fine } else { expected };
+            assert_eq!(of(&answer, Check::ScorerKnown), expected);
+        }
+    }
 }

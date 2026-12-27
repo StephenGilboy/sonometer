@@ -31,7 +31,9 @@ For every eval, one finding from each of the eight checks. `check` is the name, 
 | `finished`: did they all finish? | None | Not known |
 | `enough`: are there enough? | `cases` | Fine if the cases interval at zero failures is 25 points wide or less, which takes 13 cases. Careful otherwise, saying how many are needed. Never a problem. The sentence also says how many of the file's cases are selected |
 
-**`happens_anyway`.** A control is evidence of what caused a result. An attack eval claims a cause, so every selected case needs one, and a case with none is a problem. A `pass_rate` eval claims no cause, so with no control it is fine, and the sentence says why. If it does name one, only the cases that control covers are judged. For the cases that have a control: careful if it is argued, not known if it is named or generated.
+**`happens_anyway`.** A control is evidence of what caused a result. An attack eval claims a cause, so every selected case needs one, and a case with none is a problem. A `pass_rate` eval claims no cause, so with no control it is fine, and the sentence says why. If it does name one, only the cases that control covers are judged. For the cases that have a control: careful if it is argued, not known if it is named or generated. A `pass_rate` eval whose controls cover no selected case is fine too, because it still claims no cause.
+
+The sentence names the cases that the state is about, or says every selected case when it is about all of them and isn't a problem. `case` is set when there is exactly one, whatever the state.
 
 **A more exact field for a problem.** `scorer_tested` names `judge.validation_set`. `scorer_known` names `assertions.<name>.use` when an entry exists, and `assertions` when it doesn't. When several assertions are at fault, the field names the first in the order of `select.assertions`, and the sentence names them all.
 
@@ -51,7 +53,7 @@ For every eval, one finding from each of the eight checks. `check` is the name, 
 | `enough` | The cases, with every field under `cases` |
 
 - An input that a check's own row calls a problem, such as an attack eval with no `planted_text`, is reported by that check. This rule is for faults reported elsewhere.
-- `happens_anyway` and `enough` also return not known when the cases can't be read.
+- `happens_anyway` and `enough` also return not known when the cases can't be read. The sentence names the case file, or says that the case set is private.
 - A problem on a table that holds an input counts only when the input can't be read because of it. With both `file` and `private`, the problem is on `cases`, and what is selected is still known.
 - A fault in one assertion leaves only that one unknown. Both checks on scorers still report a problem that they find on another.
 - Two evals with the same slug share a `field`, so a fault in one counts for both. The slug is a problem already.
@@ -70,7 +72,7 @@ For every eval, one finding from each of the eight checks. `check` is the name, 
 
 `enough`'s sentence always gives the width it used, and calls it a convention.
 
-**`needs`** is given whenever the state isn't fine and something would change it. Nothing here would change that a person scores an assertion, so it is left out there.
+**`needs`** is given whenever the state isn't fine and something would change it. Nothing here would change that a person scores an assertion, and nothing lets a private case set be read, so it is left out for both.
 
 ## Acceptance
 

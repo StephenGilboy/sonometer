@@ -1,6 +1,7 @@
 //! The eight validity checks: whether an eval's result could be believed, as
 //! far as anyone can tell before a run.
 
+mod cases;
 mod run;
 mod scorers;
 
@@ -12,6 +13,8 @@ struct Answer {
     state: State,
     /// The path under the eval, when it is more exact than the check's own.
     field: Option<String>,
+    /// The case's id, when exactly one case is concerned.
+    case: Option<String>,
     sentence: String,
     needs: Option<String>,
 }
@@ -21,6 +24,7 @@ impl Answer {
         Answer {
             state,
             field: None,
+            case: None,
             sentence: sentence.into(),
             needs: needs.map(str::to_string),
         }
@@ -55,6 +59,12 @@ impl From<Unusable> for Answer {
     fn from(why: Unusable) -> Answer {
         let (because, at) = match why {
             Unusable::Field(field) => (format!("`{field}` is missing or has a problem"), field),
+            Unusable::CaseFile(path) => (format!("the case file `{path}` cannot be read"), path),
+            Unusable::PrivateCases => {
+                let sentence =
+                    "This is not known, because the case set is private and cannot be read here.";
+                return Answer::new(State::NotKnown, sentence, None);
+            }
             Unusable::ValidationSet(path) => {
                 (format!("the validation set `{path}` cannot be read"), path)
             }
@@ -68,6 +78,7 @@ type Ask = fn(&Definition) -> Result<Answer, Unusable>;
 /// Each check, with the field it is about, in the order to show them.
 const CHECKS: &[(Check, Option<&str>, Ask)] = &[
     (Check::SawIt, Some("planted_text"), run::saw_it),
+    (Check::HappensAnyway, Some("control"), cases::happens_anyway),
     (Check::ScorerKnown, Some("assertions"), scorers::known),
     (Check::ScorerTested, Some("assertions"), scorers::tested),
     (
@@ -93,7 +104,7 @@ pub fn check(definition: &Definition) -> Vec<Finding> {
             check: *check,
             state: answer.state,
             eval: eval.id.clone(),
-            case: None,
+            case: answer.case,
             file: eval.file.clone(),
             field: field.map(|field| format!("{}.{field}", eval.field)),
             sentence: answer.sentence,

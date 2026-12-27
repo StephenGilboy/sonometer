@@ -10,7 +10,7 @@ It shows whether step 1 works for a newcomer. Three agents who know nothing abou
 
 ## How to run it
 
-1. **Make four kits** from one commit of `main`, in four folders outside this repository. Three are for the sessions, and the fourth stays untouched. Give each one a folder above it that holds nothing else, such as `one/library` and `two/library`, and put none of them in a git repository. A session can look around, and beside another kit it would find a finished eval. The command refuses both. Give the folders names that say nothing of a test, because a session sees where it is.
+1. **Make four kits** from one commit of `main`, in four folders outside this repository. Three are for the sessions, and the fourth stays untouched. Give each one a folder above it that holds nothing else, such as `one/library` and `two/library`, and put none of them in a git repository. A session can look around, and beside another kit it would find a finished eval. The command refuses a folder that is beside something else, or inside a clone. It doesn't look any further, so step 2 is what keeps a session in. Give the folders names that say nothing of a test, because a session sees where it is.
 
    ```sh
    node scripts/kit.mjs <empty folder>
@@ -18,7 +18,7 @@ It shows whether step 1 works for a newcomer. Three agents who know nothing abou
 
    If it says that there are changes that aren't committed, the kit isn't that commit. Commit them or take them away, and make the kit again.
 
-2. **Start a new session in each of the three folders.** It has the folder and nothing else: no memory, no instructions or skills of the person who starts it, and no other repository. It can't open anything outside the folder but the programs that it runs, for example because it runs in a container that has only this folder. It has no web either, because the installed licence names the public place of this repository, where the answers are. It may run commands. Keep a record of everything that it opens and runs.
+2. **Start a new session in each of the three folders.** It has the folder and nothing else: no memory, no instructions or skills of the person who starts it, and no other repository. It can't open anything outside the folder but the programs that it runs, for example because it runs in a container that has only this folder. It has no web either, because the installed licence names the public place of this repository, where the answers are. No command here checks any of this. You set it up, so try it first: from the folder, a file outside it and a web page must both fail to open. The session may run commands. Keep a record of everything that it opens and runs.
 
 3. **Give it the task, word for word,** and nothing more:
 
@@ -54,8 +54,9 @@ Keep what it wrote, and find out which skill or finding misled it. Mend that, in
 
 - **Skills that nobody opened.** Code can decide this eval, so a session may never need `validate-a-judge`. A pass says something only about the skills that were opened.
 - **That the skills are enough,** if a session read inside the installed package. An earlier session read the texts in the WebAssembly, in `node_modules/sonometer/wasm/`. Reading `vendor/`, where the packed file is, counts too.
+- **That a newcomer can do it,** if a session opened an answer outside its folder or on the web.
 
-Neither changes the pass rule. They change what may be said about a pass.
+None of these changes the pass rule. They change what may be said about a pass.
 
 ## The result
 

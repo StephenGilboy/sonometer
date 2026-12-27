@@ -48,7 +48,7 @@ pub fn named_files(table: &Table) -> Vec<NamedFile> {
 /// A file may be there and not be found, when a folder on the way to it
 /// can't be opened. So nobody is told that it doesn't exist.
 pub fn fault(field: &str, path: &str, known: &Known) -> Option<Fault> {
-    (!known.files.contains(path)).then(|| Fault {
+    (!known.files.contains_key(path)).then(|| Fault {
         sentence: format!("`{field}` names a file that was not found."),
         needs: "Correct the path, or add the file.".into(),
     })

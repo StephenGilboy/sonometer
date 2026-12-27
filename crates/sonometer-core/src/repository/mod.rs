@@ -10,7 +10,7 @@ use crate::finding::Finding;
 use crate::project::{self, Known};
 pub use crate::project::{FileKind, NamedFile};
 pub use exceptions::{Change, Exception};
-pub use input::{Blocked, Definitions, Folder, SourceFile};
+pub use input::{Blocked, DataFile, Definitions, Folder, SourceFile};
 pub use sonometer::{Price, Prices};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -31,7 +31,7 @@ pub struct Repository {
 }
 
 /// Every file that the definitions name. The caller looks for each of them,
-/// reads all but the adapters, and passes the paths it found on to
+/// reads all but the adapters, and passes what it found on to
 /// `check_repository`.
 pub fn named_files(root: &Folder<Definitions>) -> BTreeSet<NamedFile> {
     let Folder::Open(Definitions {
@@ -48,8 +48,11 @@ pub fn named_files(root: &Folder<Definitions>) -> BTreeSet<NamedFile> {
         .collect()
 }
 
-/// `found` holds the paths from `named_files` where the caller found a file.
-pub fn check_repository(root: &Folder<Definitions>, found: &BTreeSet<String>) -> Repository {
+/// `found` holds each path from `named_files` where the caller found a file.
+pub fn check_repository(
+    root: &Folder<Definitions>,
+    found: &BTreeMap<String, DataFile>,
+) -> Repository {
     let evals = match root {
         Folder::Open(definitions) => evals(&definitions.projects),
         _ => None,
@@ -68,6 +71,7 @@ pub fn check_repository(root: &Folder<Definitions>, found: &BTreeSet<String>) ->
             check_file(SONOMETER, &definitions.sonometer, sonometer::check),
             check_file(REQUIREMENTS, &definitions.requirements, requirements::check),
             check_projects(definitions, found),
+            check_data_files(root, found),
             match definitions.exceptions {
                 SourceFile::Missing => Vec::new(),
                 _ => check_file(EXCEPTIONS, &definitions.exceptions, |path, table| {
@@ -105,6 +109,23 @@ fn check_file(
     }
 }
 
+/// Case files and validation sets that can't be read, each once.
+fn check_data_files(
+    root: &Folder<Definitions>,
+    found: &BTreeMap<String, DataFile>,
+) -> Vec<Finding> {
+    let paths: BTreeSet<String> = named_files(root)
+        .into_iter()
+        .filter(|file| file.kind != FileKind::Adapter)
+        .map(|file| file.path)
+        .collect();
+    let problem = |path: String| {
+        let fault = found.get(&path)?.value(&path).err()?;
+        Some(file_problem(&path, fault))
+    };
+    paths.into_iter().filter_map(problem).collect()
+}
+
 /// The full id of every eval, or `None` when they can't all be told.
 fn evals(projects: &Folder<BTreeMap<String, SourceFile>>) -> Option<BTreeSet<String>> {
     match projects {
@@ -119,7 +140,7 @@ fn evals(projects: &Folder<BTreeMap<String, SourceFile>>) -> Option<BTreeSet<Str
     }
 }
 
-fn check_projects(definitions: &Definitions, found: &BTreeSet<String>) -> Vec<Finding> {
+fn check_projects(definitions: &Definitions, found: &BTreeMap<String, DataFile>) -> Vec<Finding> {
     let requirements = definitions.requirements.table(REQUIREMENTS).ok();
     let known = Known {
         requirements: requirements.and_then(requirements::ids),

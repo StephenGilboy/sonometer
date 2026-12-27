@@ -6,7 +6,9 @@ depends_on: [CORE-0004]
 paths:
   - crates/sonometer-core/src/cases/**
   - crates/sonometer-core/src/project/**
-  - crates/sonometer-core/tests/cases*
+  - crates/sonometer-core/src/repository/**
+  - crates/sonometer-core/src/fields/**
+  - crates/sonometer-core/tests/**
 ---
 
 # Cases and validation sets
@@ -57,7 +59,7 @@ Sonometer works with the case files a repository already has, in the shape they 
 
 An empty list is reported once, as an empty set.
 
-**Files that can't be read,** in the sense of CORE-0002. A case file or validation set that isn't valid JSON, can't be opened or is a link that leads outside gives one `definition` problem whose `file` is that file, with no `field` and no `eval`, even when several evals use it. A file the definition names that doesn't exist was reported by CORE-0004 and isn't reported again.
+**Files that can't be read,** in the sense of CORE-0002. A case file or validation set that isn't valid JSON, can't be opened or is a link that leads outside gives one `definition` problem whose `file` is that file, with no `field` and no `eval`, even when several evals use it. A file the definition names that doesn't exist was reported by CORE-0004 and isn't reported again. A file that the caller found and didn't read counts as one that can't be opened. A path that is only an adapter has to be there and nothing more, so whatever stopped the caller from opening it isn't a problem. These problems come after the project files and before `exceptions.toml`, by path.
 
 **What later stories need from this one:** for each eval, whether its cases could be read, which are selected and how many the file holds, which control covers each, and which fields already have a problem.
 

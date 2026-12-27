@@ -14,15 +14,15 @@ mod files;
 mod roles;
 mod terms;
 mod the_chat;
+mod unread;
 
 use serde_json::{Value, json};
 use sonometer_core::finding::{Check, Finding, State};
-use sonometer_core::repository::{
-    Blocked, Definitions, Folder, SourceFile, check_repository, named_files,
-};
+use sonometer_core::repository::{Blocked, Definitions, Folder, SourceFile, named_files};
 use std::collections::BTreeMap;
 use terms::assert_plain;
 use the_chat::example;
+use unread::check_unread;
 
 const SHORT_NAME: &str =
     "Write a name made of a to z, 0 to 9 and hyphens that starts with a letter.";
@@ -78,8 +78,7 @@ fn check(definitions: Definitions) -> Vec<Finding> {
 
 /// Every test gets its findings here, so every sentence takes the terms test.
 fn check_with(root: &Folder<Definitions>, found: &[String]) -> Vec<Finding> {
-    let found = found.iter().cloned().collect();
-    let findings = check_repository(root, &found).findings;
+    let findings = check_unread(root, found).findings;
     for finding in &findings {
         assert_eq!((finding.check, &finding.case), (Check::Definition, &None));
         // Nothing would let a private set be read, so nothing is asked for.

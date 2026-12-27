@@ -4,6 +4,7 @@
 
 - A field that holds one is checked with its `NAMES`, as in `Kind::OneOf(Metric::NAMES)`.
 - A rule that depends on one matches on the enum with no catch-all, so a new value doesn't compile until every rule has an answer for it.
+- `name()` gives the name of one value, to look it up in a table or to write a field such as `roles.judge`.
 - What a catalogue assertion needs comes from `inputs()`, `fields()` and `scorer()`.
 
 Two things still have to be written by hand, so each gets a test:

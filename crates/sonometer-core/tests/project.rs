@@ -1,5 +1,7 @@
 //! What `check_repository` says about a project file.
 
+#[path = "project/assertions.rs"]
+mod assertions;
 #[path = "project/cases.rs"]
 mod cases;
 #[path = "project/control.rs"]

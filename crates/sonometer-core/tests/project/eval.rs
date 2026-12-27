@@ -380,6 +380,8 @@ fn faults_come_out_in_the_order_of_the_fields() {
         "cases.select.assertions",
         "cases.select.kinds",
         "cases.select.exclude",
+        "assertions.line-absent.use",
+        "assertions.line-absent.inputs",
         "control.0.cases",
         "control.0.kind",
         "control.0.case",

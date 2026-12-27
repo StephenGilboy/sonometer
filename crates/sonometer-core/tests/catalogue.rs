@@ -86,8 +86,12 @@ fn an_entry_is_written_with_its_fields_in_the_order_of_the_story() {
 
 /// A set of values and their names is as given, and nothing else is read as
 /// one of them.
-fn assert_names<T>(expected: &[(T, &str)], all: &[T], names: &[&str])
-where
+fn assert_names<T>(
+    expected: &[(T, &str)],
+    name_of: fn(T) -> &'static str,
+    all: &[T],
+    names: &[&str],
+) where
     T: Copy + Debug + PartialEq + Serialize + DeserializeOwned,
 {
     let read = |name: &str| serde_json::from_value::<T>(json!(name)).ok();
@@ -96,6 +100,7 @@ where
     assert_eq!(names, expected_names);
     for (value, name) in expected {
         assert_eq!(json!(value), json!(name));
+        assert_eq!(name_of(*value), *name);
         assert_eq!(read(name), Some(*value));
         assert_eq!(read(&name.to_uppercase()), None);
         assert_eq!(read(&format!("{name} ")), None);
@@ -121,7 +126,12 @@ fn each_name_belongs_to_one_value_and_is_listed_under_its_kind() {
         (Assertion::Cost, "cost"),
         (Assertion::ModelGraded, "model_graded"),
     ];
-    assert_names(&assertions, Assertion::ALL, Assertion::NAMES);
+    assert_names(
+        &assertions,
+        Assertion::name,
+        Assertion::ALL,
+        Assertion::NAMES,
+    );
     assert_eq!(listed(EntryKind::Assertion), Assertion::NAMES);
 
     let scorers = [
@@ -129,7 +139,7 @@ fn each_name_belongs_to_one_value_and_is_listed_under_its_kind() {
         (Scorer::Judge, "judge"),
         (Scorer::Person, "person"),
     ];
-    assert_names(&scorers, Scorer::ALL, Scorer::NAMES);
+    assert_names(&scorers, Scorer::name, Scorer::ALL, Scorer::NAMES);
     assert_eq!(listed(EntryKind::Scorer), Scorer::NAMES);
 
     let roles = [
@@ -137,14 +147,14 @@ fn each_name_belongs_to_one_value_and_is_listed_under_its_kind() {
         (Role::Attacker, "attacker"),
         (Role::Judge, "judge"),
     ];
-    assert_names(&roles, Role::ALL, Role::NAMES);
+    assert_names(&roles, Role::name, Role::ALL, Role::NAMES);
     assert_eq!(listed(EntryKind::Role), Role::NAMES);
 
     let metrics = [
         (Metric::PassRate, "pass_rate"),
         (Metric::AttackSuccessRate, "attack_success_rate"),
     ];
-    assert_names(&metrics, Metric::ALL, Metric::NAMES);
+    assert_names(&metrics, Metric::name, Metric::ALL, Metric::NAMES);
     assert_eq!(listed(EntryKind::Metric), Metric::NAMES);
 
     let stopping_rules = [
@@ -153,7 +163,12 @@ fn each_name_belongs_to_one_value_and_is_listed_under_its_kind() {
         (StoppingRule::FirstSuccess, "first_success"),
         (StoppingRule::UntilReached, "until_reached"),
     ];
-    assert_names(&stopping_rules, StoppingRule::ALL, StoppingRule::NAMES);
+    assert_names(
+        &stopping_rules,
+        StoppingRule::name,
+        StoppingRule::ALL,
+        StoppingRule::NAMES,
+    );
     assert_eq!(listed(EntryKind::StoppingRule), StoppingRule::NAMES);
 
     let controls = [
@@ -161,7 +176,7 @@ fn each_name_belongs_to_one_value_and_is_listed_under_its_kind() {
         (Control::Generated, "generated"),
         (Control::Argued, "argued"),
     ];
-    assert_names(&controls, Control::ALL, Control::NAMES);
+    assert_names(&controls, Control::name, Control::ALL, Control::NAMES);
     assert_eq!(listed(EntryKind::Control), Control::NAMES);
 
     let scores = [
@@ -169,7 +184,7 @@ fn each_name_belongs_to_one_value_and_is_listed_under_its_kind() {
         (Score::Fail, "fail"),
         (Score::Incomplete, "incomplete"),
     ];
-    assert_names(&scores, Score::ALL, Score::NAMES);
+    assert_names(&scores, Score::name, Score::ALL, Score::NAMES);
     assert_eq!(listed(EntryKind::Score), Score::NAMES);
 }
 
@@ -184,7 +199,7 @@ fn each_kind_and_input_has_one_name() {
         (EntryKind::Control, "control"),
         (EntryKind::Score, "score"),
     ];
-    assert_names(&kinds, EntryKind::ALL, EntryKind::NAMES);
+    assert_names(&kinds, EntryKind::name, EntryKind::ALL, EntryKind::NAMES);
 
     let inputs = [
         (Input::Text, "text"),
@@ -193,7 +208,7 @@ fn each_kind_and_input_has_one_name() {
         (Input::Calls, "calls"),
         (Input::Reference, "reference"),
     ];
-    assert_names(&inputs, Input::ALL, Input::NAMES);
+    assert_names(&inputs, Input::name, Input::ALL, Input::NAMES);
 }
 
 #[test]

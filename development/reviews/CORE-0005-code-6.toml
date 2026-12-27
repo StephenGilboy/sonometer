@@ -1,0 +1,65 @@
+# The last of six parts: what a validation set holds, against the assertions that a judge scores.
+story = "CORE-0005"
+kind = "code"
+round = 1
+pull_request = 20
+commit = "21a801f996bc2bcf656fb5ded06fbcf9027c58b0"
+verdict = "approve"
+reviewed_on = 2026-12-27
+# 100 changes that compiled, each made alone in a copy, with the tests of the cases, the project file and the repository run
+# each time, but for one that ran the tests of the cases only. The unchanged copy passed. A test failed for 95. The last two
+# lines are the other five. The lines that begin with a number are for the story's acceptance points, earlier parts included.
+broke = [
+  "The list: null taken as nothing to say, and an empty one not reported, or not where no judge scores: 'a set that is not a list or is empty is one problem' and others",
+  "The three fields: each one left out, one of them enough, any value but null accepted, and a blank or only an empty text accepted: 'an entry that lacks one of its three fields is a problem'",
+  "A verdict such as `{ \"pass\": null }`, two ways: a table read as the name of its key, for the verdict and for every field: the same test. This is the second finding of CORE-0003-code-1.toml",
+  "The verdict: never refused, trimmed, compared in any letter case, `incomplete` allowed, `fail` not allowed, and `pass_verdicts` used for `verdicts`: 'a verdict that the assertion does not allow is a problem' and others",
+  "`assertion`: a missing one never said, said only for three, said where no judge scores, or taken as the first of two, null called a wrong name, and a number, a list or a blank text taken as left out: 'an entry says which of two assertions it is for', 'an entry for an assertion that the eval does not have is a problem' and others",
+  "Which entries count: a wrong name ignored, never told, or told where no judge scores, one that no judge scores called wrong or looked at, and all of them dropped where no judge scores: 'an entry for an assertion that no judge scores here is ignored' and others",
+  "A verdict that never appears: not reported, said beside another fault, looked for in the first assertion only, only the first one named, the last one skipped, and one of another assertion counted: 'a verdict that never appears is a problem' and 'two judged assertions each need every verdict'",
+  "Who is judged: one selected twice counted twice, unselected ones or a person's counted, and one with a faulty `use`, a faulty `scorer` or no entry passed over: 'only the three fields are checked when nobody can say what a judge scores' and others",
+  "Faulty `verdicts`: used anyway, refusing every verdict, and hiding the other assertion: the same test",
+  "Names and order: a shared id used, places from 0, only the first entry named, only the first fault told, ids compared only among the entries that count, and the first fault said last: 'different faults in a set are findings of their own in one order' and others",
+  "Where it is said: never, on another field, and not when the cases can't be told: 'a set is checked whatever is wrong with the cases' and others",
+  "`has_unreadable_validation_set`: always false, turned round, and true for a set that wasn't found: 'an eval says whether its validation set is there and cannot be read'",
+  "1 and 2. The sixth case lost, a case selected with no selected assertion, and scored on one it doesn't have: 'the complete example selects its six cases', 'a case is scored only on the selected assertions' and others",
+  "3 and 4. Thirteen kinds of fault in the table made silent, one at a time, `case` never set, and `case` set for three: the tests of `cases/fitting.rs`, `cases/fit.rs`, `cases/inputs.rs` and `cases/selecting.rs`",
+  "5 and 6. A planted text's fault said again of an input, an unused name said beside an empty selection, and a wrong id in a control hidden by one: 'what is said of the planted text is not said again of an input', 'when no case is selected nothing else is said of the cases' and 'a control that names an id the file lacks is a problem'",
+  "7 and 8. Null taken as adaptive, an unselected case asking for an attacker, and a private case set given a problem: 'an adaptive field that is null or absent asks for no attacker', 'an adaptive case asks for an attacker' and 'a private case set has no problem'",
+  "9. See the lines above on a verdict that never appears and on an `assertion` that is missing",
+  "10. An id of 7 read as an id, or told again where a control or `exclude` names it, and a planted 7 or a blank accepted: 'an id is not called absent while the id of a case is a problem', 'a selected case with no planted text is a problem' and others",
+  "11. The text shown, or the verdict, copied into a sentence: 'a verdict that the assertion does not allow is a problem' and others",
+  "What `evals` holds: no case adaptive, no control, and the count of selected cases given as the total. Files that can't be read not reported: the tests of `cases/fit.rs`, `cases/selecting.rs` and many others",
+  "NOT NOTICED: the validation set of only the first eval in a project file looked at. See the finding",
+  "NOT NOTICED: a set passed over when `[eval.judge]` has an unknown field or `roles.judge` is missing, and a verdict not compared when `question` or `pass_verdicts` has a fault. See the finding",
+]
+not_checked = [
+  "The builder's own 73 changes. The changes above were chosen separately.",
+]
+
+# This part does what the plan gives it, and the story is done. No fault was found in the code.
+#
+# - `pnpm verify` passed on this commit, with 220 Rust and 59 TypeScript tests, and `check` is green on it. `main` is still
+#   42fd85f, where the branch starts, so the merged result is what was checked.
+# - Each of the eleven acceptance points has a test on this branch that fails when its rule is broken. Each refusal has a
+#   partner that is accepted.
+# - Both findings of CORE-0005-code-5.toml are settled with tests, and so is the second finding of CORE-0003-code-1.toml: a
+#   verdict is a text or it is missing, and it is never read with serde. What the earlier reviews left for this part is there:
+#   null, a text, an empty table and an empty list as a whole set, and whether an eval's set could be read.
+# - CORE-0006 can get what it needs. `evals` gives each eval's place, the count, the selected cases, the control that covers
+#   each and whether the set is there and can't be read. A set that wasn't found, or has a fault inside, has a finding on
+#   `judge.validation_set`. The other inputs are in the definition, and their faults are in `findings` by file and field.
+# - CORE-0007 can too: the count, which cases are adaptive, and `None` where the cases can't be told, so no cost has to be
+#   guessed. A file that can't be read is a finding on that file with no `field`.
+# - The changes to the story follow the approved plan and the findings of its review. The Intent is untouched.
+# - Every rule is in the core, nothing changed outside the story's paths, the words match the glossary, and nothing in the
+#   diff is private. No sentence holds a verdict or a text from the set.
+# - A set of 4,000 entries took 0.3 seconds in an unoptimized build.
+#
+# The finding below doesn't hold up the story.
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/cases/validation_set.rs:36"
+what = "Five small promises have no test, though each was tried and the code keeps it. The first matters most: every test of what a set holds has one eval, so code that looked only at the first eval's set would leave the others unread and say nothing. The others are that a set is still checked when `[eval.judge]` has an unknown field and when `roles.judge` is missing, and that its verdicts are still compared when `question` or `pass_verdicts` has a fault."
+fix = "The next change to these tests, probably in CORE-0006, can add a second eval with a faulty set of its own, and put a faulty verdict beside each of the other four faults."

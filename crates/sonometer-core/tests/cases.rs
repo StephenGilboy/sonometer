@@ -12,6 +12,8 @@ mod terms;
 mod the_chat;
 #[path = "cases/unreadable.rs"]
 mod unreadable;
+#[path = "cases/validation_set.rs"]
+mod validation_set;
 
 use serde_json::{Value, json};
 use sonometer_core::finding::{Check, Finding, State};

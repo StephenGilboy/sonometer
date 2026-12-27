@@ -10,6 +10,7 @@ mod fit;
 mod inputs;
 mod judge;
 mod roles;
+mod validation_set;
 
 use crate::fields::{
     Fault, Field, Kind, Place, Table, check_fields, check_items, check_table, check_unknown,
@@ -80,6 +81,9 @@ pub struct Eval {
     /// `None` when they can't be told, because they can't be read or a problem
     /// was found first.
     pub cases: Option<Cases>,
+    /// Whether it names a validation set that is there and can't be read. The
+    /// finding about that is on the file, so it names no eval.
+    pub has_unreadable_validation_set: bool,
 }
 
 /// Every eval in a project file, in its order.
@@ -90,6 +94,7 @@ pub fn evals_with_cases(file: &str, file_name: &str, table: &Table, known: &Know
         field: place.path,
         id: full_id(file_name, eval),
         cases: case_file::cases(eval, known),
+        has_unreadable_validation_set: validation_set::is_unreadable(eval, known),
     };
     places.unwrap_or_default().into_iter().map(eval).collect()
 }
@@ -115,7 +120,11 @@ pub fn check(file: &str, file_name: &str, table: &Table, known: &Known) -> Vec<F
         };
         // Every repeat has the same `field`, so only the first one is reported.
         let uses_before = slugs[..index].iter().filter(|it| **it == slug).count();
-        let carried = fit::check(&place, eval, known);
+        let carried = [
+            fit::check(&place, eval, known),
+            validation_set::check(&place, eval, known),
+        ]
+        .concat();
         let place = Place {
             carried: &carried,
             ..place

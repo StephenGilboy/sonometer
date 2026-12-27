@@ -1,7 +1,7 @@
 //! `[eval.assertions.<name>]`: what decides each assertion, and from what.
 
 use super::cases;
-use crate::catalogue::{Assertion, Input, Scorer};
+use crate::catalogue::{Assertion, Input, Score, Scorer};
 use crate::fields::{
     Fault, Field, Kind, Place, Table, check_fields, check_unknown, listed, only_with, optional,
     required, sound, sound_name, sound_text, sound_texts,
@@ -144,6 +144,46 @@ fn source(value: &Value) -> Option<Source<'_>> {
         "case" => Source::Case(field),
         _ => Source::Assertion(field),
     })
+}
+
+/// A selected assertion that a judge scores.
+pub struct Judged<'a> {
+    pub name: &'a str,
+    /// The verdicts that the judge may return, or `None` when a fault leaves
+    /// them unknown.
+    pub verdicts: Option<Vec<&'a str>>,
+}
+
+/// Each of them once, or `None` when a fault leaves it unknown who scores one
+/// of the selected assertions.
+pub fn judged(eval: &Table) -> Option<Vec<Judged<'_>>> {
+    let mut judged: Vec<Judged> = Vec::new();
+    for name in cases::selected_assertions(eval)? {
+        let entry = eval.get(ASSERTIONS.name)?.get(name)?.as_object()?;
+        let used = Use::of(entry)?;
+        match used.scorer(entry)? {
+            Scorer::Judge if judged.iter().all(|it| it.name != name) => judged.push(Judged {
+                name,
+                verdicts: match used {
+                    Use::Catalogue(_) => sound_texts(entry, &[VERDICTS], VERDICTS.name),
+                    Use::Own => Some(own_verdicts()),
+                },
+            }),
+            Scorer::Judge | Scorer::Code | Scorer::Person => (),
+        }
+    }
+    Some(judged)
+}
+
+/// What a judge may say of an assertion that the repository holds itself. An
+/// incomplete score is what is left when no verdict came.
+fn own_verdicts() -> Vec<&'static str> {
+    let is_verdict = |score: &&Score| match score {
+        Score::Pass | Score::Fail => true,
+        Score::Incomplete => false,
+    };
+    let verdicts = Score::ALL.iter().filter(is_verdict);
+    verdicts.map(|score| score.name()).collect()
 }
 
 /// Whether a judge scores an assertion that the eval selects.

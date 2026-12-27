@@ -1,7 +1,7 @@
 ---
 id: CORE-0005
 title: Cases and validation sets
-status: ready
+status: done
 depends_on: [CORE-0004]
 paths:
   - crates/sonometer-core/src/cases/**
@@ -67,9 +67,17 @@ When a field under `cases` has a problem of its own, or a private set is named, 
 
 An empty list is reported once, as an empty set.
 
+- `id`, `shown` and `verdict` are texts that aren't blank. Anything else counts as missing, so a verdict of null, or of `{ "pass": null }`, is never read as one. A verdict is compared as it is written.
+- An `assertion` of null is missing. Any other value that isn't the name of an entry under `assertions`, a number or a blank text included, is a name with no entry.
+- Entries for an assertion that isn't selected, or that no judge scores, are ignored whole: nothing in them is looked at.
+- When no judge scores a selected assertion, or a fault in the definition leaves it unknown who scores one of them, only the list and the three fields are checked, in every entry. When a fault leaves the `verdicts` of one assertion unknown, no verdict is compared with them, and the others are checked as usual.
+- One fault in several entries is one finding that names them by id, or by place in the list, from 1, when an entry has no id or shares it with another. Two entries may have the same id. `case` is never set, because an entry isn't a case of the eval.
+- Different faults are findings of their own, in this order: one of the three is missing, `assertion` is missing, `assertion` has no entry, the verdict isn't allowed. A verdict that never appears is reported only when no entry has a problem, because that problem may be why.
+- The set is checked whatever is wrong with the cases, a private case set included.
+
 **Files that can't be read,** in the sense of CORE-0002. A case file or validation set that isn't valid JSON, can't be opened or is a link that leads outside gives one `definition` problem whose `file` is that file, with no `field` and no `eval`, even when several evals use it. A file the definition names that doesn't exist was reported by CORE-0004 and isn't reported again. A file that the caller found and didn't read counts as one that can't be opened. A path that is only an adapter has to be there and nothing more, so whatever stopped the caller from opening it isn't a problem. These problems come after the project files and before `exceptions.toml`, by path. A path counts as it is written, so `evals/cases.json` and `evals/./cases.json` are two.
 
-**What later stories need from this one:** for each eval, whether its cases could be read, which are selected and how many the file holds, which control covers each, which are adaptive, and which fields already have a problem.
+**What later stories need from this one:** for each eval, whether its cases could be read, which are selected and how many the file holds, which control covers each, which are adaptive, which fields already have a problem, and whether the validation set it names is there and couldn't be read.
 
 ## Acceptance
 

@@ -1,8 +1,13 @@
 //! What TypeScript passes reaches the core as what it is.
 
+use std::collections::BTreeMap;
+
 use serde_json::{Value, json};
-use sonometer_core::repository::{Repository, check_repository};
-use sonometer_wasm::question::{Reading, definitions, files};
+use sonometer_core::repository::{self as core, Repository, check_repository};
+use sonometer_wasm::question::{DataFile, Reading, definitions, files};
+
+/// A path that anything which tidies paths would change.
+const CASES: &str = "evals\\ cases.json ";
 
 /// Three sound files and one project that names every kind of file. `changed`
 /// replaces one value, which is found by its path.
@@ -13,7 +18,7 @@ fn check(path: &str, changed: Value) -> Repository {
             "slug": "b", "name": "B", "question": "Is it so?", "metric": "pass_rate",
             "requirements": ["R1"], "trials_per_case": 1, "stopping_rule": "fixed",
             "budget": { "amount": 1, "unit": "tokens" }, "adapter": "a.ts",
-            "cases": { "file": "cases.json", "select": { "assertions": ["x"] } },
+            "cases": { "file": CASES, "select": { "assertions": ["x"] } },
             "assertions": { "x": { "use": "own", "scorer": "code" } },
             "judge": { "validation_set": "set.json" },
         }],
@@ -27,7 +32,7 @@ fn check(path: &str, changed: Value) -> Repository {
         }},
         "files": {
             "a.ts": "not_opened",
-            "cases.json": { "text": r#"[{"id":"c","kind":"k","assertions":[{"name":"x"}]}]"# },
+            CASES: { "text": r#"[{"id":"c","kind":"k","assertions":[{"name":"x"}]}]"# },
             "set.json": { "text": "[]" },
         },
     });
@@ -143,7 +148,7 @@ fn each_state_of_a_folder_reaches_the_core_as_itself() {
 
 #[test]
 fn each_state_of_a_case_file_and_a_validation_set_reaches_the_core_as_itself() {
-    for name in ["cases.json", "set.json"] {
+    for name in [CASES, "set.json"] {
         let not_valid =
             |place: &str| format!("is not valid JSON{place}, so nothing in it was checked.");
         let rows = [
@@ -172,6 +177,15 @@ fn each_state_of_a_case_file_and_a_validation_set_reaches_the_core_as_itself() {
             );
         }
     }
+}
+
+#[test]
+fn a_number_in_a_case_file_reaches_the_core_exactly() {
+    let text = "[13.622395623760585, 9007199254740993, 18446744073709551615]";
+    let file = DataFile::Text(text.to_string());
+    let files = files(BTreeMap::from([(CASES.to_string(), file)]));
+    let numbers = json!([13.622_395_623_760_585, 9_007_199_254_740_993_u64, u64::MAX]);
+    assert!(matches!(&files[CASES], core::DataFile::Parsed(value) if *value == numbers));
 }
 
 #[test]

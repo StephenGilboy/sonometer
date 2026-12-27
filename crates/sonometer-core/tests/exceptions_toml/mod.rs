@@ -222,11 +222,17 @@ fn an_exception_is_for_one_of_the_eight_validity_checks() {
 
 #[test]
 fn change_and_threshold_hold_only_the_names_they_allow() {
-    for name in ["Threshold", "fine_width", "remove"] {
+    for name in [
+        "Threshold",
+        "fine_width",
+        "remove",
+        "threshold ",
+        "does_not_apply ",
+    ] {
         let said = format!("`change` is not a name that can be used here. {CHANGE}");
         assert_problem(with(removes(), json!({ "change": name })), "change", &said);
     }
-    for name in ["threshold", "fine width"] {
+    for name in ["threshold", "fine width", "fine_width "] {
         let said = format!("`threshold` is not a name that can be used here. {THRESHOLD}");
         assert_problem(
             with(widens(), json!({ "threshold": name })),
@@ -271,10 +277,46 @@ fn threshold_and_value_are_refused_with_does_not_apply() {
 }
 
 #[test]
-fn the_fine_width_belongs_to_enough_only() {
-    let said = "`fine_width` belongs to the check `enough` only. Write `check = \"enough\"`, or remove this exception.";
-    let exception = with(widens(), json!({ "check": "independent" }));
-    assert_problem(exception, "threshold", said);
+fn a_threshold_belongs_to_enough_only_and_no_advice_says_otherwise() {
+    let said = "`threshold` belongs to the check `enough` only. Write `check = \"enough\"`, or remove this exception.";
+    let odd = [
+        Value::Null,
+        json!("fine_width"),
+        json!("width"),
+        json!(" "),
+        json!(3),
+    ];
+    for check in [
+        "saw_it",
+        "happens_anyway",
+        "scorer_known",
+        "scorer_tested",
+        "picked_fairly",
+        "independent",
+        "finished",
+    ] {
+        for threshold in &odd {
+            for value in [Value::Null, json!(50)] {
+                let changes = json!({ "check": check, "threshold": threshold, "value": value });
+                assert_problem(with(widens(), changes), "threshold", said);
+            }
+        }
+    }
+    // A width that is there still has its own rule.
+    let changes = json!({ "check": "saw_it", "threshold": null, "value": 0 });
+    let found = check_exceptions(&[with(widens(), changes)]);
+    let fields: Vec<_> = found.iter().map(|(field, _)| field.as_str()).collect();
+    assert_eq!(fields, ["exception.1.threshold", "exception.1.value"]);
+    // With no `change`, only one that is there is known to be wrong.
+    let no_change = with(widens(), json!({ "check": "saw_it", "change": null }));
+    let found = check_exceptions(std::slice::from_ref(&no_change));
+    let fields: Vec<_> = found.iter().map(|(field, _)| field.as_str()).collect();
+    assert_eq!(fields, ["exception.1.change", "exception.1.threshold"]);
+    assert_eq!(found[1].1, said);
+    let nothing = json!({ "threshold": null, "value": null });
+    let found = check_exceptions(&[with(no_change, nothing)]);
+    let fields: Vec<_> = found.iter().map(|(field, _)| field.as_str()).collect();
+    assert_eq!(fields, ["exception.1.change"]);
 }
 
 #[test]
@@ -341,6 +383,14 @@ fn a_second_exception_for_one_eval_and_check_is_a_problem_and_so_is_a_third() {
 
     let second_repeated = [removes(), widens(), widens()];
     assert_eq!(check_exceptions(&second_repeated), [repeat(3)]);
+
+    // A first one with a fault doesn't let the second one count.
+    let faulty = with(removes(), json!({ "reason": null }));
+    let exceptions = [faulty, removes()];
+    let found = check_exceptions(&exceptions);
+    let fields: Vec<_> = found.iter().map(|(field, _)| field.as_str()).collect();
+    assert_eq!(fields, ["exception.1.reason", "exception.2.check"]);
+    assert_eq!(counted(&exceptions), []);
 
     let awaiting = with(removes(), json!({ "approved_by": null }));
     let found = check_exceptions(&[awaiting.clone(), awaiting]);

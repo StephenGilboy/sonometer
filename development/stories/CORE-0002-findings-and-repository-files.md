@@ -83,7 +83,7 @@ Where two prices name the same provider and model, the one with the later `read_
 
 `threshold` and `value` are refused with `does_not_apply`. An exception awaiting approval is a problem on `approved_by`, names its eval, and changes nothing else. An exception with any other fault changes nothing either, and every finding inside an exception names its eval when `eval` is valid.
 
-When `change` has a fault, `threshold` and `value` are neither asked for nor refused. One that is there still has its own type and rule checked. In the same way, a faulty `check` isn't also a fault of `threshold`.
+When `change` has a fault, `threshold` and `value` are neither asked for nor refused. One that is there still has its own type and rule checked. In the same way, a faulty `check` isn't also a fault of `threshold`. With `change = "threshold"` and any check but `enough`, there is one problem on `threshold`, whether it is there or not and whatever it holds, and `value` isn't asked for. One that is there still has its own rule checked.
 
 The eight validity checks are `saw_it`, `happens_anyway`, `scorer_known`, `scorer_tested`, `picked_fairly`, `independent`, `finished` and `enough`.
 

@@ -29,8 +29,14 @@ const DOES_NOT_APPLY: &str = "does_not_apply";
 const THRESHOLD: &str = "threshold";
 const FINE_WIDTH: &str = "fine_width";
 
+/// The one check that has a width.
+const ENOUGH_ONLY: &str = "belongs to the check `enough` only";
+const USE_ENOUGH: &str = "Write `check = \"enough\"`, or remove this exception.";
+
 /// The fields of an exception. `change` decides whether two of them belong,
-/// so when it has a fault they are neither asked for nor refused.
+/// so when it has a fault they are neither asked for nor refused. With a check
+/// that has no width, nothing they could hold would be right, so `threshold`
+/// is refused and `value` isn't asked for.
 fn fields(exception: &Table) -> [Field; 7] {
     const CHANGE: Field = required(
         "change",
@@ -38,10 +44,14 @@ fn fields(exception: &Table) -> [Field; 7] {
         "Write `does_not_apply` or `threshold`.",
     );
     let is_threshold = sound(exception, &[CHANGE], CHANGE.name).map(|change| change == THRESHOLD);
+    let has_no_width = has_no_width(exception);
     let with_threshold = |name, kind, needs| {
         only_with(
             is_threshold,
-            required(name, kind, needs),
+            Field {
+                required: !has_no_width,
+                ..optional(name, kind, needs)
+            },
             optional(
                 name,
                 Kind::Refused("does not belong with `change = \"does_not_apply\"`"),
@@ -61,11 +71,15 @@ fn fields(exception: &Table) -> [Field; 7] {
             "Write `saw_it`, `happens_anyway`, `scorer_known`, `scorer_tested`, `picked_fairly`, `independent`, `finished` or `enough`.",
         ),
         CHANGE,
-        with_threshold(
-            "threshold",
-            Kind::OneOf(&[FINE_WIDTH]),
-            "Write `fine_width`.",
-        ),
+        if has_no_width {
+            with_threshold("threshold", Kind::Refused(ENOUGH_ONLY), USE_ENOUGH)
+        } else {
+            with_threshold(
+                "threshold",
+                Kind::OneOf(&[FINE_WIDTH]),
+                "Write `fine_width`.",
+            )
+        },
         with_threshold(
             "value",
             Kind::Points,
@@ -136,6 +150,11 @@ fn validity_check(exception: &Table) -> Option<Check> {
     exception.get("check").and_then(Check::validity_check)
 }
 
+/// Whether its check is one that a width means nothing to.
+fn has_no_width(exception: &Table) -> bool {
+    validity_check(exception).is_some_and(|check| check != Check::Enough)
+}
+
 fn check_exception(
     place: &Place,
     index: usize,
@@ -145,7 +164,7 @@ fn check_exception(
 ) -> Vec<Finding> {
     let fields = fields(exception);
     let known = fields.each_ref().map(|field| field.name);
-    let check = validity_check(exception);
+    let is_threshold = exception.get("change").is_some_and(|it| it == THRESHOLD);
     let target = &targets[index];
     let is_repeat = target.is_some() && targets[..index].contains(target);
     let is_absent = eval(exception)
@@ -160,15 +179,11 @@ fn check_exception(
             sentence: "An exception above is for the same eval and check.".into(),
             needs: "Keep one of them, and remove the other.".into(),
         }),
-        "threshold"
-            if exception.contains_key(name)
-                && check.is_some_and(|check| check != Check::Enough) =>
-        {
-            Some(Fault {
-                sentence: "`fine_width` belongs to the check `enough` only.".into(),
-                needs: "Write `check = \"enough\"`, or remove this exception.".into(),
-            })
-        }
+        // One that is there was refused before this is asked.
+        "threshold" if is_threshold && has_no_width(exception) => Some(Fault {
+            sentence: format!("`threshold` {ENOUGH_ONLY}."),
+            needs: USE_ENOUGH.into(),
+        }),
         "approved_by" if approver(exception).is_none() => Some(Fault {
             sentence: "This exception is awaiting approval, so it changes nothing.".into(),
             needs: APPROVE.into(),

@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 use sonometer_core::repository::{Cases, DataFile, Folder, SourceFile, check_repository};
 use std::collections::BTreeMap;
 
-type Said = (String, Option<String>, String);
+pub type Said = (String, Option<String>, String);
 
 pub fn problem(field: &str, case: Option<&str>, text: &str) -> Vec<Said> {
     vec![(field.into(), case.map(str::to_string), text.into())]

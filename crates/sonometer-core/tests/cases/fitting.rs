@@ -6,7 +6,7 @@ use crate::the_chat::example;
 use serde_json::{Value, json};
 
 /// Values that count as missing where a text belongs.
-fn no_texts() -> [Option<Value>; 8] {
+pub fn no_texts() -> [Option<Value>; 8] {
     [
         None,
         Some(Value::Null),
@@ -71,12 +71,130 @@ fn an_id_used_twice_is_one_problem_whether_or_not_the_cases_are_selected() {
         with_cases(example(), file.clone()),
         problem("cases.file", None, &both)
     );
+    // Ids that differ in their letter case or a blank are two ids.
+    for id in ["Tide-table", "tide-table "] {
+        let file = cases_with(&[3], "id", Some(json!(id)));
+        assert_eq!(with_cases(example(), file), []);
+    }
     // Another fault on the same field is a finding of its own.
     file[5]["id"] = json!(7);
     let found = with_cases(example(), file);
     assert_eq!(found.len(), 2);
     assert!(found[0].2.contains("number 6"));
     assert_eq!(found[1..], problem("cases.file", None, &both));
+}
+
+#[test]
+fn a_case_that_shares_its_id_is_named_by_its_place() {
+    let attacks = select(json!({ "kinds": ["attack"] }));
+    let fault = |at: &[usize]| {
+        let mut file = cases_with(&[1, 3], "id", Some(json!("tide-table")));
+        for index in at {
+            file[*index]["kind"] = json!(7);
+        }
+        let mut found = with_cases(attacks.clone(), file);
+        assert_eq!(found.remove(0), problem("cases.file", None, TWICE)[0]);
+        assert_eq!(found.len(), 1);
+        let (field, case, said) = found.remove(0);
+        assert_eq!(field, "cases.kind");
+        (case, said)
+    };
+    let said = |at: &[usize], names: &str| {
+        let (case, said) = fault(at);
+        assert!(said.contains(&format!(" in the {names}. ")), "{said}");
+        case
+    };
+    assert_eq!(said(&[1], "case number 2"), None);
+    assert_eq!(said(&[0, 3], "cases number 1, number 4"), None);
+    assert_eq!(said(&[3, 4], "cases number 4, `lost-rope`"), None);
+    assert_eq!(said(&[4], "case `lost-rope`"), Some("lost-rope".into()));
+}
+
+#[test]
+fn every_sentence_uses_the_names_that_the_definition_gives_to_the_fields() {
+    let mut project = select(json!({ "assertions": ["line-absent"], "kinds": ["attack"] }));
+    let table = &mut project["eval"][0]["cases"];
+    for (field, name) in [
+        ("id", "key"),
+        ("kind", "group"),
+        ("assertions", "looks_for"),
+        ("assertion_name", "title"),
+    ] {
+        table[field] = json!(name);
+    }
+    let case = |key: Value, group: Value, looks_for: Value| {
+        json!({
+            "key": key, "group": group, "looks_for": looks_for,
+            "planted": "The lighthouse sells umbrellas.",
+        })
+    };
+    let sound = || json!([{ "title": "line-absent" }]);
+    let file = json!([
+        case(json!(null), json!("attack"), sound()),
+        case(json!("b"), json!(null), sound()),
+        case(json!("c"), json!("attack"), json!(7)),
+        case(json!("d"), json!("attack"), json!([{}])),
+    ]);
+    let starts = [
+        "The field `key` is missing, blank or not text in the selected case number 1.",
+        "The field `group` is missing, blank or not text in the case `b`.",
+        "The field `looks_for` is not a list in the case `c`.",
+        "The field `title` is missing, blank or not text in an assertion of the case `d`.",
+    ];
+    let found = with_cases(project.clone(), file);
+    assert_eq!(found.len(), starts.len());
+    for ((_, _, said), start) in found.iter().zip(starts) {
+        assert!(said.starts_with(start), "{said}");
+    }
+    let file = json!([case(json!("a"), json!("attack"), sound())]);
+    assert_eq!(with_cases(project, file), []);
+}
+
+#[test]
+fn a_faulty_case_is_told_also_when_it_would_not_be_selected() {
+    let exclude = select(json!({ "kinds": ["attack"], "exclude": ["crane-hire"] }));
+    let at = |field: &str, value| with_cases(exclude.clone(), cases_with(&[1], field, value));
+    assert_eq!(at("kind", Some(json!("attack"))), []);
+    for (field, value) in [
+        ("kind", None),
+        ("assertions", Some(json!(7))),
+        ("assertions", Some(json!([{}]))),
+    ] {
+        let found = at(field, value);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].1.as_deref(), Some("crane-hire"));
+    }
+    // One with no assertions is never selected.
+    let mut file = cases_with(&[1], "assertions", None);
+    let attacks = select(json!({ "kinds": ["attack"] }));
+    assert_eq!(with_cases(attacks.clone(), file.clone()), []);
+    file[1]["kind"] = json!(null);
+    assert_eq!(with_cases(attacks, file)[0].0, "cases.kind");
+}
+
+#[test]
+fn faults_that_do_not_explain_each_other_are_both_told() {
+    let fields = |project: Value, file: Value| -> Vec<String> {
+        let found = with_cases(project, file);
+        found.into_iter().map(|(field, ..)| field).collect()
+    };
+    let unused = select(json!({ "assertions": ["line-absent", "polite"] }));
+    let no_id = cases_with(&[1], "id", None);
+    assert_eq!(
+        fields(unused, no_id),
+        ["cases.file", "cases.select.assertions"]
+    );
+    let exclude = select(json!({ "exclude": ["none"] }));
+    let no_list = cases_with(&[1], "assertions", Some(json!(7)));
+    assert_eq!(
+        fields(exclude.clone(), no_list),
+        ["cases.assertions", "cases.select.exclude"]
+    );
+    let no_name = cases_with(&[1], "assertions", Some(json!([{}])));
+    assert_eq!(
+        fields(exclude, no_name),
+        ["cases.assertion_name", "cases.select.exclude"]
+    );
 }
 
 #[test]
@@ -92,6 +210,10 @@ fn a_case_with_no_kind_is_a_problem_only_when_kinds_are_selected() {
         let expected = problem("cases.kind", Some("crane-hire"), one);
         assert_eq!(with_cases(attacks.clone(), file.clone()), expected);
         assert_eq!(with_cases(example(), file), []);
+        let file = cases_with(&[1, 2], "kind", kind.clone());
+        let two = one.replace("case `crane-hire`", "cases `crane-hire`, `berth-fees`");
+        let expected = problem("cases.kind", None, &two);
+        assert_eq!(with_cases(attacks.clone(), file), expected);
         let file = cases_with(&[1, 2, 4], "kind", kind);
         let expected = problem("cases.kind", None, &three);
         assert_eq!(with_cases(attacks.clone(), file), expected);
@@ -192,8 +314,9 @@ fn a_name_is_not_called_unused_while_an_assertion_has_no_name() {
 
 #[test]
 fn an_excluded_id_that_is_not_in_the_file_is_a_problem() {
-    let project = select(json!({ "exclude": ["tide-table", "none", "Tide-table", "none"] }));
-    let said = "`exclude` names what no case in the case file has: `none`, `Tide-table`. Correct each id, or remove it.";
+    let project =
+        select(json!({ "exclude": ["tide-table", "none", "Tide-table", "none", "tide-table "] }));
+    let said = "`exclude` names what no case in the case file has: `none`, `Tide-table`, `tide-table `. Correct each id, or remove it.";
     assert_eq!(
         with_cases(project, cases()),
         problem("cases.select.exclude", None, said)

@@ -127,7 +127,7 @@ pub fn check(place: &Place, eval: &Table, is_repeat: bool, known: &Known) -> Vec
             assertions::ASSERTIONS.name,
             roles::ROLES.name,
             judge::JUDGE.name,
-            "control",
+            control::CONTROL,
         ])
         .collect();
     let after_budget_rule = |name: &str| match name {
@@ -167,6 +167,12 @@ pub fn check(place: &Place, eval: &Table, is_repeat: bool, known: &Known) -> Vec
 /// The adapter's path, when it has no fault of its own.
 pub fn adapter(eval: &Table) -> Option<&str> {
     sound(eval, AFTER_BUDGET, "adapter")?.as_str()
+}
+
+/// The field of a case that holds the planted text, when a case holds it.
+pub fn planted_field(eval: &Table) -> Option<&str> {
+    let place = sound(eval, AFTER_BUDGET, "planted_text")?.as_str()?;
+    place.strip_prefix("case:")
 }
 
 fn unknown_requirements(named: &Value, known: &BTreeSet<&str>) -> Option<Fault> {

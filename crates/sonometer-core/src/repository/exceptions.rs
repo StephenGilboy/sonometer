@@ -89,9 +89,9 @@ pub fn check(file: &str, table: &Table, evals: Option<&BTreeSet<String>>) -> Vec
     let targets = targets(table);
     let check = |place: &Place, index: usize, exception: &Table| {
         let place = Place {
-            file: place.file,
             path: place.path.clone(),
             eval: eval(exception),
+            ..*place
         };
         check_exception(&place, index, exception, &targets, evals)
     };

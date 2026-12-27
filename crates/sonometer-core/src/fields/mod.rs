@@ -60,6 +60,9 @@ pub struct Place<'a> {
     pub path: String,
     /// The full id of the eval that the table is about.
     pub eval: Option<String>,
+    /// Findings already made about fields of this table or of one inside it.
+    /// `check_fields` and `check_table` put each out when they reach its field.
+    pub carried: &'a [Finding],
 }
 
 impl Place<'_> {
@@ -68,6 +71,7 @@ impl Place<'_> {
             file,
             path: String::new(),
             eval: None,
+            carried: &[],
         }
     }
 
@@ -77,7 +81,15 @@ impl Place<'_> {
             file: self.file,
             path: self.path_to(name),
             eval: self.eval.clone(),
+            carried: self.carried,
         }
+    }
+
+    /// The findings already made about one field.
+    pub fn carried_on(&self, name: &str) -> impl Iterator<Item = Finding> {
+        let field = self.path_to(name);
+        let is_here = move |finding: &&Finding| finding.field.as_ref() == Some(&field);
+        self.carried.iter().filter(is_here).cloned()
     }
 
     /// The dotted path of a field in this table.
@@ -143,9 +155,10 @@ pub fn check_fields(
 ) -> Vec<Finding> {
     fields
         .iter()
-        .filter_map(|field| {
-            let fault = own_fault(table, field).or_else(|| rule(field.name))?;
-            Some(place.problem(field.name, fault))
+        .flat_map(|field| {
+            let fault = own_fault(table, field).or_else(|| rule(field.name));
+            let problem = fault.map(|fault| place.problem(field.name, fault));
+            problem.into_iter().chain(place.carried_on(field.name))
         })
         .collect()
 }
@@ -172,7 +185,12 @@ pub fn check_table(
 ) -> Vec<Finding> {
     let fields = slice::from_ref(field);
     match sound(table, fields, field.name).and_then(Value::as_object) {
-        Some(inner) => check(&place.inside(field.name), inner),
+        Some(inner) => {
+            let carried = place.carried_on(field.name);
+            carried
+                .chain(check(&place.inside(field.name), inner))
+                .collect()
+        }
         None => check_fields(place, table, fields, |_| None),
     }
 }
@@ -254,6 +272,7 @@ pub fn item_places<'a, 'b>(
             file: place.file,
             path: format!("{}.{label}", place.path_to(name)),
             eval: place.eval.clone(),
+            carried: place.carried,
         };
         (place, item)
     };

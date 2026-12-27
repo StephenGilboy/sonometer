@@ -1,5 +1,7 @@
 //! What `check_repository` says about case files and validation sets.
 
+#[path = "cases/fit.rs"]
+mod fit;
 #[path = "cases/fitting.rs"]
 mod fitting;
 #[path = "cases/selecting.rs"]

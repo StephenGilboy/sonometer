@@ -1,6 +1,7 @@
 //! A project file: a project and its evals.
 
 mod assertions;
+mod case_file;
 mod cases;
 mod control;
 mod eval;
@@ -10,10 +11,11 @@ mod roles;
 
 use crate::fields::{
     Fault, Field, Kind, Place, Table, check_fields, check_items, check_table, check_unknown,
-    is_short_name, items, optional, required, sound,
+    is_short_name, item_places, items, optional, required, sound,
 };
 use crate::finding::Finding;
 use crate::repository::DataFile;
+pub use case_file::{Cases, SelectedCase};
 pub use files::{FileKind, NamedFile, named_files};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -64,6 +66,36 @@ pub fn evals(file_name: &str, table: &Table) -> Option<BTreeSet<String>> {
     evals.into_iter().map(id).collect()
 }
 
+/// Which cases an eval tests.
+#[derive(Debug)]
+pub struct Eval {
+    /// The path of its project file.
+    pub file: String,
+    /// Its own path in that file, such as `eval.planted-text`.
+    pub field: String,
+    /// The full id, or `None` when a fault leaves it unknown.
+    pub id: Option<String>,
+    /// `None` when they can't be told, because they can't be read or a problem
+    /// was found first.
+    pub cases: Option<Cases>,
+}
+
+/// Every eval in a project file, in its order.
+pub fn evals_with_cases(file: &str, file_name: &str, table: &Table, known: &Known) -> Vec<Eval> {
+    let places = item_places(&Place::top(file), table, "eval", slug);
+    let eval = |(place, eval): (Place, &Table)| Eval {
+        file: file.to_string(),
+        field: place.path,
+        id: full_id(file_name, eval),
+        cases: case_file::cases(eval, known),
+    };
+    places.unwrap_or_default().into_iter().map(eval).collect()
+}
+
+fn full_id(file_name: &str, eval: &Table) -> Option<String> {
+    Some(format!("{}/{}", short_name(file_name)?, slug(eval)?))
+}
+
 pub fn check(file: &str, file_name: &str, table: &Table, known: &Known) -> Vec<Finding> {
     let top = Place::top(file);
     let project = short_name(file_name);
@@ -77,9 +109,7 @@ pub fn check(file: &str, file_name: &str, table: &Table, known: &Known) -> Vec<F
         let place = Place {
             file: place.file,
             path: place.path.clone(),
-            eval: project
-                .zip(slug)
-                .map(|(project, slug)| format!("{project}/{slug}")),
+            eval: full_id(file_name, eval),
         };
         // Every repeat has the same `field`, so only the first one is reported.
         let uses_before = slugs[..index].iter().filter(|it| **it == slug).count();

@@ -239,9 +239,31 @@ pub fn items<'a>(table: &'a Table, name: &str) -> Option<Vec<&'a Table>> {
     }
 }
 
+/// The items of a list of tables, each with its place. `label` names an item,
+/// and one with no label is named by its position from 1. `None` is as in
+/// `items`.
+pub fn item_places<'a, 'b>(
+    place: &Place<'b>,
+    table: &'a Table,
+    name: &str,
+    label: impl Fn(&'a Table) -> Option<&'a str>,
+) -> Option<Vec<(Place<'b>, &'a Table)>> {
+    let with_place = |(index, item): (usize, &'a Table)| {
+        let label = label(item).map_or_else(|| (index + 1).to_string(), str::to_string);
+        let place = Place {
+            file: place.file,
+            path: format!("{}.{label}", place.path_to(name)),
+            eval: place.eval.clone(),
+        };
+        (place, item)
+    };
+    let items = items(table, name)?.into_iter().enumerate();
+    Some(items.map(with_place).collect())
+}
+
 /// Checks each item of a list of tables. `header` is what starts each one in
-/// the file, such as `eval.control` for the list `control`. `label` names an item, and an item
-/// with no label is named by its position from 1.
+/// the file, such as `eval.control` for the list `control`. `label` is as in
+/// `item_places`.
 pub fn check_items<'a>(
     place: &Place,
     table: &'a Table,
@@ -250,21 +272,14 @@ pub fn check_items<'a>(
     check: impl Fn(&Place, usize, &'a Table) -> Vec<Finding>,
 ) -> Vec<Finding> {
     let name = header.rsplit('.').next().unwrap_or(header);
-    let Some(items) = items(table, name) else {
+    let Some(items) = item_places(place, table, name, label) else {
         let fault = Fault {
             sentence: format!("`{name}` is not a list of tables."),
             needs: format!("Start each one with [[{header}]] on a line of its own."),
         };
         return vec![place.problem(name, fault)];
     };
-    let check_item = |(index, item): (usize, &'a Table)| {
-        let label = label(item).map_or_else(|| (index + 1).to_string(), str::to_string);
-        let place = Place {
-            file: place.file,
-            path: format!("{}.{label}", place.path_to(name)),
-            eval: place.eval.clone(),
-        };
-        check(&place, index, item)
-    };
+    let check_item =
+        |(index, (place, item)): (usize, (Place, &'a Table))| check(&place, index, item);
     items.into_iter().enumerate().flat_map(check_item).collect()
 }

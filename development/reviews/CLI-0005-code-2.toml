@@ -1,0 +1,91 @@
+# Part 2 of 4: `init` writes the page of fields, and the names test that will hold every skill.
+# This is round 1 for this part. The number follows on from the review of the part before it.
+story = "CLI-0005"
+kind = "code"
+round = 2
+pull_request = 45
+commit = "3f61f073a702d96d8bfe8049345c7374f9f5316b"
+verdict = "changes"
+reviewed_on = 2026-12-27
+# 25 changes, each made alone in a copy: 19 to names.ts, with names.test.ts run, and 6 to the core, with fields.rs and start.rs run.
+# The unchanged copies passed. A test failed for each. What gets past names.ts as it is now is in the findings.
+broke = [
+  "names.ts, in the text: any option, any command, any header, any value of a field, any prefix, any field after `case:`, any path, any role, any input in braces, and pieces in the text not read at all: 'a name that exists is accepted, and one that doesn't is caught'",
+  "names.ts, in what it asks: a field of another file always known and never known, the catalogue's assertions left out, and the fields of a validation set left out: the same test",
+  "names.ts, in blocks: blocks not read, an indented one not found, any field in a table, a block that is not TOML passed, and one with no language passed: 'the names in a block are held to the table they are in'",
+  "The page not written, and written to another path: 'a_new_setup_has_four_files_two_folders_and_two_lines'",
+  "Another usual name for `id` and for `assertion_name`: 'the_usual_names_of_a_cases_fields_are_the_ones_that_the_check_reads'",
+  "A plain `Yes` for `inputs`: 'a_field_that_is_always_needed_is_in_every_eval_that_has_its_table'",
+  "The tables left out of the page: 'a_new_field_is_on_the_page_with_its_sentence' and 'every_field_has_a_plain_sentence'",
+]
+not_checked = [
+  "A real skill. None exists until part 3, so the names test was tried on invented text.",
+  "macOS and Windows.",
+]
+
+# Two findings block, both in the names test. It is all that this part has for acceptance 2, and parts 3 and 4 will rely on it.
+# `init`, the page and the core are right, and need no change.
+#
+# `init`, by hand with the built command:
+# - An empty folder gets `fields.md` with the rest. A second run changes no byte and says so.
+# - An edited `fields.md` is kept, and the output shows the line that differs.
+# - A repository set up before this change gets `fields.md` alone, and nothing else in it changes. `check` exits 0.
+#
+# The page against `sonometer check`, in 18 definitions made from the example:
+# - Finding 1 of CLI-0005-code-1 is settled. Cases that hold the name under `name` need no `assertion_name`. Under another name they
+#   do, and with all of `id`, `assertions` and `assertion_name` renamed, `check` exits 0. A test holds each usual name.
+# - Finding 2 is settled. A name in braces in the question is needed in `inputs`, one that isn't in the question is refused, and a
+#   question without braces needs none. An own assertion takes any names, or none. A parameter that is a number is refused.
+# - Finding 3 is settled, with a test that fails for `inputs` with `Yes`.
+# - Finding 4 is left for part 3, as agreed. Its last sentence, on `own assertions`, is done here.
+#
+# LEFT FOR PART 3, `write-an-eval`:
+# - Finding 4 of CLI-0005-code-1: what each stopping rule, metric and scorer is, and which to start with.
+# - Finding 1 of CLI-0004-code-4: a test that each file in `skills/` is UTF-8 with no byte order mark. No skill file exists yet.
+# - Findings 4, 5 and 7 of CLI-0005-plan-1: the whole path of `fields.md` at the step where the eval is written, the two files that
+#   are added to and never replaced, and what a `description` may hold.
+# - The names test run on every skill that `init` wrote, with the skills in the folder that it knows, and failing if it finds none.
+#   `known` reads a folder without them, so `.sonometer/skills/write-an-eval/SKILL.md` is refused today.
+# - `json` and `ts` blocks aren't read by the names test, on purpose. So each one in a skill needs a test that holds it against the
+#   check or the fixture, and a block that no such test reads has to fail.
+# - Acceptance 1 and 3, and the terms, the Owner and the front matter for this skill. The result of the one session in the notes.
+# LEFT FOR PART 4, the other three skills:
+# - Findings 4 and 7 of CLI-0005-plan-1 again, the kinds of control from finding 4 of CLI-0005-code-1, and acceptance 7.
+# - Acceptance 1, 2, 5 and 6 for all four, and `status: done`.
+#
+# Nothing here is Stephen's to merge under AGENTS.md: no Intent, no AGENTS.md, no licence, nothing in .github/, and nothing of the
+# gate. `names.ts` is a helper that a test imports, as `terms.ts` is. No script, lint setting, pinned tool, dependency or lockfile
+# changes, and `pnpm verify` runs the same steps. The tests that changed follow the new file and the new sentences.
+#
+# `pnpm verify` passed here on this commit, with 320 TypeScript tests, and `check` on GitHub is green on it. `main` hasn't moved
+# (c506682). Every rule is in the core, and nothing in the diff is private.
+
+[[finding]]
+blocking = true
+where = "packages/sonometer/test/names.ts:201"
+what = "`hasValue` returns true for every value that isn't text, so no name inside `{ }` is looked at. That is how the page and the example write `budget`, `select` and `inputs`. Tried, in the text and in a TOML block: `budget = { amonut = 90000, unit = \"tokens\" }`, `budget = { amount = 1, unit = \"euros\" }`, `select = { assertion = [\"line-absent\"] }` and `inputs = { text = \"case:colour\" }` are all accepted. So is `inputs = { colour = \"case:planted\" }` beside `use = \"not_contains\"`. Acceptance 2 asks that a field that doesn't exist is caught."
+fix = "Go into a value that is a table. When its header has a table on the page, such as `[eval.budget]` or `[eval.cases.select]`, hold each field and value to it. For `inputs`, hold each value to `case:` and the like, and hold the names to the catalogue where the same block has a `use` from it. Add each of the five to the tests, beside the right ones."
+
+[[finding]]
+blocking = true
+where = "packages/sonometer/test/names.ts:52"
+what = "Code formatting that the two patterns don't recognise is passed over, and nothing is said. `sonometer run` is accepted in each of these: a block whose last line has a space after the fence, a block with Windows line ends, one that is never closed, one with four backticks or with `~~~`, one inside a quote, one indented with a tab or by four spaces, and a piece in the text that goes on over the end of a line. The last is easy to write by accident in prose that is wrapped. The test then passes on a skill that it didn't read."
+fix = "Refuse what can't be read, instead of supporting it all. After the blocks and the pieces that were read are taken out, any backtick, `~~~`, `<code>`, carriage return, or line indented as code that is left is a wrong name of its own, such as `code formatting that was not read`. A line indented under a list step is text, so it has to stay allowed. Test one of each."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/test/names.ts:234"
+what = "A number is accepted anywhere in a command, and an option without its value too. `sonometer check 25`, `sonometer check --json 7`, `sonometer plan 25 25` and `sonometer plan --width --trials` are accepted, and the program refuses each with exit code 2."
+fix = "Take from the help which options have `<n>` after them, and ask for a number after those and nowhere else. `sonometer plan --width` alone, as the name of an option, may stay."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/test/names.ts:223"
+what = "In the text, a value counts if any table with that field takes it. `kind` in `[eval.cases]` takes any text, so `kind = \"fixed\"` and `kind = \"invented\"` are accepted. `add-a-control` will write the three kinds of control in just this form. `trials_per_case = \"four\"` is accepted too."
+fix = "When one of the tables with that field names its values, ask for one of those. A skill that means the other table can use a block with its header."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/test/names.ts:87"
+what = "Some true names are refused, which is loud but will send the next builder round. In the text: `--help` and `sonometer check --help`, `[eval.parameters]`, `private:spring` and `assertion:name`. In a TOML block: `[eval.parameters]` and what is below it, `[eval.assertions.line-absent.inputs]`, a list over several lines, and a header with a comment after it. The word `price` alone stops the whole test with `Nothing is said about price in .sonometer/sonometer.toml.`, and names no skill."
+fix = "Accept those that parts 3 and 4 use, each with a right and a wrong one in the tests. Let a word that the check says nothing of be a wrong name, and not an error."

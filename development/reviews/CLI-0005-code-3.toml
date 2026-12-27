@@ -1,0 +1,73 @@
+# Part 2 of 4, once more: the names test after CLI-0005-code-2.
+# This is round 2 for this part, and its second round of changes. The number follows on from the review before it.
+story = "CLI-0005"
+kind = "code"
+round = 3
+pull_request = 45
+commit = "9de9830e6ee795fcef5cb2fde7dc8e1cd5908feb"
+verdict = "changes"
+reviewed_on = 2026-12-27
+# 41 changes to names.ts, each made alone in a copy, with names.test.ts run. The unchanged copy passed. A test failed for 40.
+broke = [
+  "What can't be read: a fence inside a block, a backtick or carriage return left over, `~~~`, `<code>`, a tab, four spaces, the text of a list step, a line that goes back out of a list, and saying nothing about any of them: 'code formatting that the test doesn't read is refused'",
+  "Tables: those below not entered, a table where a list belongs and the other way round, `[eval]` left unsaid, any unknown field, any header, and a header with a comment: 'the names in a block are held to the table they are in' and its neighbours",
+  "`inputs`: any name, any value, any prefix, no table, and the question of `model_graded` not read: 'the names in a table that is a value are held to that table' and 'a name that exists is accepted, and one that doesn't is caught'",
+  "Values: a parameter that is a number, text for a number, a list for a name, `private:` anywhere, any field after `case:`, any value, and `kind` held to any table that has it: the same two tests",
+  "Commands: any option, no number after `--width`, `--help` not known, and words after `--help`: 'a name that exists is accepted, and one that doesn't is caught'",
+  "NO TEST FAILED: a line three columns in taken for code. That is only stricter, and would refuse a right skill out loud",
+]
+not_checked = [
+  "A real skill. None exists until part 3, so the names test was tried on invented text and on the page of fields.",
+  "`check` on GitHub, which was still running on this commit when this was written.",
+  "macOS and Windows.",
+]
+
+# One finding blocks. It is what is left of the first finding of CLI-0005-code-2, and the fix is one line, tried here.
+#
+# The findings of CLI-0005-code-2, tried again with some 180 pieces of code formatting, right and wrong:
+# - Finding 1 (names in braces) is settled for a field that has a table of its own, at any depth: `budget`, `select`, `inputs`, `roles`,
+#   `judge` and `control`, in braces, with dots, with quoted keys, and in a list of tables. A real name in the wrong table is caught.
+#   It is not settled for the other fields, nor for `cases` and `assertions` in the text. See the first finding.
+# - Finding 2 (what can't be read) is settled for each of the forms it named. Two rarer ones are in the second finding.
+# - Finding 3 (numbers in commands) is settled.
+# - Finding 4 (`kind = "fixed"`, `trials_per_case = "four"`) is settled as asked. Text for `reached_trials` or `spare_trials` is still
+#   accepted, because the example has neither. That is a wrong value and not a wrong name, so it is no finding.
+# - Finding 5 (true names refused) is settled for all but `private:spring` and `assertion:line-absent` alone in the text, which are
+#   refused out loud. Add them if a skill needs them. As a value, `validation_set = "private:spring"` is accepted.
+# Right examples are accepted: 37 of them, in blocks and in the text, for each table of the page.
+#
+# Since the last review only names.ts, names.test.ts and the notes changed. `init`, the page and the core are as they were approved
+# there.
+#
+# LEFT FOR PART 3, `write-an-eval`:
+# - Finding 4 of CLI-0005-code-1: what each stopping rule, metric and scorer is, and which to start with.
+# - Finding 1 of CLI-0004-code-4: a test that each file in `skills/` is UTF-8 with no byte order mark. No skill file exists yet.
+# - Findings 4, 5 and 7 of CLI-0005-plan-1: the whole path of `fields.md` at the step where the eval is written, the two files that
+#   are added to and never replaced, and what a `description` may hold.
+# - The names test run on every skill that `init` wrote, with the skills in the folder that it knows, and failing if it finds none.
+#   `known` reads a folder without them, so `.sonometer/skills/write-an-eval/SKILL.md` is refused today.
+# - `json` and `ts` blocks aren't read by the names test, on purpose. So each one in a skill needs a test that holds it against the
+#   check or the fixture, and a block that no such test reads has to fail.
+# - Comments in `sh` and `toml` blocks aren't read by it either. So no comment in a skill should be the only place that names a field
+#   or a command.
+# - Acceptance 1 and 3, and the terms, the Owner and the front matter for this skill. The result of the one session in the notes.
+# LEFT FOR PART 4, the other three skills:
+# - Findings 4 and 7 of CLI-0005-plan-1 again, the kinds of control from finding 4 of CLI-0005-code-1, and acceptance 7.
+# - Acceptance 1, 2, 5 and 6 for all four, and `status: done`.
+#
+# Nothing here is Stephen's to merge under AGENTS.md: no Intent, no AGENTS.md, no licence, nothing in .github/, and nothing of the
+# gate. The story file isn't touched. No script, lint setting, pinned tool, dependency or lockfile changes.
+#
+# `pnpm verify` passed here on this commit, with 323 TypeScript tests. `main` hasn't moved (c506682). Nothing in the diff is private.
+
+[[finding]]
+blocking = true
+where = "packages/sonometer/test/names.ts:265"
+what = "`hasValue` still accepts any table for a field that has no table of its own, and doesn't look inside. `cases` and `assertions` are such fields in one place, `[[eval.control]]` and `[eval.cases.select]`, and tables in another. In the text one place is enough, so these are accepted: `cases = { flie = \"evals/cases.json\" }`, `cases = { file = \"evals/cases.json\", selct = { kinds = [\"a\"] } }`, `cases.flie = \"x\"` and `assertions = { a = { usee = \"own\" } }`. In the text and in a block, so are `adapter = { colour = 1 }`, `file = { colour = 1 }` and `requirements = [{ colour = 1 }]`. Acceptance 2 asks that a field that doesn't exist is caught."
+fix = "At the top of the branch for values that aren't text, refuse a table and a list that holds one: `if ([value].flat().some(isTable)) return false;`. `wrongFields` has already gone into every table that may be there. Tried: the seven above are caught, `cases = { file = \"evals/cases.json\" }` and the 37 right examples are still accepted, and the tests pass. Add at least `cases` with a wrong name beside the right one, and `adapter = { colour = 1 }` in a block."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/test/names.ts:84"
+what = "Two forms of indented code are still passed over without a word: five or more spaces after a list marker, as in `-     sonometer run`, and four or more after the `>` of a quote. `hasIndentedCode` takes all the spaces after a marker for the marker's own, and never looks behind a `>`. Neither is likely in a skill that is written by hand."
+fix = "With the fix above, let five or more spaces after a marker count as code, and refuse a quoted line with five or more spaces, or a tab, after its `>`. Test one of each."

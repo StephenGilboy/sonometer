@@ -143,7 +143,7 @@ fn a_missing_table_or_a_text_in_its_place_is_one_problem() {
         ),
         (
             "cases.select",
-            "Write `select = { assertions = [\"line-absent\"] }` with the names of this eval's own assertions.",
+            "Write `select = { assertions = [\"line-absent\"] }` with the names of assertions in this eval.",
         ),
     ] {
         let row = Row {

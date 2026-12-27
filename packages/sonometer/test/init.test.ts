@@ -14,12 +14,12 @@ import { join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { init } from "../src/commands/init.ts";
 import { setup } from "../src/core.ts";
+import { FIELDS, REQUIREMENTS } from "./fixtures.ts";
 import { type Files, temporaryFolder, write } from "./repository.ts";
 import { assertPlain } from "./terms.ts";
 
 const PACKAGE = join(import.meta.dirname, "..");
 const LINE = "Before measuring how a model behaves, read .sonometer/skills/.";
-const REQUIREMENTS = ".sonometer/requirements.toml";
 const AGAIN = "Correct this and run `sonometer init` again. It keeps what is there.\n";
 
 /** Runs a built command in a folder. */
@@ -68,6 +68,7 @@ test("an empty folder gets the whole setup, and a second run changes nothing", (
   .sonometer/sonometer.toml
   .sonometer/requirements.toml
   .sonometer/exceptions.toml
+  ${FIELDS}
   .gitignore, with the line \`.sonometer/results/\`
   AGENTS.md, with the line \`${LINE}\`
 `,
@@ -83,6 +84,9 @@ test("an empty folder gets the whole setup, and a second run changes nothing", (
       [".sonometer/exceptions.toml", files[".sonometer/exceptions.toml"]],
       [".sonometer/projects", undefined],
       [REQUIREMENTS, files[REQUIREMENTS]],
+      [".sonometer/skills", undefined],
+      [".sonometer/skills/write-an-eval", undefined],
+      [FIELDS, files[FIELDS]],
       [".sonometer/sonometer.toml", files[".sonometer/sonometer.toml"]],
       ["AGENTS.md", `${LINE}\n`],
     ],

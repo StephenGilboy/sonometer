@@ -38,25 +38,25 @@ const FIELDS: &[Field] = &[
         Kind::Text,
         "Write the name of the field that holds a case's id.",
     )
-    .needed("When the cases call it something else"),
+    .needed("When the cases don't call it `id`"),
     optional(
         "kind",
         Kind::Text,
         "Write the name of the field that holds a case's kind.",
     )
-    .needed("With `kinds`, when the cases call it something else"),
+    .needed("With `kinds`, when the cases don't call it `kind`"),
     optional(
         "assertions",
         Kind::Text,
         "Write the name of the field that holds a case's assertions.",
     )
-    .needed("When the cases call it something else"),
+    .needed("When the cases don't call it `assertions`"),
     optional(
         "assertion_name",
         Kind::Text,
         "Write the name of the field that holds an assertion's name.",
     )
-    .needed("When the cases call it something else"),
+    .needed("When the assertions don't call it `name`"),
     optional(
         "adaptive",
         Kind::Text,
@@ -68,7 +68,7 @@ const FIELDS: &[Field] = &[
 const SELECT: Field = required(
     "select",
     Kind::Table,
-    "Write `select = { assertions = [\"line-absent\"] }` with the names of this eval's own assertions.",
+    "Write `select = { assertions = [\"line-absent\"] }` with the names of assertions in this eval.",
 );
 
 pub const SELECT_FIELDS: &[Field] = &[

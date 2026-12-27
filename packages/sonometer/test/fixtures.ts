@@ -22,6 +22,7 @@ export type Fixture = {
 export const SONOMETER = ".sonometer/sonometer.toml";
 export const REQUIREMENTS = ".sonometer/requirements.toml";
 export const EXCEPTIONS = ".sonometer/exceptions.toml";
+export const FIELDS = ".sonometer/skills/write-an-eval/fields.md";
 export const PROJECTS = ".sonometer/projects";
 export const CHAT = ".sonometer/projects/the-chat.toml";
 export const CASES = "evals/cases.json";

@@ -13,7 +13,7 @@ use std::collections::BTreeSet;
 pub const ASSERTIONS: Field = optional(
     "assertions",
     Kind::Table,
-    "Write [eval.assertions.line-absent] on a line of its own, with the name of one of this eval's own assertions.",
+    "Write [eval.assertions.line-absent] on a line of its own, with the name of an assertion in this eval.",
 )
 .needed("Yes");
 

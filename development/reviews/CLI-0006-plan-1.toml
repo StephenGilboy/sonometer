@@ -1,0 +1,83 @@
+story = "CLI-0006"
+kind = "plan"
+round = 1
+pull_request = 48
+commit = "cd2e7c5f79c16e621e1ea50083d422197f180827"
+verdict = "approve"
+reviewed_on = 2026-12-27
+broke = []
+not_checked = [
+  "macOS and Windows.",
+  "The estimates of lines, and how much time the new tests add to `pnpm verify`.",
+  "The skills, the fixture, the notices and `cold-agent.md`, which don't exist yet.",
+  "Whether the notices are enough in law. The licences were read, and nobody asked a lawyer.",
+]
+
+# Nothing blocks. The findings are for the build and don't need another plan review. The code reviewer of each part checks the
+# ones that name it. Findings 1 to 3 matter most.
+#
+# The picture of `main` (017ac40) is true. Tried by hand, in folders outside the repository:
+# - The WebAssembly holds nine paths under cargo's home. With both folders replaced there are none, and the bytes are the same from
+#   two folders, one with a space in its name, and two cargo homes, also with somebody's own RUSTFLAGS set. Nothing in the
+#   repository or the workflow compares the bytes, so nothing there can break.
+# - A file packed with the parser inside was installed by npm and by pnpm with the network cut off by the system, no home folder and
+#   empty caches. `init`, `check`, `list` and `--version` exit 0, and `plan` answers. Without the parser inside, neither installs
+#   it, so the test can't pass because of a cache or the workspace, as long as each folder it uses is its own.
+# - `pnpm install --frozen-lockfile` accepts `bundledDependencies`, and the lockfile stays the same.
+# - Without the .wasm file or the parser: a stack trace and exit code 1. Without `skills/`: `init` exits 0 and writes no skill. An old
+#   Node: a good sentence and exit code 2, but a stack trace when the .wasm file is missing too.
+# - Of the crates built into the WebAssembly, only ts-rs has no licence text. The toolchain's page is there with the minimal
+#   profile, which the workflow uses too.
+# - No file outside the tests that run imports `node:test` today, so the first gap in the gate can be closed as planned.
+#   clippy passes on the release build for WebAssembly, in 4 seconds with the dependencies downloaded.
+#
+# The acceptance lines: 1 by part 2 and the build of part 4, but for finding 1. 2 and 3 by the kit's tests. 4 and 5 by part 3. 6 yes.
+# The Intent is met and unchanged.
+#
+# What earlier reviews left is all settled in the plan: both last findings of LICENCE-code-1 and the README in part 2, finding 2 of
+# CLI-0003-code-3 and both of CLI-0005-code-6 in part 1, and the skills opened and the installed package read in part 3.
+#
+# Who merges: the plan is right about parts 1 to 3. The gate is what `pnpm verify` runs, which means its steps in `scripts/verify.mjs`,
+# the lint settings and the pinned tools. Step 6 runs every test file, and each story has added some. If a new test were a change
+# to the gate, every story would have been Stephen's. A change to `verify.mjs`, `tools.mjs`, or a test that holds the gate
+# (`verify.test.mjs`, `tools.test.mjs`, `github.test.mjs`) is his.
+#
+# The pass rule to the letter is accepted by the orchestrator: `./evals/cases.json` fails, and the path found is named.
+#
+# `pnpm verify` passed here on this commit, with 339 TypeScript tests, and `check` on GitHub is green on it.
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0006.md:42"
+what = "Replacing cargo's home and the repository's folder isn't enough on every machine. With rustup's `rust-src` component, which editors often add, the compiler finds the standard library's source on disk and writes its real place into the WebAssembly. Built the planned way, the file then held nine paths under the home folder's `.rustup`. The planned test looks for cargo's home, the repository and the temporary folder, so it would pass."
+fix = "Replace `<sysroot>/lib/rustlib/src/rust` with `/rustc/<commit hash>` too, both from rustc itself. Tried: no path is left, and the bytes are the same as without the component. Let the test also look for the toolchain's folder and the home folder."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0006.md:39"
+what = "Part 4 puts two things in the one pull request that Stephen has to read. The kit and the test of the installed file change nothing of the gate, by the plan's own reasoning. At about 270 lines, with tests that tend to come to two or three times the guess, it would pass 400. The kit would also wait for his merge without needing to."
+fix = "Split it. One pull request holds the kit and its tests, and the orchestrator merges it. The other is Stephen's and holds only `verify.mjs`, `verify.test.mjs`, the test for paths in the packed file, the notes on PLAT-0001 and the deleted follow-up. It can start once part 2 has merged. The five gaps can stay in it, as each is a line or two. Set `status: done` in whichever merges last."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0006.md:23"
+what = "Moving the commands to `src/main.ts` makes AGENTS.md untrue. It says that a story registers its command in `cli.ts`, and only Stephen merges a change to AGENTS.md. The notes on PLAT-0001 say the same."
+fix = "Leave the commands in `cli.ts`, and put one small file in front of it that looks at Node and then loads `cli.js` inside a `try`. `bin` names the new file. Tried in about ten lines: exit code 3 without the .wasm file, without the parser, on an old Node, and on an old Node without the .wasm file. Then at least one test has to run each command through the file that `bin` names, because most tests start `cli.js` directly."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0006.md:28"
+what = "The first four steps of `pnpm verify` begin by removing `dist`, `types` and `wasm`. Test files run side by side, so a test that starts `pack.mjs` or `kit.mjs` in the repository would take the build away from the other tests, which then fail by chance. The plan has `pack(root, folder)` for this, but doesn't say that the kit has such a part too."
+fix = "Give the kit a function that works on what is built, and let every test call that and `pack`. Only the two commands build first."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0006.md:42"
+what = "`RUSTFLAGS` is split at spaces, so a repository in a folder with a space in its name wouldn't build: `--remap-path-prefix must contain '='`."
+fix = "Take out every variable that ends in `RUSTFLAGS`, as clippy does, and give the flags in `CARGO_ENCODED_RUSTFLAGS`, which has a separator of its own. Tried with such a folder. The test with somebody's own `RUSTFLAGS` needs no build of its own: the test that packages a changed core already builds a copy with its own environment."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0006.md:92"
+what = "When the parser is missing from the file, npm tries the registry again and again. With an address where nothing listens it was still trying after 110 seconds, so the fault looks like a test that hangs. A person's own `.npmrc` can also change what the test does."
+fix = "Set npm's `fetch-retries` to 0, which gives an error after a second, and pnpm's too. Give each install a home folder, a cache and a store of its own. Break it once by leaving the parser out, and see both installs fail."

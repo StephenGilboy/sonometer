@@ -19,9 +19,11 @@ import { type Files, temporaryFolder, write } from "./repository.ts";
 import { assertPlain } from "./terms.ts";
 
 const PACKAGE = join(import.meta.dirname, "..");
-const SKILL = ".sonometer/skills/write-an-eval/SKILL.md";
+const skill = (name: string) => `.sonometer/skills/${name}/SKILL.md`;
 const LINE = "Before measuring how a model behaves, read .sonometer/skills/.";
 const AGAIN = "Correct this and run `sonometer init` again. It keeps what is there.\n";
+
+const shipped = (name: string) => readFileSync(join(PACKAGE, "skills", name, "SKILL.md"), "utf8");
 
 /** Runs a built command in a folder. */
 function sonometer(folder: string, args = ["init"], from = PACKAGE) {
@@ -70,7 +72,10 @@ test("an empty folder gets the whole setup, and a second run changes nothing", (
   .sonometer/requirements.toml
   .sonometer/exceptions.toml
   ${FIELDS}
-  ${SKILL}
+  ${skill("add-a-control")}
+  ${skill("plan-cases")}
+  ${skill("validate-a-judge")}
+  ${skill("write-an-eval")}
   .gitignore, with the line \`.sonometer/results/\`
   AGENTS.md, with the line \`${LINE}\`
 `,
@@ -87,8 +92,14 @@ test("an empty folder gets the whole setup, and a second run changes nothing", (
       [".sonometer/projects", undefined],
       [REQUIREMENTS, files[REQUIREMENTS]],
       [".sonometer/skills", undefined],
+      [".sonometer/skills/add-a-control", undefined],
+      [skill("add-a-control"), shipped("add-a-control")],
+      [".sonometer/skills/plan-cases", undefined],
+      [skill("plan-cases"), shipped("plan-cases")],
+      [".sonometer/skills/validate-a-judge", undefined],
+      [skill("validate-a-judge"), shipped("validate-a-judge")],
       [".sonometer/skills/write-an-eval", undefined],
-      [SKILL, readFileSync(join(PACKAGE, "skills/write-an-eval/SKILL.md"), "utf8")],
+      [skill("write-an-eval"), shipped("write-an-eval")],
       [FIELDS, files[FIELDS]],
       [".sonometer/sonometer.toml", files[".sonometer/sonometer.toml"]],
       ["AGENTS.md", `${LINE}\n`],

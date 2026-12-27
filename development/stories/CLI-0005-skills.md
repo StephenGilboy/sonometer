@@ -1,7 +1,7 @@
 ---
 id: CLI-0005
 title: The four skills
-status: ready
+status: done
 depends_on: [CLI-0004]
 paths:
   - packages/sonometer/**

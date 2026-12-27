@@ -30,3 +30,5 @@ The code is under the [Big Time Public License 2.0.2](LICENSE). It is source ava
 **To ask for a commercial licence,** [open an issue](https://github.com/StephenGilboy/sonometer/issues/new) titled "Commercial licence". Issues are public, so leave out anything private. The licence promises fair terms. A company that asks in writing and gets no fair offer within 32 days may use Sonometer free.
 
 This is a summary, and the [licence](LICENSE) is what counts. Documentation and artwork are under [CC BY-NC-SA 4.0](LICENSE-CONTENT), which allows no commercial use.
+
+Whatever `sonometer init` writes into your repository will be yours to use for anything, under [MIT No Attribution](LICENSE-CONTENT). Your evals are your own.

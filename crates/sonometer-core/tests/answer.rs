@@ -484,6 +484,8 @@ fn a_project_file_that_hides_something_is_named() {
         ("evals", example()["eval"][0].clone()),
     ];
     assert_eq!(top(&one), evals_and_requirements);
+    let text = [("eval", Value::Null), ("evals", json!("x"))];
+    assert_eq!(top(&text), evals_and_requirements);
     let misspelt = |name| {
         with(eval_with(&[
             ("requirements", Value::Null),
@@ -496,7 +498,9 @@ fn a_project_file_that_hides_something_is_named() {
     let second = [("slug", json!("second")), ("requirements", json!(["R2"]))];
     both["evals"] = json!([changed(example()["eval"][0].clone(), &second)]);
     assert_eq!(with(both), evals_and_requirements);
-    for other in [json!(["red"]), json!({ "red": 1 }), json!([])] {
+    let one = [("evals", example()["eval"][0].clone())];
+    assert_eq!(top(&one), evals_and_requirements);
+    for other in [json!(["red"]), json!([])] {
         assert_eq!(top(&[("colour", other)]), nothing);
     }
     // A misspelt list of controls holds no requirement.
@@ -606,7 +610,9 @@ fn requirements_that_cannot_be_told_are_not_listed() {
         parsed(json!({ "requirement": [sound, no_id] })),
         parsed(json!({ "requirement": [sound, blank] })),
         parsed(json!({ "requirements": [sound] })),
+        parsed(json!({ "requirements": "R1" })),
         parsed(json!({ "requirement": [sound], "requirements": [requirement("R2")] })),
+        parsed(json!({ "requirement": [sound], "requirements": requirement("R2") })),
     ]) {
         assert_eq!(with(file), expected);
     }

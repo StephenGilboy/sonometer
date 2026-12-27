@@ -66,14 +66,12 @@ pub struct Known<'a> {
 
 /// The full id of every eval, or `None` when a fault leaves some of them
 /// unknown.
-pub fn evals(file_name: &str, table: &Table) -> Option<BTreeSet<String>> {
+pub fn evals(file_name: &str, table: &Table) -> Option<Vec<String>> {
     let project = table.get(PROJECT.name)?.as_object().and_then(slug)?;
     if short_name(file_name) != Some(project) {
         return None;
     }
-    let evals = items(table, "eval")?;
-    let id = |eval| Some(format!("{project}/{}", slug(eval)?));
-    evals.into_iter().map(id).collect()
+    full_ids(file_name, table)
 }
 
 /// Which cases an eval tests.
@@ -94,6 +92,9 @@ pub struct Eval {
     /// Whether it names a validation set that is there and can't be read. The
     /// finding about that is on the file, so it names no eval.
     pub has_unreadable_validation_set: bool,
+    /// Whether an unknown field, its own or at the top of its file, may hold a
+    /// control of it.
+    pub may_miss_controls: bool,
 }
 
 /// Every eval in a project file, in its order, each with its table.
@@ -104,6 +105,7 @@ pub fn evals_with_cases<'a>(
     known: &Known,
 ) -> Vec<(Eval, &'a Table)> {
     let places = item_places(&Place::top(file), table, "eval", slug);
+    let may_miss_evals = may_miss_items(table, "eval", TOP);
     let eval = |(place, table): (Place, &'a Table)| {
         let eval = Eval {
             file: file.to_string(),
@@ -115,6 +117,7 @@ pub fn evals_with_cases<'a>(
                 .and_then(cases::case_set),
             cases: case_file::cases(table, known),
             has_unreadable_validation_set: validation_set::is_unreadable(table, known),
+            may_miss_controls: may_miss_evals || eval::may_miss_controls(table),
         };
         (eval, table)
     };

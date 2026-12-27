@@ -577,6 +577,19 @@ fn no_exception_is_told_that_its_eval_does_not_exist_when_the_evals_cannot_be_to
         let both = [by_slug.clone(), widens(), by_file.clone()];
         assert_eq!(with_projects(projects, &both), (vec![], 3));
     }
+    // A list of evals may have its name misspelt, beside a sound one too.
+    let evals = example()["eval"].clone();
+    for more in [
+        json!({ "eval": null, "evals": evals }),
+        json!({ "eval": null, "evals": evals[0] }),
+        json!({ "evals": evals }),
+        json!({ "evals": evals[0] }),
+    ] {
+        let file = parsed(with(example(), more));
+        let projects = Folder::Open(BTreeMap::from([("the-chat.toml".to_string(), file)]));
+        let other = with(removes(), json!({ "eval": "the-chat/other" }));
+        assert_eq!(with_projects(projects, &[other]), (vec![], 1));
+    }
     // Any other fault in the project file leaves its evals known.
     let sound = beside("b.toml", faulty("colour", json!(1)));
     assert_eq!(with_projects(sound, &[by_slug, by_file]).1, 1);

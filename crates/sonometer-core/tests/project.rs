@@ -368,3 +368,33 @@ fn no_eval_is_told_of_a_requirement_when_the_requirements_cannot_be_told() {
     let faulty = json!({ "requirement": [{ "id": "R2" }] });
     assert_eq!(with_requirements(parsed(faulty)), [NO_REQUIREMENT]);
 }
+
+#[test]
+fn a_misspelt_list_of_requirements_is_one_problem() {
+    let of = |id: &str| json!({ "id": id, "text": "a", "source": "b" });
+    let places = |file: Value| -> Vec<_> {
+        let findings = check(Definitions {
+            requirements: parsed(file),
+            ..definitions("the-chat.toml", example())
+        });
+        let place = |it: Finding| (it.file, it.field.unwrap_or_default());
+        findings.into_iter().map(place).collect()
+    };
+    let at = |file: &str, field: &str| (file.to_string(), field.to_string());
+    let misspelt = at(".sonometer/requirements.toml", "requirements");
+    for file in [
+        json!({ "requirements": [of("R1")] }),
+        json!({ "requirements": of("R1") }),
+        json!({ "requirement": [of("R2")], "requirements": [of("R1")] }),
+        json!({ "requirement": [of("R2")], "requirements": of("R1") }),
+    ] {
+        assert_eq!(places(file), std::slice::from_ref(&misspelt));
+    }
+    // An unknown field that can't be the list is a fault of its own.
+    let project = at(
+        ".sonometer/projects/the-chat.toml",
+        "eval.planted-text.requirements",
+    );
+    let file = json!({ "requirement": [of("R2")], "requirements": ["R1"] });
+    assert_eq!(places(file), [misspelt, project]);
+}

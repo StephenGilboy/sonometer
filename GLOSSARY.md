@@ -43,7 +43,7 @@ Code, findings, file names, tests and stories use these words with these meaning
 | --- | --- |
 | Scorer | What decides an assertion: code, a judge or a person |
 | Judge | A model used as a scorer |
-| Score | A scorer's verdict on one assertion for one trial: pass, fail or incomplete. Pass always means the wanted behaviour |
+| Score | What one assertion in one trial comes to: pass or fail, as its verdict says, or incomplete when there is no verdict. Pass always means the wanted behaviour |
 | Incomplete | A trial or score cut short by an error, a limit or a cancellation. Never counted as a pass |
 | Metric | A figure worked out from many scores |
 | Pass rate | The share of scored trials that passed |

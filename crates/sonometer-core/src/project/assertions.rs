@@ -172,19 +172,11 @@ fn check_inputs(place: &Place, entry: &Table, used: Option<Use>) -> Vec<Finding>
         required: !needed.is_empty(),
         ..INPUTS
     };
-    let example: Vec<String> = match needed {
-        [] => vec!["text = \"case:text\"".into()],
-        _ => needed.iter().map(input_example).collect(),
-    };
-    let needs = format!(
-        "Write `inputs = {{ {} }}`, with the names of your own fields after `case:` or `assertion:`.",
-        example.join(", ")
-    );
     let Some(inputs) = sound(entry, &[INPUTS], INPUTS.name).and_then(Value::as_object) else {
         return check_fields(place, entry, &[field], |_| None)
             .into_iter()
             .map(|finding| Finding {
-                needs: Some(needs.clone()),
+                needs: Some(inputs_advice(entry, used, needed)),
                 ..finding
             })
             .collect();
@@ -207,9 +199,26 @@ fn check_inputs(place: &Place, entry: &Table, used: Option<Use>) -> Vec<Finding>
         .collect()
 }
 
-fn input_example(input: &Input) -> String {
-    let name = input.name();
-    format!("{name} = \"case:{name}\"")
+/// The inputs to write: those the assertion needs, or those its question uses.
+fn inputs_advice(entry: &Table, used: Option<Use>, needed: &[Input]) -> String {
+    let takes_question = used.is_some_and(|used| used.has_field(QUESTION.name));
+    let question = sound_text(entry, &[QUESTION], QUESTION.name).filter(|_| takes_question);
+    let names: Vec<&str> = match &question {
+        Some(question) => names_in_braces(question).into_iter().collect(),
+        None if needed.is_empty() => vec!["text"],
+        None => needed.iter().map(|input| input.name()).collect(),
+    };
+    if names.is_empty() {
+        return "Remove it, because `question` uses no inputs.".into();
+    }
+    let example: Vec<String> = names
+        .iter()
+        .map(|name| format!("{name} = \"case:{name}\""))
+        .collect();
+    format!(
+        "Write `inputs = {{ {} }}`, with the names of your own fields after `case:` or `assertion:`.",
+        example.join(", ")
+    )
 }
 
 /// A name as it is written between the dots of a TOML header.

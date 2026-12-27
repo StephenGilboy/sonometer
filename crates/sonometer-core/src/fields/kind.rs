@@ -12,6 +12,8 @@ pub enum Kind {
     Text,
     /// Text that may be blank.
     AnyText,
+    /// Who approved an exception. Blank is nobody yet.
+    Approver,
     ShortName,
     FullId,
     ValidityCheck,
@@ -55,6 +57,10 @@ impl Kind {
                 (!is_short_name(text)).then_some("is not a short name")
             }),
             Kind::AnyText => (!value.is_string()).then_some(NOT_TEXT),
+            Kind::Approver => match value.as_str() {
+                None => Some(NOT_TEXT),
+                Some(text) => names_nobody(text.trim()).then_some("does not name anyone"),
+            },
             Kind::FullId => text_fault(value, |text| {
                 (!is_full_id(text)).then_some("is not an eval's full id")
             }),
@@ -199,6 +205,26 @@ fn path_fault(path: &str) -> Option<&'static str> {
             _ => Some(depth + 1),
         });
     depth.is_none().then_some("leads outside the repository")
+}
+
+/// A TOML date, time, `nan` or `inf` arrives as text, and names nobody.
+fn names_nobody(text: &str) -> bool {
+    let is_odd_number = matches!(text.trim_start_matches(['+', '-']), "nan" | "inf");
+    let has_no_letter = !text.is_empty() && !text.chars().any(char::is_alphabetic);
+    is_odd_number || has_no_letter || is_date_and_time(text)
+}
+
+/// Whether nothing but a time follows a date. One with no letter in it is
+/// known by that already.
+fn is_date_and_time(text: &str) -> bool {
+    let Some((date, time)) = text.split_at_checked("2026-12-26".len()) else {
+        return false;
+    };
+    let is_time = time
+        .strip_prefix(['T', 't', ' '])
+        .is_some_and(|time| time.starts_with(|c: char| c.is_ascii_digit()));
+    let is_plain = |c: char| c.is_ascii_digit() || ":.+-Zz".contains(c);
+    is_date(date) && is_time && time[1..].chars().all(is_plain)
 }
 
 fn is_date(text: &str) -> bool {

@@ -1,10 +1,10 @@
 //! An eval's own fields, its budget and its parameters.
 
-use super::{SLUG, assertions, cases, control, judge, roles};
+use super::{Known, SLUG, assertions, cases, control, files, judge, roles};
 use crate::catalogue::{Metric, StoppingRule};
 use crate::fields::{
     Fault, Field, Kind, Place, Table, check_fields, check_table, check_unknown, listed, only_with,
-    optional, required, sound_name,
+    optional, required, sound, sound_name,
 };
 use crate::finding::Finding;
 use serde_json::Value;
@@ -114,15 +114,9 @@ fn before_budget(eval: &Table) -> [Field; 9] {
     ]
 }
 
-/// `requirements` holds the ids that exist, or is `None` when they can't be told.
-pub fn check(
-    place: &Place,
-    eval: &Table,
-    is_repeat: bool,
-    requirements: Option<&BTreeSet<&str>>,
-) -> Vec<Finding> {
+pub fn check(place: &Place, eval: &Table, is_repeat: bool, known: &Known) -> Vec<Finding> {
     let before = before_budget(eval);
-    let known: Vec<&str> = before
+    let names: Vec<&str> = before
         .iter()
         .chain(AFTER_BUDGET)
         .map(|field| field.name)
@@ -136,30 +130,43 @@ pub fn check(
             "control",
         ])
         .collect();
+    let after_budget_rule = |name: &str| match name {
+        "adapter" => files::fault(name, adapter(eval)?, known),
+        _ => None,
+    };
     let selected = cases::selected_assertions(eval);
     let rule = |name: &str| match name {
         "slug" if is_repeat => Some(Fault {
             sentence: "More than one eval in this project has this `slug`.".into(),
             needs: "Give each eval a `slug` of its own.".into(),
         }),
-        "requirements" => unknown_requirements(eval.get(name)?, requirements?),
+        "requirements" => unknown_requirements(eval.get(name)?, known.requirements.as_ref()?),
         _ => None,
     };
     [
         check_fields(place, eval, &before, rule),
         check_table(place, eval, &BUDGET, check_budget),
-        check_fields(place, eval, AFTER_BUDGET, |_| None),
+        check_fields(place, eval, AFTER_BUDGET, after_budget_rule),
         check_table(place, eval, &PARAMETERS, check_parameters),
-        check_table(place, eval, &cases::CASES, cases::check),
+        check_table(place, eval, &cases::CASES, |place, table| {
+            cases::check(place, table, known)
+        }),
         check_table(place, eval, &assertions::ASSERTIONS, |place, table| {
             assertions::check(place, table, selected.as_deref())
         }),
         roles::check(place, eval, assertions::needs_a_judge(eval)),
-        check_table(place, eval, &judge::JUDGE, judge::check),
+        check_table(place, eval, &judge::JUDGE, |place, table| {
+            judge::check(place, table, known)
+        }),
         control::check(place, eval),
-        check_unknown(place, eval, &known),
+        check_unknown(place, eval, &names),
     ]
     .concat()
+}
+
+/// The adapter's path, when it has no fault of its own.
+pub fn adapter(eval: &Table) -> Option<&str> {
+    sound(eval, AFTER_BUDGET, "adapter")?.as_str()
 }
 
 fn unknown_requirements(named: &Value, known: &BTreeSet<&str>) -> Option<Fault> {

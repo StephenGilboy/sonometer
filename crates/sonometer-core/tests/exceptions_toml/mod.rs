@@ -1,12 +1,15 @@
 //! `exceptions.toml`: the changes to validity checks that the Owner approves.
 
 use super::sonometer_toml::with;
-use super::{UNKNOWN, check, parsed, places, unreadable, valid as valid_files};
+use super::the_chat::example;
+use super::{
+    UNKNOWN, check, parsed, places, projects, repository, unreadable, valid as valid_files,
+};
 use serde_json::{Value, json};
 use sonometer_core::finding::Check;
-use sonometer_core::repository::{
-    Change, Definitions, Exception, Folder, SourceFile, check_repository,
-};
+use sonometer_core::repository::{Blocked, Change, Definitions, Exception, Folder, SourceFile};
+use std::collections::BTreeMap;
+use std::slice;
 
 pub const EXCEPTIONS: &str = ".sonometer/exceptions.toml";
 
@@ -18,6 +21,7 @@ const THRESHOLD: &str = "Write `fine_width`.";
 const VALUE: &str = "Write a width in points, more than 0 and at most 100.";
 const REASON: &str = "Write why this exception is right for the eval.";
 const APPROVED_BY: &str = "The Owner approves it by writing their name here.";
+const NAME_THEM: &str = "The Owner approves it by writing their name here, not a date or a number.";
 const AWAITING: &str = "This exception is awaiting approval, so it changes nothing.";
 
 pub fn valid() -> Value {
@@ -75,7 +79,7 @@ fn check_exceptions(exceptions: &[Value]) -> Vec<(String, String)> {
 
 /// The exceptions that count.
 fn counted(exceptions: &[Value]) -> Vec<Exception> {
-    check_repository(&folder(file(exceptions))).exceptions
+    repository(&folder(file(exceptions))).exceptions
 }
 
 /// One problem in the first exception, which then changes nothing.
@@ -113,7 +117,7 @@ fn approved_exceptions_are_returned_with_what_they_change() {
 fn a_missing_file_and_one_with_no_exceptions_give_no_findings() {
     for exceptions in [SourceFile::Missing, parsed(json!({})), file(&[])] {
         let root = folder(exceptions);
-        assert_eq!(check_repository(&root).exceptions, []);
+        assert_eq!(repository(&root).exceptions, []);
         assert_eq!(check(root), []);
     }
 }
@@ -123,7 +127,7 @@ fn a_file_that_cannot_be_read_is_one_problem() {
     for (exceptions, said) in unreadable(EXCEPTIONS) {
         if !matches!(exceptions, SourceFile::Missing) {
             let root = folder(exceptions);
-            assert_eq!(check_repository(&root).exceptions, []);
+            assert_eq!(repository(&root).exceptions, []);
             assert_eq!(places(&check(root)), [(EXCEPTIONS, None, said)]);
         }
     }
@@ -138,7 +142,7 @@ fn a_missing_wrong_or_blank_value_is_one_problem_that_says_what_to_write() {
         ("threshold", text, THRESHOLD),
         ("value", "is not a number without quotes", VALUE),
         ("reason", text, REASON),
-        ("approved_by", text, APPROVED_BY),
+        ("approved_by", text, NAME_THEM),
     ] {
         let has = |value: Value, wrong: &str| {
             let said = format!("`{name}` {wrong}. {needs}");
@@ -352,8 +356,14 @@ fn a_second_exception_for_one_eval_and_check_is_a_problem_and_so_is_a_third() {
 
 #[test]
 fn exceptions_that_differ_or_share_a_faulty_eval_or_check_are_not_a_repeat() {
-    let elsewhere = with(removes(), json!({ "eval": "the-chat/other" }));
-    let root = folder(file(&[removes(), elsewhere, widens()]));
+    let elsewhere = with(removes(), json!({ "eval": "a-form/planted-text" }));
+    let mut other = example();
+    other["project"]["slug"] = json!("a-form");
+    let root = Folder::Open(Definitions {
+        projects: projects(&[("the-chat.toml", example()), ("a-form.toml", other)]),
+        exceptions: file(&[removes(), elsewhere, widens()]),
+        ..valid_files()
+    });
     assert_eq!(check(root), []);
     for (field, value) in [("eval", "the-chat"), ("check", "sawit")] {
         let faulty = with(removes(), json!({ field: value }));
@@ -397,7 +407,7 @@ fn problems_come_out_in_the_order_of_the_fields_and_unknown_ones_change_nothing(
 
     let file = parsed(with(valid(), json!({ "aside": 1 })));
     let root = folder(file);
-    assert_eq!(check_repository(&root).exceptions.len(), 2);
+    assert_eq!(repository(&root).exceptions.len(), 2);
     assert_eq!(
         places(&check(root)),
         [(EXCEPTIONS, Some("aside"), UNKNOWN.to_string())]
@@ -409,10 +419,158 @@ fn exceptions_that_are_not_a_list_of_tables_are_one_problem() {
     for value in [json!(3), removes(), json!([removes(), 3])] {
         let root = folder(parsed(json!({ "exception": value })));
         let said = "`exception` is not a list of tables. Start each one with [[exception]] on a line of its own.";
-        assert_eq!(check_repository(&root).exceptions, []);
+        assert_eq!(repository(&root).exceptions, []);
         assert_eq!(
             places(&check(root)),
             [(EXCEPTIONS, Some("exception"), said.to_string())]
         );
+    }
+}
+
+const NO_EVAL: &str = "No project file has this eval. Correct the id, or remove this exception.";
+
+/// What is said about these exceptions beside these projects, and how many of
+/// them count.
+fn with_projects(
+    projects: Folder<BTreeMap<String, SourceFile>>,
+    exceptions: &[Value],
+) -> (Vec<(String, String)>, usize) {
+    let root = Folder::Open(Definitions {
+        projects,
+        exceptions: file(exceptions),
+        ..valid_files()
+    });
+    let count = repository(&root).exceptions.len();
+    let findings = check(root);
+    let said = places(&findings)
+        .into_iter()
+        .filter(|(file, ..)| *file == EXCEPTIONS)
+        .map(|(_, field, said)| (field.unwrap_or_default().to_string(), said))
+        .collect();
+    (said, count)
+}
+
+#[test]
+fn an_exception_for_an_eval_that_does_not_exist_is_a_problem_and_changes_nothing() {
+    let on_eval = ("exception.1.eval".to_string(), NO_EVAL.to_string());
+    let awaiting = (
+        "exception.1.approved_by".to_string(),
+        format!("{AWAITING} {APPROVED_BY}"),
+    );
+    for eval in ["the-chat/other", "chat/planted-text"] {
+        let absent = with(removes(), json!({ "eval": eval }));
+        let here = || projects(&[("the-chat.toml", example())]);
+        let found = with_projects(here(), &[absent.clone(), widens()]);
+        assert_eq!(found, (vec![on_eval.clone()], 1));
+        let waits = with(absent, json!({ "approved_by": null }));
+        let found = with_projects(here(), &[waits]);
+        assert_eq!(found, (vec![on_eval.clone(), awaiting.clone()], 0));
+    }
+    // With no projects there are no evals.
+    let no_evals = with(example(), json!({ "eval": null }));
+    for none in [
+        Folder::Missing,
+        projects(&[]),
+        projects(&[("the-chat.toml", no_evals)]),
+    ] {
+        let found = with_projects(none, &[removes()]);
+        assert_eq!(found, (vec![on_eval.clone()], 0));
+    }
+}
+
+#[test]
+fn no_exception_is_told_that_its_eval_does_not_exist_when_the_evals_cannot_be_told() {
+    let absent = with(removes(), json!({ "eval": "a-form/planted-text" }));
+    let beside = |name: &str, file: SourceFile| {
+        let files = [
+            ("the-chat.toml".to_string(), parsed(example())),
+            (name.to_string(), file),
+        ];
+        Folder::Open(BTreeMap::from(files))
+    };
+    let faulty = |at: &str, value: Value| {
+        let mut file = with(
+            example(),
+            json!({ "project": { "slug": "b", "name": "B" } }),
+        );
+        file[at] = value;
+        parsed(file)
+    };
+    let nameless = json!([{ "name": "No slug" }]);
+    let folders = [
+        Folder::Blocked(Blocked::CannotOpen),
+        Folder::Blocked(Blocked::LeadsOutside),
+        beside("The Form.toml", parsed(example())),
+        beside(
+            "b.toml",
+            faulty("project", json!({ "slug": "a-form", "name": "B" })),
+        ),
+        beside("b.toml", faulty("project", json!({ "name": "B" }))),
+        beside("b.toml", faulty("project", json!("b"))),
+        beside("b.toml", faulty("eval", json!("planted-text"))),
+        beside("b.toml", faulty("eval", nameless)),
+        beside("b.toml", faulty("eval", json!([{ "slug": "A" }]))),
+    ];
+    let unread = unreadable("")
+        .into_iter()
+        .map(|(file, _)| beside("b.toml", file));
+    for projects in folders.into_iter().chain(unread) {
+        assert_eq!(
+            with_projects(projects, slice::from_ref(&absent)),
+            (vec![], 1)
+        );
+    }
+    // Any other fault in the project file leaves its evals known.
+    let sound = beside("b.toml", faulty("colour", json!(1)));
+    assert_eq!(with_projects(sound, &[absent]).1, 0);
+}
+
+#[test]
+fn an_exception_is_approved_by_somebody_and_not_by_a_date_or_a_number() {
+    let said = format!("`approved_by` does not name anyone. {NAME_THEM}");
+    for text in [
+        "2026-12-26",
+        " 2026-12-26 ",
+        "07:32:00",
+        "2026-12-26T07:32:00Z",
+        "2026-12-26t07:32:00.5z",
+        "2026-12-26T07:32:00-06:00",
+        "2026-12-26 07:32:00",
+        "2026-12-26 07:32:00-06:00",
+        "2026-12-26 07:32:00Z",
+        "nan",
+        "+nan",
+        "-nan",
+        "inf",
+        "+inf",
+        "-inf",
+        "7",
+        "?",
+    ] {
+        let exception = with(removes(), json!({ "approved_by": text }));
+        assert_problem(exception, "approved_by", &said);
+    }
+    for name in [
+        "Ada",
+        "Ada 2",
+        "Nan",
+        "Inf",
+        "nana",
+        "-nan-",
+        "李",
+        "李小龙李小龙",
+        "2026-12-26 Ada Example",
+        "2026-12-26 Zoe",
+        "2026-12-26 ZZ",
+        "2026-12-26 3rd floor",
+        "2026-12-26T Ada",
+        "2026-12-26Ada",
+        "2026-13-26T07:32:00Z",
+        "Ada, 2026-12-26",
+        "3rd floor",
+    ] {
+        let exceptions = [with(removes(), json!({ "approved_by": name }))];
+        assert_eq!(check_exceptions(&exceptions), [], "{name}");
+        assert_eq!(counted(&exceptions)[0].approved_by, name);
     }
 }

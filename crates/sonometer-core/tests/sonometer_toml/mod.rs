@@ -3,7 +3,7 @@
 use super::{UNKNOWN, check, parsed, places, unreadable, valid as valid_files};
 use serde_json::{Value, json};
 use sonometer_core::DEFINITION_FORMAT;
-use sonometer_core::repository::{Definitions, Folder, Price, Repository, check_repository};
+use sonometer_core::repository::{Definitions, Folder, Price, Repository};
 
 const SONOMETER: &str = ".sonometer/sonometer.toml";
 
@@ -68,7 +68,7 @@ fn fields(file: Value) -> Vec<String> {
 }
 
 fn repository(file: Value) -> Repository {
-    check_repository(&folder(file))
+    super::repository(&folder(file))
 }
 
 #[test]
@@ -361,10 +361,12 @@ fn a_sonometer_file_that_cannot_be_read_is_one_problem_before_those_of_other_fil
     for (sonometer, said) in unreadable(SONOMETER) {
         let root = Folder::Open(Definitions {
             sonometer,
-            requirements: parsed(json!({ "colour": 1 })),
+            requirements: parsed(
+                json!({ "colour": 1, "requirement": [super::valid_requirement("R1")] }),
+            ),
             ..valid_files()
         });
-        let repository = check_repository(&root);
+        let repository = super::repository(&root);
         assert_eq!(repository.results, None);
         assert_eq!(repository.prices.price_for("example", "model-a"), None);
         let findings = check(root);

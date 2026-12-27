@@ -106,7 +106,8 @@ names! {
 }
 
 names! {
-    /// A scorer's verdict on one assertion for one trial.
+    /// What one assertion in one trial comes to: pass or fail, as its verdict
+    /// says, or incomplete when there is no verdict.
     Score {
         Pass = "pass",
         Fail = "fail",

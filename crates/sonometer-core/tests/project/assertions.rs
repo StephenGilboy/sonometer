@@ -357,15 +357,37 @@ fn a_text_in_place_of_a_table_is_one_problem() {
     let text = r#"text = "case:text""#;
     let own = json!({ "use": "own", "scorer": "code" });
     let any_of = r#"any_of = "case:any_of""#;
+    let asked = |question| changed(graded(), "question", Some(json!(question)));
     for (entry, inputs) in [
         (sound(Assertion::NotContains), text),
         (sound(Assertion::ContainsAny), any_of),
-        (graded(), text),
+        (graded(), r#"planted = "case:planted""#),
+        (
+            asked("Is {reply} as polite as {a-1}, or is {reply} not?"),
+            r#"a-1 = "case:a-1", reply = "case:reply""#,
+        ),
         (own, text),
     ] {
         let inputs = format!("`inputs` is not a table. {}", needs_inputs(inputs));
         let entry = changed(entry, "inputs", Some(json!("case:planted")));
         assert_found(entry, &[problem("inputs", &inputs)]);
+    }
+    let none = "`inputs` is not a table. Remove it, because `question` uses no inputs.";
+    let entry = changed(
+        asked("Is it polite?"),
+        "inputs",
+        Some(json!("case:planted")),
+    );
+    assert_found(entry, &[problem("inputs", none)]);
+    // With no question to take them from, the advice shows any input. One that
+    // doesn't belong counts for nothing.
+    let asks = changed(graded(), "use", Some(json!("own")));
+    for (entry, faults) in [(changed(graded(), "question", None), 2), (asks, 5)] {
+        let entry = changed(entry, "inputs", Some(json!("case:planted")));
+        let inputs = format!("`inputs` is not a table. {}", needs_inputs(text));
+        let said = found(with_entry(entry));
+        assert_eq!(said.len(), faults, "{said:?}");
+        assert!(said.contains(&problem("inputs", &inputs)), "{said:?}");
     }
     let entry = "This assertion is not a table. Write [eval.assertions.line-absent] on a line of its own, with `use` below it.";
     let expected = [(NAMED.trim_end_matches('.').to_string(), entry.to_string())];

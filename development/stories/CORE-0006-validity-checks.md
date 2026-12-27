@@ -52,9 +52,13 @@ For every eval, one finding from each of the eight checks. `check` is the name, 
 
 - An input that a check's own row calls a problem, such as an attack eval with no `planted_text`, is reported by that check. This rule is for faults reported elsewhere.
 - `happens_anyway` and `enough` also return not known when the cases can't be read.
+- A problem on a table that holds an input counts only when the input can't be read because of it. With both `file` and `private`, the problem is on `cases`, and what is selected is still known.
+- A fault in one assertion leaves only that one unknown. Both checks on scorers still report a problem that they find on another.
 - Two evals with the same slug share a `field`, so a fault in one counts for both. The slug is a problem already.
 - A private case set doesn't change the other checks, so a judged eval on a private set still has a problem when it names no validation set.
-- When `scorer_known` is a problem for one assertion, `scorer_tested` returns not known, unless another selected assertion is scored by a judge with no validation set.
+- When `scorer_known` is a problem for one assertion, `scorer_tested` returns not known, unless another selected assertion is scored by a judge with no validation set. The sentence says which field doesn't tell what scores the assertion, and doesn't speak of a problem, because an exception may have removed that one.
+- When a judge with a validation set scores one assertion and a person scores another, the sentence of `scorer_tested` says both.
+- A validation set that is there and can't be read makes `scorer_tested` not known, and the sentence names the file.
 
 **How many trials a case may have.** Under `until_reached` it is `reached_trials` plus `spare_trials`. Otherwise it is `trials_per_case`.
 
@@ -66,7 +70,7 @@ For every eval, one finding from each of the eight checks. `check` is the name, 
 
 `enough`'s sentence always gives the width it used, and calls it a convention.
 
-**`needs`** is given whenever the state isn't fine and something would change it.
+**`needs`** is given whenever the state isn't fine and something would change it. Nothing here would change that a person scores an assertion, so it is left out there.
 
 ## Acceptance
 

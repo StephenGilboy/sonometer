@@ -40,7 +40,7 @@ pub fn picked_fairly(definition: &Definition) -> Result<Answer, Unusable> {
             "A case stops after its first success, so how many trials it gets depends on the results."
         }
         StoppingRule::UntilReached => {
-            "A trial that does not finish is replaced by another, so the result leaves out whatever stopped it."
+            "A trial that does not finish may be replaced while a case has trials to spare, so the result can leave out whatever stopped it."
         }
     };
     Ok(Answer::careful(

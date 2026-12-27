@@ -2,6 +2,8 @@
 
 #[path = "validity/run.rs"]
 mod run;
+#[path = "validity/scorers.rs"]
+mod scorers;
 mod terms;
 mod the_chat;
 
@@ -19,8 +21,10 @@ const CASES: &str = "evals/cases.json";
 const THE_CHAT: &str = ".sonometer/projects/the-chat.toml";
 
 /// The checks, in the order they are shown.
-const ORDER: [Check; 4] = [
+const ORDER: [Check; 6] = [
     Check::SawIt,
+    Check::ScorerKnown,
+    Check::ScorerTested,
     Check::PickedFairly,
     Check::Independent,
     Check::Finished,
@@ -114,6 +118,7 @@ fn answer(projects: &[(&str, Value)], files: &BTreeMap<String, DataFile>) -> Rep
     let found = checks.map(|it| (it.check, it.eval.as_deref(), it.file.as_str()));
     assert!(found.eq(expected), "{:?}", answer.validity_checks);
     for finding in &answer.validity_checks {
+        assert_eq!(finding.case, None);
         if finding.state == State::Fine {
             assert_eq!(finding.needs, None);
         }

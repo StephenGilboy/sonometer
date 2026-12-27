@@ -7,6 +7,7 @@ mod control;
 mod eval;
 mod files;
 mod fit;
+mod inputs;
 mod judge;
 mod roles;
 

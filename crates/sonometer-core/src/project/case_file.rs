@@ -28,7 +28,7 @@ pub struct SelectedCase {
 /// A case file that holds cases, with what the definition says of it.
 pub struct CaseFile<'a> {
     pub shape: Shape<'a>,
-    selection: Selection<'a>,
+    pub selection: Selection<'a>,
     pub cases: Vec<Case<'a>>,
 }
 
@@ -170,8 +170,8 @@ fn check_cases(place: &Place, file: &CaseFile) -> Vec<Finding> {
     }
     });
     let no_name = faulty(|case| {
-        let names = case.assertions.as_ref();
-        names.is_some_and(|names| names.contains(&None))
+        let mut assertions = case.assertions.iter().flatten();
+        assertions.any(|assertion| assertion.name.is_none())
     });
     let name = about(place, "assertion_name", no_name, |cases| Fault {
         sentence: format!(

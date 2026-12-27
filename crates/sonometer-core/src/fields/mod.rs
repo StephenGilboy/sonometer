@@ -61,12 +61,13 @@ pub struct Place<'a> {
     /// The full id of the eval that the table is about.
     pub eval: Option<String>,
     /// Findings already made about fields of this table or of one inside it.
-    /// `check_fields` and `check_table` put each out when they reach its field.
+    /// `check_fields` puts each out when it reaches its field. Nothing puts out
+    /// one about a whole table that is sound.
     pub carried: &'a [Finding],
 }
 
-impl Place<'_> {
-    pub fn top(file: &str) -> Place<'_> {
+impl<'a> Place<'a> {
+    pub fn top(file: &'a str) -> Place<'a> {
         Place {
             file,
             path: String::new(),
@@ -76,7 +77,7 @@ impl Place<'_> {
     }
 
     /// The place of a table inside this one.
-    pub fn inside(&self, name: &str) -> Place<'_> {
+    pub fn inside(&self, name: &str) -> Place<'a> {
         Place {
             file: self.file,
             path: self.path_to(name),
@@ -185,12 +186,7 @@ pub fn check_table(
 ) -> Vec<Finding> {
     let fields = slice::from_ref(field);
     match sound(table, fields, field.name).and_then(Value::as_object) {
-        Some(inner) => {
-            let carried = place.carried_on(field.name);
-            carried
-                .chain(check(&place.inside(field.name), inner))
-                .collect()
-        }
+        Some(inner) => check(&place.inside(field.name), inner),
         None => check_fields(place, table, fields, |_| None),
     }
 }

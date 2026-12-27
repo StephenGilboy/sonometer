@@ -29,7 +29,7 @@ const SCORER: Field = required(
 );
 
 /// `check_inputs` says what is needed, because that depends on the assertion.
-const INPUTS: Field = optional("inputs", Kind::Table, "");
+pub const INPUTS: Field = optional("inputs", Kind::Table, "");
 
 const INPUT: &str = "Write `case:` or `assertion:` and the name of the field that holds it.";
 
@@ -80,6 +80,70 @@ impl Use {
             Use::Own => sound_name(entry, &[SCORER], SCORER.name),
         }
     }
+}
+
+/// An input that is taken from a case.
+pub struct UsedInput<'a> {
+    pub name: &'a str,
+    pub source: Source<'a>,
+    /// What a catalogue assertion takes it for. Any other input may hold
+    /// anything.
+    pub taken_for: Option<Input>,
+}
+
+/// The field that holds an input.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Source<'a> {
+    Case(&'a str),
+    Assertion(&'a str),
+}
+
+/// The inputs of one assertion that are used and have no fault, in the order
+/// that `check_inputs` reaches them.
+pub fn used_inputs<'a>(eval: &'a Table, name: &str) -> Vec<UsedInput<'a>> {
+    let inputs = || {
+        let entry = eval.get(ASSERTIONS.name)?.get(name)?.as_object()?;
+        let inputs = sound(entry, &[INPUTS], INPUTS.name)?.as_object()?;
+        let input = |name: &'a str, taken_for| {
+            let source = source(inputs.get(name)?)?;
+            Some(UsedInput {
+                name,
+                source,
+                taken_for,
+            })
+        };
+        let used = Use::of(entry)?;
+        let question = sound_text(entry, &[QUESTION], QUESTION.name);
+        Some(match used {
+            Use::Own => inputs.keys().filter_map(|it| input(it, None)).collect(),
+            // With a faulty question, nobody can say which ones are used.
+            Use::Catalogue(_) if used.has_field(QUESTION.name) => {
+                let question = question?;
+                let names = names_in_braces(&question);
+                let is_used = |name: &&String| names.contains(name.as_str());
+                let names = inputs.keys().filter(is_used);
+                names.filter_map(|it| input(it, None)).collect()
+            }
+            Use::Catalogue(assertion) => {
+                let needed = assertion.inputs().iter();
+                needed
+                    .filter_map(|it| input(it.name(), Some(*it)))
+                    .collect()
+            }
+        })
+    };
+    inputs().unwrap_or_default()
+}
+
+fn source(value: &Value) -> Option<Source<'_>> {
+    if Kind::Input.fault(value).is_some() {
+        return None;
+    }
+    let (source, field) = value.as_str()?.split_once(':')?;
+    Some(match source {
+        "case" => Source::Case(field),
+        _ => Source::Assertion(field),
+    })
 }
 
 /// Whether a judge scores an assertion that the eval selects.
@@ -189,9 +253,10 @@ fn check_inputs(place: &Place, entry: &Table, used: Option<Use>) -> Vec<Finding>
     let others = inputs
         .iter()
         .filter(|(name, _)| needed.iter().all(|field| field.name != name.as_str()))
-        .filter_map(|(name, value)| {
-            let fault = unused_fault(entry, used, name).or_else(|| input_fault(name, value))?;
-            Some(place.problem(name, fault))
+        .flat_map(|(name, value)| {
+            let fault = unused_fault(entry, used, name).or_else(|| input_fault(name, value));
+            let problem = fault.map(|fault| place.problem(name, fault));
+            problem.into_iter().chain(place.carried_on(name))
         });
     check_fields(&place, inputs, &needed, |_| None)
         .into_iter()

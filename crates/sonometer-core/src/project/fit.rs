@@ -2,10 +2,10 @@
 
 use super::case_file::{self, CaseFile, about, absent};
 use super::control::{self, CONTROL, Covers};
-use super::{Known, eval, roles};
+use super::{Known, eval, inputs, roles};
 use crate::cases::Case;
 use crate::catalogue::Role;
-use crate::fields::{Fault, Place, Table, item_places, items};
+use crate::fields::{Fault, Kind, Place, Table, item_places, items};
 use crate::finding::Finding;
 use serde_json::Value;
 
@@ -40,22 +40,28 @@ pub fn check(place: &Place, eval: &Table, known: &Known) -> Vec<Finding> {
     };
     planted_text(place, eval, &file)
         .into_iter()
+        .chain(inputs::check(place, eval, &file))
         .chain(attacker(place, eval, &file))
         .chain(controls(place, eval, &file))
         .collect()
 }
 
+/// The selected cases with no planted text in this field.
+pub fn not_planted<'a, 'b>(file: &'b CaseFile<'a>, field: &str) -> Vec<&'b Case<'a>> {
+    let is_planted = |value: &Value| Kind::Text.fault(value).is_none();
+    let mut cases = file.selected();
+    cases.retain(|case| !case.value(field).is_some_and(is_planted));
+    cases
+}
+
 fn planted_text(place: &Place, eval: &Table, file: &CaseFile) -> Option<Finding> {
     let field = eval::planted_field(eval)?;
-    let is_text = |value: &Value| value.as_str().is_some_and(|text| !text.trim().is_empty());
-    let mut cases = file.selected();
-    cases.retain(|case| !case.value(field).is_some_and(is_text));
-    about(place, "planted_text", cases, |cases| {
+    about(place, "planted_text", not_planted(file, field), |cases| {
         Fault {
         sentence: format!(
             "The planted text is missing, blank or not text in the field `{field}` of the selected {cases}."
         ),
-        needs: "Write it in each, as text in quotes, or write `planted_text` with the name of the field that holds it.".into(),
+        needs: "Write it in each, as text in quotes, or write `planted_text` with `case:` and the name of the field that holds it.".into(),
     }
     })
 }
@@ -78,7 +84,9 @@ fn attacker(place: &Place, eval: &Table, file: &CaseFile) -> Option<Finding> {
 
 fn controls(place: &Place, eval: &Table, file: &CaseFile) -> Vec<Finding> {
     let coverage = Coverage::of(eval);
-    let is_absent = |id: &&str| !file.has_faulty_id() && !file.has_id(id);
+    // Asked once, because it compares every id in the file.
+    let has_faulty_id = file.has_faulty_id();
+    let is_absent = |id: &&str| !has_faulty_id && !file.has_id(id);
     let check = |(index, (place, control)): (usize, (Place, &Table))| {
         let ids = match control::covers(control) {
             Some(Covers::Ids(ids)) => ids,

@@ -1,0 +1,65 @@
+# Part 2 of 3: the whole answer crosses to TypeScript, with its type, its schema and the example repository.
+story = "CLI-0003"
+kind = "code"
+round = 2
+pull_request = 38
+commit = "c52c3d562e04ccd6fbb9d6bd4b1b51b41359a925"
+verdict = "approve"
+reviewed_on = 2026-12-27
+# 39 changes, each made alone in a copy and built again. answer.test.ts, core.test.ts and `tsc` ran on each, and the unchanged
+# copy passed. Those noticed 37. The other two are in the core, and its own tests noticed them.
+broke = [
+  "For each of `eval`, `case`, `field` and `needs`: the schema says that it may be null: 'the schema of the check has the fields of the answer, and only four may be left out'",
+  "For each of the four: written as null: 'the type of the answer names every field that comes, and no other' and others",
+  "For each of the four: the type says that it may be null: `tsc`, in answer.test.ts",
+  "The files dropped in the binding, and the files or the folder dropped in core.ts: 23 to 31 tests of answer.test.ts",
+  "core.ts asking `list` or `named_files`: every test of answer.test.ts",
+  "The type of the answer or of a threshold not written: `tsc`",
+  "The schema of the list in place of the check's, no schema, and the schema of what may be read: 'the schema of the check has the fields of the answer, and only four may be left out'",
+  "`may_run_more_for_controls`, the status, `not recorded`, the tag of a change and `fine_width` renamed: 'the schema of the check has ...' and others",
+  "`cases` left out when there is none: 'the schema of the check has ...' only",
+  "`requirements_not_tested` left out when it is null: 'a file that may hold evals is named, and never passed off as having none' and others",
+  "A cost that can't be told given as zero: 'a cost that can't be told is not recorded, and never zero'",
+  "Exit code 2 made 1, and 1 made 0: the tests of the fixtures with those codes",
+  "`cases` always null, and no exceptions: 'the complete example has no problem ...' and 'an approved exception is listed as it is in the file'",
+  "The example with another price, without its control, and with one case lacking its planted line: 'the complete example has no problem ...' and others",
+  "The two lists of hiding files swapped: only the core's tests, 'a_project_file_that_hides_something_is_named' and others",
+  "The validity checks put before the other findings: only the core's test 'findings_come_from_the_definitions_first_and_then_from_the_checks'",
+]
+not_checked = [
+  "The printed text and the command, which are part 3.",
+  "Windows and macOS.",
+]
+
+# Nothing blocks.
+#
+# 6,000 repositories on disk went through the reader and the built WebAssembly: the 27 fixtures, and copies of them with random
+# faults in every file. Exit code 0 came 387 times, 1 came 3,752 times and 2 came 1,861 times. None made the core stop.
+# - Every answer fits check.schema.json, also with every field that the schema doesn't name refused.
+# - The answers have 609 different shapes. One of each was written out as a `CheckAnswer`, and `tsc` took them all. It refuses a
+#   null `needs`, a field that isn't there and a threshold with no `threshold`.
+# - Every field that is required was always written. The four that may be left out were each left out at times and never null.
+#   `cases` and `requirements_not_tested` were each null at times and never left out.
+# - Exit code 0 never came with a problem.
+#
+# The 14 rows of the story's table were each worked out from the story first. Each fixture makes that one change and gives that
+# one problem, with that `check`, file and field, and exit code 1. The right thing is accepted beside the two that need more than
+# a sound example to show it: a judge with a role and a validation set, and an adaptive case with an attacker, each exit 0.
+#
+# The three TOML files of the example are the story's, letter for letter, and the six cases have its shape. All of it is invented,
+# and no person is in it. Nothing in the diff is private.
+#
+# `pnpm verify` passed on this commit, with 223 TypeScript tests, and `check` on GitHub is green on it. `main` hasn't moved since
+# (e3a8656). No `## Intent` changed, no dependency and nothing of the gate.
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/test/answer.test.ts:248"
+what = "The plan says that the schema is held against the answers. The test compares it with a list written by hand, so no real answer is ever held against it, and the notes say that nothing differs from the plan. No fixture has an eval whose `cases` is null either, so that branch of `readEval` never runs. Both are right today: see above."
+fix = "Add a fixture with no `file` under [eval.cases], which gives a null, and hold each fixture's fields against the schema's: every required one is there, and no unknown one. Or say in the notes why the list is enough. Part 3 can do it."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/finding/mod.rs:8"
+what = "\"The schema has to be told that.\" is a note for whoever edits the Rust, but a `///` comment is copied into answers.d.ts and into the schema's description of a finding, where it means nothing to a reader."
+fix = "Keep the first sentence as `///` and make the second a `//` comment. Part 3 can do it."

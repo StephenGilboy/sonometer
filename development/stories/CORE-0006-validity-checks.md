@@ -5,7 +5,9 @@ status: ready
 depends_on: [CORE-0001, CORE-0005]
 paths:
   - crates/sonometer-core/src/validity/**
-  - crates/sonometer-core/tests/validity*
+  - crates/sonometer-core/src/project/**
+  - crates/sonometer-core/src/repository/**
+  - crates/sonometer-core/tests/**
 ---
 
 # The eight validity checks
@@ -35,7 +37,7 @@ For every eval, one finding from each of the eight checks. `check` is the name, 
 
 **When two states fit,** the first of these wins: problem, careful, not known, fine. An eval with one argued and one named control is careful.
 
-**When an input is missing or already has a problem,** the check returns not known and the sentence says which input. It doesn't report the fault again. These are the inputs:
+**When an input is missing or already has a problem,** the check returns not known and the sentence says which input. It doesn't report the fault again, and `field` stays the check's own. When two have a problem, the sentence names the first in the order below. These are the inputs:
 
 | Check | Inputs |
 | --- | --- |
@@ -50,6 +52,7 @@ For every eval, one finding from each of the eight checks. `check` is the name, 
 
 - An input that a check's own row calls a problem, such as an attack eval with no `planted_text`, is reported by that check. This rule is for faults reported elsewhere.
 - `happens_anyway` and `enough` also return not known when the cases can't be read.
+- Two evals with the same slug share a `field`, so a fault in one counts for both. The slug is a problem already.
 - A private case set doesn't change the other checks, so a judged eval on a private set still has a problem when it names no validation set.
 - When `scorer_known` is a problem for one assertion, `scorer_tested` returns not known, unless another selected assertion is scored by a judge with no validation set.
 

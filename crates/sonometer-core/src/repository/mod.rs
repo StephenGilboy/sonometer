@@ -7,8 +7,9 @@ mod sonometer;
 
 use crate::fields::{Fault, Table, file_problem};
 use crate::finding::Finding;
-use crate::project::{self, Known};
+use crate::project::{self, Definition, Known};
 pub use crate::project::{Cases, Eval, FileKind, NamedFile, SelectedCase};
+use crate::validity;
 pub use exceptions::{Change, Exception};
 pub use input::{Blocked, DataFile, Definitions, Folder, SourceFile};
 pub use sonometer::{Price, Prices};
@@ -30,6 +31,9 @@ pub struct Repository {
     pub exceptions: Vec<Exception>,
     /// Every eval that could be read, by project file and in its order.
     pub evals: Vec<Eval>,
+    /// What the validity checks say, eval by eval, in the order of `evals`.
+    /// They are answers of their own and not in `findings`.
+    pub validity_checks: Vec<Finding>,
 }
 
 /// Every file that the definitions name. The caller looks for each of them,
@@ -90,26 +94,38 @@ pub fn check_repository(
         ),
         _ => (None, None),
     };
+    let evals_with_tables = match root {
+        Folder::Open(definitions) => evals_with_cases(definitions, found),
+        _ => Vec::new(),
+    };
+    let validity_checks = evals_with_tables
+        .iter()
+        .flat_map(|(eval, table)| validity::check(&Definition::new(eval, table, &findings)))
+        .collect();
     Repository {
+        validity_checks,
         findings,
         results: sonometer.and_then(sonometer::results),
         prices: sonometer.map(sonometer::prices).unwrap_or_default(),
         exceptions: exceptions
             .map(|table| exceptions::approved(table, evals))
             .unwrap_or_default(),
-        evals: match root {
-            Folder::Open(definitions) => evals_with_cases(definitions, found),
-            _ => Vec::new(),
-        },
+        evals: evals_with_tables
+            .into_iter()
+            .map(|(eval, _)| eval)
+            .collect(),
     }
 }
 
-fn evals_with_cases(definitions: &Definitions, found: &BTreeMap<String, DataFile>) -> Vec<Eval> {
+fn evals_with_cases<'a>(
+    definitions: &'a Definitions,
+    found: &BTreeMap<String, DataFile>,
+) -> Vec<(Eval, &'a Table)> {
     let Folder::Open(files) = &definitions.projects else {
         return Vec::new();
     };
     let known = known(definitions, found);
-    let in_file = |(name, file): (&String, &SourceFile)| {
+    let in_file = |(name, file): (&String, &'a SourceFile)| {
         let table = file.table(name).ok()?;
         let path = format!("{PROJECTS}/{name}");
         Some(project::evals_with_cases(&path, name, table, &known))

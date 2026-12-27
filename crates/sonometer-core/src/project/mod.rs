@@ -4,6 +4,7 @@ mod assertions;
 mod case_file;
 mod cases;
 mod control;
+mod definition;
 mod eval;
 mod files;
 mod fit;
@@ -19,6 +20,7 @@ use crate::fields::{
 use crate::finding::Finding;
 use crate::repository::DataFile;
 pub use case_file::{Cases, SelectedCase};
+pub use definition::{Definition, Unusable};
 pub use files::{FileKind, NamedFile, named_files};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -86,15 +88,23 @@ pub struct Eval {
     pub has_unreadable_validation_set: bool,
 }
 
-/// Every eval in a project file, in its order.
-pub fn evals_with_cases(file: &str, file_name: &str, table: &Table, known: &Known) -> Vec<Eval> {
+/// Every eval in a project file, in its order, each with its table.
+pub fn evals_with_cases<'a>(
+    file: &str,
+    file_name: &str,
+    table: &'a Table,
+    known: &Known,
+) -> Vec<(Eval, &'a Table)> {
     let places = item_places(&Place::top(file), table, "eval", slug);
-    let eval = |(place, eval): (Place, &Table)| Eval {
-        file: file.to_string(),
-        field: place.path,
-        id: full_id(file_name, eval),
-        cases: case_file::cases(eval, known),
-        has_unreadable_validation_set: validation_set::is_unreadable(eval, known),
+    let eval = |(place, table): (Place, &'a Table)| {
+        let eval = Eval {
+            file: file.to_string(),
+            field: place.path,
+            id: full_id(file_name, table),
+            cases: case_file::cases(table, known),
+            has_unreadable_validation_set: validation_set::is_unreadable(table, known),
+        };
+        (eval, table)
     };
     places.unwrap_or_default().into_iter().map(eval).collect()
 }

@@ -1,0 +1,90 @@
+# Part 2 of 5: `scripts/pack.mjs`, the notices, the README, and what CLI-0006-code-2 left for this part.
+story = "CLI-0006"
+kind = "code"
+round = 1
+pull_request = 49
+commit = "05920e2a9a41cbf98888631c0f73dcba94f3c1e3"
+verdict = "approve"
+reviewed_on = 2026-12-27
+# 38 changes, each made alone in a copy: 35 with pack.test.mjs run, and 3 to bin.ts with the package built and cli.test.ts run. The
+# unchanged copies passed. A test failed for 33.
+broke = [
+  "notices.mjs, which crates: macros kept, crates that only a build needs kept, `some` turned into `every`, our own crates kept, and the order turned round: 'a crate that only runs while another is compiled is not in the notices' and mostly 'it names every crate that is in the WebAssembly, with a licence text' too",
+  "notices.mjs, the texts: another licence than MIT, no author or an MIT text without its blank accepted, only LICENSE looked for, no NOTICE, only the first text, and the author not filled in: 'a crate with no licence text gets the text of MIT, or stops the packing'",
+  "notices.mjs, the page: a text there twice, names lost, and a missing licence called MIT: 'a licence text that several crates share is there once, with their names'",
+  "pack.mjs: the skills, the WebAssembly, either licence file or the parser left out, and pnpm's link copied as a link: 'it holds these at its top, and nothing else' and the test of that part",
+  "pack.mjs: the notices of another crate of ours, no page of the standard library, and the compiler's page in its place: 'it names every crate that is in the WebAssembly, with a licence text' and 'it holds the notices of Rust's standard library'",
+  "pack.mjs: the temporary folder kept, and exit code 0 without a folder: 'packing leaves nothing behind, also when it fails' and 'without one folder to put the file in, it says how to use it and builds nothing'",
+  "package.json: no bundledDependencies, no notices, no wasm, and not private: 'it holds these at its top, and nothing else' or 'it holds the TOML parser with its own licence, and no other package'",
+  "bin.ts: standard error not listened to: 'an answer that can't be printed is one sentence, with the same exit code'. `??`, and `await` at the top: 'what runs first keeps to what an old Node can read'",
+  "NO TEST FAILED, three times: the build step left out, no step run at all, and packing after a build that failed. See the first finding",
+  "NO TEST FAILED, and nothing to see: the crates of Linux asked for in place of WebAssembly's, which are the same today, and `src` and `test` copied too, which `files` in package.json keeps out",
+]
+not_checked = [
+  "macOS and Windows.",
+  "Whether the notices are enough in law. Nobody asked a lawyer.",
+  "Whether the toolchain's page of notices is itself complete. The file holds it byte for byte.",
+  "The follow-up's fix for a cut file. What it says of a cut `toml.js` was seen here, and the rest was tried in CLI-0006-code-2.",
+]
+
+# Nothing blocks. The findings are for part 4, which packs through this, and none needs another review of this part.
+#
+# The file, made by the command in a clean clone, and everything in it:
+# - package.json, LICENSE, LICENSE-CONTENT, `dist` with one file for each source file, `wasm`, the four skills, two notices, and the
+#   parser with its own licence. No source, test or fixture. The `.d.ts` files are the parser's own and two that wasm-bindgen writes.
+# - The notices name 19 crates. `cargo tree` and what cargo says it compiled for WebAssembly both name the same 19. Each text was
+#   compared with the files in the crate's folder: none is left out, and only ts-rs brings none. It gets MIT with its author.
+# - Only the .wasm file names a path of the building machine: nine, all under cargo's home. The pull request says so, and that part 5
+#   takes them out. No other file has one.
+#
+# Installed by npm and by pnpm with the network cut off by the system, each with an empty home folder and cache, outside the
+# workspace. `init`, `check`, `list`, `plan` and `--version` work in both. Six calls to the npm one answered as the build does.
+#
+# Packing again:
+# - Twice, into another folder, into one with a space in its name and from another clone: the same bytes.
+# - After a stale build, with files added to and changed in `dist` and `wasm`: all of it is gone, and the file holds the code as it is.
+# - With source that doesn't pass the lints: refused, with the step named, and no file is written.
+# - With changes that aren't committed: packed, and nothing says so. See the fourth finding.
+#
+# Earlier findings:
+# - CLI-0006-code-2: the first is settled, on a full disk and a closed pipe. Real Nodes 12.22 and 14.21 still exit 1 on a full disk,
+#   which isn't worth more. The third is settled by a test. The second is the follow-up `a-cut-file-that-still-loads.md`, and its
+#   account of `toml.js` is true.
+# - LICENCE-code-1, the last two: settled. It packs with pnpm, and both licence files and the notices are in the file.
+# - CLI-0006-plan-1, finding 4: `pack` works on what is built, and only the command builds.
+#
+# Who merges: nothing here is Stephen's under AGENTS.md. LICENSE, LICENSE-CONTENT, AGENTS.md, .github/, `verify.mjs`, `tools.mjs`, their
+# tests, the lint settings and the pinned versions are untouched. `pack.test.mjs` is new and runs in step 6 as every story's tests
+# do, which CLI-0006-plan-1 settled. The README's sentence on what `init` writes changes only from "will be" to "is". The story file,
+# with its Intent, isn't in the diff. No dependency or lockfile changes, and nothing in the diff is private.
+#
+# LEFT for the later parts, with the four findings below:
+# - The kit: the rest of finding 4 and finding 6 of CLI-0006-plan-1, and the test that installs the file (acceptance 2).
+# - The gate, which Stephen merges: findings 1 and 5 of CLI-0006-plan-1, and the test for paths in the .wasm file (acceptance 1).
+# - `status: done` in whichever part merges last.
+#
+# `pnpm verify` passed here on this commit, with 361 TypeScript tests, and `check` on GitHub is green on it. `main` hasn't moved (d789775).
+
+[[finding]]
+blocking = false
+where = "scripts/pack.mjs:87"
+what = "No test holds that the command builds before it packs. Three changes passed every test: the build step left out, no step run at all, and packing after a build that failed. Each would pack an old build. It could happen by itself too: if part 5 gives the step \"build\" another name, `findIndex` answers -1, no step runs, and the command says that all is well. The notes list the changes that no test noticed, and these aren't among them."
+fix = "Take the list of steps into a function of its own that throws when no step is called \"build\", and test that it gives every step up to that one. Test also that nothing is packed when a step fails. Neither needs a build."
+
+[[finding]]
+blocking = false
+where = "scripts/pack.mjs:94"
+what = "The README says that the command names a missing tool and how to get it. On Node 18.20 and 20.9 it stops with a stack trace, because `import.meta.dirname` isn't there yet. `pnpm verify` gives a good sentence on both."
+fix = "`join(fileURLToPath(import.meta.url), \"../..\")`. Tried: both Nodes then get the sentence of step 1."
+
+[[finding]]
+blocking = false
+where = "scripts/pack.mjs:99"
+what = "What goes wrong after the build is a stack trace. When the folder is a file, it comes after the whole build, about 50 seconds here. When Rust's page of notices isn't installed, it says that MIT.txt can't be found and not what to do, though the plan promised a sentence. A crate with no licence text has a good sentence, inside a stack trace."
+fix = "Make the folder before building, catch what `pack` throws and print its message alone with exit code 1. For the missing page, say to install the toolchain again with rustup."
+
+[[finding]]
+blocking = false
+where = "scripts/pack.mjs:36"
+what = "`skills/` is copied as it is on disk. A `.env`, a draft or an editor's `SKILL.md~` that lies there was packed, and `sonometer init` then wrote each of them into another repository. This holds for files that git ignores too, so `git status` may not show them. Changes to the source that aren't committed are packed without a word, and the file has the same name."
+fix = "Copy only the skills that git knows, as `copy.mjs` lists them, or stop and name the ones it doesn't. Let the command say when what it packed has changes that aren't committed. The kit should do so too, because its sessions are judged by what was packed."

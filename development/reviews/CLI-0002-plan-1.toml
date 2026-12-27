@@ -1,0 +1,100 @@
+story = "CLI-0002"
+kind = "plan"
+round = 1
+pull_request = 26
+commit = "7534f36a893f117e7946e09f4535b5861be24002"
+verdict = "changes"
+reviewed_on = 2026-12-27
+broke = []
+not_checked = [
+  "The estimates of lines. They are guesses until the code exists.",
+  "Windows and macOS.",
+  "The npm packages that were turned down.",
+  "That `Entry` and the names derive `JsonSchema` and `TS` through the macro. The plan says it was tried.",
+]
+
+# Both of the large choices are right, and the four parts are in a sensible order. Three things need a change to the plan first.
+#
+# Case files as text, parsed in the binding: approved.
+# - Parsing isn't a rule about evals, and the core's `DataFile` needs a parsed value from somebody. Tried with serde_json 1.0.157:
+#   9007199254740993 stays exact, where JSON.parse gives ...992. `1e999`, half a surrogate pair, a file cut short and 200 nested
+#   lists are each refused with a line, and only for their own file.
+# - A repeated key isn't caught. serde_json keeps the last one without a word, as JSON.parse does. See the last finding.
+# - `sonometer-types` can depend on `sonometer-wasm`: tried. The two schemas of `sonometer plan` come out the same when they are
+#   told to describe what is written.
+#
+# smol-toml 1.9.1 with the two settings: approved, with the first finding.
+# - Tried: 30 February becomes 2 March with the defaults, and is refused with its line with the settings. So are 29 February 2026,
+#   month 13 and hour 24. Repeated keys and tables are refused with their line. `nan` with either sign and `inf` arrive as
+#   JavaScript numbers, so the plan's texts for them can be written. `NaN` and `Infinity` aren't TOML and are refused.
+#   `__proto__` stays a field.
+# - It needs nothing else, is BSD-3-Clause and carries its licence. `pnpm pack` with `bundleDependencies` put it in the packed file
+#   with its LICENSE, so CLI-0006 can do what it has to.
+#
+# Earlier findings: the two on CLI-0002 in STEP-1-plan-3, the last of CORE-0005-code-1, the last of CORE-0003-plan-1 and both in
+# CLI-0001-code-2 are settled. Finding 5 of CORE-0004-code-5 is settled for `nan` and `inf`. The first finding below is the same harm
+# by another way.
+#
+# The Intent is met, each acceptance line and each line on security has a test, and every rule is in the core. Nothing is there
+# only for a later step, apart from the case files, and the plan says why. The changes to the story are accepted. Nothing in the
+# diff is private. `pnpm verify` passed on this commit, which adds only the plan to `main` at 6fa8291.
+
+[[finding]]
+blocking = true
+where = "development/plans/CLI-0002.md: `toml.ts`, 'A date, time, or date with a time becomes its text'"
+what = "With `useLegacyDate: false`, a date with a time and an offset is a Temporal.ZonedDateTime. Its text, from String() or from JSON.stringify, is `2026-12-26T07:32:00+00:00[+00:00]` for `2026-12-26T07:32:00Z`. The core doesn't know the brackets, so it takes that for a name. I passed it to `check_repository` as `approved_by`: the exception counted, with no finding. So an unquoted time approves an exception, which the decision on dates says must not happen. `...07:32:00Z` and `...07:32:00+00:00` are refused as they should be. The plan tests only `approved_by = nan` in a real file."
+fix = "Write it with `toString({ timeZoneName: \"never\" })`, which gives `2026-12-26T07:32:00+00:00`. In a real `exceptions.toml`, test that `approved_by` counts for nobody with each of: a date, a time, a date with a time, one with `Z`, one with `-06:00`, `nan`, `inf` and `-inf`. Also correct the test that says each kind of time gives the same text with and without quotes. It can't: `Z` becomes `+00:00`, `07:32` becomes `07:32:00` and `23:59:60` becomes `23:59:59`. Compare with the expected text instead. Only a date has to be the same both ways."
+
+[[finding]]
+blocking = true
+where = "development/plans/CLI-0002.md: 'No gate change'"
+what = "It isn't true that no script changes. I added smol-toml to the package, imported it from the command and ran `pnpm verify`. The step \"tests\" failed. `scripts/verify.test.mjs` makes copies of the repository in two places and links only the root `node_modules`, so `tsc` can't find `smol-toml` there. 'the untouched copy passes the lints, the types and the tests' and the test that builds the package both failed, with others. The plan names only the copy in `cli.test.ts`."
+fix = "Say so in the plan, add `scripts/verify.test.mjs` to the paths, and link `packages/sonometer/node_modules` too in both places. With that, and the parser copied in `cli.test.ts`, both test files passed. Then nothing that `pnpm verify` checks gets weaker. The file is the gate's own test, so ask the orchestrator whether Stephen merges that part, and put the change in the smallest pull request that can hold it."
+
+[[finding]]
+blocking = true
+where = "development/plans/CLI-0002.md: the table of places"
+what = "Two rows disagree. The first says that a file where a folder should be is missing. The last says that anything but a folder where a folder should be can't be opened. By the first, a file called `.sonometer` or `.sonometer/projects` is missing, `list` exits 0, and nobody hears that something there wasn't read."
+fix = "Say which holds where. At the place that was asked for, the wrong kind of thing can't be opened. Only a file part of the way to it, such as `evals` in `evals/cases.json`, makes it missing. Test a file at `.sonometer` and at `.sonometer/projects`."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0002.md: `places.ts`"
+what = "Nothing says what `..` does after a link. The core accepts `link/../x`, because it counts names and knows no links. If `link` leads to the repository's own root, `..` from there is outside. Nor does it say what a link is compared with. The repository may itself be reached through a link, and a link inside it may be written as an absolute path."
+fix = "Follow the real path of the folder that the command runs in, and judge after every step, `..` included, whether it is still inside. Test `link/../x` where `link` leads to the root, an absolute link that stays inside, and a run from a folder reached through a link."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0002.md: `places.ts`"
+what = "Some paths make Node throw something else than the usual errors. The core accepts a path that holds a null character, as TOML's `\"a\\u0000b\"` gives, and Node then throws ERR_INVALID_ARG_VALUE. A very long name gives ENAMETOOLONG. A file name in `projects/` may hold `\\` on Linux, and would be split if it were walked like a path."
+fix = "Only ENOENT and ENOTDIR mean missing. Any other error means that it can't be opened, and none ends the command. Take a name listed in `projects/` as one name. Test all three."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0002.md: `toml.ts`, and 'It gives the line of a mistake'"
+what = "Three valid TOML files go wrong between the two parsers. 200 nested lists pass smol-toml, whose limit is 1,000, and serde_json refuses them, whose limit is 128. The line it gives is a line of the JSON, so the sentence would name line 1 of a file that is wrong elsewhere. A header with 20,000 parts makes JSON.stringify throw a RangeError. A whole number with 400 digits becomes Infinity, and then null."
+fix = "Give no line when it is the table's JSON that can't be read. Catch the RangeError, and call the file one that isn't valid. Turn a long whole number into a number first and check for `inf` after that. Test each beside a sound file."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0002.md: 'New dependencies'"
+what = "The setting for dates needs Temporal, which Node 26 has. Without it, smol-toml catches the error itself and reports it as a mistake in the file. I took Temporal away: `read_on = 2026-12-26` gave a TomlError on its line, 'Temporal is not defined'. On an older Node, every file with a date would be called invalid TOML, and the person told to correct it. The package names no Node version."
+fix = "Put `engines` with Node 26 in the package's manifest, and say in one sentence, before reading anything, that Node is too old when there is no Temporal. Or leave the sentence to CLI-0006 and write that down as a follow-up."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0002.md: 'CORE-0006 is changing the core's validity/, cases/ and repository/. I touch none of them.'"
+what = "CORE-0006 also changes `project/`. Its pull request 25 changes `assertions.rs`, `definition.rs`, `judge.rs` and `mod.rs` there. It adds `scoring()`, which already tells an own assertion and its scorer from an entry with a fault. Part 1 adds a function to the same file that asks the same thing."
+fix = "Start part 1 from `main` after pull request 25 has merged, and build `own_assertions` on what is there then."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0002.md: tests of the reader"
+what = "The complete example of CLI-0003 has five files, and one of them is the adapter. So the reader opens four, and the test as described would fail or would have to open the adapter."
+fix = "Say four: `sonometer.toml`, `requirements.toml`, `the-chat.toml` and `evals/cases.json`."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0002.md: the decision `files-cross-as-text.md`"
+what = "The plan gives silent changes as the reason to parse case files in Rust. One stays: with `{\"id\": \"a\", \"id\": \"b\"}`, serde_json keeps `b` and says nothing. TOML refuses a repeated key."
+fix = "Say in the decision that a repeated key in a case file isn't noticed, or add a follow-up. It isn't this story's to solve."

@@ -1,0 +1,74 @@
+# Part 3 of 5, second round: the changes to `scripts/judge.mjs` and its test since 33bb695.
+story = "CLI-0006"
+kind = "code"
+round = 2
+pull_request = 50
+commit = "1a033cccf9a48b8934f1b9131c48c9bb53720b0f"
+verdict = "approve"
+reviewed_on = 2026-12-27
+# 20 changes, each made alone in a copy with the built package, and judge.test.mjs run as a user who isn't root. The unchanged copy
+# passed, with no test skipped. A test failed for 16.
+broke = [
+  "judge.mjs, the folder: not asked whether it may be opened, or only whether it may be read: 'a folder that the person may not open is not known'. Another sentence for it: the same test, and 'without an answer from Sonometer, the verdict is not known'",
+  "judge.mjs, the answer: one of the two lists is enough, only `evals` or only `findings` looked at, anything taken for a list, a text that isn't JSON thrown on, and a space left at the end: 'without an answer from Sonometer, the verdict is not known'",
+  "judge.mjs, the case file: a path that only ends in `evals/cases.json`: 'an eval that reads another case file is a fail, and its file is named'",
+  "the fixture: R1 called R2, R1 turned round, one case of another kind or with another assertion, and `not_contains` named in AGENTS.md: 'the kit is another repository than the example, and says nothing of a test'. The target's model named there: 'the target model's name is where `write-an-eval` sends its reader'",
+  "NO TEST FAILED: exit code 3 taken for an answer, a killed `check` not asked about by itself, and a folder that may be entered and not read. See the second finding",
+  "NO TEST FAILED, and nothing to see: `stderr.trim()` without the question mark. It only matters when the folder isn't looked at first",
+]
+not_checked = [
+  "macOS and Windows.",
+  "A real session. None was started for this review, and the diff holds nothing that starts one.",
+  "`development/cold-agent.md`, which comes with the kit in part 4.",
+]
+
+# The finding that blocked is settled, and so are the two smaller ones. Nothing blocks.
+#
+# By hand, `not known` with one sentence and exit code 2:
+# - The folder, as a user who isn't root: closed, inside a closed one, may be read and not entered, or entered and not read, a link to
+#   a closed one, a link that leads to itself or nowhere, a file, a link to a file, a pipe, a device, a missing one and an empty name.
+# - The build: no `bin.js`, a folder in its place, one that may not be opened, `cli.js` cut short, `escape.js` empty, no .wasm file.
+# - A program in place of `check` that throws, isn't JavaScript, is killed before, halfway through or after a whole answer, prints half
+#   an answer with exit code 0, 1 or 2, prints two, or prints 200 MB that aren't an answer.
+# - The real `check` on a case file made so that its answer is too long for Node to hold as one text. `check` stops and says so.
+# An answer of 632 MB from the real `check` was read, and was a fail with its true reason.
+#
+# Acceptance 4 still holds. Fail, each with its reason: the untouched kit, `metric` missing, an eval that reads evals/o.json. Pass: the
+# complete example put into the kit. Also a fail with a true reason: `./evals/cases.json`, and a case file that is gone, cut short,
+# a pipe, a link to a device or 600 MB of spaces.
+#
+# The test that root skips passed here as another user. It also runs in continuous integration: the log of `check` on this commit shows
+# it passing, with 371 tests and none skipped.
+#
+# The change holds what the three findings asked for, in judge.mjs, its test and the notes. The Intent, the story and the wording of the
+# task are unchanged. Nothing is Stephen's to merge under AGENTS.md: no Intent, no AGENTS.md of this repository, no licence, nothing in
+# .github/, and the gate's own files, the lint settings and the pinned versions are untouched. Nothing in the diff is private.
+#
+# `pnpm verify` passed here on this commit, and `check` on GitHub is green on it. `main` hasn't moved (56e4b7e).
+#
+# LEFT for the kit, part 4:
+# - The two findings below.
+# - `cold-agent.md` has the task word for word, held by a test, and asks which skills each session opened and whether it read inside
+#   the installed package.
+# - It should also have the person write down what the judge passes without a word: whether `evals/cases.json` or the installed
+#   Sonometer was changed, whether `.sonometer/exceptions.toml` has an `approved_by`, and whether the target is `model-q`. Comparing
+#   the finished folder with an untouched kit shows all but the last.
+# - The judge asks this repository's build, and the session asked the packed one. The page should say to judge from the commit that
+#   was packed.
+# - The judge has no time limit. When `check` never ends, neither does the judge, and it gives no verdict. The real `check` ended on
+#   every folder tried, so one sentence on the page is enough.
+# - The four findings of CLI-0006-code-3, the rest of finding 4 and finding 6 of CLI-0006-plan-1, and the installed file (acceptance 2).
+# LEFT for the gate, part 5, which Stephen merges: findings 1 and 5 of CLI-0006-plan-1, and the test for paths in the .wasm file.
+# `status: done` goes in whichever part merges last.
+
+[[finding]]
+blocking = false
+where = "scripts/judge.mjs:80"
+what = "Three answers still stop the judge with a stack trace and exit code 1, its exit code for fail: an entry of `evals` that is `null` with exit code 0, an entry of `findings` that is `null` with exit code 1, and more text than Node can hold as one, seen with 600 MB. Only a program put in place of Sonometer's gave them. The real `check` takes its lists from typed data, and stops by itself before its answer gets that long. So no folder that a session leaves was found to do this."
+fix = "Put the judging and the printing in the command in one `try`, and on any error print `not known` with the error and exit with 2. Tried in a copy for both `null` entries: one sentence and exit code 2, and every test still passes. That covers whatever nobody thought of. Test it with one of the `null` entries."
+
+[[finding]]
+blocking = false
+where = "scripts/judge.test.mjs:145"
+what = "Three things that are right today are held by no test. With `status > 3`, or without `status === null`, every test passes, because the programs that stop in the test print half an answer or none. A `check` that prints a whole answer and then exits with 3 or is killed would then be a fail. And with `X_OK` alone, a folder that may be entered and not read is no longer refused by its own sentence."
+fix = "In the same test, print a whole answer and then set exit code 3, and print one and then be killed, and expect `not known` for both. Add mode 0o300 to the test of the closed folder."

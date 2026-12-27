@@ -5,8 +5,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use ts_rs::TS;
 
-/// A field that doesn't apply is left out, and never null. The schema has to be
-/// told that.
+/// A field that doesn't apply is left out, and never null.
+// `with` tells the schema so. Without it, null would be allowed.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema, TS)]
 pub struct Finding {
     pub check: Check,

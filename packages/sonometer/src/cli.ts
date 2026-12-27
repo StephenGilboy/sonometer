@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 import type { Command, Outcome } from "./command.ts";
+import { check } from "./commands/check.ts";
 import { list } from "./commands/list.ts";
 import { plan } from "./commands/plan.ts";
 import { version } from "./commands/version.ts";
 import { escaped } from "./escape.ts";
+import { NO_ANSWER, stopped } from "./stopped.ts";
 
 const help: Command = {
   summary: "Print this list",
@@ -13,6 +15,7 @@ const help: Command = {
 const commands = new Map<string, Command>([
   ["plan", plan],
   ["list", list],
+  ["check", check],
   ["--help", help],
   ["--version", version],
 ]);
@@ -37,7 +40,26 @@ function main([name, ...args]: string[]): Outcome {
   return command.run(args);
 }
 
-const { stdout = "", stderr = "", exitCode } = main(process.argv.slice(2));
+function outcome(args: string[]): Outcome {
+  try {
+    return main(args);
+  } catch (error) {
+    return stopped(error);
+  }
+}
+
+const { stdout = "", stderr = "", exitCode } = outcome(process.argv.slice(2));
+// Not `process.exit`, which would cut off what a slow pipe hasn't taken yet.
+process.exitCode = exitCode;
+process.stdout.on("error", (error) => {
+  process.exitCode = NO_ANSWER;
+  // Whoever closed the pipe, such as `head`, has seen enough.
+  if ("code" in error && error.code === "EPIPE") return;
+  process.stderr.write(`Sonometer couldn't print its answer: ${escaped(error.message)}.\n`);
+});
+// There is nowhere left to say that this failed.
+process.stderr.on("error", () => {
+  process.exitCode = NO_ANSWER;
+});
 process.stdout.write(stdout);
 process.stderr.write(stderr);
-process.exitCode = exitCode;

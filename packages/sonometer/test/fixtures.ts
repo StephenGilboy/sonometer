@@ -194,6 +194,12 @@ export const OTHERS = {
     replace: [[CHAT, `file = "${CASES}"`, 'private = "spring"']],
     exitCode: 0,
   },
+  noCases: {
+    name: "an eval that names no cases",
+    replace: [[CHAT, `file = "${CASES}"\n`, ""]],
+    problems: [["definition", CHAT, `${EVAL}.cases`]],
+    exitCode: 1,
+  },
   generatedControl: {
     name: "a generated control",
     replace: [[CHAT, ARGUED, 'kind = "generated"\n']],

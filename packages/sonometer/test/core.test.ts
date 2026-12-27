@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 import { casesNeeded, list, namedFiles, plannedIntervals } from "../src/core.ts";
 import type { Reply, SourceFile } from "../types/answers.d.ts";
+import { readSchema, type Schema } from "./schema.ts";
 
 function answered<T>(reply: Reply<T>): T {
   if ("refused" in reply) throw new Error(reply.refused);
@@ -116,19 +115,6 @@ test("a question that the core cannot read is an error and not an answer", () =>
   assert.throws(() => list(JSON.parse('{ "open": 3 }')), /^Error: Sonometer misread its own/);
   assert.throws(() => namedFiles(JSON.parse('"nowhere"')), /^Error: Sonometer misread its own/);
 });
-
-type Schema = {
-  type?: string | string[];
-  anyOf?: Schema[];
-  oneOf?: Schema[];
-  const?: string;
-  items?: Schema;
-  enum?: string[];
-  $ref?: string;
-  properties?: Record<string, Schema>;
-  required?: string[];
-  $defs?: Record<string, Schema>;
-};
 
 /**
  * The type of each field in a schema, and in the objects inside it, in order.
@@ -269,8 +255,3 @@ test("the schema of the check has the fields of the answer, and only four may be
     ["exceptions", ["array", exception]],
   ]);
 });
-
-function readSchema(name: string): Schema {
-  const file = join(import.meta.dirname, "../types", `${name}.schema.json`);
-  return JSON.parse(readFileSync(file, "utf8"));
-}

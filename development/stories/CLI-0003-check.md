@@ -1,7 +1,7 @@
 ---
 id: CLI-0003
 title: sonometer check
-status: ready
+status: done
 depends_on: [CORE-0007, CLI-0002]
 paths:
   - crates/sonometer-core/src/finding/**
@@ -25,9 +25,12 @@ A person or an agent runs one command and learns everything that is wrong with t
 **`sonometer check [--json]`.** It uses the reader from CLI-0002, calls the core once more for the whole answer, prints it and exits with its `exit_code`.
 
 - **JSON** is the core's answer as it is, on standard output, for every exit code.
-- **Plain text** has one line for each finding, giving its state, eval, check, file, field and sentence, then what it needs. After the findings come each eval's status and estimated cost, the requirements with no eval (or that this isn't known, naming the files in `files_hiding_requirements`), and the approved exceptions. It says that the cost leaves out roles that aren't needed and the judge's validation set. Where `may_run_more_for_controls` is false, it calls the cost the most the eval could cost. Where it is true, it doesn't, and says that trials run only for a control aren't included. It ends with a one-line count of each state.
+- **Plain text** has one line for each finding, giving its state, eval, check, file, field and sentence, then what it needs. When a finding is about one case, the line names it. After the findings come each eval's status and estimated cost, the requirements with no eval (or that this isn't known, naming the files in `files_hiding_requirements`), and the approved exceptions. It says that the cost leaves out roles that aren't needed and the judge's validation set. Where `may_run_more_for_controls` is false, it calls the cost the most the eval could cost. Where it is true, it doesn't, and says that trials run only for a control aren't included. It ends with a one-line count of each state.
 - With no evals and nothing in `files_hiding_evals`, it says that there are none. When that field isn't empty, it names the files that may hold more evals, whether or not it shows any. For neither field does it say that a file couldn't be read, because some could: it points to the problems listed above.
+- Only an amount is called the most, or said to leave something out. When a cost isn't recorded, the text says what can be the reason, because a model with no price is no finding.
 - An unknown argument exits 2, as in CLI-0001.
+- **When there is no answer,** the exit code is 3, which no answer has. Nothing is on standard output, also with `--json`, and one sentence on standard error says why. That is so when the core stops, as it does on a case file too large for its memory, and when the folder itself can't be read. When the output can't be printed whole, the exit code is 3 too. The same goes for every other command.
+- JSON is printed with control characters, line breaks and marks that turn the direction of text written as `\u009b`.
 
 **Fixtures.** `fixtures/harbour-desk/` is the complete example. For each fault below, a fixture is that example with one thing changed. Keep each as a small description of its change, so that the example is written once.
 

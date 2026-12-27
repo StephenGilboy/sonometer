@@ -1,0 +1,72 @@
+# The second of six parts: `src/toml.ts`, which turns the text of a TOML file into JSON for the core.
+story = "CLI-0002"
+kind = "code"
+round = 2
+pull_request = 30
+commit = "14cb02e5dcd4637d28c0c80c313b7bd2206d2834"
+verdict = "approve"
+reviewed_on = 2026-12-27
+# 43 changes to `toml.ts`, each made alone in a copy, with `toml.test.ts` run each time. A test failed for 36. The other seven
+# are the last lines below.
+broke = [
+  "The parser's settings: the old dates back, and long whole numbers refused: 'a mistake gives its line' and 'a whole number too long for JavaScript becomes the nearest number'",
+  "Dates and times: the brackets kept, the offset lost, the time moved to UTC, the branch for an offset removed, each of the other three kinds removed, seconds dropped, dates left out, and the value read from the argument and not from `this`: 'a time and a date with a time become text with no time zone in brackets', and for dates 'a date is the same text with and without quotes'",
+  "`nan` and `inf`: `NaN`, `Infinity`, `-Infinity` or `+inf` written, null in place of `nan`, the signs swapped or lost, and no check at all: 'numbers that JSON cannot hold become the text that TOML writes for them'",
+  "Other numbers: rounded, cut to 32 bits, or written as text: 'any other number stays a number'",
+  "Long whole numbers: left as text, wrapped to 64 bits, wrong by a few, or never checked for `inf`: 'a whole number too long for JavaScript becomes the nearest number'",
+  "Mistakes: no line, the column for the line, one line too few, an error of another kind let through or given line 1: 'a mistake gives its line' and 'tables nested too deep to write are a mistake with no line'",
+  "No conversion at all, JSON over several lines, `__proto__` dropped, and an empty file called a mistake: 'texts, lists and tables cross as they are, whatever is inside them', 'a field named like a part of JavaScript is a field like any other' and others",
+  "NO TEST FAILED, and none should: every whole number asked for in its exact form. No answer changes, as the notes say",
+  "NO TEST FAILED: the fraction of a second dropped from a time with an offset",
+  "NO TEST FAILED: lines counted twice in a file with Windows line ends",
+  "NO TEST FAILED: a byte order mark at the start called a mistake. The plan tests that in part 5",
+  "NO TEST FAILED: lists allowed to nest only five deep",
+  "NO TEST FAILED: spaces trimmed from a text in quotes",
+  "NO TEST FAILED: the text \"nan\" in quotes turned into null",
+]
+not_checked = [
+  "The parser's code, line by line. It was tried with about 150 values and small files, sound and broken.",
+  "The same values through the reader and WebAssembly. Those are parts 4 and 5.",
+  "macOS and Windows.",
+]
+
+# From real TOML to the core. I wrote whole `exceptions.toml` files, read them with `readToml`, and gave the result to
+# `check_repository`. 630 of them had an unquoted value in `approved_by`: `nan` and `inf` with every sign, numbers of every
+# kind, dates, times, and dates with times, with `T`, `t` or a space, with and without seconds and fractions, with ten offsets.
+# None counted, and each gave a finding. Eight names in quotes all counted, `Nan`, `Inf` and `Infinity Jones` among them.
+# The same check does notice the harm: `2026-12-26T07:32:00+00:00[+00:00]` and `NaN` counted when I put them in by hand.
+#
+# The findings that this part had to settle are settled: the first of CLI-0002-plan-1 (the brackets), the sixth there (a header
+# with 20,000 parts, a number with 400 digits), the one in CLI-0002-plan-2 (`tsconfig.base.json` is unchanged), the one in
+# CLI-0002-code-1 (the notes now name the third copy) and the last of CORE-0004-code-5 (the exact texts).
+#
+# Also tried. `1.0` and `1` both cross as `1`, and the core reads every number as the same kind, so it can't tell and doesn't
+# need to. `__proto__` stays a field as a value, a table, a list of tables and inside a dotted key, and nothing leaks into other
+# objects. Fields called `toJSON` and `constructor` do too. `NaN`, `Infinity`, `01`, repeated keys and tables, and values cut
+# short are refused with the right line, also with Windows line ends.
+#
+# Nothing here changes the gate: only `toml.ts`, its test, the notes and the decision on dates changed. The library that
+# `toml.ts` names at its top makes the types of Temporal known in every TypeScript file, and no check gets weaker by it.
+# `pnpm verify` passed on this commit, with 279 Rust and 132 TypeScript tests, and `check` is green on it. `main` is still
+# 2f463a5, where the branch starts, so the merged result is what was checked. The decision matches what the code does. The
+# Intent is unchanged, and nothing in the diff is private.
+#
+# None of the findings below holds up this part.
+
+[[finding]]
+blocking = false
+where = "development/notes/CLI-0002.md: 'It supports the whole of TOML 1.0'"
+what = "There is a small gap. A time with more than nine digits after the dot, such as `07:32:00.1234567890`, is called a mistake. TOML 1.0 allows it and says to cut off what is too fine. The cause is Temporal, which holds nine digits. No field in Sonometer takes a time, so nobody loses anything, but the file would be called invalid TOML when it isn't."
+fix = "Say so in the notes, in the next part. The code can stay."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/toml.ts:19"
+what = "Without Temporal it isn't only dates that go wrong, as the notes say. `asText` names Temporal for the file's own table, so every file, `a = 1` included, becomes a mistake with no line. The `catch` takes the missing name for a mistake in the file."
+fix = "Correct the line under Surprises in the notes. The sentence about Node that part 6 brings has to come before any file is read, and its test should use a file with no date in it too."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/test/toml.test.ts:18"
+what = "The code is right, but no test would notice if a time with an offset lost its fraction, if the line were wrong in a file with Windows line ends, or if the texts \"nan\" and \" a \" in quotes were changed."
+fix = "Add `2026-12-26T07:32:00.5+02:00` to the times, `a = 1\\r\\nb = ` with line 2 to the mistakes, and those two texts in quotes to the texts, when a later part next touches this file."

@@ -1,0 +1,91 @@
+# Part 3 of 3: the command `sonometer check`, which finishes the story.
+# This is round 1 for this part. The number follows on from the reviews of the parts before it.
+story = "CLI-0003"
+kind = "code"
+round = 3
+pull_request = 39
+commit = "37942c81d5531198563ea85b23a692ed6148b681"
+verdict = "approve"
+reviewed_on = 2026-12-27
+# 85 changes, each made alone in a copy. The package was built and check.test.ts, cli.test.ts, list.test.ts and plan.test.ts were
+# run. The unchanged copy passed. A test failed for 78. The other seven are the last line below, and the code is right in each.
+broke = [
+  "Exit codes: always 0, 1 made 0, 2 made 1, 0 with --json, and 1 for a bad argument: the test of each faulty fixture, and 'anything but --json is refused with one sentence'",
+  "Findings: the first dropped, only the problems, reversed, the case or the need left out, file and field swapped, `not known` shown as fine, states swapped or left out of the counts: 'the text and the JSON hold the same findings', for each fixture",
+  "Costs: the mark flipped, always the most, never the most, `not recorded` called the most or shown as $0.00, the reason never or always given, or only when every eval lacks a cost: 'what follows the findings is said in the words that fit' and others",
+  "Figures: 2 or 6 decimals, no smallest number of decimals, not rounded, and rounded to 3 digits: 'a cost is shown exactly, without what binary numbers add, and never as nothing'",
+  "What is hidden: the files not named, named only when no eval is shown, `There are no evals` beside them, never said, requirements that aren't known shown as none, and the two lists of files swapped: 'what follows the findings is said in the words that fit' and 'each eval has its own cost, beside a file that may hold more'",
+  "Exceptions left out of the text or the JSON, a threshold and its value swapped, and only the first requirement: the same tests, and 'requirements that no eval names are listed in their order'",
+  "Escaping: taken off a sentence, a column, a reason and a path, `|` let through, each of the four kinds of character let through, and JSON printed raw in `check` or `list`, with no padding or with braces: 'what would garble the terminal is escaped, and the JSON still holds the answer' and the like in list.test.ts",
+  "No answer: exit code 1 or 2 in place of 3, the sentence on standard output, nothing caught, the advice on size given for any error, for one kind only or never, the smallest file named, and a folder that has gone not told apart: 'when the core stops, there is no answer, and the exit code is one that no answer has', 'the largest of several files is the one named' and 'a folder that has gone is said to be one that can't be read'",
+  "Printing: `process.exit`, the exit code not set, a closed pipe noisy or with the answer's code, other errors quiet, and an error on standard error not handled: 'a long answer reaches a slow reader whole', 'an answer that nobody waits for ends quietly, with an exit code that no answer has' and 'an answer that can't be printed is one sentence, with the same exit code'",
+  "NO TEST FAILED: only the first of several files that may hide something named, only the first `|` of a cell escaped, and escaping taken off a requirement's id, an eval's id, the largest file's path, the system's words about the folder, and its words about printing. See the first finding",
+]
+not_checked = [
+  "macOS and Windows.",
+  "A file so large that Node itself runs out of memory. The notes say that a signal then ends it.",
+  "How any one terminal shows the characters. What was looked at is the bytes that are printed.",
+]
+
+# Nothing blocks. The built command was run by hand, outside its tests.
+#
+# Acceptance:
+# 1, 3, 4, 5, 6, 9, 10, 12, 13. Each gives the exit code and the words of the story: the example, no price, a private set, an empty
+#    folder with and without --json, a broken case file beside a missing question, no `projects/` and an empty one, a link that
+#    leads outside, a generated control, and `eval = "x"`.
+# 2, 7, 8. The tests hold these for every fixture, and they fail when the code is broken.
+# 11. `strace` shows that `check` opens the three TOML files that are there, `projects/` and the case file. It never opens the
+#    adapter, opens nothing for writing, makes no connection and starts no program.
+#
+# What was looked for hardest:
+# - A problem that exits 0: none found. As a user without rights, a project file, `projects/`, `.sonometer/`, the folder of the
+#   cases and the folder it runs in were each closed: exit code 2 each time, and it names what it couldn't open.
+# - A cost called the most when a control may add trials: not for a generated control, one with a fault in its case or its kind,
+#   or `[[eval.controls]]`. A named control that is itself a selected case adds no trials, and there it is called the most.
+# - Raw text: escape characters in a requirement's id, a file's path and the folder's own name came out escaped, in the text, in
+#   the JSON and on standard error.
+# - Output: 271 KB of text and of JSON came whole through a pipe that was read a second late, with the answer's exit code. With
+#   `head`, with a pipe closed at once and with a full disk, the exit code is 3, for `list` and `plan` too.
+# - Size: a case file of 82 MB stops the core. After 6 seconds there is one sentence and exit code 3, and nothing on standard output.
+#   TOML and JSON nested 200,000 deep are each a problem in the answer, with exit code 2.
+#
+# Exit code 3 agrees with the other stories. CLI-0001 gives 0 for an answer and 2 for a bad argument. CLI-0002 gives 2 when
+# `.sonometer/`, `projects/` or a project file can't be read. Both still hold. A folder that can't be reached at all, and output that
+# can't be printed, are in neither story, and used to end with a stack trace and exit code 1. In `list` only the JSON text changed,
+# and `plan` didn't change.
+#
+# Earlier findings: the six of CLI-0003-plan-1 that were left, both of CLI-0003-code-2 and all five of CLI-0002-code-7 are settled.
+# The one of CLI-0003-code-1 was a choice: the sentence stays, and the problem on the misspelt field is in the same list.
+#
+# `pnpm verify` passed on this commit, with 346 Rust and 267 TypeScript tests, and `check` on GitHub is green on it. `main` hasn't
+# moved since (8668175). No `## Intent` changed, no dependency and nothing of the gate. Nothing in the diff is private.
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/test/check.test.ts:255"
+what = "Some lines can be broken with no test failing. When two files may hide evals, naming only the first would go unnoticed, though the command would then keep quiet about the other. A requirement's id, the largest file's path and the folder's name can hold an escape character, and nothing notices when their escaping goes. The plan promised a test for the requirement's id. The code is right today in all of them. An eval's id needs no test, because the core never gives one that isn't a short name."
+fix = "Add a second broken file to 'each eval has its own cost, beside a file that may hold more'. Add a requirement with the odd id to 'what would garble the terminal is escaped', and an odd path to 'the largest of several files is the one named'. The next command can do it."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/cli.ts:33"
+what = "Two cases with no answer don't exit 3, though the story says that this goes for every command. A Node that is too old exits 2, which for `check` means that something couldn't be read. And when the core can't be loaded, as in a damaged install with no `.wasm` file, the import fails before `outcome` runs: a stack trace and exit code 1, which for `check` means that a problem was found. Neither is taken for a pass."
+fix = "Give the old Node exit code 3, or say in the story that it is 2. For the core, load the commands inside `outcome`, or say in the notes that a damaged install isn't covered. CLI-0006, which packs the command, is a good place."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/stopped.ts:16"
+what = "Every system error is blamed on the folder that the command was run in, because `check` and `list` only read. `init` will write, and a write that fails there would be told \"Sonometer can't read the folder it was run in\", with exit code 3. CLI-0004 asks for which file and why, with exit code 2."
+fix = "CLI-0004 catches its own errors when it writes, or this sentence is given only for the folder."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/stopped.ts:28"
+what = "When size isn't the reason, the sentence ends at the error, such as `Sonometer stopped before it had an answer: Error: ...`. It doesn't say what to do, and a newcomer can't tell that the fault is Sonometer's and not theirs."
+fix = "Add one sentence, such as: This is a mistake in Sonometer, not in your files."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/commands/check.ts:81"
+what = "When no eval has a cost, the text still says what an estimated cost leaves out, just above why there is none. The story says that only an amount is said to leave something out. It isn't false, because it speaks of any estimated cost, but it is a sentence that the reader can't use."
+fix = "Print it only when at least one eval shows an amount."

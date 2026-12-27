@@ -1,0 +1,45 @@
+# The second round on the second of two parts, the whole answer. It sets the story to done.
+story = "CORE-0007"
+kind = "code"
+round = 2
+pull_request = 32
+commit = "9eba64ac2a486070512f46a2e88511d470f6fa24"
+verdict = "approve"
+reviewed_on = 2026-12-27
+# 26 changes, each made alone in a copy. `tests/answer.rs` and `tests/cost.rs` were run each time, and every test of the core
+# when those noticed nothing. The unchanged copy passed. 24 were noticed, and the last two entries are the others.
+broke = [
+  "The rule for a misspelt header: without the case where the right name is missing, without the case where it is there, with every item having to be a table, and with any list, an empty list, a single table or a known field counted: 'a project file that hides something is named', 'a list of controls with its name misspelt may need more' and 'requirements that cannot be told are not listed'",
+  "Evals: the rule of round 1, no rule, `project` not known, and only one of the two answers using the rule: 'a project file that hides something is named'",
+  "Requirements: the rule of round 1, and no rule: 'requirements that cannot be told are not listed'",
+  "Controls: the rule of round 1, and no rule: 'a list of controls with its name misspelt may need more'",
+  "An eval's own `requirements` hidden by any unknown list of tables, such as a misspelt list of controls: 'a project file that hides something is named'",
+  "The costs in reverse order, in two places, an eval with no id dropped before the pairing, and each mark taken from the next eval: 'each eval has its own cost and says what its own controls need'",
+  "The mark flipped, a cost that isn't recorded given as 0, and an unread file left out of the exit code: 'an eval says whether a control may add trials', 'an eval says where its cases are', 'a file that cannot be read gives exit code 2 and the rest is still checked' and others",
+  "Only the first item of an unknown list looked at: nothing failed. It matters only for a list that mixes tables with something else, such as `evals = [1, {}]`, and isn't worth a test",
+  "The rule for controls asking whether `requirements` is there, and not `control`: nothing failed. See the second finding",
+]
+not_checked = [
+  "The answer as it comes out of the WebAssembly, and its TypeScript type under `tsc`. CLI-0003 binds and lists the types.",
+]
+
+# Nothing blocks. All four findings of CORE-0007-code-2.toml are settled, and each was tried:
+# - A misspelt header beside a sound one gives the right answer for [[evals]], [[requirements]] and [[eval.controls]], also beside
+#   an empty list. In a project with two evals, only the one with [[eval.controls]] says that it may run more.
+# - A file with no unknown field is never named for this. One with `colour` as a text, a list of texts, a table or an empty list
+#   beside the sound list isn't either.
+# - The follow-up file is there, and the notes tell CLI-0003 how to make the schema.
+# Checked too: `pnpm verify` passed on this commit, with 334 Rust and 133 TypeScript tests, and `check` on GitHub is green on it.
+# No `## Intent` changed in any story. Nothing Stephen has to merge is in the diff, and nothing private.
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/fields/mod.rs:229"
+what = "Some slips beside a sound list are still missed. With an argued [[eval.control]] and a generated control under [[evals.control]], one letter too many, `may_run_more_for_controls` is false, so the figure would be called the most the eval could cost. The control sits in an unknown table at the top of the file, where nobody looks for one. In the same way a single bracket, as in [evals], [requirements] or [eval.controls], hides nothing when the sound list is there. This doesn't block: the story now says that only a list with a table in it counts, the tests hold it to that, and each case still exits 1 with a problem on the very field that is wrong."
+fix = "Settle it with a-misspelt-list-is-reported-twice.md, in the next story that changes project files in the core. Counting an unknown table as well as a list of them covers the single bracket. For [[evals.control]], an unknown field at the top that holds a table would make the mark true for every eval in the file."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/cost.rs:447"
+what = "No test has an eval with no list of controls and an unknown field that isn't a list, such as [eval.controls] with one bracket. The mark is true there, which is right, but a rule that asks about another field than `control` goes unnoticed."
+fix = "Add that case the next time this test is changed."

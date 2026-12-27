@@ -1,0 +1,79 @@
+# The fifth of six parts: the reader of `.sonometer/`.
+# This is round 1 for this part. The number follows on from the reviews of the parts before it.
+story = "CLI-0002"
+kind = "code"
+round = 5
+pull_request = 34
+commit = "724bf3f4fdd0219a3ef11be7601ebf018eb2ac68"
+verdict = "changes"
+reviewed_on = 2026-12-27
+# 50 changes to `places.ts` and `reader.ts`, each made alone in a copy, with `reader.test.ts` run each time, and 3 on the way into
+# the core, with `question.rs` run. The unchanged copy passed. A test failed for 48. The other five are the last lines below.
+broke = [
+  "Inside or outside: the check after a step dropped, the check after a link dropped, the folder just above let through, everything above let through, a name that starts with two dots refused, and the root moved to where a link leads: 'a case file is looked for step by step, and never outside', and the tests of links",
+  "What a place is called: outside taken for missing or for one that can't be opened, a broken link taken for missing or for outside, a file on the way opened or called blocked, every error taken for missing, and no error taken for missing: the same tests and 'what the system refuses to read cannot be opened, and is not missing'",
+  "Links not followed, followed without their real path, and the root not made a real path in either function: the same tests and 'a repository reached through a link is read like any other'",
+  "Folders: a file taken for a folder, called missing, or a folder that can't be listed called missing: '.sonometer that is a file cannot be opened, and is not missing' and others",
+  "`projects/`: every file counted, `.toml.bak` counted, a folder counted, a file that has gone called missing, and half a surrogate pair passed on: 'only the .toml files directly in projects/ count' and others",
+  "Named files: `\\` not taken as a separator, adapters opened, case files or validation sets not opened, a path read once for each use, and `__proto__` lost: 'a file with several uses is opened once' and others",
+  "Adapters: one that is a link leading outside not found, every blocked one found, and a folder found: 'an adapter is there only when it is a file, or a link that leads outside', and the test of what the system refuses",
+  "Reading: a pipe called not text, a refusal called missing, bytes that aren't UTF-8 repaired or given a line, a byte order mark kept, and a folder in a file's place called missing or left out: a test for each",
+  "`sonometer.toml` read from `requirements.toml`, and `exceptions.toml` looked for at the root: 'the whole example is read, and its adapter is only looked for' and others",
+  "Into the core: `float_roundtrip` taken out, spaces trimmed from a path, and `\\` turned into `/`: 'a number in a case file reaches the core exactly' and others in `question.rs`",
+  "NO TEST FAILED: a name listed in `projects/` split at its `\\`. See the third finding",
+  "NO TEST FAILED, and none here can: a path on another drive of Windows let through. The notes say so",
+  "NO TEST FAILED, and none should: the file opened by the path as written and not by its real path. The two differ only when something is swapped in between, which the plan leaves out",
+  "NO TEST FAILED, and none should: the project files put in an ordinary object. A name that ends in `.toml` is never `__proto__`",
+  "NO TEST FAILED, and none should: the path made absolute again before it is compared. It already is",
+]
+not_checked = [
+  "macOS and Windows.",
+  "A file swapped for a link between the look and the read. The plan leaves that out.",
+]
+
+# The security lines hold. I built 27 repositories on disk, beside a folder outside them, ran the reader on each as root and as a
+# user without rights, and recorded every open that the system saw. Nothing outside a repository was opened, no pipe, socket or device
+# was opened, and the only file written was my own. Tried:
+#
+# - `.sonometer`, `projects/`, `sonometer.toml`, `requirements.toml`, `exceptions.toml` and a project file as links that lead outside,
+#   relative and absolute. `.sonometer` through a chain, to itself, to nowhere, to the root's parent and as a pipe. All were
+#   refused and named. `.sonometer` and `projects/` as links that stay inside were read.
+# - 64 paths, each as a case file and as a validation set: links at the end, in the middle, in chains and in loops, to `/`, `/proc`,
+#   `/dev/zero` and `/dev/stdin`; `..` before and after links; absolute paths; `\` and `C:`; a null character, a line break, 5,000
+#   letters, 3,000 folders; `%2e%2e`, `~` and `file://`. A link that leaves and comes back to the repository is followed, which is right,
+#   because the file it leads to is inside.
+# - Files and folders that the user may not read, list or look in: each file is blocked, and none is called missing. As root they
+#   are read, so the builder's test that makes Node refuse is needed.
+#
+# Acceptances 6 to 10 hold as far as the reader goes, and so does 4. The findings of CLI-0002-plan-1 on places, and all five of
+# CLI-0002-code-4, are settled. The reader holds no rule about evals.
+#
+# Nothing changes the gate: no script, lint setting, pinned tool, workflow or lockfile is in the diff. `Cargo.toml` turns on a feature of
+# a crate that is already there. `pnpm verify` passed here on this commit, with all 170 TypeScript tests, and `check` is green on
+# it. The branch starts from `main` at 7537762, still the newest. Nothing in the diff is private.
+#
+# Only the first finding holds up this part.
+
+[[finding]]
+blocking = true
+where = "packages/sonometer/src/reader.ts:91"
+what = "The reader says that an adapter is there when nobody has seen one. Every path that leads outside counts as found. With `out` a link to a folder outside, I named `out/none.ts`, which doesn't exist, `out/dir`, which is a folder, and `out` itself, and then a link to `/dev/zero`. All four crossed as `not_opened`, and `check_repository` had nothing to say about any of them. The plan says `NotOpened` is for when a file is there, and ground rule 5 says never to call fine what wasn't looked at. The test has only a link whose target is a real file."
+fix = "Count an adapter that leads outside only when a file is there, or never. For the first, ask `statSync` about the root and the names joined by `/`, without `join`, which would take `..` away before the link is followed. That looks and opens nothing. I tried it: all 33 tests passed, a real file outside was still found, and the four above were not. For the second, leave out everything that is blocked, and say in the notes that this differs from the plan. Either way, test a missing file and a folder behind a link that leads outside, beside a real file."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/reader.ts:59"
+what = "Two files in `projects/` can end up under one name, and then one is lost without a word. Linux allows names that aren't UTF-8, and Node turns their odd bytes into `\\ufffd`. With a broken file called `\\xff.toml` beside a sound one whose name really is `\\ufffd.toml`, the sound one was read twice and nobody heard of the broken one. `toWellFormed()` can do the same on Windows. It takes two very odd names, so it doesn't hold up this part."
+fix = "When a name comes up twice after this, make it one that can't be opened. Or say in the notes that it can happen."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/test/reader.test.ts:163"
+what = "The plan says that a name listed in `projects/` is taken as one name, even with a `\\` in it. The code does that. The test compares only the names of the files, so it still passes when the name is split and `back\\slash.toml` can't be opened."
+fix = "Compare what was read from `back\\slash.toml` too, which is `a = 1`."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/reader.ts:113"
+what = "A case file too long for one JavaScript text, about 512 MB, is called not valid JSON. I tried a valid one of 600 MB. The decoder throws, and every error there is taken for bytes that aren't UTF-8. One of 5 GB can't be opened, which is nearer the truth. Both are refused and named, but the person is told to correct JSON that has no mistake."
+fix = "Take only the decoder's own error for bad bytes, whose code is `ERR_ENCODING_INVALID_ENCODED_DATA`, as `not_text`, and any other as one that can't be opened. Or add the size to the note for CLI-0003 about large case files."

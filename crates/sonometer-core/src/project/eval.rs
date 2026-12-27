@@ -1,6 +1,6 @@
 //! An eval's own fields, its budget and its parameters.
 
-use super::{SLUG, assertions, cases, control};
+use super::{SLUG, assertions, cases, control, judge, roles};
 use crate::catalogue::{Metric, StoppingRule};
 use crate::fields::{
     Fault, Field, Kind, Place, Table, check_fields, check_table, check_unknown, listed, only_with,
@@ -131,8 +131,8 @@ pub fn check(
             PARAMETERS.name,
             cases::CASES.name,
             assertions::ASSERTIONS.name,
-            "roles",
-            "judge",
+            roles::ROLES.name,
+            judge::JUDGE.name,
             "control",
         ])
         .collect();
@@ -154,6 +154,8 @@ pub fn check(
         check_table(place, eval, &assertions::ASSERTIONS, |place, table| {
             assertions::check(place, table, selected.as_deref())
         }),
+        roles::check(place, eval, assertions::needs_a_judge(eval)),
+        check_table(place, eval, &judge::JUDGE, judge::check),
         control::check(place, eval),
         check_unknown(place, eval, &known),
     ]

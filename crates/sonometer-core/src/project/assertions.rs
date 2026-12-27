@@ -1,9 +1,10 @@
 //! `[eval.assertions.<name>]`: what decides each assertion, and from what.
 
+use super::cases;
 use crate::catalogue::{Assertion, Input, Scorer};
 use crate::fields::{
-    Fault, Field, Kind, Place, Table, check_fields, check_table, check_unknown, listed, only_with,
-    optional, required, sound, sound_name, sound_text, sound_texts,
+    Fault, Field, Kind, Place, Table, check_fields, check_unknown, listed, only_with, optional,
+    required, sound, sound_name, sound_text, sound_texts,
 };
 use crate::finding::Finding;
 use serde_json::Value;
@@ -27,11 +28,8 @@ const SCORER: Field = required(
     "Write `code`, `judge` or `person`.",
 );
 
-const INPUTS: Field = optional(
-    "inputs",
-    Kind::Table,
-    "Write `inputs = { text = \"case:planted\" }` with the inputs of this assertion.",
-);
+/// `check_inputs` says what is needed, because that depends on the assertion.
+const INPUTS: Field = optional("inputs", Kind::Table, "");
 
 const INPUT: &str = "Write `case:` or `assertion:` and the name of the field that holds it.";
 
@@ -75,6 +73,25 @@ impl Use {
             Use::Own => false,
         }
     }
+
+    fn scorer(self, entry: &Table) -> Option<Scorer> {
+        match self {
+            Use::Catalogue(assertion) => Some(assertion.scorer()),
+            Use::Own => sound_name(entry, &[SCORER], SCORER.name),
+        }
+    }
+}
+
+/// Whether a judge scores an assertion that the eval selects.
+pub fn needs_a_judge(eval: &Table) -> bool {
+    let scorer = |name: &str| {
+        let entry = eval.get(ASSERTIONS.name)?.get(name)?.as_object()?;
+        Use::of(entry)?.scorer(entry)
+    };
+    cases::selected_assertions(eval)
+        .unwrap_or_default()
+        .into_iter()
+        .any(|name| scorer(name) == Some(Scorer::Judge))
 }
 
 /// `selected` is `None` when it can't be told what the eval selects.
@@ -88,7 +105,8 @@ pub fn check(place: &Place, assertions: &Table, selected: Option<&[&str]>) -> Ve
             let fault = Fault {
                 sentence: "This assertion is not a table.".into(),
                 needs: format!(
-                    "Write [eval.assertions.{name}] on a line of its own, with `use` below it."
+                    "Write [eval.assertions.{}] on a line of its own, with `use` below it.",
+                    toml_key(name)
                 ),
             };
             vec![place.problem(name, fault)]
@@ -154,23 +172,54 @@ fn check_inputs(place: &Place, entry: &Table, used: Option<Use>) -> Vec<Finding>
         required: !needed.is_empty(),
         ..INPUTS
     };
-    check_table(place, entry, &field, |place, inputs| {
-        let needed: Vec<Field> = needed
-            .iter()
-            .map(|input: &Input| required(input.name(), Kind::Input, INPUT))
-            .collect();
-        let others = inputs
-            .iter()
-            .filter(|(name, _)| needed.iter().all(|field| field.name != name.as_str()))
-            .filter_map(|(name, value)| {
-                let fault = unused_fault(entry, used, name).or_else(|| input_fault(name, value))?;
-                Some(place.problem(name, fault))
-            });
-        check_fields(place, inputs, &needed, |_| None)
+    let example: Vec<String> = match needed {
+        [] => vec!["text = \"case:text\"".into()],
+        _ => needed.iter().map(input_example).collect(),
+    };
+    let needs = format!(
+        "Write `inputs = {{ {} }}`, with the names of your own fields after `case:` or `assertion:`.",
+        example.join(", ")
+    );
+    let Some(inputs) = sound(entry, &[INPUTS], INPUTS.name).and_then(Value::as_object) else {
+        return check_fields(place, entry, &[field], |_| None)
             .into_iter()
-            .chain(others)
-            .collect()
-    })
+            .map(|finding| Finding {
+                needs: Some(needs.clone()),
+                ..finding
+            })
+            .collect();
+    };
+    let place = place.inside(INPUTS.name);
+    let needed: Vec<Field> = needed
+        .iter()
+        .map(|input| required(input.name(), Kind::Input, INPUT))
+        .collect();
+    let others = inputs
+        .iter()
+        .filter(|(name, _)| needed.iter().all(|field| field.name != name.as_str()))
+        .filter_map(|(name, value)| {
+            let fault = unused_fault(entry, used, name).or_else(|| input_fault(name, value))?;
+            Some(place.problem(name, fault))
+        });
+    check_fields(&place, inputs, &needed, |_| None)
+        .into_iter()
+        .chain(others)
+        .collect()
+}
+
+fn input_example(input: &Input) -> String {
+    let name = input.name();
+    format!("{name} = \"case:{name}\"")
+}
+
+/// A name as it is written between the dots of a TOML header.
+fn toml_key(name: &str) -> String {
+    let is_bare = |letter: char| letter.is_ascii_alphanumeric() || matches!(letter, '_' | '-');
+    if !name.is_empty() && name.chars().all(is_bare) {
+        name.into()
+    } else {
+        Value::from(name).to_string()
+    }
 }
 
 fn input_fault(name: &str, value: &Value) -> Option<Fault> {

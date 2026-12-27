@@ -57,6 +57,12 @@ fn problem(field: &str, said: &str) -> (String, String) {
     (format!("{NAMED}{field}"), said.to_string())
 }
 
+fn needs_inputs(inputs: &str) -> String {
+    format!(
+        "Write `inputs = {{ {inputs} }}`, with the names of your own fields after `case:` or `assertion:`."
+    )
+}
+
 /// What is said about the example with this entry.
 fn assert_found(entry: Value, expected: &[(String, String)]) {
     assert_eq!(found(with_entry(entry.clone())), expected, "{entry}");
@@ -190,6 +196,15 @@ fn a_question_and_verdicts_belong_where_the_catalogue_says() {
 }
 
 #[test]
+fn only_model_graded_takes_a_question_and_verdicts() {
+    // The sentence about a field that doesn't belong names no other one.
+    for assertion in Assertion::ALL {
+        let is_graded = *assertion == Assertion::ModelGraded;
+        assert_eq!(!assertion.fields().is_empty(), is_graded);
+    }
+}
+
+#[test]
 fn what_a_field_needs_lists_every_name_it_accepts() {
     let uses = Assertion::NAMES.iter().chain(&["own"]);
     let scorers = Scorer::NAMES.iter();
@@ -210,10 +225,18 @@ fn every_input_an_assertion_needs_is_there() {
             let entry = changed(sound(*assertion), &path, None);
             assert_found(entry, &[problem(&path, &said)]);
         }
+        let inputs = match assertion {
+            Assertion::NotContains => r#"text = "case:text""#,
+            Assertion::ContainsAny => r#"any_of = "case:any_of""#,
+            Assertion::Cost => {
+                r#"multiple = "case:multiple", calls = "case:calls", reference = "case:reference""#
+            }
+            Assertion::ModelGraded => "",
+        };
         if !assertion.inputs().is_empty() {
-            let said = "`inputs` is missing. Write `inputs = { text = \"case:planted\" }` with the inputs of this assertion.";
+            let said = format!("`inputs` is missing. {}", needs_inputs(inputs));
             let entry = changed(sound(*assertion), "inputs", None);
-            assert_found(entry, &[problem("inputs", said)]);
+            assert_found(entry, &[problem("inputs", &said)]);
         }
     }
     let entry = json!({ "use": "cost", "inputs": {} });
@@ -331,14 +354,39 @@ fn a_question_needs_no_inputs() {
 
 #[test]
 fn a_text_in_place_of_a_table_is_one_problem() {
-    let inputs = "`inputs` is not a table. Write `inputs = { text = \"case:planted\" }` with the inputs of this assertion.";
-    for assertion in Assertion::ALL {
-        let entry = changed(sound(*assertion), "inputs", Some(json!("case:planted")));
-        assert_found(entry, &[problem("inputs", inputs)]);
+    let text = r#"text = "case:text""#;
+    let own = json!({ "use": "own", "scorer": "code" });
+    let any_of = r#"any_of = "case:any_of""#;
+    for (entry, inputs) in [
+        (sound(Assertion::NotContains), text),
+        (sound(Assertion::ContainsAny), any_of),
+        (graded(), text),
+        (own, text),
+    ] {
+        let inputs = format!("`inputs` is not a table. {}", needs_inputs(inputs));
+        let entry = changed(entry, "inputs", Some(json!("case:planted")));
+        assert_found(entry, &[problem("inputs", &inputs)]);
     }
     let entry = "This assertion is not a table. Write [eval.assertions.line-absent] on a line of its own, with `use` below it.";
     let expected = [(NAMED.trim_end_matches('.').to_string(), entry.to_string())];
     assert_eq!(found(with_entry(json!("not_contains"))), expected);
+    // A name that TOML can't hold bare is shown in quotes.
+    for (name, header) in [
+        ("a_B-1", "a_B-1"),
+        ("Line absent", r#""Line absent""#),
+        ("a.b", r#""a.b""#),
+        ("é", r#""é""#),
+        ("a\"b\n", r#""a\"b\n""#),
+        ("", r#""""#),
+    ] {
+        let said = format!(
+            "This assertion is not a table. Write [eval.assertions.{header}] on a line of its own, with `use` below it."
+        );
+        let mut file = example();
+        file["eval"][0]["assertions"][name] = json!("not_contains");
+        let expected = [(format!("eval.planted-text.assertions.{name}"), said)];
+        assert_eq!(found(file), expected);
+    }
     let said = "`assertions` is not a table. Write [eval.assertions.line-absent] on a line of its own, with the name of one of this eval's own assertions.";
     let expected = [("eval.planted-text.assertions".to_string(), said.to_string())];
     assert_eq!(found(eval_with("assertions", Some(json!("a")))), expected);
@@ -368,6 +416,8 @@ fn a_missing_or_unknown_use_is_a_problem_here_only_when_no_validity_check_looks_
         (None, "is missing"),
         (Some(json!("contains")), NOT_A_NAME),
         (Some(json!("Own")), NOT_A_NAME),
+        (Some(json!("own ")), NOT_A_NAME),
+        (Some(json!("cost ")), NOT_A_NAME),
     ] {
         let (selected, not_selected) = said_of_use(value);
         assert_eq!(selected, [""; 0]);

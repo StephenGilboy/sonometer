@@ -82,7 +82,7 @@ Both or neither of `file` and `private` is one problem, on `cases`. Each is stil
 - `target` is always required. `judge` is required when a selected assertion is scored by a judge. A missing one is a problem on `roles.target` or `roles.judge`.
 - A role that isn't needed is allowed, and its fields are still checked.
 
-`[eval.judge]` has `validation_set`: a path, or `private:<name>`. When a selected assertion is scored by a judge and there is no validation set, that belongs to `scorer_tested` (CORE-0006) and is not reported here. A path that doesn't exist is a problem on `judge.validation_set`.
+`[eval.judge]` has `validation_set`: a path, or `private:<name>`. When a selected assertion is scored by a judge and there is no validation set, that belongs to `scorer_tested` (CORE-0006) and is not reported here. A path that doesn't exist is a problem on `judge.validation_set`, and so is `private:` with no name.
 
 Each `[[eval.control]]`:
 

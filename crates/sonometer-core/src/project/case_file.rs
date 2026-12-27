@@ -2,7 +2,7 @@
 
 use super::{Known, cases};
 use crate::cases::{Case, Selection, Shape, Unusable, read};
-use crate::fields::{Fault, Place, Table};
+use crate::fields::{Fault, Place, Table, listed};
 use crate::finding::Finding;
 
 /// The cases that an eval tests.
@@ -68,18 +68,15 @@ pub fn cases(eval: &Table, known: &Known) -> Option<Cases> {
     })
 }
 
-/// Where `[eval.cases]` doesn't fit the case file.
+/// Where `[eval.cases]` doesn't fit the case file, in the order of its fields.
 pub fn check(place: &Place, table: &Table, known: &Known) -> Vec<Finding> {
     let Some(file) = open(table, known) else {
         return Vec::new();
     };
-    let is_selected = |case: &Case| file.selection.selects(case);
+    let list = file.shape.list;
     match &file.cases {
-        Err(why) => vec![unusable(place, file.shape.list, why)],
-        Ok(cases) if !cases.iter().any(is_selected) => {
-            vec![place.problem("select", none_selected(cases.len()))]
-        }
-        Ok(_) => Vec::new(),
+        Err(why) => vec![unusable(place, list, why)],
+        Ok(cases) => check_cases(place, &file.shape, &file.selection, cases),
     }
 }
 
@@ -111,6 +108,78 @@ fn unusable(place: &Place, list: Option<&str>, why: &Unusable) -> Finding {
     place.problem(field, Fault { sentence, needs })
 }
 
+fn check_cases(
+    place: &Place,
+    shape: &Shape,
+    selection: &Selection,
+    cases: &[Case],
+) -> Vec<Finding> {
+    let selected: Vec<&Case> = cases.iter().filter(|it| selection.selects(it)).collect();
+    if selected.is_empty() {
+        return vec![place.problem("select", none_selected(cases.len()))];
+    }
+    let faulty = |is_faulty: fn(&Case) -> bool| cases.iter().filter(|it| is_faulty(it)).collect();
+    let missing = "is missing, blank or not text in";
+
+    let no_id = selected.into_iter().filter(|it| it.id.is_none()).collect();
+    let id = about(place, "file", no_id, |cases| Fault {
+        sentence: format!("The field `{}` {missing} the selected {cases}.", shape.id),
+        needs: write_text("an id", "id"),
+    });
+    let twice = used_twice(cases).map(|fault| place.problem("file", fault));
+    let ids: Vec<Finding> = id.into_iter().chain(twice).collect();
+
+    let no_kind = match selection.kinds {
+        Some(_) => faulty(|case| case.kind.is_none()),
+        None => Vec::new(),
+    };
+    let kind = about(place, "kind", no_kind, |cases| Fault {
+        sentence: format!("The field `{}` {missing} the {cases}.", shape.kind),
+        needs: write_text("a kind", "kind"),
+    });
+
+    let no_list = faulty(|case| case.assertions.is_none());
+    let list = about(place, "assertions", no_list, |cases| {
+        Fault {
+        sentence: format!("The field `{}` is not a list in the {cases}.", shape.assertions),
+        needs: "Write a list of assertions there, or write `assertions` with the name of the field that holds them.".into(),
+    }
+    });
+    let no_name = faulty(|case| {
+        let names = case.assertions.as_ref();
+        names.is_some_and(|names| names.contains(&None))
+    });
+    let name = about(place, "assertion_name", no_name, |cases| Fault {
+        sentence: format!(
+            "The field `{}` {missing} an assertion of the {cases}.",
+            shape.assertion_name
+        ),
+        needs: write_text("a name", "assertion_name"),
+    });
+
+    // What isn't found may be the very one that has a fault, so it is said
+    // only when none has.
+    let select = place.inside("select");
+    let unused = |name: &&str| !cases.iter().any(|case| case.has_assertion(name));
+    let names = selection.assertions.iter().copied().filter(unused);
+    let names = absent("assertions", "name", names.collect())
+        .filter(|_| list.is_none() && name.is_none())
+        .map(|fault| select.problem("assertions", fault));
+    let no_case = |id: &&str| !cases.iter().any(|case| case.id == Some(id));
+    let exclude = selection.exclude.iter().copied().filter(no_case);
+    let exclude = absent("exclude", "id", exclude.collect())
+        .filter(|_| ids.is_empty())
+        .map(|fault| select.problem("exclude", fault));
+
+    ids.into_iter()
+        .chain(kind)
+        .chain(list)
+        .chain(name)
+        .chain(names)
+        .chain(exclude)
+        .collect()
+}
+
 fn none_selected(total: usize) -> Fault {
     if total == 0 {
         return Fault {
@@ -124,4 +193,59 @@ fn none_selected(total: usize) -> Fault {
             "Correct `select`, or the names of the fields that hold a case's kind and assertions."
                 .into(),
     }
+}
+
+fn used_twice(cases: &[Case]) -> Option<Fault> {
+    let ids: Vec<&str> = cases.iter().filter_map(|case| case.id).collect();
+    let is_repeat = |(index, id): &(usize, &&str)| ids[..*index].contains(id);
+    let repeats = ids.iter().enumerate().filter(is_repeat);
+    let repeats: Vec<&str> = repeats.map(|(_, id)| *id).collect();
+    (!repeats.is_empty()).then(|| Fault {
+        sentence: format!(
+            "The case file uses an id more than once: {}.",
+            listed(&repeats)
+        ),
+        needs: "Give each case an id of its own.".into(),
+    })
+}
+
+fn absent(field: &str, what: &str, names: Vec<&str>) -> Option<Fault> {
+    (!names.is_empty()).then(|| Fault {
+        sentence: format!(
+            "`{field}` names what no case in the case file has: {}.",
+            listed(&names)
+        ),
+        needs: format!("Correct each {what}, or remove it."),
+    })
+}
+
+fn write_text(what: &str, field: &str) -> String {
+    format!(
+        "Write {what} in each, as text in quotes, or write `{field}` with the name of the field that holds it."
+    )
+}
+
+/// One problem for all the cases that share a fault. `fault` is given their
+/// names, such as "case `a`" or "cases `a`, number 2".
+fn about(
+    place: &Place,
+    field: &str,
+    cases: Vec<&Case>,
+    fault: impl Fn(&str) -> Fault,
+) -> Option<Finding> {
+    let name = |case: &&Case| match case.id {
+        Some(id) => format!("`{id}`"),
+        None => format!("number {}", case.number),
+    };
+    let names: Vec<String> = cases.iter().map(name).collect();
+    let (what, case) = match cases[..] {
+        [] => return None,
+        [case] => ("case", case.id.map(str::to_string)),
+        _ => ("cases", None),
+    };
+    let fault = fault(&format!("{what} {}", names.join(", ")));
+    Some(Finding {
+        case,
+        ..place.problem(field, fault)
+    })
 }

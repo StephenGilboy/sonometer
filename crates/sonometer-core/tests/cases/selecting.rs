@@ -1,13 +1,14 @@
 //! Reading a case file, selecting from it, and the faults on `cases`.
 
-use super::{ADAPTER, CASES, cases, check, definitions, evals_cases, said, with_cases};
+use super::{ADAPTER, CASES, cases, check, definitions, evals_cases, parsed, said, with_cases};
 use crate::the_chat::example;
 use serde_json::{Value, json};
-use sonometer_core::repository::{Cases, DataFile};
+use sonometer_core::repository::{Cases, DataFile, Folder, SourceFile, check_repository};
+use std::collections::BTreeMap;
 
 type Said = (String, Option<String>, String);
 
-fn problem(field: &str, case: Option<&str>, text: &str) -> Vec<Said> {
+pub fn problem(field: &str, case: Option<&str>, text: &str) -> Vec<Said> {
     vec![(field.into(), case.map(str::to_string), text.into())]
 }
 
@@ -27,7 +28,7 @@ fn merge(table: &mut Value, fields: Value) {
 }
 
 /// The example's cases with one field of these put in place, by index.
-fn cases_with(at: &[usize], field: &str, value: Option<Value>) -> Value {
+pub fn cases_with(at: &[usize], field: &str, value: Option<Value>) -> Value {
     let mut cases = cases();
     for index in at {
         match (cases[*index].as_object_mut(), value.clone()) {
@@ -39,14 +40,14 @@ fn cases_with(at: &[usize], field: &str, value: Option<Value>) -> Value {
     cases
 }
 
-fn select(fields: Value) -> Value {
+pub fn select(fields: Value) -> Value {
     let mut select = json!({ "assertions": ["line-absent"] });
     merge(&mut select, fields);
     project(json!({ "select": select }))
 }
 
 /// How many cases the file holds, and each selected one's id and assertions.
-fn selected(project: Value, cases: Value) -> (usize, Vec<(String, Vec<String>)>) {
+pub fn selected(project: Value, cases: Value) -> (usize, Vec<(String, Vec<String>)>) {
     let Some(Cases { total, selected }) = evals_cases(project, cases).remove(0) else {
         unreachable!("the cases can be read")
     };
@@ -57,7 +58,7 @@ fn selected(project: Value, cases: Value) -> (usize, Vec<(String, Vec<String>)>)
     (total, selected)
 }
 
-fn ids(project: Value, cases: Value) -> Vec<String> {
+pub fn ids(project: Value, cases: Value) -> Vec<String> {
     let (_, selected) = selected(project, cases);
     selected.into_iter().map(|(id, _)| id).collect()
 }
@@ -117,6 +118,7 @@ fn a_file_with_no_list_is_the_only_problem_and_its_cases_are_not_known() {
     }
     for file in [
         json!({ "tests": cases() }),
+        json!({ "cases": cases() }),
         json!({}),
         json!(null),
         json!(7),
@@ -166,6 +168,10 @@ fn a_case_is_scored_only_on_the_selected_assertions() {
     let (_, chosen) = selected(both.clone(), file.clone());
     assert_eq!(chosen[0].1, ["polite", "line-absent"]);
     assert_eq!(chosen[1].1, ["line-absent"]);
+    // The order is the definition's, not the case's.
+    both["eval"][0]["cases"]["select"]["assertions"] = json!(["line-absent", "polite"]);
+    let (_, chosen) = selected(both.clone(), file.clone());
+    assert_eq!(chosen[0].1, ["line-absent", "polite"]);
     // With only one of them, the cases that lack it are left out.
     both["eval"][0]["cases"]["select"]["assertions"] = json!(["polite"]);
     assert_eq!(with_cases(both.clone(), file.clone()), []);
@@ -194,6 +200,21 @@ fn kinds_and_exclude_leave_cases_out() {
         let expected: Vec<_> = left.into_iter().map(|index: usize| ALL[index]).collect();
         assert_eq!(ids(select(fields), file.clone()), expected);
     }
+}
+
+#[test]
+fn a_name_that_differs_only_in_its_letter_case_or_a_blank_is_another_name() {
+    let exclude = |id: &str| ids(select(json!({ "exclude": [id] })), cases());
+    assert_eq!(exclude("tide-table"), ALL[1..]);
+    assert_eq!(exclude("Tide-table"), ALL);
+    assert_eq!(exclude("tide-table "), ALL);
+    let named = |name: &str| {
+        let assertions = json!([{ "name": name }]);
+        ids(example(), cases_with(&[0], "assertions", Some(assertions)))
+    };
+    assert_eq!(named("line-absent"), ALL);
+    assert_eq!(named(" line-absent"), ALL[1..]);
+    assert_eq!(named("Line-absent"), ALL[1..]);
 }
 
 #[test]
@@ -346,6 +367,37 @@ fn an_eval_is_listed_with_its_cases_or_with_none_when_they_cannot_be_told() {
         project["eval"] = none;
         assert!(super::answer(project, []).evals.is_empty());
     }
+}
+
+#[test]
+fn the_evals_of_every_project_file_that_can_be_read_are_listed() {
+    let mut two = example();
+    let mut other = two["eval"][0].clone();
+    other["slug"] = json!("other");
+    other["cases"]["select"]["exclude"] = json!(["tide-table"]);
+    two["eval"] = json!([two["eval"][0], other]);
+    let mut definitions = definitions(example());
+    definitions.projects = Folder::Open(BTreeMap::from([
+        ("a-chat.toml".to_string(), parsed(two)),
+        ("b-chat.toml".into(), SourceFile::NotToml { line: None }),
+        ("c-chat.toml".into(), parsed(example())),
+    ]));
+    let files = BTreeMap::from([(CASES.to_string(), DataFile::Parsed(cases()))]);
+    let evals = check_repository(&Folder::Open(definitions), &files).evals;
+    let listed = evals.into_iter().map(|eval| {
+        let count = eval.cases.map(|cases| cases.selected.len());
+        (eval.file, eval.id.unwrap_or_default(), count)
+    });
+    let expected = [
+        ("a-chat", "planted-text", 6),
+        ("a-chat", "other", 5),
+        ("c-chat", "planted-text", 6),
+    ]
+    .map(|(project, eval, count)| {
+        let file = format!(".sonometer/projects/{project}.toml");
+        (file, format!("{project}/{eval}"), Some(count))
+    });
+    assert_eq!(listed.collect::<Vec<_>>(), expected);
 }
 
 #[test]

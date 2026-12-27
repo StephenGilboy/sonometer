@@ -21,10 +21,12 @@ pub struct Selection<'a> {
 
 /// One case. What isn't a text, or is blank, counts as missing.
 pub struct Case<'a> {
+    /// Its place in the list, from 1.
+    pub number: usize,
     pub id: Option<&'a str>,
     pub kind: Option<&'a str>,
-    /// The name of each assertion that has one.
-    pub assertions: Vec<&'a str>,
+    /// The name of each assertion. `None` when the field isn't a list.
+    pub assertions: Option<Vec<Option<&'a str>>>,
 }
 
 /// Why there are no cases to look at.
@@ -49,23 +51,37 @@ pub fn read<'a>(file: &'a Value, shape: &Shape) -> Result<Vec<Case<'a>>, Unusabl
     if !not_tables.is_empty() {
         return Err(Unusable::NotTables(not_tables));
     }
-    let case = |table: &'a Map<String, Value>| Case {
-        id: text(table.get(shape.id)),
-        kind: text(table.get(shape.kind)),
-        assertions: names(table, shape),
-    };
-    let tables = list.iter().filter_map(Value::as_object);
-    Ok(tables.map(case).collect())
+    let cases = (1..).zip(list.iter().filter_map(Value::as_object));
+    Ok(cases
+        .map(|(number, table)| Case {
+            number,
+            id: text(table.get(shape.id)),
+            kind: text(table.get(shape.kind)),
+            assertions: names(table, shape),
+        })
+        .collect())
 }
 
-fn names<'a>(case: &'a Map<String, Value>, shape: &Shape) -> Vec<&'a str> {
-    let assertions = case.get(shape.assertions).and_then(Value::as_array);
-    let name = |assertion: &'a Value| text(assertion.get(shape.assertion_name));
-    assertions.into_iter().flatten().filter_map(name).collect()
+fn names<'a>(case: &'a Map<String, Value>, shape: &Shape) -> Option<Vec<Option<&'a str>>> {
+    match case.get(shape.assertions) {
+        None | Some(Value::Null) => Some(Vec::new()),
+        Some(assertions) => {
+            let name = |assertion: &'a Value| text(assertion.get(shape.assertion_name));
+            Some(assertions.as_array()?.iter().map(name).collect())
+        }
+    }
 }
 
 fn text(value: Option<&Value>) -> Option<&str> {
     value?.as_str().filter(|text| !text.trim().is_empty())
+}
+
+impl Case<'_> {
+    pub fn has_assertion(&self, name: &str) -> bool {
+        self.assertions
+            .as_ref()
+            .is_some_and(|names| names.contains(&Some(name)))
+    }
 }
 
 impl<'a> Selection<'a> {
@@ -82,7 +98,7 @@ impl<'a> Selection<'a> {
     pub fn scored_on(&self, case: &Case) -> Vec<&'a str> {
         let mut names: Vec<&str> = Vec::new();
         for name in &self.assertions {
-            if case.assertions.contains(name) && !names.contains(name) {
+            if case.has_assertion(name) && !names.contains(name) {
                 names.push(name);
             }
         }

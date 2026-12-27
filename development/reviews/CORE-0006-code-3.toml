@@ -1,0 +1,59 @@
+# The third of five parts: `scorer_known` and `scorer_tested`.
+# This is round 1 for this part. The number follows on from the reviews of the parts before it.
+story = "CORE-0006"
+kind = "code"
+round = 3
+pull_request = 25
+commit = "d3680f3c724554a0614f8abbc2b278cfa9432f96"
+verdict = "approve"
+reviewed_on = 2026-12-27
+# 59 changes that compiled, each made alone in a copy, with the tests of the validity checks run each time. A test failed for
+# 56. Of the other three, one changes no answer.
+broke = [
+  "`scorer_known`: a fault counted as an unknown scorer, the last one's field or name instead of the first's, only one name said, no exact field, careful instead of a problem, and a fault in one assertion passed over: 'a selected assertion with no entry or no known use is a problem' and 'a fault in what both checks read is not reported again'",
+  "`scorer_tested`, who scores: judge, person and code swapped in each way, `own` or the catalogue always read as code, and an unknown or faulty assertion passed over: 'nothing tests a person and code needs no test' and 'a fault in what only scorer_tested reads is not reported again'",
+  "`scorer_tested`, the validation set: asked for with no judge, never asked for, turned round, hidden by a person or by a fault in another assertion, on the wrong field, one with a fault taken for none, `judge` that isn't a table taken for none, and one with a fault or that can't be read taken for a sound one: 'a judge with no validation set is told whatever is wrong with the rest' and 'a validation set that cannot be read is named'",
+  "How an input is read: a problem on `cases.select` or `cases.select.assertions` ignored, a table named before its field or never, a problem on a table always counted, and an answer of not known in `findings` counted as a problem: 'a fault elsewhere changes neither check', 'of several faults the first in the order of the story is named' and others",
+  "What an entry says: no entry, no `use`, an unknown one, a faulty one and one that isn't a table, each taken for another, and a name with a space not quoted in the advice: 'a selected assertion with no entry or no known use is a problem' and others",
+  "The frame: the two checks swapped, the wrong field, the exact field ignored, and careful for not known: nearly every test",
+  "NOT NOTICED: a problem on a sound `scorer` ignored. It differs only for two evals with one slug. See the first finding",
+  "NOT NOTICED: any field under `judge` taken for a validation set. See the second finding",
+  "NOT NOTICED: a missing or faulty `scorer` read as code. It changes no answer, because such a `scorer` always has a problem, which `read` finds",
+]
+not_checked = [
+  "The builder's own 70 changes. The changes above were chosen separately.",
+  "Parsing real TOML. The definitions here were made in memory.",
+  "Parts 4 and 5, which aren't pushed yet.",
+]
+
+# No answer was found that says fine, or says nothing, about something that eval didn't or couldn't read.
+#
+# The two checks were written a second time from the story, and compared with the code for 34,650 evals: two selected
+# assertions of 15 kinds each, 11 states of `judge` and its validation set, and 14 states of `cases`. State, field, the input
+# named and the kind of sentence were the same each time, and each input named held exactly one reported problem. That test
+# is not kept.
+#
+# - Acceptance 8 is met here in full, and 2, 7, 9, 12 and 13 for these two checks.
+# - Findings 1 and 2 of CORE-0006-plan-1.toml are settled for these two checks: a validation set that can't be read is named
+#   by its file, and `file` beside `private` doesn't hide a missing validation set.
+# - The three findings of CORE-0006-code-2.toml are settled. The notes say that `enough` moves to part 5 and what goes with
+#   it, `case` is compared, both missing tests are there, and the sentence on `until_reached` is true with no trials to spare.
+#   The shared test expects no `case` at all, so part 4 has to compare it where `happens_anyway` sets one.
+# - The new lines in the story fit the code, but for the first finding. No Intent changed.
+#
+# `pnpm verify` passed on this commit, with 257 Rust and 77 TypeScript tests, and left nothing behind in git. `check` is green
+# on it. `main` has moved to 6fa8291 since. The two merge with no conflict, and `pnpm verify` passed on the merged result too.
+# The words match the glossary, nothing outside the story's `paths` changed without a reason, and nothing in the diff is
+# private.
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/project/definition.rs:110"
+what = "The story says that a fault in one of two evals with the same slug counts for both. For `use` it doesn't: with `use = 7` in the second eval and a sound `use` in the first, both checks say fine of the first. For `scorer` it does, so the two inputs differ, and no test covers either. What is said of the first eval is true of it, and the repeated slug is a problem already."
+fix = "Read a sound `use` through `read` too, as `scorer` is, and test both inputs with two evals of one slug. Any later part can take it."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/validity/scorers.rs:253"
+what = "No test has a judge with a misspelt `validation_set`, such as `validaton_set`. The code is right and gives a problem. If any field under `judge` counted as a validation set, the eval would be told that its judge has not been run on a set it doesn't name, and no test would fail."
+fix = "Add that definition beside the empty `judge`: `scorer_tested` is a problem on `judge.validation_set`, next to the one on the misspelt field."

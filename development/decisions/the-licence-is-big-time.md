@@ -8,6 +8,6 @@ The licence has no SPDX identifier, so `Cargo.toml` uses `license-file` and `pac
 
 2.0.2 is the newest version. It differs from 2.0.0 only in clearer wording for the dollar amounts and one repeated word removed.
 
-**What it asks of us.** A written request for a commercial licence needs an offer of fair terms within 32 days. Without one, that company may go on using Sonometer free.
+**What it asks of us.** A written request for a commercial licence needs an offer of fair terms within 32 days, and then talks in good faith to conclude a deal. Without both, that company may use Sonometer free.
 
 **Would change it.** A hosted product that pays its way. Stephen will then look again at a more open licence, such as Apache 2.0, or MIT with a non-compete.

@@ -1,0 +1,56 @@
+story = "LICENCE"              # no story: Stephen's choice of the Big Time Public License
+kind = "code"
+round = 1
+pull_request = 24
+commit = "3210f270ab309877475ec239c35457d5f8302a45"
+verdict = "changes"
+reviewed_on = 2026-12-27
+broke = []                    # the change is words and licence fields, and no test covers it
+not_checked = [
+  "Whether the licence would hold up in law. The words were compared with the text, and nobody asked a lawyer.",
+  "The change merged into main at 6fa8291. It merges without a conflict, but pnpm verify was not run on the result.",
+  "The licence's repository on GitHub. That 2.0.2 is the latest rests on the front page of bigtimelicense.com, read today.",
+]
+
+# One finding blocks: the README leaves out parts of the small-company limits, so a company that has to pay could read
+# itself as free. The licence text and the package fields are right.
+#
+# Checked and sound:
+# - LICENSE from its title down is byte for byte https://bigtimelicense.com/versions/2.0.2.md. The site's front page calls 2.0.2
+#   the latest. The Required Notice line is the same as before.
+# - The decision is right about 2.0.0: only the wording of the dollar amounts and one repeated word differ.
+# - The 128 days are said to be only for a company that outgrows the limits. Who counts as noncommercial, the 2019 dollars
+#   and the free use when no fair offer comes within 32 days match the text.
+# - The old licence is named only in the decision and in STEP-1-plan-1.toml. Both tell history.
+# - The SPDX list has no Big Time. cargo metadata finds LICENSE for all three crates, and cargo package lists it. pnpm pack
+#   accepts the field and puts an identical LICENSE in the packed file.
+# - Reverting the second commit works without a conflict and gives exactly the first commit. Nothing else mentions it, and no
+#   script reads the files it changes. Its MIT-0 terms match the SPDX text.
+# - Everything built into the WebAssembly is under MIT, Apache-2.0, Unlicense or Unicode-3.0, and the package has no npm
+#   dependencies. All of them allow this licence, as long as their notices are kept (see the last finding).
+# - pnpm verify exits 0 on this commit, with 77 TypeScript tests, and check is green on it. GitHub issues are switched on, so
+#   the link for requests works. Nothing private is in the diff.
+
+[[finding]]
+blocking = true
+where = "README.md:27"
+what = "The small-company limits leave out three things that decide who pays. The 20 people include contractors. The $1 million over five years counts loans as well as investment, and \"funding\" doesn't say so. And the licence counts a company together with the companies that control it or that it controls, so a small subsidiary of a big company isn't free."
+fix = "Say fewer than 20 people, contractors included, and under $1 million in loans and investment over the last five tax years. Add that companies under the same control count as one."
+
+[[finding]]
+blocking = false
+where = "development/decisions/the-licence-is-big-time.md:11"
+what = "It says a request needs an offer of fair terms within 32 days. The licence also asks the licensor to negotiate in good faith to conclude a deal, so an offer alone may not be enough to stop the free use."
+fix = "Add that we must also negotiate in good faith."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/package.json:6"
+what = "The field points to a LICENSE that isn't in this folder. pnpm pack copies it in from the root, but npm pack leaves it out, and the field then points to nothing."
+fix = "Nothing here. CLI-0006 should pack with pnpm, and its test that both licence files are in the packed file will catch this."
+
+[[finding]]
+blocking = false
+where = "development/stories/CLI-0006-cold-agent-kit.md:39"
+what = "This was so before this change. The WebAssembly holds code from other people's crates, such as statrs and libm, whose MIT licence asks for its notice to travel with every copy. The packed file has no such notices, and the story asks for them only for the TOML parser."
+fix = "Nothing here. CLI-0006 should put the notices of every crate built into the WebAssembly in the packed file."

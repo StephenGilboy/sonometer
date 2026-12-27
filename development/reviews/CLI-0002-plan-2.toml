@@ -1,0 +1,47 @@
+story = "CLI-0002"
+kind = "plan"
+round = 2
+pull_request = 26
+commit = "3e80d782e712cd20ffb7e29c90d37460933185fe"
+verdict = "approve"
+reviewed_on = 2026-12-27
+broke = []
+not_checked = [
+  "The estimates of lines. They are guesses until the code exists.",
+  "Windows and macOS.",
+  "Parts 3 to 6 as code. Their order was checked by reading what each one needs.",
+]
+
+# All ten findings of round 1 are settled, in the approach and in the tests:
+#
+# 1. A time with an offset is written without the brackets. Tried from a TOML value to its text, and that text in
+#    `check_repository`: a date, a time, a date with a time, one with `Z`, one with `-06:00`, `nan`, `inf` and `-inf` in
+#    `approved_by` each count for nobody. `Ada` counts. The old text with brackets still counts, so the test is needed.
+# 2. The change to `scripts/verify.test.mjs` is named, is among the paths, and is in part 1, which Stephen merges.
+# 3. The table of places now tells "on the way" from "at the end". A file at `.sonometer` or `.sonometer/projects` can't be opened.
+# 4. The walk starts from the real path and judges after every step, `..` included. All three cases have a test.
+# 5. Only ENOENT and ENOTDIR mean missing, no error ends the command, and a name in `projects/` is one name.
+# 6. No line is given for a table's JSON. A header with 20,000 parts gave no line, and a number with 400 digits gave `inf`.
+# 7. The manifest asks for Node 26, and one sentence says so without Temporal. `smol-toml` loads without Temporal, so the
+#    sentence can be said.
+# 8. Part 3 waits for pull request 25, which has now merged. Its `scoring()` does tell an own assertion with a sound scorer from the rest.
+# 9. The reader opens four files, and they are named.
+# 10. The repeated key has a follow-up.
+#
+# The gate and the order. Tried in a scratch copy: the dependency, the link in both copies, and a small `toml.ts` with a test.
+# `pnpm verify` passed, all 124 TypeScript tests among them. Without the link, 'the untouched copy passes the lints, the types and
+# the tests' fails because `smol-toml` can't be found, as the plan says. No later part has to change the gate, given the finding
+# below. `engines` goes in the package's own manifest, and the pins are read from the root's. Each part uses only what the parts
+# before it made: 4 needs 3, 5 needs 2 and 4, and 6 needs 5.
+#
+# The corrections break nothing else. The Intent is unchanged and every rule is still in the core. During this review
+# pull request 25 merged, and `main` is now aca7b2f. The plan expected that, and `scoring()` is there as it says, so part 3 can
+# start from `main` at any time. Nothing in the diff is private.
+#
+# The finding below is for the build. It doesn't need another plan review.
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0002.md: part 2, `src/toml.ts`"
+what = "`tsconfig.base.json` has only the ES2024 library, which doesn't know Temporal. A `toml.ts` that names `Temporal.ZonedDateTime` stopped `pnpm verify` at the step \"types\" with 'Cannot find name Temporal'. The plan doesn't mention it. The obvious repair, a new library in `tsconfig.base.json`, changes the settings of that step for the whole repository, so it would be a gate change in a part that Stephen isn't asked to merge."
+fix = "Start `toml.ts` with `/// <reference lib=\"esnext.temporal\" />` and leave `tsconfig.base.json` alone. With that line `pnpm verify` passed."

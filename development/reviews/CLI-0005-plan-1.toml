@@ -1,0 +1,85 @@
+story = "CLI-0005"
+kind = "plan"
+round = 1
+pull_request = 44
+commit = "c71afe8f678369fd078f822e66302567d6679b27"
+verdict = "approve"
+reviewed_on = 2026-12-27
+broke = []
+not_checked = [
+  "The estimates of lines. They are guesses until the code exists.",
+  "The skills themselves and the tables, which don't exist yet.",
+  "The new session with `write-an-eval`, which comes with part 2.",
+  "`check` on GitHub, which was still running. `pnpm verify` passed here on this commit.",
+]
+
+# Nothing blocks. The findings are for the build, and don't need another plan review.
+#
+# The picture of `main` (f2034e2) is true. Tried with the built command:
+# - The example with a judge and no validation set has a problem on `scorer_tested` and exits 1. With both verdicts it is not known
+#   and exits 0. With one verdict missing, it exits 1.
+# - The example without its control has a problem on `happens_anyway`. A generated control and a named one each take it away.
+#   A named control's case that is selected has a problem on `planted_text`. Left out with `exclude`, or without the assertion, it
+#   has none. So the plan is right to say that it must be kept out.
+# - `sonometer plan --width 25` says 13 cases, and 6 cases, 4 trials and 2,700 tokens make 64,800.
+# - `npx --no-install sonometer` asks the registry, which answers 404.
+#
+# The acceptance lines:
+# 1. `fields.md` as one more file of `setup` goes through the writer that every file goes through. Its text depends on nothing but
+#    the version, so a second run changes nothing.
+# 2. Yes, but for finding 1.
+# 3. and 5. to 7. Yes, each with a test that names it.
+# 4. A field with no sentence fails a test in `cargo test`, which `pnpm verify` runs, so the change can't merge. That is what the
+#    line is for. A new field in a list is shown with no edit. See findings 2 and 3 for what the tests should also hold.
+#
+# The tables in a file of their own are the simplest way: nothing generated is in a file that people edit, and what is shown comes
+# from the version that checks. `LICENSE-CONTENT` already puts what `init` writes under MIT-0, so the sentences from the core may go
+# there. The three findings of CLI-0004-code-4 have a place: 2 and 3 in part 1, and 1 in part 2.
+#
+# Nothing here is Stephen's to merge: no Intent, no AGENTS.md, no licence, nothing in .github/, and nothing of the gate. `scripts/`
+# leaves the story's paths. No step of `pnpm verify`, lint setting, pinned tool or dependency changes. The changed acceptance wording
+# keeps what each line asks for. This holds for the plan, so each code review looks again.
+#
+# Every rule is in the core, nothing belongs to a later step, and nothing in the diff is private.
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0005.md:79"
+what = "The names test asks the help, `list --json`, `check --json` and the tables what exists, and the tables hold only a project file. The skills also need fields of other files: `id`, `text` and `source` of a requirement, `shown` and `verdict` of a validation set, `approved_by`, and those of a price. None of the four has them, so the test would refuse right names, or get a list written by hand that never notices a wrong one. The example's `check --json` doesn't have the state `problem` either."
+fix = "Let a field of another file count only if the program knows it. For a requirement, a price and an exception, put it in a sound file with a wrong value: no finding may say that Sonometer doesn't know it. For a validation set, leave it out: `check` must report it. Take the states from definitions that have each of them. Catch one invented name of each kind."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0005.md:23"
+what = "`When it is needed` is a text that no check reads, so it can say something else than the checks do, or be left out where it matters. The plan names four such fields, and there are more: `file` or `private`, the table `roles` (optional in its field, but `target` is always asked for), the roles `attacker` and `judge`, `assertions`, `inputs`, `scorer`, the three fields of `model_graded`, `reached_trials` and `spare_trials`, and a control's `case` and `argument`. A test that holds each text exactly only repeats it."
+fix = "Test it against the check: take each field out of a sound definition where the text says that it is needed, and there must be a problem. Take it out, or never write it, where the text says that it isn't, and there must be none. Tried on the example: every field in it gives a problem when it is left out, also `planted_text` and `use`, which are optional to the field check."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0005.md:24"
+what = "A new field in a list is shown, but a new table isn't if `tables()` forgets it. Its name would be in the list above it, and the fields inside it would be checked and never shown. The tests go through what is shown, or through definitions written today, so none of them would notice."
+fix = "Test that each field shown whose kind is a table has a table of its own, or is one of the few whose names are the reader's to choose, and those by name."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0005.md:29"
+what = "The plan says only under its risks that `write-an-eval` names `fields.md`, and in its first step. The reader needs it when they write the eval, and in the other three skills `fields.md` alone leads nowhere, because it is in another folder."
+fix = "Name it as `.sonometer/skills/write-an-eval/fields.md` at the step where the eval is written, and wherever another skill sends the reader to it. Test that every such path is there after `init`, and that the step names it."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0005.md:31"
+what = "Two of the example's five files, `sonometer.toml` and `requirements.toml`, are already there after `init`. An agent that writes each block to its path replaces the repository's own name, prices and requirements with invented ones. The test of acceptance 3 does exactly that, so it wouldn't notice."
+fix = "Say beside the example that everything in it is invented, that these two files are added to and never replaced, and that a price is read from the provider's own page."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0005.md:48"
+what = "Part 2 is already at 420 lines by its first guess, and AGENTS.md expects tests to come to two or three times that. Two parts of CLI-0004 that were guessed at 430 and 610 lines came to about 745 and 1,520. The names test is the piece that needs the closest look, and it would sit beside a skill that has to be read as prose. Parts 1 and 3 are small enough to review whole."
+fix = "If part 2 grows past what one review can hold, make the names test, with its invented names, a pull request of its own. The skill then comes after it and is held by it from the start."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0005.md:84"
+what = "The front matter is YAML to the agents that read it, and the test asks only for one line. A `description` with a colon and a space in it, such as `Use it when: ...`, or with a space and a `#`, is refused or cut short there, and the skill may not be found."
+fix = "Refuse `: ` and ` #` in a `description` that has no quotes, or a first character that means something in YAML."

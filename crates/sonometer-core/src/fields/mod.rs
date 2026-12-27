@@ -11,9 +11,13 @@ use std::slice;
 
 pub type Table = Map<String, Value>;
 
+#[derive(Clone, Copy)]
 pub struct Field {
     pub name: &'static str,
     pub required: bool,
+    /// When to write it, for a reader. No check looks at this, and other checks
+    /// than that of the fields can ask for one that isn't `required`.
+    pub needed: &'static str,
     pub kind: Kind,
     /// One sentence that says what to write.
     pub needs: &'static str,
@@ -23,6 +27,7 @@ pub const fn required(name: &'static str, kind: Kind, needs: &'static str) -> Fi
     Field {
         name,
         required: true,
+        needed: "Yes",
         kind,
         needs,
     }
@@ -32,9 +37,24 @@ pub const fn optional(name: &'static str, kind: Kind, needs: &'static str) -> Fi
     Field {
         name,
         required: false,
+        needed: "No",
         kind,
         needs,
     }
+}
+
+impl Field {
+    /// The same field, with an answer of its own to when it is needed.
+    pub const fn needed(self, when: &'static str) -> Field {
+        Field {
+            needed: when,
+            ..self
+        }
+    }
+}
+
+pub fn names(fields: &[Field]) -> Vec<&'static str> {
+    fields.iter().map(|field| field.name).collect()
 }
 
 /// A field that belongs only with some value of another field, and is `refused`
@@ -296,23 +316,16 @@ pub fn item_places<'a, 'b>(
     Some(items.map(with_place).collect())
 }
 
-/// Checks each item of a list of tables. `header` is what starts each one in
-/// the file, such as `eval.control` for the list `control`. `label` is as in
-/// `item_places`.
+/// Checks each item of a list of tables. `label` is as in `item_places`.
 pub fn check_items<'a>(
     place: &Place,
     table: &'a Table,
-    header: &str,
+    list: &Field,
     label: impl Fn(&'a Table) -> Option<&'a str>,
     check: impl Fn(&Place, usize, &'a Table) -> Vec<Finding>,
 ) -> Vec<Finding> {
-    let name = header.rsplit('.').next().unwrap_or(header);
-    let Some(items) = item_places(place, table, name, label) else {
-        let fault = Fault {
-            sentence: format!("`{name}` is not a list of tables."),
-            needs: format!("Start each one with [[{header}]] on a line of its own."),
-        };
-        return vec![place.problem(name, fault)];
+    let Some(items) = item_places(place, table, list.name, label) else {
+        return check_fields(place, table, slice::from_ref(list), |_| None);
     };
     let check_item =
         |(index, (place, item)): (usize, (Place, &'a Table))| check(&place, index, item);

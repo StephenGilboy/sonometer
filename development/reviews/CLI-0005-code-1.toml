@@ -1,0 +1,81 @@
+# Part 1 of 3: the core's page of field tables, which nothing calls yet, and what CLI-0004-code-4 left for the help and the tests.
+story = "CLI-0005"
+kind = "code"
+round = 1
+pull_request = 44
+commit = "f0ad3185d17e17e99f9bae2622a256a3db8ad8a5"
+verdict = "approve"
+reviewed_on = 2026-12-27
+# 37 changes, each made alone in a copy: 31 to the core, with all its tests run, and 6 to init.ts, with init and cli.test.ts run. The
+# unchanged copy passed. A test failed for all but the three in the last line below.
+broke = [
+  "A new field with a sentence, in an eval and in a control: it is on the page with no other edit, and 'every_field_that_a_sound_eval_can_have_is_shown_once' asks for an eval that has it",
+  "A new field with a blank sentence, and the sentence of `validation_set` taken away: 'every_field_has_a_plain_sentence'",
+  "The table of `select` or of the controls forgotten, and another table's fields under `[eval.budget]`: 'every_field_that_holds_a_table_has_one_of_its_own' and 'every_field_that_a_sound_eval_can_have_is_shown_once'",
+  "When a field is needed: a plain no for `control`, `roles`, `list` and `assertion_name`, a plain yes for `file` and `spare_trials`, and the condition of another field for `scorer` and `attacker`: 'a_field_is_needed_when_the_page_says_so_and_not_otherwise' and 'a_field_that_is_never_needed_can_be_left_out_of_every_eval'",
+  "The two texts of a field swapped, in the table and in the row, and `|` not escaped: 'a_new_field_is_on_the_page_with_its_sentence' and its neighbours",
+  "The checks: `spare_trials` never refused, `case` asked for with the wrong kind, unknown fields of a control passed over, and a list with one table in it taken for a list of tables: the tests of each in project.rs, and those in fields.rs",
+  "Sentences: `is not a list of tables`, the headers for prices and exceptions, and a name left out or wrong for `use`, `metric` and `unit`: the tests that hold the findings",
+  "init.ts: a link that leads nowhere taken for a package with no skills, escaping taken off what the system says, off a path that differs and off one that was written, and each of the two lines of help as it was: the two new tests of skills and '--help after a command says what the command takes, and does nothing else'",
+  "NO TEST FAILED: a plain `Yes` for `planted_text`, and for `inputs` (the third finding). The sentence on `Only with` taken out of the page, which is prose",
+]
+not_checked = [
+  "The page in the hands of a reader. `init` doesn't write it until part 2, which also has the new session.",
+  "macOS and Windows.",
+]
+
+# Nothing blocks. Findings 1 and 2 are about what the page says, so part 2 has to settle them before `init` writes it.
+#
+# The tables against `sonometer check`, by hand with the built command, in some 55 definitions made from the example:
+# - Every name that the page offers for `metric`, `stopping_rule`, `unit`, `use`, `scorer` and a control's `kind` is accepted. The
+#   limits are as written: `amount` above 0, `reached_trials` from 1, `spare_trials` and the tokens from 0.
+# - Each condition holds both ways: `reached_trials` is refused with another rule, a judge that scores an assertion needs its role and
+#   its validation set, also for `own`, and one that scores no selected assertion needs neither. `planted_text` and `control` are
+#   needed for an attack eval, and may stay in another. `file` with `private` is refused.
+# - `[eval]` for `[[eval]]`, and `[eval.control]` for `[[eval.control]]`, give the same sentence as before.
+# Where the page and the check part, it is in the first two findings.
+#
+# Acceptance 4: a new field is in the table with no edit to anything but its list and the tests. One with no sentence fails
+# `cargo test`, which `pnpm verify` runs. `fields.md` after `init`, at the path that the skills name, is for part 2.
+#
+# Earlier findings:
+# - CLI-0005-plan-1: findings 2 and 3 are settled. The needs are held against the checks and not repeated, but for the third finding
+#   here. A table that is forgotten fails two tests.
+# - CLI-0004-code-4: findings 2 and 3 are settled. Both lines of help are true: with a wrong argument nothing is written, and with a
+#   full disk behind standard output everything is, with exit code 3. Each of the three things about skills now has a test.
+# - LEFT FOR PART 2: findings 1, 4, 5 and 6 of CLI-0005-plan-1, finding 1 of CLI-0004-code-4, and the front matter, which is
+#   finding 7 of CLI-0005-plan-1.
+# - LEFT FOR PART 3: findings 1, 4 and 7 of CLI-0005-plan-1 again, for the three other skills.
+#
+# The story's text now has `fields.md`, the core's tests and the fixture's adapter. Its Intent is unchanged. Acceptance 4 asks for
+# the same as before, and the approved plan has the change.
+#
+# Nothing here is Stephen's to merge under AGENTS.md: no Intent, no AGENTS.md, no licence, nothing in .github/, and nothing of the
+# gate. No script, lint setting, pinned tool, dependency or lockfile changes. No test that was there is changed but the help text.
+#
+# `pnpm verify` passed here on this commit, with 316 TypeScript tests, and `check` on GitHub is green on it. `main` hasn't moved
+# (f2034e2). Every rule is in the core, and nothing in the diff is private.
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/project/cases.rs:55"
+what = "`assertion_name` is needed `When the cases call it something else`, and the page never says something else than what. For `id`, `kind` and `assertions` a reader guesses right, because the usual name is the field's own. Here it is `name`. Tried: cases that hold each name under `assertion_name`, with the field left out as the page says. `sonometer check` exits 1 with `No case is selected, out of the 6 in the case file.`"
+fix = "In part 2, before `init` writes the page, give the usual name in each of the four, such as `When the cases don't call it \"name\"`. Hold those names against what the check uses when the fields are left out."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/start/fields.md:7"
+what = "Two kinds of names are not in a table, and the page is wrong on one and short on the other. It says that `sonometer list` shows the names in `inputs`. That is so for `not_contains`, `contains_any` and `cost`. For `model_graded` the list says `Inputs: none`, while the names are those that the question holds in braces, such as `{line}`, and the page says nothing of braces. Tried: `inputs` with a question without braces is refused. Those of an own assertion are the reader's to choose. For `[eval.parameters]` the page doesn't say that each value is text in quotes, and `a = 1` is refused."
+fix = "In part 2, before `init` writes the page, say where the names come from in each case: `sonometer list` for a catalogue assertion, the names in braces for the question of `model_graded`, and your own choice for `own`. Say that a parameter's value is text in quotes."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/fields.rs:213"
+what = "A `Yes` that is too strong goes unnoticed. For `Yes` the test only takes the field out of the example, where it is needed, so `planted_text` or `inputs` with a plain `Yes` passes every test. The reader would then write a field that they don't need. The page is right today."
+fix = "Add the other half of 'a_field_that_is_never_needed_can_be_left_out_of_every_eval': each sound eval that has a table has every field in it that says `Yes`. Tried: it passes now, and fails for `inputs` with `Yes`."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/start/fields.md:5"
+what = "For somebody who knows nothing about evals, the tables give names to choose from without what they mean: the four stopping rules, the three kinds of control, `code`, `judge` or `person`, and the two metrics. `sonometer list` gives those as bare names too. Also, `this eval's own assertions`, for `assertions` and `select`, reads like the glossary's own assertion, which is one that the adapter holds. The sentences are older than this pull request."
+fix = "In part 2, let `write-an-eval` say in a few words what each stopping rule, metric and scorer is and which one to start with, and leave the kinds of control to `add-a-control`. If the sentences are touched, `with the names of assertions in this eval` avoids the other meaning."

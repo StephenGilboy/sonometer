@@ -2,12 +2,14 @@
 
 use crate::catalogue::Role;
 use crate::fields::{
-    Field, Kind, Place, Table, check_fields, check_table, check_unknown, optional, required, sound,
+    Field, Kind, Place, Table, check_fields, check_table, check_unknown, names, optional, required,
+    sound,
 };
 use crate::finding::Finding;
 use serde_json::Value;
 
-pub const ROLES: Field = optional("roles", Kind::Table, TARGET);
+// The target is always asked for, and then these are too.
+pub const ROLES: Field = optional("roles", Kind::Table, TARGET).needed("Yes");
 
 const TARGET: &str = "Write [eval.roles.target] on a line of its own, with `provider`, `model`, `input_tokens` and `output_tokens` below it.";
 const ATTACKER: &str = "Write [eval.roles.attacker] on a line of its own, with `provider`, `model`, `input_tokens` and `output_tokens` below it.";
@@ -15,7 +17,21 @@ const JUDGE: &str = "Write [eval.roles.judge] on a line of its own, with `provid
 pub const ATTACKER_NEEDED: &str = "Write [eval.roles.attacker] with `provider`, `model`, `input_tokens` and `output_tokens`, because an adaptive case needs an attacker.";
 const JUDGE_NEEDED: &str = "Write [eval.roles.judge] with `provider`, `model`, `input_tokens` and `output_tokens`, because a judge scores an assertion this eval selects.";
 
-const FIELDS: &[Field] = &[
+/// The field of each role in `[eval.roles]`.
+pub fn field(role: &Role) -> Field {
+    let name = role.name();
+    match role {
+        Role::Target => required(name, Kind::Table, TARGET),
+        Role::Attacker => {
+            optional(name, Kind::Table, ATTACKER).needed("When a selected case is adaptive")
+        }
+        Role::Judge => {
+            optional(name, Kind::Table, JUDGE).needed("When a judge scores a selected assertion")
+        }
+    }
+}
+
+pub const FIELDS: &[Field] = &[
     required(
         "provider",
         Kind::Text,
@@ -66,12 +82,9 @@ pub fn check(place: &Place, eval: &Table, needs_a_judge: bool) -> Vec<Finding> {
     };
     let place = place.inside(ROLES.name);
     let check_one = |role: &Role| {
-        let name = role.name();
         let field = match role {
-            Role::Target => required(name, Kind::Table, TARGET),
-            Role::Attacker => optional(name, Kind::Table, ATTACKER),
-            Role::Judge if needs_a_judge => required(name, Kind::Table, JUDGE_NEEDED),
-            Role::Judge => optional(name, Kind::Table, JUDGE),
+            Role::Judge if needs_a_judge => required(role.name(), Kind::Table, JUDGE_NEEDED),
+            Role::Target | Role::Attacker | Role::Judge => field(role),
         };
         check_table(&place, roles, &field, check_role)
     };
@@ -81,10 +94,9 @@ pub fn check(place: &Place, eval: &Table, needs_a_judge: bool) -> Vec<Finding> {
 }
 
 fn check_role(place: &Place, role: &Table) -> Vec<Finding> {
-    let known: Vec<&str> = FIELDS.iter().map(|field| field.name).collect();
     [
         check_fields(place, role, FIELDS, |_| None),
-        check_unknown(place, role, &known),
+        check_unknown(place, role, &names(FIELDS)),
     ]
     .concat()
 }

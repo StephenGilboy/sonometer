@@ -8,14 +8,16 @@ pub const JUDGE: Field = optional(
     "judge",
     Kind::Table,
     "Write [eval.judge] on a line of its own, with `validation_set` below it.",
-);
+)
+.needed("When a judge scores a selected assertion");
 
 /// A judged eval with none belongs to the check `scorer_tested`.
 pub const VALIDATION_SET: Field = optional(
     "validation_set",
     Kind::ValidationSet,
     "Write the path of the validation set, starting from the repository's root, or `private:` and the name of a private one.",
-);
+)
+.needed("When a judge scores a selected assertion");
 
 enum ValidationSet<'a> {
     File(&'a str),

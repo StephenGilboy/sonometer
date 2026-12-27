@@ -44,6 +44,8 @@ pub enum Kind {
     ValidationSet,
     /// A table, whose own fields are checked apart.
     Table,
+    /// A list of tables, each checked apart.
+    Tables,
     /// Nothing: the field does not belong here, for the reason given.
     Refused(&'static str),
 }
@@ -138,6 +140,10 @@ impl Kind {
                 None => path_fault(text),
             }),
             Kind::Table => (!value.is_object()).then_some("is not a table"),
+            Kind::Tables => {
+                let is_right = |list: &Vec<Value>| list.iter().all(Value::is_object);
+                (!value.as_array().is_some_and(is_right)).then_some("is not a list of tables")
+            }
             Kind::Refused(why) => Some(why),
         }
     }

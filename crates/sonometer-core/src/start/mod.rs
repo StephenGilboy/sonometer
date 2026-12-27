@@ -3,9 +3,12 @@
 //! development/decisions/what-init-writes-is-yours.md says.
 
 mod differences;
+mod fields;
 
+pub use crate::project::{ShownField, ShownTable, shown_tables};
 use crate::repository::{SourceFile, results_folder};
 pub use differences::{Differences, Line, differences};
+pub use fields::fields_page;
 use serde::Serialize;
 use serde_json::Value;
 use ts_rs::TS;

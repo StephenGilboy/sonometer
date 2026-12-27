@@ -1,7 +1,7 @@
 //! Where an eval doesn't fit its cases, outside `[eval.cases]` itself.
 
 use super::case_file::{self, CaseFile, about, absent};
-use super::control::{self, CONTROL, Covers};
+use super::control::{self, CONTROLS, Covers};
 use super::{Known, eval, inputs, roles};
 use crate::cases::Case;
 use crate::catalogue::Role;
@@ -15,7 +15,7 @@ pub struct Coverage<'a>(Vec<Option<Covers<'a>>>);
 
 impl<'a> Coverage<'a> {
     pub fn of(eval: &'a Table) -> Coverage<'a> {
-        let controls = items(eval, CONTROL).unwrap_or_default();
+        let controls = items(eval, CONTROLS.name).unwrap_or_default();
         Coverage(controls.into_iter().map(control::covers).collect())
     }
 
@@ -106,6 +106,6 @@ fn controls(place: &Place, eval: &Table, file: &CaseFile) -> Vec<Finding> {
             .map(|id| place.problem("case", control::unknown_case(id)));
         unknown.into_iter().chain(twice).chain(case)
     };
-    let places = item_places(place, eval, CONTROL, |_| None).unwrap_or_default();
+    let places = item_places(place, eval, CONTROLS.name, |_| None).unwrap_or_default();
     places.into_iter().enumerate().flat_map(check).collect()
 }

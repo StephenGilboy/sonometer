@@ -11,11 +11,12 @@ mod fit;
 mod inputs;
 mod judge;
 mod roles;
+mod shown;
 mod validation_set;
 
 use crate::fields::{
     Fault, Field, Kind, Place, Table, check_fields, check_items, check_table, check_unknown,
-    is_short_name, item_places, items, may_miss_items, optional, required, sound,
+    is_short_name, item_places, items, may_miss_items, names, optional, required, sound,
 };
 use crate::finding::Finding;
 use crate::repository::DataFile;
@@ -24,6 +25,7 @@ pub use case_file::{Cases, SelectedCase};
 pub use definition::{Definition, Scoring, Unusable};
 pub use files::{FileKind, NamedFile, named_files};
 use serde_json::Value;
+pub use shown::{ShownField, ShownTable, shown_tables};
 use std::collections::{BTreeMap, BTreeSet};
 
 const PROJECT: Field = required(
@@ -53,8 +55,14 @@ const SLUG: Field = required(
     "Write a name made of a to z, 0 to 9 and hyphens that starts with a letter.",
 );
 
+const EVALS: Field = optional(
+    "eval",
+    Kind::Tables,
+    "Start each one with [[eval]] on a line of its own.",
+);
+
 /// The fields at the top of the file.
-const TOP: &[&str] = &[PROJECT.name, "eval"];
+const TOP: &[Field] = &[PROJECT, EVALS];
 
 /// What a project file is compared with.
 pub struct Known<'a> {
@@ -105,7 +113,7 @@ pub fn evals_with_cases<'a>(
     known: &Known,
 ) -> Vec<(Eval, &'a Table)> {
     let places = item_places(&Place::top(file), table, "eval", slug);
-    let may_miss_evals = may_miss_items(table, "eval", TOP);
+    let may_miss_evals = may_miss_items(table, EVALS.name, &names(TOP));
     let eval = |(place, table): (Place, &'a Table)| {
         let eval = Eval {
             file: file.to_string(),
@@ -141,7 +149,7 @@ pub fn named_requirements(table: &Table) -> Option<Vec<&str>> {
 
 /// `None` when the list has a fault, or may have its name misspelt.
 fn all_evals(table: &Table) -> Option<Vec<&Table>> {
-    if may_miss_items(table, "eval", TOP) {
+    if may_miss_items(table, EVALS.name, &names(TOP)) {
         return None;
     }
     items(table, "eval")
@@ -183,8 +191,8 @@ pub fn check(file: &str, file_name: &str, table: &Table, known: &Known) -> Vec<F
         check_table(&top, table, &PROJECT, |place, table| {
             check_project(place, project, table)
         }),
-        check_items(&top, table, "eval", slug, check_eval),
-        check_unknown(&top, table, TOP),
+        check_items(&top, table, &EVALS, slug, check_eval),
+        check_unknown(&top, table, &names(TOP)),
     ]
     .concat()
 }
@@ -201,7 +209,6 @@ fn slug(table: &Table) -> Option<&str> {
 }
 
 fn check_project(place: &Place, file_name: Option<&str>, project: &Table) -> Vec<Finding> {
-    let known: Vec<&str> = FIELDS.iter().map(|field| field.name).collect();
     let slug = slug(project);
     let rule = |name: &str| {
         let file_name = file_name.filter(|_| name == SLUG.name)?;
@@ -222,5 +229,5 @@ fn check_project(place: &Place, file_name: Option<&str>, project: &Table) -> Vec
             [vec![place.problem(SLUG.name, fault)], others].concat()
         }
     };
-    [own, check_unknown(place, project, &known)].concat()
+    [own, check_unknown(place, project, &names(FIELDS))].concat()
 }

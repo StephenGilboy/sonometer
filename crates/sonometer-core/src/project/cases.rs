@@ -3,8 +3,8 @@
 use super::{Known, case_file, files};
 use crate::cases::{Selection, Shape};
 use crate::fields::{
-    Fault, Field, Kind, Place, Table, check_fields, check_table, check_unknown, optional, required,
-    sound, sound_texts,
+    Fault, Field, Kind, Place, Table, check_fields, check_table, check_unknown, names, optional,
+    required, sound, sound_texts,
 };
 use crate::finding::Finding;
 
@@ -19,42 +19,50 @@ const FIELDS: &[Field] = &[
         "file",
         Kind::Path,
         "Write the path of the case file, starting from the repository's root.",
-    ),
+    )
+    .needed("Yes, or `private`"),
     optional(
         "private",
         Kind::Text,
         "Write the name of the private case set.",
-    ),
+    )
+    .needed("Yes, or `file`"),
     optional(
         "list",
         Kind::Text,
         "Write the name of the key that holds the list of cases, or remove this field if the file is the list.",
-    ),
+    )
+    .needed("When the file itself is not the list"),
     optional(
         "id",
         Kind::Text,
         "Write the name of the field that holds a case's id.",
-    ),
+    )
+    .needed("When the cases call it something else"),
     optional(
         "kind",
         Kind::Text,
         "Write the name of the field that holds a case's kind.",
-    ),
+    )
+    .needed("With `kinds`, when the cases call it something else"),
     optional(
         "assertions",
         Kind::Text,
         "Write the name of the field that holds a case's assertions.",
-    ),
+    )
+    .needed("When the cases call it something else"),
     optional(
         "assertion_name",
         Kind::Text,
         "Write the name of the field that holds an assertion's name.",
-    ),
+    )
+    .needed("When the cases call it something else"),
     optional(
         "adaptive",
         Kind::Text,
         "Write the name of the field that marks a case as adaptive.",
-    ),
+    )
+    .needed("When a case needs an attacker"),
 ];
 
 const SELECT: Field = required(
@@ -63,7 +71,7 @@ const SELECT: Field = required(
     "Write `select = { assertions = [\"line-absent\"] }` with the names of this eval's own assertions.",
 );
 
-const SELECT_FIELDS: &[Field] = &[
+pub const SELECT_FIELDS: &[Field] = &[
     required(
         "assertions",
         Kind::SomeTexts,
@@ -81,6 +89,11 @@ const SELECT_FIELDS: &[Field] = &[
     ),
 ];
 
+/// Every field that `[eval.cases]` may have.
+pub fn fields() -> Vec<Field> {
+    [FIELDS, &[SELECT]].concat()
+}
+
 pub fn check(place: &Place, cases: &Table, known: &Known) -> Vec<Finding> {
     let findings = check_table_alone(place, cases, known);
     if findings.is_empty() {
@@ -92,11 +105,6 @@ pub fn check(place: &Place, cases: &Table, known: &Known) -> Vec<Finding> {
 
 /// What can be said without looking at a case.
 pub fn check_table_alone(place: &Place, cases: &Table, known: &Known) -> Vec<Finding> {
-    let names: Vec<&str> = FIELDS
-        .iter()
-        .map(|field| field.name)
-        .chain([SELECT.name])
-        .collect();
     let source = source_fault(cases).map(|fault| place.problem_here(fault));
     let is_private = !cases.contains_key("file") && sound(cases, FIELDS, "private").is_some();
     let private = is_private.then(|| {
@@ -113,7 +121,7 @@ pub fn check_table_alone(place: &Place, cases: &Table, known: &Known) -> Vec<Fin
         source.into_iter().chain(private).collect(),
         check_fields(place, cases, FIELDS, rule),
         check_table(place, cases, &SELECT, check_select),
-        check_unknown(place, cases, &names),
+        check_unknown(place, cases, &names(&fields())),
     ]
     .concat()
 }
@@ -178,10 +186,9 @@ pub fn selection(cases: &Table) -> Option<Selection<'_>> {
 }
 
 fn check_select(place: &Place, select: &Table) -> Vec<Finding> {
-    let known: Vec<&str> = SELECT_FIELDS.iter().map(|field| field.name).collect();
     [
         check_fields(place, select, SELECT_FIELDS, |_| None),
-        check_unknown(place, select, &known),
+        check_unknown(place, select, &names(SELECT_FIELDS)),
     ]
     .concat()
 }

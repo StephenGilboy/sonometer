@@ -2,7 +2,7 @@
 
 use crate::fields::{
     Fault, Field, Kind, Place, Table, check_fields, check_items, check_unknown, items,
-    may_miss_items, required, sound,
+    may_miss_items, optional, required, sound,
 };
 use crate::finding::Finding;
 
@@ -24,8 +24,14 @@ const REQUIREMENT: &[Field] = &[
     ),
 ];
 
+const REQUIREMENTS: Field = optional(
+    "requirement",
+    Kind::Tables,
+    "Start each one with [[requirement]] on a line of its own.",
+);
+
 /// The fields at the top of the file.
-const TOP: &[&str] = &["requirement"];
+const TOP: &[&str] = &[REQUIREMENTS.name];
 
 pub fn check(file: &str, table: &Table) -> Vec<Finding> {
     let top = Place::top(file);
@@ -46,7 +52,7 @@ pub fn check(file: &str, table: &Table) -> Vec<Finding> {
         .concat()
     };
     [
-        check_items(&top, table, "requirement", id, check_requirement),
+        check_items(&top, table, &REQUIREMENTS, id, check_requirement),
         check_unknown(&top, table, TOP),
     ]
     .concat()

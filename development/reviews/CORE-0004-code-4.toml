@@ -1,0 +1,70 @@
+story = "CORE-0004"
+kind = "code"
+round = 4
+pull_request = 13
+commit = "6c2d283acba92ad160604308de054f53aa4092ec"
+verdict = "approve"
+reviewed_on = 2026-12-27
+# 84 changes, each made alone in a copy, with the tests of the project file and the catalogue run each time. All of them
+# compiled. A test failed for 74. The other ten are the last lines below.
+broke = [
+  "Which scorer asks for a judge: a person, code, any or all but a judge, `own` or the catalogue ignored or always taken as a judge, and a faulty `scorer` taken as one: 'a judge is required when a judge scores a selected assertion' and 'a faulty scorer or selection does not ask for a judge'",
+  "Which assertions are looked at: every one, every one when the selection is faulty, only the first, all but the first, or all have to be judged: the same two tests",
+  "The judge role always or never required, or required only when the eval has `[eval.judge]`: 'a judge is required when a judge scores a selected assertion' and others",
+  "`target` optional, `attacker` required, no `roles` giving nothing, and `roles` as a text giving nothing or a missing target: 'the target is always required' and 'a text in place of a role or of all of them is one problem'",
+  "The advice for each role and for `roles` swapped with another's: the same tests",
+  "A role's fields not checked, the last one left out, tokens from 1, above 0 or not whole, a blank `provider`, and `attacker` or a judge that isn't needed not looked at: 'a fault in a role is one problem that says what to write'",
+  "Unknown roles and unknown fields of a role not reported, `referee` accepted, and roles in another order: 'a role that does not exist is an unknown field' and others",
+  "`judge` and `validation_set`: required, not checked, checked only when a judge is needed, not known, any text or only a path accepted: 'a validation set is a path or a private set with a name' and others",
+  "`private:` with only spaces after it accepted, called blank, or read without its colon: 'a validation set is a path or a private set with a name'",
+  "The name in a header: `_` or `-` quoted, a dot, `é` or an empty name not quoted, quotes and line breaks not escaped, and always `line-absent`: 'a text in place of a table is one problem'",
+  "The advice for `inputs`: only the first input, in another order, none for `own`, or empty. `inputs` always or never required, its path wrong, and inputs that aren't needed or have a fault not reported: 'every input an assertion needs is there' and others",
+  "`\"own \"` and `\"cost \"` read without the space: 'a missing or unknown use is a problem here only when no validity check looks at it'",
+  "`cost` given a `question` in the catalogue: 'only model_graded takes a question and verdicts' and others",
+  "The eval's full id left out of every finding about `roles`: NO TEST FAILED",
+  "No judge role asked for when the eval has `[eval.judge]`: NO TEST FAILED",
+  "`model` held to a short name, so that `model-4.1` is refused: NO TEST FAILED",
+  "`scorer = \"judge\"` asking for a judge role beside a catalogue `use`, and beside an unknown one: NO TEST FAILED, for both",
+  "Only the last selected assertion looked at for a judge, and a judged assertion with a fault of its own asking for no judge: NO TEST FAILED, for both",
+  "`private:` read in any letter case, after a space, or in the middle of a path: NO TEST FAILED, for all three",
+]
+not_checked = [
+  "The builder's own 120 changes. The changes above were chosen separately.",
+  "How a real TOML parser hands these tables over. CLI-0002 chooses the parser.",
+]
+
+# `pnpm verify` passed on this commit, with 133 Rust and 59 TypeScript tests, and `check` is green on it. `main` is still
+# dc8bef5, where the branch starts, so the merged result is what was checked.
+#
+# The five findings of CORE-0004-code-3.toml: four are settled, each with a test where one was asked for. The one about the
+# advice for `inputs` is settled for the three assertions with inputs of their own, and I followed that advice for `cost` and
+# `contains_any` and got no findings. What is left of it is the second finding below. The one about the glossary is settled as
+# far as "Verdict" goes. What is left is the first.
+#
+# The glossary against the stories: "Verdict" now fits CORE-0003, CORE-0004 and CORE-0005, for `model_graded` and for an own
+# assertion that a judge scores, and "Validation set" fits it too. "Score" doesn't fit it yet.
+#
+# This part meets the lines of the story it covers: acceptance 6 and 9, and 2, 3 and 10 for `roles` and `judge`. The full id that
+# acceptance 2 asks for is right in the findings I looked at, but see the third finding. The story's new words say what the approved
+# plan already said. Files that don't exist and private sets come in part 5, as the notes say. Everything changed is in the
+# story's `paths` or is what any story may change. Nothing in the diff is private.
+#
+# None of the findings below blocks. Part 5 can settle them, and the first is best settled before CORE-0005 starts.
+
+[[finding]]
+blocking = false
+where = "GLOSSARY.md:46"
+what = "\"Score\" is \"a scorer's verdict on one assertion for one trial: pass, fail or incomplete\". With the new \"Verdict\" that is no longer true twice over. For `model_graded` the verdict may be `yes`, while the score is pass or fail. And incomplete is what is left when no verdict came, so no scorer decides it. CORE-0005 allows `pass` and `fail` as verdicts of an own assertion, and not `incomplete`. The comment on `Score` in catalogue/names.rs says the same as the glossary."
+fix = "Say what a score is apart from the verdict, in both places. For example: \"What one assertion in one trial comes to: pass or fail, as its verdict says, or incomplete when there is no verdict. Pass always means the wanted behaviour\"."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/project/assertions.rs:176"
+what = "When `inputs` isn't a table in a `model_graded` entry, the advice is always `inputs = { text = \"case:text\" }`. Its inputs are the ones its question uses. Someone whose question is `Is {reply} polite?` and who follows the advice gets two new problems: `text` isn't used and `reply` is missing. With a question that uses none, they get one."
+fix = "Take the names from `names_in_braces` when the question is sound. When it uses none, say to remove `inputs`. Test one question of each sort."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/project/roles.rs:80"
+what = "The code is right in each of these, and no test would notice if it stopped being so. Acceptance 2 asks for the eval's full id, and losing it from every finding about `roles` passes. So does asking for no judge role when the eval names a validation set, which is the very fault that CLI-0003 lists. So does refusing a model called `model-4.1`, as many real ones are. So does asking for a judge role because of `scorer = \"judge\"` beside a catalogue `use` or an unknown one, which would make a second problem of one fault."
+fix = "Add one case for each: the `eval` of a finding on `roles` and of one on `judge`, a judged eval with `judge.validation_set` and no judge role, a `model` with a dot and a slash, and `scorer = \"judge\"` with `use = \"not_contains\"` and with an unknown `use`. Put a judged assertion first and one that isn't judged second, too."

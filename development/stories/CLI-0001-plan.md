@@ -1,7 +1,7 @@
 ---
 id: CLI-0001
 title: sonometer plan
-status: ready
+status: done
 depends_on: [CORE-0001, CORE-0002]
 paths:
   - crates/sonometer-core/src/plan/**

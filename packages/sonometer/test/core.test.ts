@@ -51,15 +51,64 @@ test("a refusal is a sentence and not an exception", () => {
   });
 });
 
-const schemas: [string, object][] = [
-  ["plan-intervals", answered(plannedIntervals(5, 4, 0.2))],
-  ["plan-cases-needed", answered(casesNeeded(25))],
+type Schema = {
+  type?: string;
+  $ref?: string;
+  properties?: Record<string, Schema>;
+  required?: string[];
+  $defs?: Record<string, Schema>;
+};
+
+/** The type of each field in a schema, and in the objects inside it, in order. */
+function fieldTypes(schema: Schema, all = schema.$defs ?? {}): unknown {
+  if (schema.$ref !== undefined)
+    return fieldTypes(all[schema.$ref.replace("#/$defs/", "")] ?? {}, all);
+  if (schema.type !== "object") return schema.type;
+  const { properties = {}, required = [] } = schema;
+  assert.deepEqual(Object.keys(properties).sort(), [...required].sort(), "a field is optional");
+  return required.map((name) => [name, fieldTypes(properties[name] ?? {}, all)]);
+}
+
+const bounds = [
+  ["lower", "number"],
+  ["upper", "number"],
 ];
-for (const [name, answer] of schemas) {
-  test(`the schema ${name} asks for exactly the fields of the answer`, () => {
-    const file = join(import.meta.dirname, "../types", `${name}.schema.json`);
-    const schema = JSON.parse(readFileSync(file, "utf8"));
-    assert.deepEqual(Object.keys(schema.properties).sort(), Object.keys(answer).sort());
-    assert.deepEqual(schema.required, Object.keys(answer));
-  });
+
+test("the schema of the intervals has the fields of the answer, with their types", () => {
+  const types: [string, unknown][] = [
+    ["format", "integer"],
+    ["cases", "integer"],
+    ["trials", "integer"],
+    ["rate", "number"],
+    ["trials_interval", bounds],
+    ["cases_interval", bounds],
+  ];
+  const answer = answered(plannedIntervals(5, 4, 0.2));
+  assert.deepEqual(fieldTypes(readSchema("plan-intervals")), types);
+  assert.deepEqual(
+    types.map(([name]) => name),
+    Object.keys(answer),
+  );
+  assert.deepEqual(
+    bounds.map(([name]) => name),
+    Object.keys(answer.cases_interval),
+  );
+});
+
+test("the schema of the cases needed has the fields of the answer, with their types", () => {
+  const types: [string, unknown][] = [
+    ["format", "integer"],
+    ["width", "number"],
+    ["cases_needed", "integer"],
+  ];
+  assert.deepEqual(fieldTypes(readSchema("plan-cases-needed")), types);
+  assert.deepEqual(
+    types.map(([name]) => name),
+    Object.keys(answered(casesNeeded(25))),
+  );
+});
+
+function readSchema(name: string): Schema {
+  const file = join(import.meta.dirname, "../types", `${name}.schema.json`);
+  return JSON.parse(readFileSync(file, "utf8"));
 }

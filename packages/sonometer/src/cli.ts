@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import type { Command, Outcome } from "./command.ts";
+import { plan } from "./commands/plan.ts";
 import { version } from "./commands/version.ts";
 
 const help: Command = {
@@ -8,6 +9,7 @@ const help: Command = {
 };
 
 const commands = new Map<string, Command>([
+  ["plan", plan],
   ["--help", help],
   ["--version", version],
 ]);

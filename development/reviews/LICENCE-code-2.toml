@@ -1,0 +1,30 @@
+story = "LICENCE"              # no story: Stephen's choice of the Big Time Public License
+kind = "code"
+round = 2
+pull_request = 24
+commit = "3347ee6afc5db3bad8205dc2f010ccafd5cc79ca"
+verdict = "approve"
+reviewed_on = 2026-12-27
+broke = []                    # the change is words and licence fields, and no test covers it
+not_checked = [
+  "Whether the licence would hold up in law. The words were compared with the text, and nobody asked a lawyer.",
+  "The licence's repository on GitHub. That 2.0.2 is the latest rests on the front page of bigtimelicense.com, read today.",
+]
+
+# Round 1's two findings for this pull request are settled. The README now counts contractors, loans and companies under the
+# same control, and the decision asks for talks in good faith. The other two are for CLI-0006, and nothing here was needed.
+#
+# Checked and sound:
+# - LICENSE is the same as in round 1, and from its title down is byte for byte https://bigtimelicense.com/versions/2.0.2.md.
+# - Since round 1 only the README line, the decision line and round 1's verdict changed.
+# - Every statement about the licence in README.md, LICENSE-CONTENT and both decisions was read against LICENSE. The one
+#   finding below is about rare cases, and the README says that the licence is what counts.
+# - The old licence is named only in the decision and in STEP-1-plan-1.toml. Both tell history.
+# - pnpm verify exits 0 on this commit, with 77 TypeScript tests, and check is green on it. Merged into main at 6fa8291 there is
+#   no conflict, and pnpm verify exits 0 with 123. GitHub issues are switched on. Nothing private is in the diff.
+
+[[finding]]
+blocking = false
+where = "README.md:27"
+what = "Two details of the small-company limits are still missing. The company must have had fewer than 20 people at all times in the last tax year, so one that passed 20 for a month doesn't qualify. And investment in earlier companies that merged into it, became it or spun it out counts too."
+fix = "Nothing now. When the email address goes in, say \"at all times in the last tax year\" and add the earlier companies."

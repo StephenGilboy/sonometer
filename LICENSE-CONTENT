@@ -9,7 +9,7 @@ Attribution-NonCommercial-ShareAlike 4.0 International licence
     https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode
 
 The code, and the repository as a whole except for the content below,
-is licensed under the PolyForm Noncommercial License 1.0.0 in LICENSE.
+is licensed under the Big Time Public License 2.0.2 in LICENSE.
 
 What counts as content:
 
@@ -25,6 +25,29 @@ tests, workflows), which is code under LICENSE. Code examples inside
 documentation may also be used under LICENSE. Files from third parties
 keep their own licences.
 
-Commercial use of the content or the code needs a separate licence
-from Stephen Gilboy. Commercial licences are available on request:
-ask through https://github.com/StephenGilboy.
+What `sonometer init` writes into your repository, including the skills
+in `.sonometer/skills/`, is yours to use for anything, commercial or
+not. It is under neither licence above, but under MIT No Attribution
+(MIT-0), and so are the copies that this repository and the package
+hold for `init` to write:
+
+    Copyright Stephen Gilboy
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy of this
+    software and associated documentation files (the "Software"), to deal in the Software
+    without restriction, including without limitation the rights to use, copy, modify,
+    merge, publish, distribute, sublicense, and/or sell copies of the Software, and to
+    permit persons to whom the Software is furnished to do so.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
+    INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+    PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+    HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+    OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+    SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+Commercial use of the content needs a separate licence from Stephen
+Gilboy. LICENSE says when commercial use of the code does. Ask for
+either one by opening an issue titled "Commercial licence" at:
+
+    https://github.com/StephenGilboy/sonometer/issues/new

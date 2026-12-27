@@ -43,6 +43,12 @@ pub fn kinds(eval: &Table) -> Option<Vec<Control>> {
     items(eval, CONTROL)?.into_iter().map(kind).collect()
 }
 
+/// The control case of each named control.
+pub fn control_cases(eval: &Table) -> Vec<&str> {
+    let controls = items(eval, CONTROL).unwrap_or_default();
+    controls.into_iter().filter_map(control_case).collect()
+}
+
 /// The control case of a named control.
 pub fn control_case(control: &Table) -> Option<&str> {
     match sound_name(control, &[KIND], KIND.name)? {

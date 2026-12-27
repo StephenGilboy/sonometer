@@ -56,7 +56,7 @@ The sentence names the cases that the state is about, or says every selected cas
 - `happens_anyway` and `enough` also return not known when the cases can't be read. The sentence names the case file, or says that the case set is private.
 - A problem on a table that holds an input counts only when the input can't be read because of it. With both `file` and `private`, the problem is on `cases`, and what is selected is still known.
 - A fault in one assertion leaves only that one unknown. Both checks on scorers still report a problem that they find on another.
-- Two evals with the same slug share a `field`, so a fault in one counts for both. The slug is a problem already.
+- Two evals with the same slug share a `field`, so a fault in one counts for both. They share an id too, so an exception for it counts for both. The slug is a problem already, whatever the exception says.
 - The checks' answers are a list of their own, beside the `definition` findings.
 - A private case set doesn't change the other checks, so a judged eval on a private set still has a problem when it names no validation set.
 - When `scorer_known` is a problem for one assertion, `scorer_tested` returns not known, unless another selected assertion is scored by a judge with no validation set. The sentence says which field doesn't tell what scores the assertion, and doesn't speak of a problem, because an exception may have removed that one.

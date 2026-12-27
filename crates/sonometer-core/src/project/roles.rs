@@ -2,9 +2,10 @@
 
 use crate::catalogue::Role;
 use crate::fields::{
-    Field, Kind, Place, Table, check_fields, check_table, check_unknown, optional, required,
+    Field, Kind, Place, Table, check_fields, check_table, check_unknown, optional, required, sound,
 };
 use crate::finding::Finding;
+use serde_json::Value;
 
 pub const ROLES: Field = optional("roles", Kind::Table, TARGET);
 
@@ -36,6 +37,12 @@ const FIELDS: &[Field] = &[
         "Write how many tokens this role writes in one trial, 0 or more.",
     ),
 ];
+
+/// A sound value of a role's field.
+pub fn value<'a>(eval: &'a Table, role: Role, name: &str) -> Option<&'a Value> {
+    let role = eval.get(ROLES.name)?.get(role.name())?.as_object()?;
+    sound(role, FIELDS, name)
+}
 
 /// Whether the roles hold no attacker. A fault in them says nothing of it.
 pub fn lacks_attacker(eval: &Table) -> bool {

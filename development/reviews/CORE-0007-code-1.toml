@@ -1,0 +1,69 @@
+# The first of two parts: the estimated cost, and the two findings of CORE-0006-code-5.toml.
+story = "CORE-0007"
+kind = "code"
+round = 1
+pull_request = 29
+commit = "90d1744d6ed409d343df70ae64c1a77a467b39a6"
+verdict = "approve"
+reviewed_on = 2026-12-27
+# 49 changes, each made alone in a copy, with `tests/cost.rs` run each time and every test of the core when that noticed nothing.
+# The unchanged copy passed. `tests/cost.rs` failed for 46 and other tests of the core for two more. The last line is the other one.
+broke = [
+  "Cases: every case in the file for the selected ones, and one fewer: 'only the selected cases count' and others",
+  "Trials: left out, 0 when unknown, spare trials left out, and `trials_per_case` used under `until_reached`: 'a case is given the most trials it may have' and 'a fault in what the cost uses is not recorded and reported once'",
+  "The attacker: always, never, only when the first case is adaptive, only when all are, and swapped with the judge: 'an attacker costs something only when a selected case is adaptive'",
+  "The judge: always, for a person too, and decided by the last assertion alone: 'a judge costs something only when it scores a selected assertion' and 'a judge beside code is counted in every trial'",
+  "Who scores: nothing said, a faulty `use` and a faulty `scorer` each taken for code: 'a fault in what the cost uses is not recorded and reported once', and for the first also 'who scores an assertion stays unknown when the owner accepts it'",
+  "An unknown shown as less: a role that can't be told left out of the total, no price taken for 0, missing tokens taken for 0, and no prices passed on: 'a needed role with no price is not recorded and is no problem' and others",
+  "The target left out unless a case is adaptive: 'an attacker costs something only when a selected case is adaptive'",
+  "The sum: input and output swapped in the tokens, in the product and in the price, output left out, provider and model swapped, and the target's fields read for every role: 'the complete example costs 0.03168' and others",
+  "The figure: divided by a thousand, divided before it is multiplied, rounded, 0 not recorded, and infinity let through: 'a case is given the most trials it may have', 'a price of 0 is a cost of 0' and 'a cost too large for a number is not recorded'",
+  "The place of a role's problem, and the costs in reverse: 'a fault in one of two evals with one slug counts for both' and 'each eval has its own cost in the order of the evals'",
+  "`may_run_more_for_controls`: always false, false with a fault in a control or inside one, generated ones ignored or counted only when all are, and argued ones counted: 'trials run only for a control are left out and that is said'",
+  "Named controls: ignored, the first alone, true only when every one needs more, and selected taken for not selected: 'a named control case counts when it is selected'",
+  "Every finding ignored: 'a fault in one of two evals with one slug counts for both' and others",
+  "A fault in the cases ignored in `Definition::cases`: only tests of the validity checks, 'a fault in the cases is not reported again'. The price read first in place of last: only tests in `tests/sonometer_toml/mod.rs`",
+  "NOT NOTICED, and nothing to notice: a role's field read without asking whether it is sound. `Definition::read` refuses it for its problem, as the notes say",
+]
+not_checked = [
+  "The builder's own 46 changes. The changes above were chosen separately.",
+  "Parsing real TOML. The definitions here were made in memory.",
+  "The second part, the whole answer, which isn't built. The first finding of CORE-0007-plan-2.toml, and the `eval = \"x\"` line for CLI-0003 in the third, belong to it.",
+]
+
+# Worked out by hand from the story before the code was read, and the same in the code:
+# - 6 x 4 x 1,320 / 1,000,000 = 0.03168, and 0.0396 with 3 to reach and 2 spare. A judge of 1,150 millionths a trial gives 0.05928,
+#   an attacker of 3,000 gives 0.10368, and both give 6 x 4 x 5,470 / 1,000,000 = 0.13128.
+# - A needed role with no price is not recorded, whatever the others cost. A price of 0, or no tokens, is 0.
+# - One token at 0.30 in each trial is 0.0000072 and isn't rounded away. 1e308 tokens are not recorded.
+#
+# The cost and `may_run_more_for_controls` were also written a second time from the story and compared for about 17,500 random evals,
+# with 1 to 7 cases, up to three assertions, every scorer, both ways to count trials, prices that are 0 or missing, and each
+# kind of control. 7,569 had a cost and 9,939 had none, 939 costs were 0, and all agreed. That test is not kept.
+#
+# No way was found for an unknown to come out as zero or as part of a total. A price that isn't a table, a faulty model on another
+# price, a negative price, half a trial and a case with no id each give no cost.
+#
+# The whole of this part, against the acceptance: 1 to 5 and 11 have tests in `tests/cost.rs`. Each refusal has a partner that is
+# accepted. 6 to 10 belong to the second part.
+#
+# Earlier findings: both of CORE-0006-code-5.toml are settled, the second with a test that the slug is still a problem. The second and the
+# fourth of CORE-0007-plan-2.toml are settled where they concern this part, and so is the line on controls in the third.
+#
+# `pnpm verify` passed on this commit, with 301 Rust and 123 TypeScript tests, and `check` is green on it. It also passed on this commit
+# merged into `main` at 2f463a5, with no conflict. The stories changed as the plan's table says, no Intent changed, and
+# nothing in the diff is private. The changes in the stories CORE-0006 and CLI-0003 are in the approved plan.
+#
+# Neither finding below blocks, because nothing prints these values yet. The second part should settle both before something does.
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/project/definition.rs:140"
+what = "`may_run_more_for_controls` reads `eval.cases` and not `cases()`, so it trusts cases that have a problem. Two were tried with a control that names `lost-rope`. With a second case of that id that isn't selected, and with `exclude = [\"lost-rop\"]`, it is false. The story asks for true when nobody can tell whether the case is selected. The cost is not recorded in both, so no figure is called the most, but the answer would still say false."
+fix = "Take the selected cases from `self.cases()`, and none when it can't give them. That was tried, and every test of the core still passes. Add the shared id and the misspelt exclusion to 'a named control beside cases that cannot be read may need more'."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/project/definition.rs:136"
+what = "A misspelt list hides a control. With `[[eval.controls]]` that holds a generated control and no `control`, the cost is 0.03168 and `may_run_more_for_controls` is false, so the figure would be called the most. The only sign is a problem that says Sonometer doesn't know the field. It follows the story, which says false when there is no control. It is also the same gap as a misspelt `eval`, which the first finding of CORE-0007-plan-2.toml asks the second part to close."
+fix = "Settle it with that one, and in the same way: an eval with no `control` and an unknown field at its top may run more. Say so in the story and test it, beside an eval with neither, which is still false. If it is left as it is, say why in the notes."

@@ -1,0 +1,62 @@
+story = "CORE-0007"
+kind = "plan"
+round = 1
+pull_request = 29
+commit = "86434cf766c1eb57413982cd4d8527a0e42aeabc"
+verdict = "changes"
+reviewed_on = 2026-12-27
+broke = []
+not_checked = [
+  "The estimates of lines. They are guesses until the code exists.",
+  "`pnpm verify`, because the plan changes no code.",
+  "How step 2 will run a control. Nothing in the repository decides it yet.",
+  "The unmerged parts of CLI-0002 were read for clashes with this plan and not reviewed.",
+]
+
+# Two things need an answer in the plan. Both are about what a person is told, and neither changes how the cost is worked out,
+# so the next round can be short.
+#
+# These costs were worked out by hand from the story before the plan was read:
+# - The complete example is 6 x 4 x 1,320 / 1,000,000 = 0.03168. With 3 to reach and 2 spare it is 6 x 5 x 1,320 / 1,000,000 =
+#   0.0396. Dividing once at the end gives both exactly in floating point too.
+# - With a judge of 900 tokens in at 1.00 and 50 out at 5.00, a trial costs 2,470 millionths, and the example 0.05928.
+# - With an attacker of 1,000 in at 1.00 and 500 out at 4.00, and one adaptive case of the six, a trial costs 4,320
+#   millionths, and the example 0.10368. The attacker counts in every trial, which is more than a run could reach.
+# - A target with a price and a needed judge without one is not recorded, and not the target's 0.03168. A price of 0 is 0.
+# The plan's way comes to the same in each.
+#
+# Checked and sound:
+# - The picture of `main` is true at 195ee20, still the newest `main`.
+# - Any part of the cost that is missing or has a problem ends in nothing, so an unknown never comes out as zero or as part of
+#   a total. That holds for a judge that can't be ruled out, for a price left open by a fault, and for a result too large.
+# - Each acceptance line lands in a part: 1 to 5 in the first, 6 to 10 in the second. Every rule is in the core.
+# - The fourth finding of STEP-1-plan-3.toml and both of CORE-0006-code-5.toml are settled by what the plan says. With the
+#   second eval called `planted-text-2`, a comparison of only the beginning of an id would fail a test.
+# - Null for a requirement with a faulty id is right, and so is the rest of the table of changes. None changes the Intent.
+# - CLI-0002 adds to `project/assertions.rs`, `project/files.rs`, `catalogue/`, one line of `project/mod.rs` and one of
+#   `lib.rs`. This plan's changes are elsewhere, so at worst a line in one of the last two has to be merged by hand. Its
+#   tests call `check_repository` and read `findings` and `evals`, which stay as they are.
+
+[[finding]]
+blocking = true
+where = "development/plans/CORE-0007.md:29"
+what = "The answer lacks two things that `sonometer check` prints, though the Intent says one call answers everything. CLI-0003 names the file that keeps `requirements_not_tested` from being known, and says there are no evals only when that is so. It was tried on `main`: a `projects/` that leads outside, a project file that isn't TOML and `eval = \"x\"` each leave no evals, exactly as a repository with none does. An eval with a faulty slug has no entry either. A missing file and an unread one differ only in their sentences, which is this plan's own reason for turning down reading them. TypeScript would have to work out from findings which of them hide an eval or a requirement, and that is a rule about evals outside the core."
+fix = "Let the core say it. One way is two more fields in the answer, each a list of the files that keep `evals` or `requirements_not_tested` from being whole, and empty when nothing does. A file counts for the same reasons that make the list null, and for `evals` also when an eval in it gets no entry. Choose the names, add the rows to the story, and say what a missing or blocked `.sonometer/` gives. Test each reason beside a repository that really has no evals and has a fault elsewhere."
+
+[[finding]]
+blocking = true
+where = "development/plans/CORE-0007.md:4"
+what = "The plan says a figure never comes out too low, and the story calls it the most an eval could cost. Neither mentions controls. On `main`, an eval with a `generated` control, or a `named` one whose case `select.exclude` leaves out, is told `Only a run shows what happens without the thing being tested`, and to run the eval. If that run includes the control, its trials are not in selected cases x trials, so the figure could be too low. This is a choice about what a person is told that the story doesn't make, and AGENTS.md asks the plan to say so."
+fix = "Keep the story's formula, because how a control is run belongs to step 2. Say in the story that trials run only for a control are not in the figure, as it says of the judge's validation set. Have CLI-0003's sentence on what the cost leaves out name them too. Take back `never comes out too low`, or limit it to the selected cases. Put it to the orchestrator as a small choice. Test that each kind of control gives the same cost, and that a control case counts when it is selected and doesn't when it isn't."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0007.md:37"
+what = "The plan leaves the two derives for shared types to CLI-0003. The decision types-come-from-two-derives.md asks for them on any type a command prints as JSON, and CLI-0003's `paths` don't hold the core. Left until then, a hand-written `Serialize` for an exception or for `not recorded` could disagree with the schema, and nobody would see it in this story."
+fix = "Derive all three here, on the answer and everything in it, `Finding` included. Shape the types so that serde settings alone give the JSON. Listing them in `sonometer-types` can stay with CLI-0003."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0007.md:66"
+what = "Three cases that are easy to get wrong are not named in the tests: an adaptive case that isn't selected, one adaptive case among several, and a fault in `trials_per_case` under `until_reached`, which the cost doesn't use there. Acceptance 10 is tested only through its requirements."
+fix = "Expect no attacker's share for the first, its share in every trial for the second, and an unchanged cost beside the one problem for the third. Expect exit code 0 and the whole answer for a repository with no projects, and for one with a project and no evals."

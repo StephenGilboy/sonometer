@@ -3,8 +3,8 @@
 //! from a field with a problem.
 
 use super::control::{self, CONTROL};
-use super::{Cases, Eval, assertions, cases, eval, judge};
-use crate::catalogue::{Control, Metric, Scorer, StoppingRule};
+use super::{Cases, Eval, assertions, cases, eval, judge, roles};
+use crate::catalogue::{Control, Metric, Role, Scorer, StoppingRule};
 use crate::fields::Table;
 use crate::finding::{Finding, State};
 use serde_json::Value;
@@ -35,6 +35,14 @@ pub enum Scoring {
     /// Nothing, and the field under the eval that should say it.
     Unknown(String),
     By(Result<Scorer, Unusable>),
+}
+
+/// A model, and how many tokens it is expected to take in one trial.
+pub struct RoleEstimate<'a> {
+    pub provider: &'a str,
+    pub model: &'a str,
+    pub input_tokens: f64,
+    pub output_tokens: f64,
 }
 
 impl<'a> Definition<'a> {
@@ -121,6 +129,39 @@ impl<'a> Definition<'a> {
     pub fn controls(&self) -> Result<Vec<Control>, Unusable> {
         self.check_whole(CONTROL)?;
         self.read(CONTROL, control::kinds(self.table))
+    }
+
+    /// Whether a run may add trials for a control alone, which are no trials of
+    /// a selected case. Only sound controls can rule it out.
+    pub fn may_run_more_for_controls(&self) -> bool {
+        let Ok(kinds) = self.controls() else {
+            return true;
+        };
+        let selected = self.eval.cases.iter().flat_map(|cases| &cases.selected);
+        let selected: Vec<&str> = selected.filter_map(|case| case.id.as_deref()).collect();
+        let named = control::control_cases(self.table);
+        kinds.contains(&Control::Generated) || named.iter().any(|case| !selected.contains(case))
+    }
+
+    pub fn role(&self, role: Role) -> Result<RoleEstimate<'a>, Unusable> {
+        let read = |name: &str| {
+            let field = format!("{}.{}.{name}", roles::ROLES.name, role.name());
+            (field, roles::value(self.table, role, name))
+        };
+        let text = |name| {
+            let (field, value) = read(name);
+            self.read(&field, value.and_then(Value::as_str))
+        };
+        let count = |name| {
+            let (field, value) = read(name);
+            self.read(&field, value.and_then(Value::as_f64))
+        };
+        Ok(RoleEstimate {
+            provider: text("provider")?,
+            model: text("model")?,
+            input_tokens: count("input_tokens")?,
+            output_tokens: count("output_tokens")?,
+        })
     }
 
     /// The names in `select.assertions`.

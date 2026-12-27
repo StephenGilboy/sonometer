@@ -73,7 +73,7 @@ Code, findings, file names, tests and stories use these words with these meaning
 | Term | Meaning |
 | --- | --- |
 | Price | What a model costs per million tokens, as read on a given date |
-| Estimated cost | The most an eval could cost if its token estimates are right |
+| Estimated cost | The most that the trials of an eval's selected cases could cost if its token estimates are right. Trials run only for a control are not in it |
 
 ## Words not to use
 

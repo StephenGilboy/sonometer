@@ -3,6 +3,7 @@
 
 mod cases;
 pub mod catalogue;
+mod cost;
 mod fields;
 pub mod finding;
 pub mod plan;

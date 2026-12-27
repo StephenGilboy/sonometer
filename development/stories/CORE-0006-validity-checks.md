@@ -1,7 +1,7 @@
 ---
 id: CORE-0006
 title: The eight validity checks
-status: ready
+status: done
 depends_on: [CORE-0001, CORE-0005]
 paths:
   - crates/sonometer-core/src/validity/**
@@ -57,6 +57,7 @@ The sentence names the cases that the state is about, or says every selected cas
 - A problem on a table that holds an input counts only when the input can't be read because of it. With both `file` and `private`, the problem is on `cases`, and what is selected is still known.
 - A fault in one assertion leaves only that one unknown. Both checks on scorers still report a problem that they find on another.
 - Two evals with the same slug share a `field`, so a fault in one counts for both. The slug is a problem already.
+- The checks' answers are a list of their own, beside the `definition` findings.
 - A private case set doesn't change the other checks, so a judged eval on a private set still has a problem when it names no validation set.
 - When `scorer_known` is a problem for one assertion, `scorer_tested` returns not known, unless another selected assertion is scored by a judge with no validation set. The sentence says which field doesn't tell what scores the assertion, and doesn't speak of a problem, because an exception may have removed that one.
 - When a judge with a validation set scores one assertion and a person scores another, the sentence of `scorer_tested` says both.
@@ -67,7 +68,7 @@ The sentence names the cases that the state is about, or says every selected cas
 **Exceptions.** Only an approved one with no fault has an effect, and only on the eval it names.
 
 - `does_not_apply` removes that check's finding. The fault it would have reported isn't reported as `definition` either, so an eval can pass with no planted text or no validation set on the Owner's approval.
-- `threshold` replaces the 25 points of `enough` with its `value`, and the sentence says the number and that it was changed.
+- `threshold` replaces the 25 points of `enough` with its `value`, and the sentence says the number and that it was changed. A width so narrow that it takes more than 1,000,000 cases is careful, and `needs` says to write a wider one.
 - `does_not_apply` on `enough` also removes the count of selected cases, and that is accepted: the Owner approved it, and the exception is printed.
 
 `enough`'s sentence always gives the width it used, and calls it a convention.

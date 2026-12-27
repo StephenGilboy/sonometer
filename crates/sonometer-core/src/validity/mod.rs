@@ -6,7 +6,8 @@ mod run;
 mod scorers;
 
 use crate::finding::{Check, Finding, State};
-use crate::project::{Definition, Unusable};
+use crate::project::{Definition, Eval, Unusable};
+use crate::repository::{Change, Exception};
 
 /// What a check says of one eval.
 struct Answer {
@@ -75,7 +76,8 @@ impl From<Unusable> for Answer {
 
 type Ask = fn(&Definition) -> Result<Answer, Unusable>;
 
-/// Each check, with the field it is about, in the order to show them.
+/// Each check but `enough`, with the field it is about, in the order to show
+/// them.
 const CHECKS: &[(Check, Option<&str>, Ask)] = &[
     (Check::SawIt, Some("planted_text"), run::saw_it),
     (Check::HappensAnyway, Some("control"), cases::happens_anyway),
@@ -94,22 +96,47 @@ const CHECKS: &[(Check, Option<&str>, Ask)] = &[
     (Check::Finished, None, run::finished),
 ];
 
-/// One finding from each check.
-pub fn check(definition: &Definition) -> Vec<Finding> {
-    let eval = definition.eval;
-    let finding = |(check, field, ask): &(Check, Option<&str>, Ask)| {
-        let answer = ask(definition).unwrap_or_else(Answer::from);
-        let field = answer.field.or(field.map(str::to_string));
-        Finding {
-            check: *check,
-            state: answer.state,
-            eval: eval.id.clone(),
-            case: answer.case,
-            file: eval.file.clone(),
-            field: field.map(|field| format!("{}.{field}", eval.field)),
-            sentence: answer.sentence,
-            needs: answer.needs,
+/// One finding from each check, but for the checks that an exception takes
+/// away. `exceptions` holds the ones that count, for any eval.
+pub fn check(definition: &Definition, exceptions: &[Exception]) -> Vec<Finding> {
+    let id = definition.eval.id.as_ref();
+    let exceptions = exceptions.iter().filter(|it| Some(&it.eval) == id);
+    let mut does_not_apply = Vec::new();
+    let mut changed_width = None;
+    for exception in exceptions {
+        match exception.change {
+            Change::DoesNotApply => does_not_apply.push(exception.check),
+            // It belongs to `enough` only.
+            Change::FineWidth(width) => changed_width = Some(width),
         }
-    };
-    CHECKS.iter().map(finding).collect()
+    }
+    let answered = CHECKS
+        .iter()
+        .map(|(check, field, ask)| (*check, *field, ask(definition)));
+    let enough = cases::enough(definition, changed_width);
+    answered
+        .chain([(Check::Enough, Some("cases"), enough)])
+        .filter(|(check, ..)| !does_not_apply.contains(check))
+        .map(|(check, field, answer)| finding(definition.eval, check, field, answer))
+        .collect()
+}
+
+fn finding(
+    eval: &Eval,
+    check: Check,
+    field: Option<&str>,
+    answer: Result<Answer, Unusable>,
+) -> Finding {
+    let answer = answer.unwrap_or_else(Answer::from);
+    let field = answer.field.or(field.map(str::to_string));
+    Finding {
+        check,
+        state: answer.state,
+        eval: eval.id.clone(),
+        case: answer.case,
+        file: eval.file.clone(),
+        field: field.map(|field| format!("{}.{field}", eval.field)),
+        sentence: answer.sentence,
+        needs: answer.needs,
+    }
 }

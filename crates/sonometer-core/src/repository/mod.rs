@@ -94,22 +94,25 @@ pub fn check_repository(
         ),
         _ => (None, None),
     };
+    let exceptions = exceptions
+        .map(|table| exceptions::approved(table, evals))
+        .unwrap_or_default();
     let evals_with_tables = match root {
         Folder::Open(definitions) => evals_with_cases(definitions, found),
         _ => Vec::new(),
     };
     let validity_checks = evals_with_tables
         .iter()
-        .flat_map(|(eval, table)| validity::check(&Definition::new(eval, table, &findings)))
+        .flat_map(|(eval, table)| {
+            validity::check(&Definition::new(eval, table, &findings), &exceptions)
+        })
         .collect();
     Repository {
         validity_checks,
         findings,
         results: sonometer.and_then(sonometer::results),
         prices: sonometer.map(sonometer::prices).unwrap_or_default(),
-        exceptions: exceptions
-            .map(|table| exceptions::approved(table, evals))
-            .unwrap_or_default(),
+        exceptions,
         evals: evals_with_tables
             .into_iter()
             .map(|(eval, _)| eval)

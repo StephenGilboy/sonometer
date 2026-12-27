@@ -1,0 +1,151 @@
+//! What an approved exception changes, and what no other one does.
+
+use super::the_chat::example;
+use super::{Check, ORDER, Repository, State, answer_with, files, of, problems, the_chat, with};
+use serde_json::{Value, json};
+use sonometer_core::finding::Finding;
+
+const EVAL: &str = "the-chat/planted-text";
+
+fn does_not_apply(eval: &str, check: Check) -> Value {
+    json!({
+        "eval": eval, "check": check, "change": "does_not_apply",
+        "reason": "The Owner looked at it.", "approved_by": "Ada",
+    })
+}
+
+fn wider(eval: &str) -> Value {
+    json!({
+        "eval": eval, "check": "enough", "change": "threshold", "threshold": "fine_width",
+        "value": 50, "reason": "Six are all there are.", "approved_by": "Ada",
+    })
+}
+
+/// The exception with one field changed, or removed when it is null.
+fn changed(mut exception: Value, field: &str, value: Value) -> Value {
+    if value.is_null() {
+        exception.as_object_mut().and_then(|it| it.remove(field));
+    } else {
+        exception[field] = value;
+    }
+    exception
+}
+
+/// The example and a second eval in one file, and the first one's slug again
+/// in another file.
+fn three_evals() -> [(&'static str, Value); 2] {
+    let mut two = example();
+    let mut second = two["eval"][0].clone();
+    second["slug"] = json!("second");
+    two["eval"] = json!([two["eval"][0], second]);
+    let mut form = example();
+    form["project"]["slug"] = json!("a-form");
+    [("a-form.toml", form), ("the-chat.toml", two)]
+}
+
+fn ask(exceptions: &[Value], gone: &[(&str, Check)]) -> Vec<Finding> {
+    answer_with(&three_evals(), &files(), exceptions, gone).validity_checks
+}
+
+/// The example with these changes and exceptions for its one eval.
+fn one_eval<const N: usize>(changes: [(&str, Value); N], gone: &[Check]) -> Repository {
+    let exceptions: Vec<Value> = gone.iter().map(|it| does_not_apply(EVAL, *it)).collect();
+    let gone: Vec<_> = gone.iter().map(|it| (EVAL, *it)).collect();
+    let project = [("the-chat.toml", with(changes))];
+    answer_with(&project, &files(), &exceptions, &gone)
+}
+
+#[test]
+fn an_approved_exception_removes_one_answer_for_one_eval() {
+    let all = ask(&[], &[]);
+    assert_eq!(all.len(), 24);
+    for eval in [EVAL, "the-chat/second", "a-form/planted-text"] {
+        for check in ORDER {
+            let left = ask(&[does_not_apply(eval, check)], &[(eval, check)]);
+            let mut expected = all.clone();
+            expected.retain(|it| (it.eval.as_deref(), it.check) != (Some(eval), check));
+            assert_eq!(left.len(), 23);
+            assert_eq!(left, expected);
+        }
+    }
+}
+
+#[test]
+fn an_eval_has_eight_answers_less_one_for_each_that_was_removed() {
+    let gone = [Check::Enough, Check::SawIt];
+    assert_eq!(one_eval([], &gone).validity_checks.len(), 6);
+    assert_eq!(one_eval([], &ORDER).validity_checks, []);
+}
+
+#[test]
+fn an_exception_that_does_not_count_changes_nothing() {
+    let all = ask(&[], &[]);
+    let removes = || does_not_apply(EVAL, Check::SawIt);
+    for exception in [removes(), wider(EVAL)] {
+        for (field, value) in [
+            ("approved_by", Value::Null),
+            ("approved_by", json!(" ")),
+            ("reason", Value::Null),
+            ("eval", json!("the-chat/third")),
+            ("colour", json!("red")),
+        ] {
+            let exception = changed(exception.clone(), field, value);
+            assert_eq!(ask(&[exception], &[]), all, "{field}");
+        }
+    }
+    // The first of two has a fault, and the second repeats it.
+    let faulty = changed(removes(), "reason", Value::Null);
+    assert_eq!(ask(&[faulty, removes()], &[]), all);
+}
+
+#[test]
+fn an_approved_width_changes_one_answer_for_one_eval() {
+    let all = ask(&[], &[]);
+    let wide = ask(&[wider(EVAL)], &[]);
+    let pairs = all
+        .iter()
+        .zip(&wide)
+        .filter(|(before, after)| before != after);
+    let changed: Vec<_> = pairs
+        .map(|(_, after)| (after.eval.as_deref(), after.check, after.state))
+        .collect();
+    assert_eq!(changed, [(Some(EVAL), Check::Enough, State::Fine)]);
+}
+
+#[test]
+fn a_fault_that_the_owner_accepts_is_reported_nowhere() {
+    let no_text = || [("planted_text", Value::Null)];
+    assert_eq!(problems(&one_eval(no_text(), &[])), ["planted_text"]);
+    let accepted = one_eval(no_text(), &[Check::SawIt]);
+    assert_eq!(problems(&accepted), [""; 0]);
+
+    let no_control = || [("control", Value::Null)];
+    assert_eq!(problems(&one_eval(no_control(), &[])), ["control"]);
+    let accepted = one_eval(no_control(), &[Check::HappensAnyway]);
+    assert_eq!(problems(&accepted), [""; 0]);
+
+    let target = example()["eval"][0]["roles"]["target"].clone();
+    let judge = || {
+        [
+            (
+                "assertions.line-absent",
+                json!({ "use": "own", "scorer": "judge" }),
+            ),
+            ("roles.judge", target.clone()),
+        ]
+    };
+    assert_eq!(problems(&one_eval(judge(), &[])), ["judge.validation_set"]);
+    let accepted = one_eval(judge(), &[Check::ScorerTested]);
+    assert_eq!(problems(&accepted), [""; 0]);
+}
+
+#[test]
+fn a_check_that_was_removed_leaves_what_another_check_says_true() {
+    let unknown = || [("assertions.line-absent", json!({ "use": "contans" }))];
+    let accepted = one_eval(unknown(), &[Check::ScorerKnown]);
+    assert_eq!(problems(&accepted), [""; 0]);
+    let said = "This is not known, because `assertions.line-absent.use` does not say what scores `line-absent`. Correct `assertions.line-absent.use` first.";
+    assert_eq!(of(&accepted, Check::ScorerTested).2, said);
+    let before = of(&the_chat(with(unknown())), Check::ScorerTested);
+    assert_eq!(of(&accepted, Check::ScorerTested), before);
+}

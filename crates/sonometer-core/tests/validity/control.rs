@@ -59,7 +59,7 @@ fn on(state: State, said: impl Into<String>) -> Said {
 
 fn problem(cases: &str) -> Said {
     let said = format!(
-        "No control shows what happens without the attack in the selected {cases}. Add a control that covers it, starting with [[eval.control]] on a line of its own, or add the id to the `cases` of one that is there."
+        "No control shows what happens without the attack in the selected {cases}. Add a control that covers each case named here, starting with [[eval.control]] on a line of its own, or add its id to the `cases` of a control that is there."
     );
     on(State::Problem, said)
 }
@@ -259,10 +259,12 @@ fn a_private_case_set_keeps_only_what_is_in_it_from_being_known() {
     let said = "This is not known, because the case set is private and cannot be read here.";
     let expected = on(State::NotKnown, said);
     assert_eq!(happens_anyway(&answer), (expected, None));
+    let expected = (State::NotKnown, Some("cases".into()), said.into());
+    assert_eq!(of(&answer, Check::Enough), expected);
     assert_eq!(problems(&answer), [""; 0]);
     let others = |answer: &Repository| {
         let mut others = answer.validity_checks.clone();
-        others.retain(|it| it.check != Check::HappensAnyway);
+        others.retain(|it| ![Check::HappensAnyway, Check::Enough].contains(&it.check));
         others
     };
     assert_eq!(others(&answer), others(&sound));

@@ -19,7 +19,7 @@ export const check: Command = {
 
   --json  Print the answer as JSON
 
-It reads .sonometer/ and the files that it names. It changes nothing, and calls no model.
+It reads .sonometer/ and the files that it names. It never opens an adapter, changes nothing, and calls no model.
 
 Exit code 0: there is no problem.
 Exit code 1: there is at least one problem.

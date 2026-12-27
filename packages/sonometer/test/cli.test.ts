@@ -7,6 +7,7 @@ import {
   cpSync,
   mkdtempSync,
   openSync,
+  readdirSync,
   readFileSync,
   rmSync,
   symlinkSync,
@@ -20,6 +21,8 @@ import { assertPlain } from "./terms.ts";
 
 const PACKAGE = join(import.meta.dirname, "..");
 const { version } = JSON.parse(readFileSync(join(PACKAGE, "package.json"), "utf8"));
+
+const BUILT = join(PACKAGE, "dist/cli.js");
 
 /** Runs the built command, as someone who installed the package would. */
 function sonometer(args: string[], folder = PACKAGE) {
@@ -63,7 +66,7 @@ test("--help prints the commands to standard output and succeeds", () => {
   assert.equal(exitCode, 0);
   assert.match(stdout, LIST);
   assertPlain(stdout);
-  for (const command of ["plan", "list", "check"])
+  for (const command of ["init", "plan", "list", "check"])
     assert.match(stdout, new RegExp(`^  ${command} +\\S`, "m"));
   assert.equal(stderr, "");
   assert.match(stdout, /^`sonometer <command> --help` says more about one command\.$/m);
@@ -71,46 +74,92 @@ test("--help prints the commands to standard output and succeeds", () => {
   assert.match(sonometer(["--version", "--help"]).stdout, /^sonometer /);
 });
 
-test("--help after a command says what the command takes, and does nothing else", () => {
-  const taken = {
-    plan: ["--cases", "--trials", "--rate", "--width", "--json"],
-    list: ["--json"],
-    check: ["--json"],
-  };
-  for (const [command, args] of Object.entries(taken)) {
-    const { exitCode, stdout, stderr } = sonometer([command, "--help"]);
-    assert.deepEqual([exitCode, stderr], [0, ""]);
+const HELP = {
+  init: `Set up .sonometer/ in this folder, and keep what is there.
+
+Usage: sonometer init
+
+It writes these where they are missing:
+
+  .sonometer/  The files that describe this repository, its folders, and the skills
+  .gitignore   A line that names the folder for the results of runs
+  AGENTS.md    A line that tells an agent where the skills are
+
+It never changes what is there. It says which files differ from what it would write, and how.
+Run it again at any time.
+
+Exit code 0: everything is there, or differs and was left as it is.
+Exit code 2: something couldn't be written or compared, or an argument is wrong. The rest is written.
+Exit code 3: it stopped before it was done. Run it again.
+`,
+  plan: `Say how much some cases would tell you, or how many you need.
+
+Usage: sonometer plan --cases <n> --trials <n> [--rate <n>] [--json]
+       sonometer plan --width <n> [--json]
+
+  --cases   The number of cases
+  --trials  The number of trials for each case
+  --rate    The rate you expect, from 0 to 1. Without it, the answer is for when no trial fails
+  --width   How wide the cases interval may be, in percentage points, to see how many cases you need
+  --json    Print the answer as JSON
+
+Exit code 0: there is an answer.
+Exit code 2: an argument is missing or wrong.
+Exit code 3: the answer couldn't be worked out or printed.
+`,
+  list: `Show what an eval can use, and what this repository adds.
+
+Usage: sonometer list [--json]
+
+  --json  Print the answer as JSON
+
+It leaves out an own assertion that has a fault, and \`sonometer check\` says what is wrong with it.
+
+Exit code 0: every file it needs could be read.
+Exit code 2: a file or folder couldn't be read, or an argument is wrong. What could be read is shown.
+Exit code 3: there is no answer.
+`,
+  check: `Say what is wrong with this repository's evals, and what each could cost.
+
+Usage: sonometer check [--json]
+
+  --json  Print the answer as JSON
+
+It reads .sonometer/ and the files that it names. It never opens an adapter, changes nothing, and calls no model.
+
+Exit code 0: there is no problem.
+Exit code 1: there is at least one problem.
+Exit code 2: something couldn't be read, or an argument is wrong. What could be read is still checked.
+Exit code 3: there is no answer.
+`,
+};
+
+test("--help after a command says what the command takes, and does nothing else", (t) => {
+  for (const [command, stdout] of Object.entries(HELP)) {
     assertPlain(stdout);
-    const [summary = "", blank, usage] = stdout.split("\n");
-    assert.ok(sonometer(["--help"]).stdout.includes(`${summary.slice(0, -1)}\n`));
-    assert.deepEqual([blank, usage?.startsWith(`Usage: sonometer ${command} `)], ["", true]);
-    assert.deepEqual(
-      [...stdout.matchAll(/^ {2}(--\w+) +\S/gm)].map(([, arg]) => arg),
-      args,
-    );
-    for (const code of [0, 2, 3]) assert.match(stdout, new RegExp(`^Exit code ${code}: `, "m"));
+    const [summary = ""] = stdout.split(".\n");
+    assert.ok(sonometer(["--help"]).stdout.includes(`  ${summary}\n`));
+    const folder = temporaryFolder(t);
     // Wherever it stands, also beside something that is refused.
-    for (const more of [
+    for (const args of [
+      ["--help"],
       ["--json", "--help"],
       ["--colour", "--help"],
       ["--help", "--json"],
     ]) {
-      assert.deepEqual(sonometer([command, ...more]), { exitCode, stdout, stderr });
+      const run = spawnSync(process.execPath, [BUILT, command, ...args], {
+        cwd: folder,
+        encoding: "utf8",
+      });
+      assert.deepEqual([run.status, run.stdout, run.stderr], [0, stdout, ""]);
     }
+    assert.deepEqual(readdirSync(folder), []);
     assert.deepEqual(sonometer([command, "--help=yes"]), {
       exitCode: 2,
       stdout: "",
       stderr: "--help takes no value.\n",
     });
   }
-  assert.match(
-    sonometer(["list", "--help"]).stdout,
-    /own assertion that has a fault.*sonometer check/,
-  );
-  assert.match(
-    sonometer(["check", "--help"]).stdout,
-    /^Exit code 1: there is at least one problem/m,
-  );
 });
 
 test("no command prints the commands to standard error and exits 2", () => {
@@ -157,8 +206,6 @@ test("a Node without what Sonometer needs is named before any file is read", (t)
     assertPlain(result.stderr);
   }
 });
-
-const BUILT = join(PACKAGE, "dist/cli.js");
 
 test("a long answer reaches a slow reader whole", async (t) => {
   const folder = temporaryFolder(t);
@@ -216,7 +263,7 @@ test("an answer that can't be printed is one sentence, with the same exit code",
 });
 
 test("a folder that has gone is said to be one that can't be read", (t) => {
-  for (const args of [["check"], ["check", "--json"], ["list"]]) {
+  for (const args of [["check"], ["check", "--json"], ["list"], ["init"]]) {
     const gone = join(temporaryFolder(t), "gone");
     write(gone, { file: "" });
     const leave =

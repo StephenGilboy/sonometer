@@ -100,7 +100,8 @@ export function write(root: string, step: Step): Result {
   }
   const after = look(root, step);
   if (after === "there") return "written";
-  return after === "to_do" ? changed(step) : after;
+  // A file that differs now was made here, and somebody else added to it at once.
+  return typeof after === "object" && "failed" in after ? after : changed(step);
 }
 
 /** A new file. When it can't be filled, it is removed again if it is still only ours. */
@@ -124,9 +125,11 @@ function create(path: string, step: Step, text: string): Failure | undefined {
 
 function removeOurs(file: number, path: string, count: number): boolean {
   try {
-    const ours = fstatSync(file);
-    const there = lstatSync(path);
-    if (ours.size !== count || there.ino !== ours.ino || there.dev !== ours.dev) return false;
+    // Windows gives file numbers that an ordinary number can't hold exactly.
+    const ours = fstatSync(file, { bigint: true });
+    const there = lstatSync(path, { bigint: true });
+    if (there.ino !== ours.ino || there.dev !== ours.dev) return false;
+    if (there.size !== BigInt(count)) return false;
     unlinkSync(path);
     return true;
   } catch {
@@ -253,8 +256,14 @@ const changed = (step: { path: string } | Step): Failure => ({
 
 const quoted = (text: string) => `\`${escaped(text)}\``;
 
-const isLink = (path: string) =>
-  lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() ?? false;
+function isLink(path: string): boolean {
+  try {
+    return lstatSync(path).isSymbolicLink();
+  } catch {
+    // Finding the file gives the sentence for what can't be opened.
+    return false;
+  }
+}
 
 const isThere = (error: unknown) =>
   error instanceof Error && "code" in error && error.code === "EEXIST";

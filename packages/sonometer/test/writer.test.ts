@@ -21,6 +21,7 @@ import { assertPlain } from "./terms.ts";
 
 const FOLDER: Step = { path: ".sonometer/projects", folder: true };
 const FILE: Step = { path: ".sonometer/a.toml", text: "a\nb\n" };
+const DEEP: Step = { path: ".sonometer/skills/a/b/SKILL.md", text: "é\r\n" };
 const LINE: Step = { path: "AGENTS.md", line: "read this" };
 const IGNORED: Step = { path: ".gitignore", line: "/out/" };
 const STEPS = [FOLDER, FILE, LINE, IGNORED];
@@ -40,7 +41,14 @@ type Function = (...args: unknown[]) => unknown;
 /** Replaces one of Node's functions while `run` runs. */
 function replacing<T>(
   t: TestContext,
-  name: "writeSync" | "openSync" | "mkdirSync" | "unlinkSync" | "ftruncateSync" | "fstatSync",
+  name:
+    | "writeSync"
+    | "openSync"
+    | "mkdirSync"
+    | "unlinkSync"
+    | "ftruncateSync"
+    | "fstatSync"
+    | "lstatSync",
   replacement: (real: Function) => Function,
   run: () => T,
 ): T {
@@ -90,17 +98,16 @@ const full =
 
 test("what is missing is written, and is there the next time", (t) => {
   const root = temporaryFolder(t);
-  const deep: Step = { path: ".sonometer/skills/a/b/SKILL.md", text: "é\r\n" };
-  for (const step of [...STEPS, deep]) {
+  for (const step of [...STEPS, DEEP]) {
     assert.equal(look(root, step), "to_do");
     assert.equal(write(root, step), "written");
   }
   assert.ok(statSync(join(root, ".sonometer/projects")).isDirectory());
   assert.equal(text(root, ".sonometer/a.toml"), "a\nb\n");
-  assert.equal(text(root, deep.path), "é\r\n");
+  assert.equal(text(root, DEEP.path), "é\r\n");
   assert.equal(text(root, "AGENTS.md"), "read this\n");
   assert.equal(text(root, ".gitignore"), "/out/\n");
-  for (const step of [...STEPS, deep]) {
+  for (const step of [...STEPS, DEEP]) {
     const refuseAll = () => replacing(t, "writeSync", refuse, () => write(root, step));
     assert.equal(look(root, step), "there");
     assert.equal(replacing(t, "mkdirSync", refuse, refuseAll), "there");
@@ -172,7 +179,7 @@ test("a line goes to the end, and every byte before it stays", (t) => {
 
 /** The path a link stands at, and the steps that it is in the way of. */
 const LINKS: [string, Step[], "folder" | "file"][] = [
-  [".sonometer", [FOLDER, FILE], "folder"],
+  [".sonometer", [FOLDER, FILE, DEEP], "folder"],
   [".sonometer/projects", [FOLDER], "folder"],
   [FILE.path, [FILE], "file"],
   [LINE.path, [LINE], "file"],
@@ -250,6 +257,8 @@ test("something of the wrong kind is left where it is", { timeout: 20_000 }, (t)
   const rows: [Files, Step, string, string][] = [
     [{ ".sonometer": "" }, FILE, ".sonometer", "folder"],
     [{ ".sonometer": "" }, FOLDER, ".sonometer", "folder"],
+    [{ ".sonometer": "" }, DEEP, ".sonometer", "folder"],
+    [{ ".sonometer/skills/a": "" }, DEEP, ".sonometer/skills/a", "folder"],
     [{ ".sonometer/projects": "" }, FOLDER, FOLDER.path, "folder"],
     [{ [`${FILE.path}/x`]: "" }, FILE, FILE.path, "file"],
     [{ "AGENTS.md/x": "" }, LINE, LINE.path, "file"],
@@ -354,7 +363,12 @@ test("text that somebody else adds in the meantime is never lost", (t) => {
     const result = replacing(t, "writeSync", before(adds), () => write(root, step));
     assert.equal(text(root, step.path), whole);
     if (step === LINE) assert.equal(result, "written");
-    else assert.ok(typeof result === "object" && "differs" in result);
+    else {
+      assert.equal(
+        failed(result),
+        "`.sonometer/a.toml` changed while `sonometer init` was writing, so look at what is there.",
+      );
+    }
   }
   const root = temporaryFolder(t);
   const path = join(root, LINE.path);
@@ -399,9 +413,9 @@ test("a file on another disk is not ours, whatever its number", (t) => {
   const root = temporaryFolder(t);
   const elsewhere =
     (real: Function): Function =>
-    (file) => {
-      const stats = real(file) as fs.Stats;
-      return Object.assign(stats, { dev: stats.dev + 1 });
+    (...args) => {
+      const stats = real(...args) as fs.BigIntStats;
+      return Object.assign(stats, { dev: stats.dev + 1n });
     };
   const result = replacing(t, "fstatSync", elsewhere, () =>
     replacing(t, "writeSync", full(), () => write(root, LINE)),
@@ -441,6 +455,74 @@ test("a file that somebody else puts in place of ours is not removed", (t) => {
   const result = replacing(t, "writeSync", full(replaces), () => write(root, LINE));
   assert.match(failed(result), /What is there now may be a part of it/);
   assert.equal(text(root, LINE.path), "abc");
+});
+
+test("two files whose long numbers are one apart are not the same", (t) => {
+  // The first number that an ordinary number can't tell from the next.
+  const first = 2n ** 53n;
+  const numbered =
+    (ino: bigint) =>
+    (real: Function): Function =>
+    (...args) => {
+      const stats = real(...args) as fs.Stats | fs.BigIntStats;
+      return Object.assign(stats, { ino: typeof stats.ino === "bigint" ? ino : Number(ino) });
+    };
+  const stopped = (ino: bigint) => {
+    const root = temporaryFolder(t);
+    const result = replacing(t, "lstatSync", numbered(ino), () =>
+      replacing(t, "fstatSync", numbered(first), () =>
+        replacing(t, "writeSync", full(), () => write(root, LINE)),
+      ),
+    );
+    failed(result);
+    return existsSync(join(root, LINE.path));
+  };
+  assert.equal(stopped(first + 1n), true);
+  assert.equal(stopped(first), false);
+});
+
+test("a folder that may not be entered gets a sentence for every step", (t) => {
+  const root = temporaryFolder(t);
+  for (const step of [LINE, IGNORED]) {
+    const result = replacing(t, "lstatSync", refuse, () => write(root, step));
+    assert.ok(failed(result).startsWith(`\`${step.path}\` can't be opened`));
+  }
+});
+
+test("a path can't garble the terminal", (t) => {
+  const root = temporaryFolder(t);
+  const step: Step = { path: "a\u001b/b", text: "a" };
+  put(root, { "a\u001b": "" });
+  assert.match(failed(write(root, step)), /^`a\\u\{1b\}` is not a folder/);
+  rmSync(join(root, "a\u001b"));
+  const result = replacing(t, "openSync", refuse, () => write(root, step));
+  assert.match(failed(result), /^`a\\u\{1b\}\/b` could not be written/);
+});
+
+test("what somebody else made and removed again gets a sentence", (t) => {
+  for (const step of [FILE, LINE]) {
+    const root = temporaryFolder(t);
+    const wasThere = () => () => {
+      throw refused("EEXIST");
+    };
+    const result = replacing(t, "openSync", wasThere, () => write(root, step));
+    assert.match(failed(result), / changed while `sonometer init` was writing, so look /);
+  }
+});
+
+test("a link that appears just before a line is added is not followed", (t) => {
+  const root = temporaryFolder(t);
+  const outside = join(temporaryFolder(t), "file");
+  writeFileSync(outside, "theirs\n");
+  put(root, { [LINE.path]: "ours\n" });
+  const links = () => {
+    rmSync(join(root, LINE.path));
+    symlinkSync(outside, join(root, LINE.path));
+  };
+  // The first opening is the one that looks.
+  const result = replacing(t, "openSync", before(links), () => write(root, LINE));
+  assert.match(failed(result), /^`AGENTS\.md` is a link that leads outside this folder/);
+  assert.equal(readFileSync(outside, "utf8"), "theirs\n");
 });
 
 test("what somebody else makes in the meantime is theirs", (t) => {
@@ -508,6 +590,15 @@ test("a line that isn't there on its own afterwards is not reported as written",
   );
   assert.equal(saved.now, "edited\n");
   assert.equal(failed(saved.result), said);
+  const folder = meanwhile(
+    t,
+    (path) => {
+      rmSync(path);
+      mkdirSync(path);
+    },
+    "writeSync",
+  );
+  assert.match(failed(folder.result), /^`AGENTS\.md` is not a file/);
 });
 
 test("the file is read again when it is opened to append", (t) => {

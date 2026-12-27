@@ -1,7 +1,7 @@
 ---
 id: CLI-0004
 title: sonometer init
-status: ready
+status: done
 depends_on: [CLI-0003]
 paths:
   - crates/sonometer-core/src/start/**
@@ -26,14 +26,18 @@ Someone adds Sonometer to a repository with one command, gets a setup that passe
 - `.sonometer/requirements.toml` and `.sonometer/exceptions.toml`, each with one commented example.
 - `.sonometer/projects/` and `.sonometer/adapters/`, empty.
 - The skills, under `.sonometer/skills/`. CLI-0005 writes them. This story copies whatever skill files the package holds, which may be none yet.
-- The results folder as a line in `.gitignore`: `.sonometer/results/`, or the folder that `results` names in a `sonometer.toml` that is already there and can be read.
+- The results folder as a line in `.gitignore`: `.sonometer/results/`, or the folder that `results` names in a `sonometer.toml` that is already there and can be read. A folder at the root gets a `/` in front, because `out/` would also ignore `src/out/`. What git takes for a pattern is escaped. A folder that would hide the definitions or skills gets no line, and a note says so.
 - One line in `AGENTS.md`, exactly: `Before measuring how a model behaves, read .sonometer/skills/.`
 
-`.gitignore` and `AGENTS.md` are created when missing. When they exist, the line is added at the end, on a line of its own, unless it is already there.
+`.gitignore` and `AGENTS.md` are created when missing. When they exist, the line is added at the end, on a line of its own, unless it is already there. It gets the line ends that the file has.
 
-**The name and slug.** `name` is the folder's name. `slug` is made from it: lower-case, every run of other characters that aren't `a` to `z` or `0` to `9` turned into one hyphen, then anything before the first letter and any hyphen at the end removed. If nothing is left, it is `repository`. The rule is in the core.
+**The name and slug.** `name` is the folder's name, or `repository` when that is blank. `slug` is made from it: lower-case, every run of other characters that aren't `a` to `z` or `0` to `9` turned into one hyphen, then anything before the first letter and any hyphen at the end removed. If nothing is left, it is `repository`. The rule is in the core.
 
-**Files that are already there.** It never overwrites one. If a file differs from what `init` would write, it leaves it, prints its path and what differs, and carries on. It prints each thing it wrote. The exit code is 0.
+**Files that are already there.** It never overwrites one. If a file differs from what `init` would write, it leaves it, prints its path and what differs, at most 10 lines of each kind, and carries on. Line ends are no difference, because git changes them itself. It prints each thing it wrote. The exit code is 0.
+
+**What is in the way.** When it can't write or compare something, it says which and why, carries on with the rest and exits 2. That covers a link that leads outside or nowhere, a file where a folder should be, and a write that the system refuses. A `.gitignore` that is a link is left too, because git doesn't read one. An `AGENTS.md` that is a link inside the folder is followed.
+
+**Somebody else writing at the same time** keeps their text. A new file is made only where nothing is, and a line is only ever added at the end. The one instant that is left, when a part of a failed write is taken back, is in the notes.
 
 **Help for every command.** `sonometer <command> --help` says what the command does, what it takes and what its exit codes mean, does nothing else and exits 0.
 
@@ -56,4 +60,4 @@ Someone adds Sonometer to a repository with one command, gets a setup that passe
 ## Notes
 
 - The wording of the `AGENTS.md` line is fixed on purpose. Some repositories test that file for certain words, and this line avoids them. Don't improve it.
-- Every file is compared before any is written, so a run that is stopped halfway can be run again.
+- Every file is compared before any is written, so a run that is stopped halfway can be run again. One that is killed between making a file and filling it leaves an empty file, and the next run says what to do about it.

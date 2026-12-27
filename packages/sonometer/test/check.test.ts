@@ -326,7 +326,11 @@ test("when the core stops, there is no answer, and the exit code is one that no 
       "Error",
       "Error: Sonometer misread\\u{a}its own question. This is a mistake in Sonometer, not in your files.",
     ],
-    [noCases, "unreachable", "RuntimeError: unreachable."],
+    [
+      noCases,
+      "unreachable",
+      "RuntimeError: unreachable. A very large file can cause this. If there is none, this is a mistake in Sonometer.",
+    ],
   ];
   const throws: Record<string, string> = {
     unreachable: 'throw new WebAssembly.RuntimeError("unreachable")',

@@ -7,18 +7,19 @@ export type Arguments<Name extends string> = { json: boolean } & { [name in Name
 /**
  * The arguments of a command, or the sentence that says what is wrong.
  * `numbers` has each argument that takes a number, with one to show as an
- * example.
+ * example. A command that prints no JSON doesn't take `--json`.
  */
 export function readArguments<Name extends string>(
   command: string,
   args: string[],
   numbers: Record<Name, number>,
+  hasJson = true,
 ): Arguments<Name> | string {
   const names = Object.keys(numbers);
   const unknown = (arg: string) => {
-    const known = [...names, "json", "help"].map((name) => `--${name}`);
-    const last = known.pop();
-    return `sonometer ${command} doesn't know "${escaped(arg)}", only ${known.join(", ")} and ${last}.`;
+    const known = [...names, ...(hasJson ? ["json"] : [])].map((name) => `--${name}`);
+    const list = known.length === 0 ? "" : `${known.join(", ")} and `;
+    return `sonometer ${command} doesn't know "${escaped(arg)}", only ${list}--help.`;
   };
   const isNumber = (name: string): name is Name => Object.hasOwn(numbers, name);
   const { tokens } = parseArgs({
@@ -41,7 +42,7 @@ export function readArguments<Name extends string>(
     // Without a value, `cli.ts` has answered it.
     if (name === "help") return "--help takes no value.";
     // As it was typed: `-cases` is read as five arguments, the first being `-c`.
-    if (name !== "json" && !isNumber(name)) {
+    if (!(name === "json" && hasJson) && !isNumber(name)) {
       return unknown((args[token.index] ?? rawName).replace(/=.*/s, ""));
     }
     if (seen.has(name)) return `${rawName} is given more than once.`;

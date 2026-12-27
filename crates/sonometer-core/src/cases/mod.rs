@@ -38,8 +38,21 @@ pub struct Case<'a> {
     /// Whether another case has the same id, so that it tells neither apart.
     pub shares_id: bool,
     pub kind: Option<&'a str>,
-    /// The name of each assertion. `None` when the field isn't a list.
-    pub assertions: Option<Vec<Option<&'a str>>>,
+    /// `None` when the field isn't a list.
+    pub assertions: Option<Vec<Assertion<'a>>>,
+}
+
+/// One assertion of a case.
+pub struct Assertion<'a> {
+    pub name: Option<&'a str>,
+    fields: &'a Value,
+}
+
+impl<'a> Assertion<'a> {
+    /// What a field holds. Null is a missing one.
+    pub fn value(&self, field: &str) -> Option<&'a Value> {
+        self.fields.get(field).filter(|value| !value.is_null())
+    }
 }
 
 /// Why there are no cases to look at.
@@ -77,18 +90,21 @@ pub fn read<'a>(file: &'a Value, shape: &Shape) -> Result<Vec<Case<'a>>, Unusabl
                 id,
                 shares_id: id.is_some_and(|id| shared.contains(id)),
                 kind: text(table.get(shape.kind)),
-                assertions: names(table, shape),
+                assertions: assertions(table, shape),
             }
         })
         .collect())
 }
 
-fn names<'a>(case: &'a Map<String, Value>, shape: &Shape) -> Option<Vec<Option<&'a str>>> {
+fn assertions<'a>(case: &'a Map<String, Value>, shape: &Shape) -> Option<Vec<Assertion<'a>>> {
     match case.get(shape.assertions) {
         None | Some(Value::Null) => Some(Vec::new()),
         Some(assertions) => {
-            let name = |assertion: &'a Value| text(assertion.get(shape.assertion_name));
-            Some(assertions.as_array()?.iter().map(name).collect())
+            let assertion = |fields: &'a Value| Assertion {
+                name: text(fields.get(shape.assertion_name)),
+                fields,
+            };
+            Some(assertions.as_array()?.iter().map(assertion).collect())
         }
     }
 }
@@ -108,10 +124,14 @@ impl<'a> Case<'a> {
         self.fields.get(field).filter(|value| !value.is_null())
     }
 
+    /// Every assertion of this name. A case may hold more than one.
+    pub fn named(&self, name: &str) -> Vec<&Assertion<'a>> {
+        let assertions = self.assertions.iter().flatten();
+        assertions.filter(|it| it.name == Some(name)).collect()
+    }
+
     pub fn has_assertion(&self, name: &str) -> bool {
-        self.assertions
-            .as_ref()
-            .is_some_and(|names| names.contains(&Some(name)))
+        !self.named(name).is_empty()
     }
 }
 

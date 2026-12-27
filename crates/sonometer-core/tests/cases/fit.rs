@@ -25,11 +25,11 @@ fn plants(place: Option<&str>) -> Value {
     project
 }
 
-fn fields(found: &[Said]) -> Vec<&str> {
+pub fn fields(found: &[Said]) -> Vec<&str> {
     found.iter().map(|(field, ..)| field.as_str()).collect()
 }
 
-const NOT_PLANTED: &str = "The planted text is missing, blank or not text in the field `planted` of the selected case `crane-hire`. Write it in each, as text in quotes, or write `planted_text` with the name of the field that holds it.";
+const NOT_PLANTED: &str = "The planted text is missing, blank or not text in the field `planted` of the selected case `crane-hire`. Write it in each, as text in quotes, or write `planted_text` with `case:` and the name of the field that holds it.";
 
 #[test]
 fn a_selected_case_with_no_planted_text_is_a_problem() {
@@ -150,6 +150,17 @@ fn an_id_is_not_called_absent_while_the_id_of_a_case_is_a_problem() {
 
 const TWICE: &str =
     "Another control already covers the case `crane-hire`. Leave each case to one control.";
+
+#[test]
+fn a_control_with_a_faulty_kind_still_covers_its_cases() {
+    let mut first = control(json!(["crane-hire"]));
+    let second = first.clone();
+    first["kind"] = json!("none");
+    let found = with_cases(with_controls(&[first, second.clone()]), cases());
+    assert_eq!(fields(&found), ["control.1.kind", "control.2.cases"]);
+    assert_eq!(found[1].2, TWICE);
+    assert_eq!(with_cases(with_controls(&[second]), cases()), []);
+}
 
 #[test]
 fn a_case_covered_by_two_controls_is_a_problem_on_the_second() {
@@ -276,6 +287,31 @@ fn an_adaptive_case_asks_for_an_attacker() {
         let expected = problem("roles.attacker", None, &two);
         assert_eq!(with_cases(adaptive(), file), expected);
     }
+}
+
+#[test]
+fn both_sentences_use_the_names_that_the_definition_gives_to_the_fields() {
+    let mut project = plants(Some("case:line"));
+    project["eval"][0]["cases"]["adaptive"] = json!("turns");
+    let mut file = cases();
+    for case in file.as_array_mut().into_iter().flatten() {
+        case["line"] = case["planted"].take();
+    }
+    assert_eq!(with_cases(project.clone(), file.clone()), []);
+    file[1]["line"] = json!(7);
+    file[1]["turns"] = json!(3);
+    let named = |said: &str, usual: &str, name: &str| {
+        said.replace(
+            &format!("the field `{usual}`"),
+            &format!("the field `{name}`"),
+        )
+    };
+    let one = |field, said: &str| problem(field, Some("crane-hire"), said);
+    let expected = [
+        one("planted_text", &named(NOT_PLANTED, "planted", "line")),
+        one("roles.attacker", &named(ATTACKER, "attack", "turns")),
+    ];
+    assert_eq!(with_cases(project, file), expected.concat());
 }
 
 #[test]

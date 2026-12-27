@@ -50,11 +50,13 @@ When a field under `cases` has a problem of its own, or a private set is named, 
 - A field whose value is null is missing. A case is adaptive when the field named by `adaptive` is there and not null.
 - One fault in several cases is one finding, and the sentence names the cases. `case` is set only when one case is concerned, and only by an id of its own. A case with no id, or with one that another case has too, is named by its place in the list, from 1.
 - Two different faults on one field are two findings, in the order of the table, such as a selected case with no id and an id that two others share.
-- A field that cases lack is reported once, at the first place the definition names it: `planted_text`, then `assertions`. Where several assertions share the fault, `field` names the first and the sentence names them all.
+- A field that cases lack is reported once, at the first place the definition names it: `planted_text`, then `assertions`. Where several assertions share the fault, `field` names the first in the order of `select.assertions`, and the sentence names them all.
+- What is wrong with a field that inputs name is one of four things: it is missing, it isn't a text, it isn't a list of texts, or it doesn't name a case. Each is a finding of its own, which names only the assertions and cases where that is so. A case already reported on `planted_text` isn't reported again for the same field.
+- An input is looked for in the selected cases that have that assertion, because the others aren't scored on it. When a case has two assertions of that name, both are looked at. An input that isn't used, or that has a fault in the definition, isn't looked for.
 - A case covered by three controls is one problem, on the second. A control covers the cases whose ids it lists, selected or not, and `*` covers every selected case. A control whose `cases` has a fault covers none.
 - A control's `case` is looked for only when its `kind` is `named`. With a faulty `kind` it may not belong there.
 - An attacker isn't asked for when `roles` itself, or `roles.attacker`, isn't a table. A case is adaptive even when the field holds `false`, and the sentence says why.
-- `text` holds text that isn't blank. `any_of` holds a list with at least one text. For `cost`, the check only confirms that the three inputs are there and that the reference case exists. An input that a judge's question uses must be there, and may hold anything.
+- `text` holds text that isn't blank. `any_of` holds a list with at least one text and nothing that is blank or not a text, because a blank text appears in every reply. For `cost`, the check only confirms that the three inputs are there and that the reference case exists. A `reference` that isn't a text names no case. An input of an `own` assertion, or one that a judge's question uses, must be there, and may hold anything.
 
 **Validation sets.** The file is a list. Each entry has `id`, `shown` (the text the judge reads) and `verdict`. All problems are on `judge.validation_set`:
 

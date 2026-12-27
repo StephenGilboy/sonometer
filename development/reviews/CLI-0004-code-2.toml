@@ -1,0 +1,80 @@
+# Part 2: what `sonometer init` writes and how that compares with what is there, in the core.
+# This is round 1 for this part. The number follows on from the review of the part before it.
+story = "CLI-0004"
+kind = "code"
+round = 2
+pull_request = 41
+commit = "e2f48c3f75331f55b2756d9e8890afbc5a8a1414"
+verdict = "approve"
+reviewed_on = 2026-12-27
+# 78 changes, each made alone in a copy. 63 to `start/` and `results_folder` were run against tests/start.rs, and 15 to the
+# texts, the name, the WebAssembly and core.ts against start.test.ts on a fresh build. The unchanged copy passed both. A test
+# failed for all but the ones in the last line below.
+broke = [
+  "The setup: a folder or file left out or in another order, the line for `.gitignore` given to `AGENTS.md`: 'a new setup has three files two folders and two lines'. The two example texts swapped: 'the examples of a price and a requirement are sound once they are in use'",
+  "The slug: letter case, digits, runs, the joining hyphen, what comes before the first letter, and the name for nothing left: 'the slug is a short name made from the folder name'",
+  "The name: a blank one kept, U+007F left as it is, and the name put in before the slug: 'the name is the folder name whatever it holds'",
+  "The line for `.gitignore`: each separator, `.`, `..`, an empty part, each character that gets a `\\`, `#` and `!` at the start, the slash before and after: 'the line for gitignore names exactly the results folder'",
+  "No line: the root, `.sonometer`, each of its three folders, what is inside them, and control characters: 'no line is given that would hide the definitions or can't be written'",
+  "The usual line or its note left out, a missing file taken for a fault, and a fault taken for a missing file: 'a results folder that can't be read gives the usual line and says so'",
+  "Adding a line: found as a part of a line, at its start, in another letter case or after spaces, the first line end taken for the last, line ends swapped, and each break before or after it left out: 'a line is added on a line of its own with the line ends of the file' and 'a line that is there is not added'",
+  "Differences: the count of common lines, its comparison turned round, the numbers, the wrong line, and `split` for `lines`: 'each line that only one text has is given with its number' and 'texts with the same lines have no differences'",
+  "The examples: format 2, a misspelt field, another price, an impossible date, an empty id, a `# ` left off, a width of 500, another check, and an approval already there: 'the setup passes its own check, whatever the folder is called' and the three tests of examples",
+  "What crosses: the two texts swapped, a text and its line swapped, and the wrong function called: 'two texts and a line reach the core each in its own place'",
+  "NO TEST FAILED: spaces taken off both ends of the name (the third finding), which of two equally short answers `differences` gives, and a width of 20 in the example of an exception. The last two are no fault",
+]
+not_checked = [
+  "macOS and Windows, and any git other than 2.43.0. Letter case was tried with `core.ignorecase=true` on Linux.",
+  "The command, which isn't built yet: reading and writing the files, links, bytes that aren't UTF-8, and what is printed. The core only takes text.",
+]
+
+# Nothing blocks. Nothing calls these functions yet, so the first finding can harm nobody before part 3, but settle it there.
+#
+# - 31 states of `.gitignore`, each with the line added as `addition` says, were tried with `git check-ignore`: empty, without a
+#   last line break, Windows line ends, a byte order mark, and the line commented out, negated before it, inside a wider pattern,
+#   and with other ends. Asking again never added a second line. The results were ignored in all but the cases of the first two
+#   findings, and the definitions only where the file already ignored them. After a byte order mark on the same line, the line is
+#   added once more, which harms nothing.
+# - 46 values of `results` were tried the same way, with folders of like names beside each. Every line ignored its own folder, and
+#   no other. A path that leaves the repository, starts with `/` or a drive, or is blank gives the usual line and the note.
+# - 22 more folder names, such as 255 letters, `İx`, `{slug}{name}`, U+2028 and quotes, gave a setup with no findings.
+# - The setup was written into an empty git repository. The built `sonometer check` exits 0 and says `There are no evals`, and git
+#   lists the three files, `.gitignore` and `AGENTS.md`, and not a file in the results folder.
+# - The three texts are true today, and use the glossary's words. They carry no licence notice, as the decision has it, and
+#   `LICENSE-CONTENT` covers them and the copies here. Nothing in them has to stay under Big Time.
+#
+# The findings of the two plan reviews that concern this part are settled: `projects`, `adapters` and `skills` get no line, and `?`
+# is escaped. The others are for part 3.
+#
+# `pnpm verify` passed on this commit, with 356 Rust and 275 TypeScript tests, and `check` on GitHub is green on it. `main` hasn't
+# moved since (3a9ec36). No `## Intent` changed, no dependency and nothing of the gate. Nothing in the diff is private.
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/start/mod.rs:81"
+what = "`trim_end` takes off more than git does. With a tab, a no-break space or another blank character after `.sonometer/results/`, `addition` says that the line is there, but git reads another pattern. Tried: the results folder is not ignored. `init` would say that nothing changed, and the results could be committed. The plan says `spaces at the end`, and only those are safe. The test 'a line that is there is not added' holds the tab as right."
+fix = "Take off only spaces: `trim_end_matches(' ')`. In the test, move `a\\nx/ \\t\\n` to the lines that are added, and put `a\\nx/  \\n` in its place. Settle it before part 3 is approved."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/start/mod.rs:80"
+what = "When `.gitignore` has the line and a later one takes it back, such as `!.sonometer/results/`, `addition` says that the line is there, which is true, and the results are not ignored. Somebody wrote that on purpose, so leaving it is right and is what the story says."
+fix = "In part 3, let no output claim that the results are ignored, only that the line was added or that nothing changed. Name this in the notes."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/start.rs:109"
+what = "No test holds that spaces around a folder's name are kept. With `folder_name.trim()` as the name, every test passes. The story says that `name` is the folder's name."
+fix = "Add `(\" a \", r#\"\" a \"\"#)` to 'the name is the folder name whatever it holds'."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/start/exceptions.toml:4"
+what = "Each file says `Take off each `# ` to use this example`, and the sentence itself starts with a `# `. Tried: with every `# ` taken off, none of the three files can be parsed, and the mistake is on line 1. `value = 50` doesn't say what it counts either, and a newcomer can't know that it is a width in points."
+fix = "Say `Take off the `# ` in front of each line below to use this example.` in all three, and say that `value` is a width in points."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/start/mod.rs:163"
+what = "macOS and Windows usually take `.sonometer/Projects` and `.sonometer/projects` for one folder. With `results = \".sonometer/Projects\"` a line is given and there is no note. Tried with `core.ignorecase=true`: git then ignores the definitions."
+fix = "Compare these names without regard to letter case, with one row in the test."

@@ -135,7 +135,7 @@ impl<'a> Definition<'a> {
     /// a selected case. Only sound controls can rule it out.
     pub fn may_run_more_for_controls(&self) -> bool {
         let kinds = match self.controls() {
-            Ok(kinds) if !eval::may_be_misspelt(self.table, CONTROL) => kinds,
+            Ok(kinds) if !eval::may_miss_controls(self.table) => kinds,
             _ => return true,
         };
         let is_selected = |id: &&str| {

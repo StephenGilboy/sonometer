@@ -478,6 +478,12 @@ fn a_project_file_that_hides_something_is_named() {
     // A list with its name misspelt.
     let misspelt = [("eval", Value::Null), ("evals", example()["eval"].clone())];
     assert_eq!(top(&misspelt), evals_and_requirements);
+    // The same, with one bracket too few on each side.
+    let one = [
+        ("eval", Value::Null),
+        ("evals", example()["eval"][0].clone()),
+    ];
+    assert_eq!(top(&one), evals_and_requirements);
     let misspelt = |name| {
         with(eval_with(&[
             ("requirements", Value::Null),
@@ -485,6 +491,17 @@ fn a_project_file_that_hides_something_is_named() {
         ]))
     };
     assert_eq!(misspelt("requirement"), requirements_only);
+    // One header of two is misspelt.
+    let mut both = example();
+    let second = [("slug", json!("second")), ("requirements", json!(["R2"]))];
+    both["evals"] = json!([changed(example()["eval"][0].clone(), &second)]);
+    assert_eq!(with(both), evals_and_requirements);
+    for other in [json!(["red"]), json!({ "red": 1 }), json!([])] {
+        assert_eq!(top(&[("colour", other)]), nothing);
+    }
+    // A misspelt list of controls holds no requirement.
+    let controls = json!([{ "cases": ["*"], "kind": "generated" }]);
+    assert_eq!(with(eval_with(&[("controls", controls)])), nothing);
     // What is there has its own name.
     assert_eq!(top(&[("colour", json!("red"))]), nothing);
     assert_eq!(with(eval_with(&[("colour", json!("red"))])), nothing);
@@ -589,6 +606,7 @@ fn requirements_that_cannot_be_told_are_not_listed() {
         parsed(json!({ "requirement": [sound, no_id] })),
         parsed(json!({ "requirement": [sound, blank] })),
         parsed(json!({ "requirements": [sound] })),
+        parsed(json!({ "requirement": [sound], "requirements": [requirement("R2")] })),
     ]) {
         assert_eq!(with(file), expected);
     }
@@ -687,6 +705,46 @@ fn an_eval_says_whether_a_control_may_add_trials() {
         json_of(&answer)["evals"][0]["may_run_more_for_controls"],
         json!(true)
     );
+}
+
+#[test]
+fn each_eval_has_its_own_cost_and_says_what_its_own_controls_need() {
+    let mut project = example();
+    let eval = |changes: &[(&str, Value)]| changed(example()["eval"][0].clone(), changes);
+    let generated = json!([{ "cases": ["*"], "kind": "generated" }]);
+    project["eval"] = json!([
+        eval(&[("slug", json!("one-trial")), ("trials_per_case", json!(1))]),
+        eval(&[("slug", json!("NO")), ("trials_per_case", json!(2))]),
+        eval(&[
+            ("slug", json!("two-trials")),
+            ("trials_per_case", json!(2)),
+            ("control", generated)
+        ]),
+        eval(&[
+            ("slug", json!("no-price")),
+            ("roles.target.model", json!("model-b"))
+        ]),
+        eval(&[]),
+    ]);
+    let answer = json_of(&ask(definitions(project)));
+    let evals = answer["evals"].as_array().cloned().unwrap_or_default();
+    let found: Vec<Value> = evals
+        .iter()
+        .map(|it| {
+            json!([
+                it["id"],
+                it["estimated_cost"],
+                it["may_run_more_for_controls"]
+            ])
+        })
+        .collect();
+    let expected = json!([
+        ["the-chat/one-trial", 0.00792, false],
+        ["the-chat/two-trials", 0.01584, true],
+        ["the-chat/no-price", "not recorded", false],
+        ["the-chat/planted-text", 0.03168, false],
+    ]);
+    assert_eq!(Value::from(found), expected);
 }
 
 fn removes() -> Value {

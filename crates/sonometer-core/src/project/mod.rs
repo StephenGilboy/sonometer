@@ -15,7 +15,7 @@ mod validation_set;
 
 use crate::fields::{
     Fault, Field, Kind, Place, Table, check_fields, check_items, check_table, check_unknown,
-    is_short_name, item_places, items, may_be_misspelt, optional, required, sound,
+    is_short_name, item_places, items, may_miss_items, optional, required, sound,
 };
 use crate::finding::Finding;
 use crate::repository::DataFile;
@@ -138,7 +138,7 @@ pub fn named_requirements(table: &Table) -> Option<Vec<&str>> {
 
 /// `None` when the list has a fault, or may have its name misspelt.
 fn all_evals(table: &Table) -> Option<Vec<&Table>> {
-    if may_be_misspelt(table, "eval", TOP) {
+    if may_miss_items(table, "eval", TOP) {
         return None;
     }
     items(table, "eval")

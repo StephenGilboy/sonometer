@@ -3,8 +3,8 @@
 use super::{Known, SLUG, assertions, cases, control, files, judge, roles};
 use crate::catalogue::{Metric, StoppingRule};
 use crate::fields::{
-    self, Fault, Field, Kind, Place, Table, check_fields, check_table, check_unknown, listed,
-    only_with, optional, required, sound, sound_name,
+    Fault, Field, Kind, Place, Table, check_fields, check_table, check_unknown, listed,
+    may_be_misspelt, may_miss_items, only_with, optional, required, sound, sound_name,
 };
 use crate::finding::Finding;
 use serde_json::Value;
@@ -192,17 +192,16 @@ pub fn planted_field(eval: &Table) -> Option<&str> {
     place.strip_prefix("case:")
 }
 
-/// Whether a field that isn't there may be an unknown one, with its name
-/// misspelt.
-pub fn may_be_misspelt(eval: &Table, name: &str) -> bool {
-    fields::may_be_misspelt(eval, name, &names(&before_budget(eval)))
+/// Whether an unknown field may hold a control.
+pub fn may_miss_controls(eval: &Table) -> bool {
+    may_miss_items(eval, control::CONTROL, &names(&before_budget(eval)))
 }
 
 /// The ids in `requirements`, or `None` when it isn't a list of texts or may
 /// have its name misspelt. Without it, an eval names none.
 pub fn named_requirements(eval: &Table) -> Option<Vec<&str>> {
     let name = "requirements";
-    if may_be_misspelt(eval, name) {
+    if may_be_misspelt(eval, name, &names(&before_budget(eval))) {
         return None;
     }
     match eval.get(name) {

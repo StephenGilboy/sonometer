@@ -2,7 +2,7 @@
 
 use crate::fields::{
     Fault, Field, Kind, Place, Table, check_fields, check_items, check_unknown, items,
-    may_be_misspelt, required, sound,
+    may_miss_items, required, sound,
 };
 use crate::finding::Finding;
 use std::collections::BTreeSet;
@@ -61,7 +61,7 @@ pub fn ids(table: &Table) -> Option<BTreeSet<&str>> {
 /// The same, each once and in the order of the file. It is `None` too when
 /// the whole list may have its name misspelt.
 pub fn all_ids(table: &Table) -> Option<Vec<&str>> {
-    if may_be_misspelt(table, "requirement", TOP) {
+    if may_miss_items(table, "requirement", TOP) {
         return None;
     }
     let mut ids = Vec::new();

@@ -454,11 +454,14 @@ fn a_list_of_controls_with_its_name_misspelt_may_need_more() {
     let misspelt = [("controls", controls)];
     let expected = (Some(EXAMPLE), true);
     assert_eq!(with_controls(Value::Null, &misspelt), expected);
-    // With a list of controls there, an unknown field is no such list.
-    let changes = [("colour", json!("red"))];
-    let project = definitions(eval_with(&changes));
-    let answer = ask(project, DataFile::Parsed(cases()));
-    assert!(!estimate(&answer).may_run_more_for_controls);
+    // One header of two is misspelt.
+    let argued = || eval_with(&[])["eval"][0]["control"].clone();
+    assert_eq!(with_controls(argued(), &misspelt), expected);
+    // Beside a list of controls, nothing else looks like one.
+    for other in [json!("red"), json!(["red"]), json!({ "red": 1 }), json!([])] {
+        let answer = with_controls(argued(), &[("colour", other)]);
+        assert_eq!(answer, (Some(EXAMPLE), false));
+    }
 }
 
 #[test]

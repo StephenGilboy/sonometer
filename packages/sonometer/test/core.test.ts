@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { casesNeeded, plannedIntervals } from "../src/core.ts";
-import type { Reply } from "../types/answers.d.ts";
+import { casesNeeded, list, namedFiles, plannedIntervals } from "../src/core.ts";
+import type { Reply, SourceFile } from "../types/answers.d.ts";
 
 function answered<T>(reply: Reply<T>): T {
   if ("refused" in reply) throw new Error(reply.refused);
@@ -49,6 +49,72 @@ test("a refusal is a sentence and not an exception", () => {
   assert.deepEqual(casesNeeded(0), {
     refused: "The width must be more than 0 points and at most 100.",
   });
+});
+
+/** A project file with an eval that names three files, and an own assertion. */
+const PROJECT: SourceFile = {
+  json: JSON.stringify({
+    eval: [
+      {
+        adapter: "a.ts",
+        cases: { file: "cases.json" },
+        judge: { validation_set: "set.json" },
+        assertions: { marker: { use: "own", scorer: "person" } },
+      },
+    ],
+  }),
+};
+
+test("the list reaches TypeScript under the names the Rust types give them", () => {
+  const { list: listed, unread } = list({
+    open: { open: { "a.toml": PROJECT, "b.toml": { not_toml: { line: 7 } } } },
+  });
+  assert.deepEqual(numbers(listed.format, listed.entries.length), [1, 23]);
+  const first = listed.entries[0];
+  assert.deepEqual(
+    [first?.kind, first?.name, first?.scorer, first?.inputs, first?.fields, first?.own],
+    ["assertion", "not_contains", "code", ["text"], [], false],
+  );
+  assert.equal(first?.passes_when, "The text does not appear in what the target showed.");
+  const last = listed.entries.at(-1);
+  assert.deepEqual([last?.name, last?.scorer, last?.own], ["marker", "person", true]);
+  assert.equal(unread.length, 1);
+  assert.match(unread[0] ?? "", /b\.toml.* on line 7/);
+});
+
+test("the list tells what was found of each folder", () => {
+  const rows: [Parameters<typeof list>[0], RegExp | undefined][] = [
+    ["missing", undefined],
+    [{ open: "missing" }, undefined],
+    [{ blocked: "cannot_open" }, /^`\.sonometer` cannot be opened/],
+    [{ open: { blocked: "leads_outside" } }, /^`\.sonometer\/projects` is a link/],
+  ];
+  for (const [root, says] of rows) {
+    const { list: listed, unread } = list(root);
+    assert.equal(listed.entries.length, 22);
+    if (says === undefined) assert.deepEqual(unread, []);
+    else assert.match(unread.join("\n"), says);
+  }
+});
+
+test("the files that the definitions name reach TypeScript with their kinds", () => {
+  const root = {
+    sonometer: "missing",
+    requirements: "missing",
+    projects: { open: { "a.toml": PROJECT } },
+    exceptions: "missing",
+  } as const;
+  assert.deepEqual(namedFiles({ open: root }), [
+    { path: "a.ts", kind: "adapter" },
+    { path: "cases.json", kind: "cases" },
+    { path: "set.json", kind: "validation_set" },
+  ]);
+  assert.deepEqual(namedFiles("missing"), []);
+});
+
+test("a question that the core cannot read is an error and not an answer", () => {
+  assert.throws(() => list(JSON.parse('{ "open": 3 }')), /^Error: Sonometer misread its own/);
+  assert.throws(() => namedFiles(JSON.parse('"nowhere"')), /^Error: Sonometer misread its own/);
 });
 
 type Schema = {

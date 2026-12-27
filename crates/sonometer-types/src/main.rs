@@ -6,7 +6,11 @@ use schemars::{JsonSchema, Schema};
 use sonometer_core::catalogue::{Entry, EntryKind, Input, Scorer};
 use sonometer_core::list::{List, ListAnswer};
 use sonometer_core::plan::{CasesNeeded, PlannedIntervals, Reply};
+use sonometer_core::repository::{FileKind, NamedFile};
 use sonometer_core::statistics::Interval;
+use sonometer_wasm::question::{
+    Blocked, DataFile, Definitions, Folder, ProjectFiles, Reading, SourceFile,
+};
 use std::error::Error;
 use std::path::PathBuf;
 use std::{env, fs};
@@ -39,6 +43,14 @@ fn types() -> String {
         declaration::<Entry>(&config),
         declaration::<List>(&config),
         declaration::<ListAnswer>(&config),
+        declaration::<Blocked>(&config),
+        declaration::<Folder<ProjectFiles>>(&config),
+        declaration::<SourceFile>(&config),
+        declaration::<DataFile>(&config),
+        declaration::<Definitions>(&config),
+        declaration::<Reading>(&config),
+        declaration::<FileKind>(&config),
+        declaration::<NamedFile>(&config),
         declaration::<Interval>(&config),
         declaration::<PlannedIntervals>(&config),
         declaration::<CasesNeeded>(&config),

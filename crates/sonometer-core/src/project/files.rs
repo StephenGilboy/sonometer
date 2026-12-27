@@ -2,16 +2,19 @@
 
 use super::{Known, cases, eval, judge};
 use crate::fields::{Fault, Table, items};
+use serde::Serialize;
 use serde_json::Value;
+use ts_rs::TS;
 
 /// A path that a definition names, as it is written there.
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, TS)]
 pub struct NamedFile {
     pub path: String,
     pub kind: FileKind,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, TS)]
+#[serde(rename_all = "snake_case")]
 pub enum FileKind {
     /// Looked for, and never opened or loaded.
     Adapter,

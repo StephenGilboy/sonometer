@@ -12,6 +12,7 @@ crate-type = ["cdylib", "rlib"]
 serde.workspace = true
 serde_json.workspace = true
 sonometer-core.workspace = true
+ts-rs.workspace = true
 wasm-bindgen.workspace = true
 
 [lints]

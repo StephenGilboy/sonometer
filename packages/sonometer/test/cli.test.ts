@@ -262,6 +262,13 @@ test("an install with an empty or half a file is damaged too", (t) => {
   assert.match(saidByDamaged(folder), /dist\/cli\.js is not complete/);
 });
 
+test("what runs first keeps to what an old Node can read", () => {
+  // Node 12 stops at any of these before it runs a line.
+  const code = readFileSync(BUILT, "utf8").replace(/^\s*\/\/.*$/gm, "");
+  assert.doesNotMatch(code, /\bawait\b|\?\?|\?\.|^import\b(?!\()/m);
+  assert.match(code, /import\("\.\/cli\.js"\)/);
+});
+
 test("--version names the package's own file when it can't be read", (t) => {
   const folder = copyPackage(t);
   // Node still has to know that these files are modules.
@@ -344,6 +351,14 @@ test("an answer that can't be printed is one sentence, with the same exit code",
   // With nowhere left to say so, the exit code still does.
   assert.equal(run(["ignore", "pipe", unwritable], "frob").status, 3);
   assert.equal(run(["ignore", unwritable, unwritable]).status, 3);
+  // So it does when there is no more to it than one sentence.
+  const damaged = copyPackage(t);
+  rmSync(join(damaged, "dist/cli.js"));
+  const without = "data:text/javascript,delete globalThis.Temporal";
+  for (const args of [[join(damaged, BIN)], ["--import", without, BUILT]]) {
+    const stdio = ["ignore", "pipe", unwritable] as const;
+    assert.equal(spawnSync(process.execPath, [...args, "check"], { stdio: [...stdio] }).status, 3);
+  }
 });
 
 test("a folder that has gone is said to be one that can't be read", (t) => {

@@ -4,16 +4,36 @@ Sonometer helps people and agents build, run and read evals of AI models, so tha
 
 A repository adds Sonometer as a package and keeps its eval definitions in a `.sonometer/` folder. Sonometer reads them and says, in plain sentences, what is wrong, what to be careful about and what can't be known yet.
 
-**Nothing works yet.** Step 1 is planned and not built. When it is done, there will be four commands, and none of them calls a model or costs anything:
+**It checks evals, and doesn't run them yet.** Four commands work. None of them calls a model, uses the network or costs anything:
 
-| Command | What it will do |
+| Command | What it does |
 | --- | --- |
-| `sonometer init` | Set up `.sonometer/` in a repository |
-| `sonometer list` | Show the building blocks an eval can use |
-| `sonometer plan` | Say how much a number of cases and trials can tell you |
-| `sonometer check` | Find what is wrong with your evals before you spend money on them |
+| `sonometer init` | Sets up `.sonometer/` in a repository, with skills that tell an agent how to write an eval |
+| `sonometer list` | Shows the building blocks an eval can use |
+| `sonometer plan` | Says how much a number of cases and trials can tell you |
+| `sonometer check` | Finds what is wrong with your evals before you spend money on them |
 
 Running evals, a private store for results and a page to read them on come in later steps.
+
+## Try it
+
+Sonometer isn't published anywhere, so you make the file to install yourself. In a clone of this repository:
+
+```sh
+node scripts/pack.mjs <folder>
+```
+
+This builds Sonometer and writes `sonometer-0.0.0.tgz` into the folder. If a tool is missing, it says which and how to get it. Then, in your own repository, with Node 26 or newer:
+
+```sh
+npm install --save-dev <folder>/sonometer-0.0.0.tgz
+node_modules/.bin/sonometer init
+node_modules/.bin/sonometer check
+```
+
+`pnpm add --save-dev` installs it too. Neither needs a network. Everything is in the file, with the notices of the code in it that other people wrote.
+
+## Read on
 
 - [`AGENTS.md`](AGENTS.md) says how the work is done.
 - [`development/backlog.md`](development/backlog.md) lists the stories and their order.
@@ -31,4 +51,4 @@ The code is under the [Big Time Public License 2.0.2](LICENSE). It is source ava
 
 This is a summary, and the [licence](LICENSE) is what counts. Documentation and artwork are under [CC BY-NC-SA 4.0](LICENSE-CONTENT), which allows no commercial use.
 
-Whatever `sonometer init` writes into your repository will be yours to use for anything, under [MIT No Attribution](LICENSE-CONTENT). Your evals are your own.
+Whatever `sonometer init` writes into your repository is yours to use for anything, under [MIT No Attribution](LICENSE-CONTENT). Your evals are your own.

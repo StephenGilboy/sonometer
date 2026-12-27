@@ -66,6 +66,11 @@ impl From<Unusable> for Answer {
                     "This is not known, because the case set is private and cannot be read here.";
                 return Answer::new(State::NotKnown, sentence, None);
             }
+            Unusable::HiddenControls => {
+                let sentence = "This is not known, because a control may be in a field that Sonometer does not know.";
+                let needs = "Correct the name of that field first, or remove it.";
+                return Answer::new(State::NotKnown, sentence, Some(needs));
+            }
             Unusable::ValidationSet(path) => {
                 (format!("the validation set `{path}` cannot be read"), path)
             }

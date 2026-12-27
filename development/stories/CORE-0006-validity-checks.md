@@ -54,6 +54,7 @@ The sentence names the cases that the state is about, or says every selected cas
 
 - An input that a check's own row calls a problem, such as an attack eval with no `planted_text`, is reported by that check. This rule is for faults reported elsewhere.
 - `happens_anyway` and `enough` also return not known when the cases can't be read. The sentence names the case file, or says that the case set is private.
+- `happens_anyway` returns not known too when an unknown field may hold a control, by the rule for misspelt lists in CORE-0007. That field is a problem already, so a control that is there under a wrong name isn't also reported as missing.
 - A problem on a table that holds an input counts only when the input can't be read because of it. With both `file` and `private`, the problem is on `cases`, and what is selected is still known.
 - A fault in one assertion leaves only that one unknown. Both checks on scorers still report a problem that they find on another.
 - Two evals with the same slug share a `field`, so a fault in one counts for both. They share an id too, so an exception for it counts for both. The slug is a problem already, whatever the exception says.

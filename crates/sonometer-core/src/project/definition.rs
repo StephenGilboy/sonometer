@@ -26,6 +26,8 @@ pub enum Unusable {
     /// The path of the case file, which is there and can't be read.
     CaseFile(String),
     PrivateCases,
+    /// A control may be in an unknown field.
+    HiddenControls,
     /// The path of the validation set, which is there and can't be read.
     ValidationSet(String),
 }
@@ -125,18 +127,21 @@ impl<'a> Definition<'a> {
         })
     }
 
-    /// The kind of each control, in their order.
+    /// The kind of each control, in their order, when they are all known.
     pub fn controls(&self) -> Result<Vec<Control>, Unusable> {
         self.check_whole(CONTROL)?;
-        self.read(CONTROL, control::kinds(self.table))
+        let kinds = self.read(CONTROL, control::kinds(self.table))?;
+        match self.eval.may_miss_controls {
+            true => Err(Unusable::HiddenControls),
+            false => Ok(kinds),
+        }
     }
 
     /// Whether a run may add trials for a control alone, which are no trials of
     /// a selected case. Only sound controls can rule it out.
     pub fn may_run_more_for_controls(&self) -> bool {
-        let kinds = match self.controls() {
-            Ok(kinds) if !self.eval.may_miss_controls => kinds,
-            _ => return true,
+        let Ok(kinds) = self.controls() else {
+            return true;
         };
         let is_selected = |id: &&str| {
             let cases = self.cases();

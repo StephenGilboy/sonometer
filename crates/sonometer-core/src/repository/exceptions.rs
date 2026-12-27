@@ -34,9 +34,9 @@ const ENOUGH_ONLY: &str = "belongs to the check `enough` only";
 const USE_ENOUGH: &str = "Write `check = \"enough\"`, or remove this exception.";
 
 /// The fields of an exception. `change` decides whether two of them belong,
-/// so when it has a fault they are neither asked for nor refused. With a check
-/// that has no width, nothing they could hold would be right, so `threshold`
-/// is refused and `value` isn't asked for.
+/// so when it has a fault they are not asked for, and a check that has a width
+/// refuses neither. With any other check nothing `threshold` could hold would
+/// be right, so one that is there is refused, and `value` isn't asked for.
 fn fields(exception: &Table) -> [Field; 7] {
     const CHANGE: Field = required(
         "change",

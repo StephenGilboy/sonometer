@@ -1,0 +1,63 @@
+# The third of six parts: the other faults between `[eval.cases]` and the case file.
+story = "CORE-0005"
+kind = "code"
+round = 1
+pull_request = 17
+commit = "e690dfb7b8a3c48a1e9c6ee7492e3d1c6a37289f"
+verdict = "approve"
+reviewed_on = 2026-12-27
+# 72 changes that compiled, each made alone in a copy, with the tests of the cases, the project file and the repository run
+# each time. The unchanged copy passed. A test failed for 60. The last five lines are the other twelve.
+broke = [
+  "No id: looked for in every case and put on `id`: 'a selected case with no id is a problem on the file' and others",
+  "An id used twice: looked for only in selected cases or only in neighbours, ids trimmed, put on `id`, and said before or not beside a missing id: 'an id used twice is one problem whether or not the cases are selected' and others",
+  "No kind: always or never reported, put on `select.kinds`, left out for a case with no id, and another field or advice in the sentence: 'a case with no kind is a problem only when kinds are selected'",
+  "Assertions that aren't a list and an assertion with no name: put on each other's field, looked for only in selected cases, only in the first assertion or only when none has a name, and nameless ones dropped: 'an assertion with no name is a problem', 'assertions that are not a list are a problem' and others. A missing or null field called a fault: 'a case with no assertions is allowed and never selected'",
+  "An unused name: never hidden, hidden by one of its two reasons only or by a missing kind, looked for only in selected cases, and put on two wrong fields: 'a name is not called unused while an assertion has no name' and 'a selected name that no case uses is a problem'",
+  "A wrong id in `exclude`: never reported, never hidden, hidden by only one of its two reasons, by an unselected case with no id, by a missing kind or by an unused name, looked for only in selected cases, and compared in any letter case: 'an excluded id that is not in the file is a problem' and others",
+  "The order of the findings, three ways: 'several faults come in the order of the fields'",
+  "`case` never set, set to a place in the list, or set for three cases. Only two of three cases named, and places counted from 0: 'a case with no kind is a problem only when kinds are selected' and others",
+  "Four faults said beside an empty selection: 'when no case is selected nothing else is said of the cases'",
+  "The findings on part 2: only the first project file's evals listed, the files reversed, and stopping at the unreadable one: 'the evals of every project file that can be read are listed'. Names and ids compared without the blanks around them or in any letter case, assertions in the order of the case, and a list under `cases` read without `list`: the tests of `cases/selecting.rs`",
+  "NOT NOTICED: the usual name of a field in a sentence where the definition gives another, for each of the four fields. See the first finding",
+  "NOT NOTICED: a case with no kind, or whose assertions aren't a list, passed over when `exclude` names it, and one with no kind passed over when it has no assertions. See the second finding",
+  "NOT NOTICED: `case` set to the first of exactly two cases. See the second finding",
+  "NOT NOTICED: an unused name hidden by a problem with an id, and a wrong id in `exclude` hidden by assertions that aren't a list. See the second finding",
+  "NOT NOTICED: two ids that differ only in letter case called one id used twice, and an id in `exclude` found when only the blanks around it differ. See the second finding",
+]
+not_checked = [
+  "The builder's own 111 changes. The changes above were chosen separately.",
+  "The faults that parts 4 to 6 will report. Until then a wrong id in a control and the like give no finding, as the plan says.",
+]
+
+# This part does what the plan gives it, and each of its rows in the story's table gives one problem on the right field.
+#
+# - `pnpm verify` passed on this commit, with 172 Rust and 59 TypeScript tests, and `check` is green on it. `main` is still
+#   6aa6ed0, where the branch starts, so the merged result is what was checked.
+# - The parts of acceptance 3, 4, 6, 10 and 11 that belong here are tested. Each refusal has a partner that is accepted.
+# - A problem that is held back always has another one on `cases` that says why, so nothing is called fine by it.
+# - The three findings of CORE-0005-code-2.toml are settled, and the tests for them fail when the code is broken.
+# - The changes to the story follow the approved plan or fill in the order and names of cases. The Intent is untouched.
+# - Every rule is in the core, nothing changed outside the story's paths, the words match the glossary, and nothing in the
+#   diff is private. No sentence holds a value from a case beyond its id.
+# - A file of 20,000 cases took two seconds in an unoptimized build, so comparing every id with those before it is no concern.
+#
+# None of the findings below holds up this part. All can be settled in part 4.
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/cases/fitting.rs:22"
+what = "No test of these faults gives a field another name. With `id = \"key\"`, the sentence must say that `key` is missing, but one that always said `id` would break no test, and the same goes for the other three. The person would then look for a field that their file doesn't have. The code is right today: it was tried."
+fix = "Give all four fields another name in one definition, as 'a list can be under a key and every field can have another name' does, and compare the four sentences."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/cases/fitting.rs:81"
+what = "Some small promises have no test, though the code keeps them. A case with no kind, or whose assertions aren't a list, is a problem also when `exclude` names it, and one with no kind also when it has no assertions. Two cases that share a fault have no `case`: the tests use one and three. An unused name is still said beside a problem with an id, and a wrong id in `exclude` beside one with assertions. `Tide-table` and `tide-table` are two ids, and `exclude` with a blank after an id names none."
+fix = "Add these to the tests that are there: exclude the faulty case, use two cases once, put the two pairs of faults side by side, and compare ids that differ only in letter case or a blank."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/project/case_file.rs:236"
+what = "When two cases share an id and one of them has another fault, that finding names the shared id and sets `case` to it, so nobody can tell which case is meant. When both have the fault, the sentence says \"the cases `tide-table`, `tide-table`\". The story now says that `case` isn't set for an id that several cases share. Nothing is hidden: the shared id is reported first, on `cases.file`."
+fix = "Name a case by its place in the list when its id isn't its own, and leave `case` out, or say in the story that the rule is only about the finding on the id. Settle it before part 4, whose findings name cases in the same way."

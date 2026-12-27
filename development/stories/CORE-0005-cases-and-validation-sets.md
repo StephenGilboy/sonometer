@@ -19,7 +19,7 @@ Sonometer works with the case files a repository already has, in the shape they 
 
 ## What to build
 
-**Reading a case file.** Take the list, and from each case its id, its kind, its assertions' names, and the fields the definition names. Ignore every other field. Kinds are the repository's own labels and mean nothing to Sonometer. An id, a kind and an assertion's name are texts that aren't blank. Any other value, a number included, counts as missing and is reported where a missing one would be. While any case's id has a problem, an id that a definition names and the file lacks isn't reported, because it may be the same fault.
+**Reading a case file.** Take the list, and from each case its id, its kind, its assertions' names, and the fields the definition names. Ignore every other field. Kinds are the repository's own labels and mean nothing to Sonometer. An id, a kind and an assertion's name are texts that aren't blank. Any other value, a number included, counts as missing and is reported where a missing one would be. While a problem with an id is reported on `cases.file`, an id that a definition names and the file lacks isn't reported, because it may be the same fault. In the same way, a name in `select.assertions` that no case uses isn't reported while there is a problem on `cases.assertions` or `cases.assertion_name`. An assertion that isn't a table has no name.
 
 **Selecting.** A case is selected when it has at least one assertion named in `select.assertions`, its kind is in `select.kinds` if that is given, and its id isn't in `select.exclude`. A case is scored only on the selected assertions. A case with no assertions field is allowed and never selected, because a control case may have none.
 
@@ -48,7 +48,8 @@ When a field under `cases` has a problem of its own, or a private set is named, 
 - When the list can't be found or holds something that isn't a table, that is the only problem reported from this table.
 - When no case is selected, that is the only problem on `cases` and `assertions`.
 - A field whose value is null is missing. A case is adaptive when the field named by `adaptive` is there and not null.
-- One fault in several cases is one finding, and the sentence names the cases. `case` is set only when one case is concerned.
+- One fault in several cases is one finding, and the sentence names the cases. `case` is set only when one case is concerned, and not for an id that several cases share or that none has. A case with no id is named by its place in the list, from 1.
+- Two different faults on one field are two findings, in the order of the table, such as a selected case with no id and an id that two others share.
 - A field that cases lack is reported once, at the first place the definition names it: `planted_text`, then `assertions`. Where several assertions share the fault, `field` names the first and the sentence names them all.
 - `text` holds text that isn't blank. `any_of` holds a list with at least one text. For `cost`, the check only confirms that the three inputs are there and that the reference case exists. An input that a judge's question uses must be there, and may hold anything.
 

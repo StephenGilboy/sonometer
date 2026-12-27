@@ -333,3 +333,28 @@ test("skills that can't be read stop it before it writes", (t) => {
   );
   assert.deepEqual(readdirSync(folder), []);
 });
+
+test("a skill that leads nowhere is not taken for a package with none", (t) => {
+  const folder = named(t, "a");
+  const from = withSkills(t, { "skills/plan/SKILL.md": "# Plan\n" });
+  symlinkSync(join(from, "nowhere"), join(from, "skills/plan/a\u001b.md"));
+  const { exitCode, stdout, stderr } = sonometer(folder, ["init"], from);
+  assert.deepEqual([exitCode, stdout], [2, ""]);
+  assert.match(
+    stderr,
+    /^Sonometer can't read its own skills, so nothing was written: ENOENT.*a\\u\{1b\}\.md'\. Install Sonometer again\.\n$/,
+  );
+  assert.ok(!stderr.includes("\u001b"));
+  assert.deepEqual(readdirSync(folder), []);
+});
+
+test("an odd character in a skill's file name can't garble the terminal", (t) => {
+  const folder = named(t, "a");
+  const from = withSkills(t, { "skills/a\u001b.md": "ours\n" });
+  const first = sonometer(folder, ["init"], from).stdout;
+  assert.match(first, /\n {2}\.sonometer\/skills\/a\\u\{1b\}\.md\n/);
+  write(folder, { ".sonometer/skills/a\u001b.md": "yours\n" });
+  const second = sonometer(folder, ["init"], from).stdout;
+  assert.match(second, /\n {2}\.sonometer\/skills\/a\\u\{1b\}\.md\n {4}Only in what/);
+  assert.ok(!(first + second).includes("\u001b"));
+});

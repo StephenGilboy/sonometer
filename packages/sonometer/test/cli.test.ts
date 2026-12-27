@@ -89,8 +89,8 @@ It never changes what is there. It says which files differ from what it would wr
 Run it again at any time.
 
 Exit code 0: everything is there, or differs and was left as it is.
-Exit code 2: something couldn't be written or compared, or an argument is wrong. The rest is written.
-Exit code 3: it stopped before it was done. Run it again.
+Exit code 2: something couldn't be written or compared, and the rest is written. Or an argument is wrong or Sonometer can't read its own skills, and nothing is written.
+Exit code 3: it stopped before it was done, or couldn't print its answer. Run it again.
 `,
   plan: `Say how much some cases would tell you, or how many you need.
 

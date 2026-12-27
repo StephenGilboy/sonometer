@@ -28,6 +28,12 @@ const FIELDS: &[Field] = &[
     ),
 ];
 
+const PRICES: Field = optional(
+    "price",
+    Kind::Tables,
+    "Start each one with [[price]] on a line of its own.",
+);
+
 const PRICE: &[Field] = &[
     required(
         "provider",
@@ -108,7 +114,7 @@ pub fn check(file: &str, table: &Table) -> Vec<Finding> {
     let known: Vec<&str> = FIELDS
         .iter()
         .map(|field| field.name)
-        .chain(["price"])
+        .chain([PRICES.name])
         .collect();
     let check_price = |place: &Place, _, price: &Table| {
         let known: Vec<&str> = PRICE.iter().map(|field| field.name).collect();
@@ -120,7 +126,7 @@ pub fn check(file: &str, table: &Table) -> Vec<Finding> {
     };
     [
         check_fields(&top, table, FIELDS, |_| None),
-        check_items(&top, table, "price", |_| None, check_price),
+        check_items(&top, table, &PRICES, |_| None, check_price),
         check_unknown(&top, table, &known),
     ]
     .concat()

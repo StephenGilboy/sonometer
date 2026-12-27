@@ -2,7 +2,7 @@
 //! draws a conclusion from a field reads it here, so that nothing is concluded
 //! from a field with a problem.
 
-use super::control::{self, CONTROL};
+use super::control::{self, CONTROLS};
 use super::{Cases, Eval, assertions, cases, eval, judge, roles};
 use crate::catalogue::{Control, Metric, Role, Scorer, StoppingRule};
 use crate::fields::Table;
@@ -129,8 +129,8 @@ impl<'a> Definition<'a> {
 
     /// The kind of each control, in their order, when they are all known.
     pub fn controls(&self) -> Result<Vec<Control>, Unusable> {
-        self.check_whole(CONTROL)?;
-        let kinds = self.read(CONTROL, control::kinds(self.table))?;
+        self.check_whole(CONTROLS.name)?;
+        let kinds = self.read(CONTROLS.name, control::kinds(self.table))?;
         match self.eval.may_miss_controls {
             true => Err(Unusable::HiddenControls),
             false => Ok(kinds),

@@ -48,6 +48,12 @@ const FINE_WIDTH: &str = "fine_width";
 const ENOUGH_ONLY: &str = "belongs to the check `enough` only";
 const USE_ENOUGH: &str = "Write `check = \"enough\"`, or remove this exception.";
 
+const EXCEPTIONS: Field = optional(
+    "exception",
+    Kind::Tables,
+    "Start each one with [[exception]] on a line of its own.",
+);
+
 /// The fields of an exception. `change` decides whether two of them belong,
 /// so when it has a fault they are not asked for, and a check that has a width
 /// refuses neither. With any other check nothing `threshold` could hold would
@@ -125,8 +131,8 @@ pub fn check(file: &str, table: &Table, evals: Option<&BTreeSet<String>>) -> Vec
         check_exception(&place, index, exception, &targets, evals)
     };
     [
-        check_items(&top, table, "exception", |_| None, check),
-        check_unknown(&top, table, &["exception"]),
+        check_items(&top, table, &EXCEPTIONS, |_| None, check),
+        check_unknown(&top, table, &[EXCEPTIONS.name]),
     ]
     .concat()
 }

@@ -3,7 +3,7 @@
 use super::cases;
 use crate::catalogue::{Assertion, Input, Score, Scorer};
 use crate::fields::{
-    Fault, Field, Kind, Place, Table, check_fields, check_unknown, items, listed, only_with,
+    Fault, Field, Kind, Place, Table, check_fields, check_unknown, items, listed, names, only_with,
     optional, required, sound, sound_name, sound_text, sound_texts,
 };
 use crate::finding::Finding;
@@ -14,22 +14,30 @@ pub const ASSERTIONS: Field = optional(
     "assertions",
     Kind::Table,
     "Write [eval.assertions.line-absent] on a line of its own, with the name of one of this eval's own assertions.",
-);
+)
+.needed("Yes");
 
 const USE: Field = optional(
     "use",
     Kind::Text,
     "Write `not_contains`, `contains_any`, `cost`, `model_graded` or `own`.",
-);
+)
+.needed("Yes");
 
 const SCORER: Field = required(
     "scorer",
     Kind::OneOf(Scorer::NAMES),
     "Write `code`, `judge` or `person`.",
-);
+)
+.needed("Only with `use = \"own\"`");
 
 /// `check_inputs` says what is needed, because that depends on the assertion.
-pub const INPUTS: Field = optional("inputs", Kind::Table, "");
+pub const INPUTS: Field = optional(
+    "inputs",
+    Kind::Table,
+    "Write `inputs = { text = \"case:planted\" }` with the names of the assertion's own inputs. After `case:` or `assertion:` comes the field that holds each.",
+)
+.needed("When the assertion or its `question` takes any");
 
 const INPUT: &str = "Write `case:` or `assertion:` and the name of the field that holds it.";
 
@@ -37,19 +45,25 @@ const QUESTION: Field = required(
     "question",
     Kind::Text,
     "Write what the judge is asked about each trial.",
-);
+)
+.needed("Only with `use = \"model_graded\"`");
 
 const VERDICTS: Field = required(
     "verdicts",
     Kind::Verdicts,
     "Write a list of at least two different verdicts the judge may return, such as [\"yes\", \"no\"].",
-);
+)
+.needed("Only with `use = \"model_graded\"`");
 
 const PASS_VERDICTS: Field = required(
     "pass_verdicts",
     Kind::SomeTexts,
     "Write a list with each verdict that counts as a pass.",
-);
+)
+.needed("Only with `use = \"model_graded\"`");
+
+/// Every field that an assertion may have.
+pub const FIELDS: &[Field] = &[USE, SCORER, INPUTS, QUESTION, VERDICTS, PASS_VERDICTS];
 
 /// What `use` says.
 #[derive(Clone, Copy)]
@@ -312,13 +326,12 @@ fn check_entry(place: &Place, entry: &Table, is_selected: bool) -> Vec<Finding> 
         "pass_verdicts" => pass_verdicts_fault(entry),
         _ => None,
     };
-    let known = [USE, SCORER, INPUTS, QUESTION, VERDICTS, PASS_VERDICTS].map(|field| field.name);
     [
         check_fields(place, entry, &[use_field], use_rule),
         check_fields(place, entry, &[scorer], |_| None),
         check_inputs(place, entry, used),
         check_fields(place, entry, &graded, graded_rule),
-        check_unknown(place, entry, &known),
+        check_unknown(place, entry, &names(FIELDS)),
     ]
     .concat()
 }

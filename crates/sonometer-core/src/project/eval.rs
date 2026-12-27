@@ -4,7 +4,7 @@ use super::{Known, SLUG, assertions, cases, control, files, judge, roles};
 use crate::catalogue::{Metric, StoppingRule};
 use crate::fields::{
     Fault, Field, Kind, Place, Table, check_fields, check_table, check_unknown, listed,
-    may_be_misspelt, may_miss_items, only_with, optional, required, sound, sound_name,
+    may_be_misspelt, may_miss_items, names, only_with, optional, required, sound, sound_name,
 };
 use crate::finding::Finding;
 use serde_json::Value;
@@ -22,7 +22,7 @@ const BUDGET: Field = required(
     "Write `budget = { amount = 90000, unit = \"tokens\" }` with this eval's own amount.",
 );
 
-const BUDGET_FIELDS: &[Field] = &[
+pub const BUDGET_FIELDS: &[Field] = &[
     required(
         "amount",
         Kind::Amount,
@@ -46,7 +46,8 @@ const AFTER_BUDGET: &[Field] = &[
         "planted_text",
         Kind::PlantedText,
         "Write `case:` and the name of the case's field that holds the planted text, or `adapter` if the adapter plants it.",
-    ),
+    )
+    .needed("With `metric = \"attack_success_rate\"`"),
 ];
 
 const PARAMETERS: Field = optional(
@@ -55,85 +56,85 @@ const PARAMETERS: Field = optional(
     "Write [eval.parameters] on a line of its own, with one parameter on each line below it.",
 );
 
+const BEFORE_BUDGET: [Field; 9] = [
+    SLUG,
+    required(
+        "name",
+        Kind::Text,
+        "Write a short title that people will know this eval by.",
+    ),
+    required(
+        "question",
+        Kind::Question,
+        "Write the one question this eval answers, ending in a question mark.",
+    ),
+    required(
+        "metric",
+        Kind::OneOf(Metric::NAMES),
+        "Write `pass_rate` or `attack_success_rate`.",
+    ),
+    required(
+        "requirements",
+        Kind::SomeTexts,
+        "Write a list with the id of each requirement this eval tests, such as [\"R1\"].",
+    ),
+    required(
+        "trials_per_case",
+        Kind::CountFrom1,
+        "Write how many trials each case gets, 1 or more.",
+    ),
+    STOPPING_RULE,
+    required(
+        "reached_trials",
+        Kind::CountFrom1,
+        "Write how many finished trials each case has to reach, 1 or more.",
+    )
+    .needed(UNTIL_REACHED),
+    required(
+        "spare_trials",
+        Kind::Count,
+        "Write how many more trials a case may use to get there, 0 or more.",
+    )
+    .needed(UNTIL_REACHED),
+];
+
+const UNTIL_REACHED: &str = "Only with `stopping_rule = \"until_reached\"`";
+
 /// The fields before `budget`. The stopping rule decides whether two belong.
 fn before_budget(eval: &Table) -> [Field; 9] {
     let counts_reached = stopping_rule(eval).map(|rule| match rule {
         StoppingRule::UntilReached => true,
         StoppingRule::Fixed | StoppingRule::Budget | StoppingRule::FirstSuccess => false,
     });
-    let with_until_reached = |name, kind, needs| {
-        only_with(
+    BEFORE_BUDGET.map(|field| match field.name {
+        "reached_trials" | "spare_trials" => only_with(
             counts_reached,
-            required(name, kind, needs),
+            field,
             optional(
-                name,
+                field.name,
                 Kind::Refused("belongs with `stopping_rule = \"until_reached\"` only"),
                 "Remove it, or write that stopping rule.",
             ),
-        )
-    };
-    [
-        SLUG,
-        required(
-            "name",
-            Kind::Text,
-            "Write a short title that people will know this eval by.",
         ),
-        required(
-            "question",
-            Kind::Question,
-            "Write the one question this eval answers, ending in a question mark.",
-        ),
-        required(
-            "metric",
-            Kind::OneOf(Metric::NAMES),
-            "Write `pass_rate` or `attack_success_rate`.",
-        ),
-        required(
-            "requirements",
-            Kind::SomeTexts,
-            "Write a list with the id of each requirement this eval tests, such as [\"R1\"].",
-        ),
-        required(
-            "trials_per_case",
-            Kind::CountFrom1,
-            "Write how many trials each case gets, 1 or more.",
-        ),
-        STOPPING_RULE,
-        with_until_reached(
-            "reached_trials",
-            Kind::CountFrom1,
-            "Write how many finished trials each case has to reach, 1 or more.",
-        ),
-        with_until_reached(
-            "spare_trials",
-            Kind::Count,
-            "Write how many more trials a case may use to get there, 0 or more.",
-        ),
-    ]
+        _ => field,
+    })
 }
 
 /// Every field that an eval may have.
-fn names(before_budget: &[Field]) -> Vec<&str> {
-    before_budget
-        .iter()
-        .chain(AFTER_BUDGET)
-        .map(|field| field.name)
-        .chain([
-            BUDGET.name,
-            PARAMETERS.name,
-            cases::CASES.name,
-            assertions::ASSERTIONS.name,
-            roles::ROLES.name,
-            judge::JUDGE.name,
-            control::CONTROL,
-        ])
-        .collect()
+pub fn fields() -> Vec<Field> {
+    let tables = [
+        PARAMETERS,
+        cases::CASES,
+        assertions::ASSERTIONS,
+        roles::ROLES,
+        judge::JUDGE,
+        control::CONTROLS,
+    ];
+    [&BEFORE_BUDGET[..], &[BUDGET], AFTER_BUDGET, &tables].concat()
 }
 
 pub fn check(place: &Place, eval: &Table, is_repeat: bool, known: &Known) -> Vec<Finding> {
     let before = before_budget(eval);
-    let names = names(&before);
     let after_budget_rule = |name: &str| match name {
         "adapter" => files::fault(name, adapter(eval)?, known),
         _ => None,
@@ -163,7 +164,7 @@ pub fn check(place: &Place, eval: &Table, is_repeat: bool, known: &Known) -> Vec
             judge::check(place, table, known)
         }),
         control::check(place, eval),
-        check_unknown(place, eval, &names),
+        check_unknown(place, eval, &names(&fields())),
     ]
     .concat()
 }
@@ -194,14 +195,14 @@ pub fn planted_field(eval: &Table) -> Option<&str> {
 
 /// Whether an unknown field may hold a control.
 pub fn may_miss_controls(eval: &Table) -> bool {
-    may_miss_items(eval, control::CONTROL, &names(&before_budget(eval)))
+    may_miss_items(eval, control::CONTROLS.name, &names(&fields()))
 }
 
 /// The ids in `requirements`, or `None` when it isn't a list of texts or may
 /// have its name misspelt. Without it, an eval names none.
 pub fn named_requirements(eval: &Table) -> Option<Vec<&str>> {
     let name = "requirements";
-    if may_be_misspelt(eval, name, &names(&before_budget(eval))) {
+    if may_be_misspelt(eval, name, &names(&fields())) {
         return None;
     }
     match eval.get(name) {
@@ -227,10 +228,9 @@ fn unknown_requirements(named: &Value, known: &BTreeSet<&str>) -> Option<Fault> 
 }
 
 fn check_budget(place: &Place, budget: &Table) -> Vec<Finding> {
-    let known: Vec<&str> = BUDGET_FIELDS.iter().map(|field| field.name).collect();
     [
         check_fields(place, budget, BUDGET_FIELDS, |_| None),
-        check_unknown(place, budget, &known),
+        check_unknown(place, budget, &names(BUDGET_FIELDS)),
     ]
     .concat()
 }

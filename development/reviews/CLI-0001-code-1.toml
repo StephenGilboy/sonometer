@@ -1,0 +1,69 @@
+story = "CLI-0001"
+kind = "code"
+round = 1
+pull_request = 10
+commit = "641f5f30b888664e2d3e145d17eddb23fff047b6"
+verdict = "approve"
+reviewed_on = 2026-12-27
+# The first of the story's two parts: the answers in the core, and the types and schemas made from them.
+# Each change was made alone. For a change in crates/sonometer-core, crates/sonometer-core/tests/plan.rs was run. For the others,
+# the steps "build" and "types", then core.test.ts and cli.test.ts. For the gate, the test in scripts/verify.test.mjs that is named.
+# "Not noticed" means that all of those passed.
+broke = [
+  # crates/sonometer-core/src/plan/mod.rs and statistics/mod.rs.
+  "Cases and trials swapped on their way to the statistics, trials_interval given the cases interval, and both intervals swapped: 'the intervals for a rate cross as exactly these fields'",
+  "Format 2, the width divided by 100, and one case too many: 'the cases needed cross as exactly these fields'",
+  "The fields cases and trials in the other order, the rate left out of the JSON, and Interval's lower renamed: 'the intervals for a rate cross as exactly these fields'",
+  "A missing rate read as 1: 'without a rate the intervals are for a rate of 0'",
+  "Minus zero kept: 'a rate of minus zero is 0'",
+  "Every number taken as whole, the comparison made >= and then <=, and the refusal for cases swapped for the one for trials: 'cases and trials must be whole numbers'",
+  "Answer and Refused no longer written in small letters: 'a reply is an answer or the sentence that says why not'",
+  # crates/sonometer-wasm and packages/sonometer/src/core.ts.
+  "Cases and trials swapped, or the rate dropped, in the binding: 'the intervals reach TypeScript under the names the Rust types give them'",
+  "The width doubled in the binding: 'the cases needed reach TypeScript under the names the Rust types give them'",
+  "The reply written with json!, which sorts its fields: 'the schema plan-intervals asks for exactly the fields of the answer'",
+  "Cases and trials swapped in core.ts: 'the intervals reach TypeScript under the names the Rust types give them'",
+  "The rate dropped, or the wrong type of reply, in core.ts: the step \"types\"",
+  # crates/sonometer-types.
+  "bigint for number, Interval or CasesNeeded left out, the rate typed as a string, and nothing written with exit code 0: the step \"types\"",
+  "An error after everything is written: the step \"build\"",
+  "The two schemas swapped, or written under another name: 'the schema plan-intervals asks for exactly the fields of the answer'",
+  # scripts/verify.mjs and scripts/verify.test.mjs.
+  "The generator no longer run: 'the build packages the core as it is now, and a field renamed in Rust stops the step \"types\"'",
+  "types/ no longer removed: 'the build starts by removing what the last one made'",
+  "types/ searched for tests: 'a repository with no TypeScript tests is a failure and not a pass'",
+  "types/ left out of the copy that the faults are tried in: 'a failing Rust test stops the step \"tests\"', and others",
+  # Not noticed.
+  "NOT NOTICED: Interval's lower renamed, or cases_needed made a string, in the JSON Schema alone. See the finding",
+  "NOT NOTICED: the comments left out of the TypeScript types. Nothing depends on them",
+]
+not_checked = [
+  "macOS and Windows.",
+  "Acceptances 1 to 3, 5, 7 and 8 as a person sees them. The command that prints them is the second part.",
+  "The licences and release dates of the new crates, which the plan review checked.",
+]
+
+# This part has what the plan gives it. The figures of acceptances 1 and 3 are tested through the WebAssembly, and those of
+# acceptance 2 against the statistics. Acceptance 6 holds: a field renamed in Rust stops `pnpm verify`. Each refusal is tested
+# beside a number that is accepted. Every rule is in the core, the words match the glossary, and nothing in the diff is private.
+#
+# Five findings of CLI-0001-plan-1.toml are settled. The one about a bare `--` is for the second part, as the builder says.
+#
+# The gate. The change is one command in step 4, and the new folder's name in two places. Nothing else that it runs, no lint
+# setting and no tool version has changed.
+# - `pnpm verify` exits 0 on a full, clean clone of this commit with no step by hand, with 228 Rust and 77 TypeScript tests in
+#   2 minutes 32 seconds, and git status then shows nothing.
+# - With one generated file edited, one deleted and an old one added, the build made all three files again and the old one was gone.
+#   The same came out with a file where the folder should be.
+# - TS_RS_LARGE_INT, TS_RS_EXPORT_DIR and CARGO_TARGET_DIR didn't change what was generated. The cargo setting in
+#   gaps-in-the-gate.md that skips a program's run leaves no types, and step 5 then fails.
+# - check is green on this commit, from app 15368. main is still 5786241, which this commit holds, so what was checked is the
+#   merged result.
+#
+# gaps-in-the-gate.md states the five findings of PLAT-0001-code-3.toml truly, and leaves none out.
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/test/core.test.ts:62"
+what = "The test of a schema compares only the names of the outermost fields with the answer. With `lower` renamed inside an interval, or `cases_needed` made a string, in the schema alone, everything passed. The decision types-come-from-two-derives.md names this risk, that the two derives read a setting differently, and nothing would notice it there. No type uses such a setting today."
+fix = "In the second part, compare the fields inside `$defs.Interval` with those of an interval too, and hold the type of each field. That needs no new package."

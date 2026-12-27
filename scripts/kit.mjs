@@ -6,6 +6,7 @@ import {
   accessSync,
   constants,
   existsSync,
+  lstatSync,
   readdirSync,
   realpathSync,
   rmSync,
@@ -25,8 +26,16 @@ import { buildThen, copyKnown, pack } from "./pack.mjs";
 export function unfit(root, folder) {
   const target = resolve(folder);
   let there = target;
-  while (!existsSync(there)) there = dirname(there);
   try {
+    while (!existsSync(there)) {
+      const link = there;
+      there = dirname(there);
+      // A link that leads nowhere is there all the same.
+      const inFolder = statSync(there, { throwIfNoEntry: false })?.isDirectory();
+      if (inFolder && lstatSync(link, { throwIfNoEntry: false })) {
+        return "There is a file in the way.";
+      }
+    }
     if (!statSync(there).isDirectory()) return "There is a file in the way.";
     accessSync(there, constants.R_OK | constants.W_OK | constants.X_OK);
     const real = join(realpathSync(there), relative(there, target));
@@ -50,6 +59,23 @@ export function unfit(root, folder) {
 }
 
 /**
+ * The environment without what a person has set for npm, which would change
+ * what is made, or put it somewhere else.
+ * @param {string} folder
+ */
+function withoutSettings(folder) {
+  const env = Object.entries(process.env).filter(
+    ([name]) => !/^(node_env$|npm_config_)/i.test(name),
+  );
+  return {
+    ...Object.fromEntries(env),
+    // Neither file is there. npm wants two different names.
+    npm_config_userconfig: join(resolve(folder), "no-settings/user"),
+    npm_config_globalconfig: join(resolve(folder), "no-settings/global"),
+  };
+}
+
+/**
  * Makes the kit from what is built. Sonometer is installed from a file inside
  * the kit, so that nothing in it leads to this repository. When something goes
  * wrong, no half of a kit stays.
@@ -64,13 +90,13 @@ export function kit(root, folder) {
     copyKnown(root, "fixtures/cold-agent", folder);
     const file = basename(pack(root, join(folder, "vendor")));
     /** @param {string} program @param {string[]} args */
-    const run = (program, ...args) => execFileSync(program, args, { cwd: folder, stdio: "pipe" });
+    const run = (program, ...args) =>
+      execFileSync(program, args, { cwd: folder, env: withoutSettings(folder), stdio: "pipe" });
     run(
       "npm",
       ...["install", "--save-dev", "--offline", "--no-audit", "--no-fund"],
-      // Otherwise the person's own settings, or a project above, change what is made.
-      ...["--include=dev", "--workspaces=false", "--global=false"],
-      `./vendor/${file}`,
+      // Otherwise a project above that has workspaces takes the package.
+      ...["--workspaces=false", `./vendor/${file}`],
     );
     run(join(resolve(folder), "node_modules/.bin/sonometer"), "init");
   } catch (error) {

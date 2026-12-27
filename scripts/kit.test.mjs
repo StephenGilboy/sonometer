@@ -10,6 +10,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import { test } from "node:test";
 import { REPOSITORY, temporaryFolder } from "./copy.mjs";
@@ -119,17 +120,42 @@ test("the person's npm settings and a project above don't change the kit", (t) =
   const above = temporaryFolder(t);
   const project = '{ "name": "above", "workspaces": ["**"] }\n';
   writeFileSync(join(above, "package.json"), project);
+  const home = temporaryFolder(t);
+  const settings = ["location=global", `prefix=${join(home, "global")}`, "bin-links=false"];
+  writeFileSync(join(home, ".npmrc"), `${settings.join("\n")}\n`);
+  const system = join(home, "system");
+  writeFileSync(system, "package-lock=false\n");
   const script = `import { kit } from ${JSON.stringify(join(REPOSITORY, "scripts/kit.mjs"))};
-    kit(${JSON.stringify(REPOSITORY)}, "own/kit");`;
-  const { status, stderr } = spawnSync(process.execPath, ["--input-type=module", "-e", script], {
-    cwd: above,
-    encoding: "utf8",
-    env: { ...process.env, NODE_ENV: "production", npm_config_global: "true" },
+    kit(${JSON.stringify(REPOSITORY)}, process.env.KIT);`;
+  /** @param {string} folder @param {NodeJS.ProcessEnv} env */
+  const make = (folder, env) => {
+    const { status, stderr } = spawnSync(
+      process.execPath,
+      ["--input-type=module", "--eval", script],
+      { cwd: above, encoding: "utf8", env: { ...process.env, KIT: folder, ...env } },
+    );
+    assert.equal(status, 0, stderr);
+    /** @type {[string, string][]} */
+    const files = filesIn(folder).map((file) => [
+      file.slice(folder.length),
+      readFileSync(file, "latin1"),
+    ]);
+    return files.sort();
+  };
+  const plain = make(join(temporaryFolder(t), "kit"), {});
+  const set = make(join(above, "own/kit"), {
+    // cargo still needs the real one.
+    ...{ CARGO_HOME: process.env.CARGO_HOME ?? join(homedir(), ".cargo") },
+    ...{ RUSTUP_HOME: process.env.RUSTUP_HOME ?? join(homedir(), ".rustup") },
+    ...{ HOME: home, npm_config_globalconfig: system, NODE_ENV: "production" },
+    ...{ npm_config_dry_run: "true", NPM_CONFIG_WORKSPACE: "other", npm_config_omit: "dev" },
   });
-  assert.equal(status, 0, stderr);
+  assert.ok(plain.some(([file]) => file === "/package-lock.json"));
+  assert.deepEqual(set, plain);
   assert.ok(existsSync(join(above, "own/kit/node_modules/.bin/sonometer")));
   assert.deepEqual(readdirSync(above).sort(), ["own", "package.json"]);
   assert.equal(readFileSync(join(above, "package.json"), "utf8"), project);
+  assert.ok(!existsSync(join(home, "global")));
 });
 
 test("a folder that a session could leave, or that holds something, is refused", (t) => {
@@ -157,6 +183,20 @@ test("a folder that a session could leave, or that holds something, is refused",
   const cloned = /^That folder is inside a git repository, .*clone, /;
   assert.match(unfit(REPOSITORY, join(folder, "clone/kit")) ?? "", cloned);
   assert.match(unfit(REPOSITORY, join(folder, "clone/a/b/kit")) ?? "", cloned);
+  // Both are looked for where a link leads.
+  mkdirSync(join(folder, "links/a"), { recursive: true });
+  mkdirSync(join(folder, "links/b"));
+  symlinkSync(join(folder, "clone/a"), join(folder, "links/a/kit"));
+  mkdirSync(join(folder, "clone/a"));
+  assert.match(unfit(REPOSITORY, join(folder, "links/a/kit")) ?? "", cloned);
+  symlinkSync(join(folder, "two/kit"), join(folder, "links/b/kit"));
+  assert.match(unfit(REPOSITORY, join(folder, "links/b/kit")) ?? "", beside);
+  // A link that leads nowhere is the person's, and stays.
+  mkdirSync(join(folder, "nowhere"));
+  symlinkSync("gone", join(folder, "nowhere/kit"));
+  for (const path of ["nowhere/kit", "nowhere/kit/deep"]) {
+    assert.equal(unfit(REPOSITORY, join(folder, path)), "There is a file in the way.");
+  }
   writeFileSync(join(folder, "file"), "");
   assert.equal(unfit(REPOSITORY, join(folder, "file")), "There is a file in the way.");
   assert.equal(unfit(REPOSITORY, join(folder, "file/kit")), "There is a file in the way.");

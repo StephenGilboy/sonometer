@@ -7,7 +7,7 @@ import { addition, check, differences, setup } from "../src/core.ts";
 import { readRepository } from "../src/reader.ts";
 import { readToml } from "../src/toml.ts";
 import type { Setup } from "../types/answers.d.ts";
-import { EXCEPTIONS, REQUIREMENTS, repository, SONOMETER } from "./fixtures.ts";
+import { EXCEPTIONS, FIELDS, REQUIREMENTS, repository, SONOMETER } from "./fixtures.ts";
 import { type Files, temporaryFolder, write } from "./repository.ts";
 
 const setupFor = (folder_name: string) => setup({ folder_name, sonometer: "missing" });
@@ -86,6 +86,7 @@ test("the setup reaches TypeScript under the names the Rust types give it", () =
       [SONOMETER, true],
       [REQUIREMENTS, false],
       [EXCEPTIONS, false],
+      [FIELDS, false],
     ],
   );
   assert.deepEqual(

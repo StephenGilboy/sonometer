@@ -409,7 +409,7 @@ fn a_text_in_place_of_a_table_is_one_problem() {
         let expected = [(format!("eval.planted-text.assertions.{name}"), said)];
         assert_eq!(found(file), expected);
     }
-    let said = "`assertions` is not a table. Write [eval.assertions.line-absent] on a line of its own, with the name of one of this eval's own assertions.";
+    let said = "`assertions` is not a table. Write [eval.assertions.line-absent] on a line of its own, with the name of an assertion in this eval.";
     let expected = [("eval.planted-text.assertions".to_string(), said.to_string())];
     assert_eq!(found(eval_with("assertions", Some(json!("a")))), expected);
 }

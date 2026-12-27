@@ -21,10 +21,13 @@ const EXCEPTIONS: &str = include_str!("exceptions.toml");
 /// them. Don't improve it.
 const AGENTS_LINE: &str = "Before measuring how a model behaves, read .sonometer/skills/.";
 
+/// The skills send their reader here for a field.
+const FIELDS: &str = "skills/write-an-eval/fields.md";
+
 /// The name and slug of a repository whose folder has no name to take.
 const NO_NAME: &str = "repository";
 
-/// What a repository needs, all but the skills. Each path starts from its root.
+/// What a repository needs, all but the `SKILL.md` of each skill. Each path starts from its root.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
 pub struct Setup {
     pub folders: Vec<String>,
@@ -68,6 +71,7 @@ pub fn setup(folder_name: &str, sonometer: &SourceFile) -> Setup {
             file("sonometer.toml", sonometer_toml(folder_name)),
             file("requirements.toml", REQUIREMENTS.into()),
             file("exceptions.toml", EXCEPTIONS.into()),
+            file(FIELDS, fields_page(&shown_tables())),
         ],
         lines: ignored
             .map(|folder| line(".gitignore", folder))

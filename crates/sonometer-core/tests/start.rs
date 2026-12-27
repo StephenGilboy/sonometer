@@ -5,7 +5,9 @@ mod terms;
 
 use serde_json::{Map, Value, json};
 use sonometer_core::repository::{Blocked, SourceFile};
-use sonometer_core::start::{Differences, Line, NewLine, Setup, addition, differences, setup};
+use sonometer_core::start::{
+    Differences, Line, NewLine, Setup, addition, differences, fields_page, setup, shown_tables,
+};
 use terms::assert_plain;
 
 const AGENTS: &str = "Before measuring how a model behaves, read .sonometer/skills/.";
@@ -54,13 +56,14 @@ fn ignored(sonometer: &SourceFile) -> (Option<String>, Option<String>) {
 }
 
 #[test]
-fn a_new_setup_has_three_files_two_folders_and_two_lines() {
+fn a_new_setup_has_four_files_two_folders_and_two_lines() {
     let setup = new_setup("Harbour Desk");
     let paths: Vec<_> = setup.files.iter().map(|file| file.path.as_str()).collect();
     let expected = [
         ".sonometer/sonometer.toml",
         ".sonometer/requirements.toml",
         ".sonometer/exceptions.toml",
+        ".sonometer/skills/write-an-eval/fields.md",
     ];
     assert_eq!(paths, expected);
     assert_eq!(
@@ -71,9 +74,11 @@ fn a_new_setup_has_three_files_two_folders_and_two_lines() {
     assert_eq!(ignored(&SourceFile::Missing), usual);
     for file in &setup.files {
         assert_plain(&file.text);
-        assert!(file.text.ends_with('\n') && !file.text.contains('{'));
+        assert!(file.text.ends_with('\n') && !file.text.contains("{slug}"));
+        assert!(!file.text.contains("{name}") && !file.text.contains("{tables}"));
     }
     assert_plain(AGENTS);
+    assert_eq!(setup.files[3].text, fields_page(&shown_tables()));
 }
 
 #[test]

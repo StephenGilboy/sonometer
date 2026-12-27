@@ -224,8 +224,10 @@ fn when(needed: &str, name: &str) -> (Option<Eval>, Option<Eval>) {
         "When a selected case is adaptive" => both(adaptive(), plain()),
         "When the assertion or its `question` takes any" => both(plain(), no_inputs()),
         "When the file itself is not the list"
-        | "When the cases call it something else"
-        | "With `kinds`, when the cases call it something else" => both(renamed(), plain()),
+        | "When the cases don't call it `id`"
+        | "With `kinds`, when the cases don't call it `kind`"
+        | "When the cases don't call it `assertions`"
+        | "When the assertions don't call it `name`" => both(renamed(), plain()),
         // Nothing can tell that a case needs an attacker when nobody says so.
         "When a case needs an attacker" => (None, Some(plain())),
         _ => unreachable!("no eval for {needed:?}, of `{name}`"),
@@ -251,6 +253,37 @@ fn a_field_that_is_never_needed_can_be_left_out_of_every_eval() {
             }
         }
     }
+}
+
+#[test]
+fn a_field_that_is_always_needed_is_in_every_eval_that_has_its_table() {
+    for table in shown_tables() {
+        let at = path(table.header);
+        for eval in all().iter().filter(|it| at.is_empty() || it.has(&at)) {
+            for field in table.fields.iter().filter(|field| field.needed == "Yes") {
+                let path = field_path(&table, field);
+                assert!(eval.has(&path), "{path}");
+            }
+        }
+    }
+}
+
+#[test]
+fn the_usual_names_of_a_cases_fields_are_the_ones_that_the_check_reads() {
+    let tables = shown_tables();
+    let cases = tables.iter().find(|it| it.header == "[eval.cases]");
+    let usual = |name| {
+        let mut fields = cases.iter().flat_map(|table| &table.fields);
+        let field = fields.find(|field| field.name == name);
+        let needed = field.map_or("", |field| field.needed);
+        needed.rsplit('`').nth(1).unwrap_or_default().to_string()
+    };
+    let [id, kind, assertions, name] = ["id", "kind", "assertions", "assertion_name"].map(usual);
+    let case =
+        json!({ id: "a", kind: "attack", "planted": "It.", assertions: [{ name: "line-absent" }] });
+    let mut eval = with_the_rest().with("eval.0.cases.select.exclude", Value::Null);
+    eval.cases = json!([case]);
+    assert_eq!(eval.problems(), []);
 }
 
 #[test]

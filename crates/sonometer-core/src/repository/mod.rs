@@ -181,7 +181,9 @@ fn evals_with_cases<'a>(
 fn known<'a>(definitions: &'a Definitions, found: &'a BTreeMap<String, DataFile>) -> Known<'a> {
     let requirements = definitions.requirements.table(REQUIREMENTS).ok();
     Known {
-        requirements: requirements.and_then(requirements::ids),
+        requirements: requirements
+            .and_then(requirements::ids)
+            .map(BTreeSet::from_iter),
         files: found,
     }
 }

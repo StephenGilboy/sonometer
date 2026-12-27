@@ -225,11 +225,11 @@ pub fn may_be_misspelt(table: &Table, name: &str, known: &[&str]) -> bool {
 
 /// Whether an unknown field may hold items of a list of tables, with the list's
 /// name misspelt. One header of several may be, so it is asked even when the
-/// list is there.
+/// list is there. Then a table counts, alone or in a list, and nothing else.
 pub fn may_miss_items(table: &Table, name: &str, known: &[&str]) -> bool {
-    let holds_a_table = |value: &Value| {
-        let list = value.as_array();
-        list.is_some_and(|list| list.iter().any(Value::is_object))
+    let holds_a_table = |value: &Value| match value {
+        Value::Array(list) => list.iter().any(Value::is_object),
+        value => value.is_object(),
     };
     let mut fields = table.iter();
     may_be_misspelt(table, name, known)

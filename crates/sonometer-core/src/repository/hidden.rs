@@ -27,7 +27,7 @@ pub fn requirements_not_tested(root: &Folder<Definitions>) -> Result<Vec<String>
         project::named_requirements(table).is_none()
     });
     let table = definitions.requirements.table(REQUIREMENTS).ok();
-    let Some(ids) = table.and_then(requirements::all_ids) else {
+    let Some(ids) = table.and_then(requirements::ids) else {
         return Err([vec![REQUIREMENTS.into()], projects].concat());
     };
     if !projects.is_empty() {

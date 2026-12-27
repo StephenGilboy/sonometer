@@ -5,7 +5,6 @@ use crate::fields::{
     may_miss_items, required, sound,
 };
 use crate::finding::Finding;
-use std::collections::BTreeSet;
 
 const REQUIREMENT: &[Field] = &[
     required(
@@ -53,14 +52,9 @@ pub fn check(file: &str, table: &Table) -> Vec<Finding> {
     .concat()
 }
 
-/// Every requirement's id, or `None` when a fault leaves some of them unknown.
-pub fn ids(table: &Table) -> Option<BTreeSet<&str>> {
-    items(table, "requirement")?.into_iter().map(id).collect()
-}
-
-/// The same, each once and in the order of the file. It is `None` too when
-/// the whole list may have its name misspelt.
-pub fn all_ids(table: &Table) -> Option<Vec<&str>> {
+/// Every requirement's id, each once and in the order of the file. `None` when
+/// a fault leaves some of them unknown, such as a list with its name misspelt.
+pub fn ids(table: &Table) -> Option<Vec<&str>> {
     if may_miss_items(table, "requirement", TOP) {
         return None;
     }

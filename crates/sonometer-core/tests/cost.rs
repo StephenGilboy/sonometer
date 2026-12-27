@@ -457,11 +457,35 @@ fn a_list_of_controls_with_its_name_misspelt_may_need_more() {
     // One header of two is misspelt.
     let argued = || eval_with(&[])["eval"][0]["control"].clone();
     assert_eq!(with_controls(argued(), &misspelt), expected);
+    // The same, with one bracket too few on each side.
+    let one = [("controls", json!({ "cases": ["*"], "kind": "generated" }))];
+    assert_eq!(with_controls(Value::Null, &one), expected);
+    assert_eq!(with_controls(argued(), &one), expected);
+    // With no list of controls, any unknown field may be it.
+    let text = [("controls", json!("none"))];
+    assert_eq!(with_controls(Value::Null, &text), expected);
     // Beside a list of controls, nothing else looks like one.
-    for other in [json!("red"), json!(["red"]), json!({ "red": 1 }), json!([])] {
+    for other in [json!("red"), json!(["red"]), json!([])] {
         let answer = with_controls(argued(), &[("colour", other)]);
         assert_eq!(answer, (Some(EXAMPLE), false));
     }
+}
+
+#[test]
+fn a_control_under_a_misspelt_eval_may_belong_to_any_eval_of_the_file() {
+    let with = |more: Changes| {
+        let answer = ask(
+            definitions(changed(eval_with(&[]), more)),
+            DataFile::Parsed(cases()),
+        );
+        let estimate = estimate(&answer);
+        (estimate.dollars, estimate.may_run_more_for_controls)
+    };
+    // `[[evals.control]]` below a sound `[[eval]]`.
+    let control = json!([{ "cases": ["*"], "kind": "generated" }]);
+    let misspelt = [("evals", json!({ "control": control }))];
+    assert_eq!(with(&misspelt), (Some(EXAMPLE), true));
+    assert_eq!(with(&[("colour", json!("red"))]), (Some(EXAMPLE), false));
 }
 
 #[test]

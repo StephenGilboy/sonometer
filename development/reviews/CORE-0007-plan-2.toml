@@ -1,0 +1,61 @@
+story = "CORE-0007"
+kind = "plan"
+round = 2
+pull_request = 29
+commit = "674a5db87d5f356233701c99d93d28b050a9c398"
+verdict = "approve"
+reviewed_on = 2026-12-27
+broke = []
+not_checked = [
+  "The estimates of lines. They are guesses until the code exists.",
+  "`pnpm verify`, because the plan changes no code.",
+  "That serde settings alone make the JSON, the schema and the type agree for the two hard shapes. The author tried it, and this review did not.",
+  "The wording of the story edits. The plan lists them in a table, and the stories have not changed yet. The code review has to compare them with the table.",
+]
+
+# Round 1:
+# - Files that hide an eval or a requirement: settled. The core says it, in two fields. Each row of the table was compared with
+#   `items`, `requirements::ids`, `full_id` and `SourceFile::table` on `main`, and each is a case where the list isn't whole.
+#   The null and the list of files come from one function, so they can't disagree. One gap is left, in the first finding below.
+# - Trials run only for a control: settled. The formula stays, as the orchestrator chose, and the plan no longer says that a
+#   figure never comes out too low. `may_run_more_for_controls` is false only when it is sure: a generated control, a fault, and
+#   a named control whose case isn't among cases that could be read all give true. The complete example's control is argued,
+#   so its figure is still called the most.
+# - The derives: settled, on the answer and everything in it.
+# - The missing tests: settled. All three cases and the whole answer of acceptance 10 are named.
+#
+# Checked and sound:
+# - The picture of `main` is true at 195ee20, still the newest `main`. The two new points in it are true too.
+# - The Intent of CORE-0007 and of CLI-0003 stay word for word as they are. The first speaks of the most each eval could cost,
+#   and the figure now carries a mark wherever controls could add to it.
+# - A file that isn't there is not one that can't be read. A missing case file or `sonometer.toml` gives exit code 1, and one that
+#   isn't valid JSON or TOML gives 2, as CLI-0003 asks.
+# - `exceptions.toml` needs no list of its own. An exception in a file that can't be read doesn't count, so the list of those that
+#   count is still true, and the file has its finding.
+# - Nothing in the corrections belongs to a later step, and every rule is in the core.
+#
+# None of the findings below blocks. Each can be settled while building, without another round here.
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0007.md:43"
+what = "A misspelt list hides what is in it, and no row of the table covers that. It was tried on `main`: a project file with [[evals]] gives no evals and one problem, `Sonometer does not know this field`. `eval` isn't there, so it isn't a wrong type, and both new lists would be empty. `sonometer check` would then say there are no evals under a problem about `evals`. With [[requirements]] in `requirements.toml`, `requirements_not_tested` would be an empty list, which reads as if every requirement were tested."
+fix = "Count a project file with no `eval` and an unknown field at its top as hiding both, and `requirements.toml` with no `requirement` and an unknown field at its top as hiding requirements. Add both to the table and to the tests. A file with neither the list nor an unknown field still hides nothing."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0007.md:74"
+what = "The glossary says `The most an eval could cost if its token estimates are right`. The row leaves out the condition both before and after, so the new entry would promise more than the old one."
+fix = "Keep it: `The most that the trials of its selected cases could cost if its token estimates are right`."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0007.md:73"
+what = "The new text of CLI-0003 has no acceptance line. Every control in its fixtures is argued, so a command that always calls the figure the most would pass. The two new lists also name files that were read, such as one with `eval = \"x\"`, and the old words `couldn't be read` would be false of those."
+fix = "Add two lines to CLI-0003's acceptance. With a generated control, the text says that trials run only for a control aren't included, and doesn't call the figure the most. With `eval = \"x\"`, it names the file, doesn't say that it couldn't be read and doesn't say there are no evals."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0007.md:31"
+what = "Two small points are left to the reader. A named control beside a private set or a case file that can't be read must give `may_run_more_for_controls` true, because nobody can tell whether its case is selected, and the tests don't name it. A file can hide something for several reasons, and the plan doesn't say that its path is listed once."
+fix = "Add the first to the tests of controls. Say `each once` of the paths, and test a file with two evals that have no full id."

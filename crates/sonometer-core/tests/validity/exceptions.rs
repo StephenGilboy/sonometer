@@ -32,11 +32,11 @@ fn changed(mut exception: Value, field: &str, value: Value) -> Value {
 }
 
 /// The example and a second eval in one file, and the first one's slug again
-/// in another file.
+/// in another file. The second one's id begins with the first one's.
 fn three_evals() -> [(&'static str, Value); 2] {
     let mut two = example();
     let mut second = two["eval"][0].clone();
-    second["slug"] = json!("second");
+    second["slug"] = json!("planted-text-2");
     two["eval"] = json!([two["eval"][0], second]);
     let mut form = example();
     form["project"]["slug"] = json!("a-form");
@@ -59,7 +59,7 @@ fn one_eval<const N: usize>(changes: [(&str, Value); N], gone: &[Check]) -> Repo
 fn an_approved_exception_removes_one_answer_for_one_eval() {
     let all = ask(&[], &[]);
     assert_eq!(all.len(), 24);
-    for eval in [EVAL, "the-chat/second", "a-form/planted-text"] {
+    for eval in [EVAL, "the-chat/planted-text-2", "a-form/planted-text"] {
         for check in ORDER {
             let left = ask(&[does_not_apply(eval, check)], &[(eval, check)]);
             let mut expected = all.clone();
@@ -68,6 +68,18 @@ fn an_approved_exception_removes_one_answer_for_one_eval() {
             assert_eq!(left, expected);
         }
     }
+}
+
+#[test]
+fn an_exception_counts_for_both_of_two_evals_with_one_slug() {
+    let mut twice = example();
+    twice["eval"] = json!([twice["eval"][0], twice["eval"][0]]);
+    let projects = [("the-chat.toml", twice)];
+    let exceptions = [does_not_apply(EVAL, Check::SawIt)];
+    let gone = [(EVAL, Check::SawIt)];
+    let answer = answer_with(&projects, &files(), &exceptions, &gone);
+    assert_eq!(answer.validity_checks.len(), 14);
+    assert_eq!(problems(&answer), ["slug"]);
 }
 
 #[test]

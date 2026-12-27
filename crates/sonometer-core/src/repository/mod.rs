@@ -5,6 +5,8 @@ mod input;
 mod requirements;
 mod sonometer;
 
+use crate::cost;
+pub use crate::cost::EstimatedCost;
 use crate::fields::{Fault, Table, file_problem};
 use crate::finding::Finding;
 use crate::project::{self, Definition, Known};
@@ -34,6 +36,8 @@ pub struct Repository {
     /// What the validity checks say, eval by eval, in the order of `evals`.
     /// They are answers of their own and not in `findings`.
     pub validity_checks: Vec<Finding>,
+    /// What each eval could cost, in the order of `evals`.
+    pub estimated_costs: Vec<EstimatedCost>,
 }
 
 /// Every file that the definitions name. The caller looks for each of them,
@@ -101,17 +105,25 @@ pub fn check_repository(
         Folder::Open(definitions) => evals_with_cases(definitions, found),
         _ => Vec::new(),
     };
-    let validity_checks = evals_with_tables
+    let prices = sonometer.map(sonometer::prices).unwrap_or_default();
+    let definitions: Vec<Definition> = evals_with_tables
         .iter()
-        .flat_map(|(eval, table)| {
-            validity::check(&Definition::new(eval, table, &findings), &exceptions)
-        })
+        .map(|(eval, table)| Definition::new(eval, table, &findings))
+        .collect();
+    let validity_checks = definitions
+        .iter()
+        .flat_map(|definition| validity::check(definition, &exceptions))
+        .collect();
+    let estimated_costs = definitions
+        .iter()
+        .map(|definition| cost::estimated(definition, &prices))
         .collect();
     Repository {
         validity_checks,
+        estimated_costs,
         findings,
         results: sonometer.and_then(sonometer::results),
-        prices: sonometer.map(sonometer::prices).unwrap_or_default(),
+        prices,
         exceptions,
         evals: evals_with_tables
             .into_iter()

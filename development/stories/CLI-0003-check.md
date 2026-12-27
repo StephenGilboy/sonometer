@@ -20,7 +20,7 @@ A person or an agent runs one command and learns everything that is wrong with t
 **`sonometer check [--json]`.** It uses the reader from CLI-0002, calls the core once more for the whole answer, prints it and exits with its `exit_code`.
 
 - **JSON** is the core's answer as it is, on standard output, for every exit code.
-- **Plain text** has one line for each finding, giving its state, eval, check, file, field and sentence, then what it needs. After the findings come each eval's status and estimated cost, the requirements with no eval (or that this isn't known, naming the file that couldn't be read), and the approved exceptions. It says that the cost is the most the eval could cost and leaves out roles that aren't needed and the judge's validation set. It ends with a one-line count of each state.
+- **Plain text** has one line for each finding, giving its state, eval, check, file, field and sentence, then what it needs. After the findings come each eval's status and estimated cost, the requirements with no eval (or that this isn't known, naming the file that couldn't be read), and the approved exceptions. It says that the cost leaves out roles that aren't needed and the judge's validation set. Where `may_run_more_for_controls` is false, it calls the cost the most the eval could cost. Where it is true, it doesn't, and says that trials run only for a control aren't included. It ends with a one-line count of each state.
 - With no evals, it says so.
 - An unknown argument exits 2, as in CLI-0001.
 
@@ -131,6 +131,7 @@ argument = "Only the planted document contains the line, so the chat cannot say 
 9. The example with an empty project list, as a new clone of a repository after `init` has it, exits 0.
 10. With a project file, or `projects/` itself, that is a link leading outside the repository, it exits 2 and names it. It never says there are no evals.
 11. The command writes nothing, calls no network and never loads the adapter.
+12. With a generated control in place of the argued one, the text gives the same cost, says that trials run only for a control aren't included, and doesn't call it the most the eval could cost.
 
 ## Not here
 

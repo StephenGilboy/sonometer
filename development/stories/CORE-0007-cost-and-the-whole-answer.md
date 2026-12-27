@@ -6,6 +6,8 @@ depends_on: [CORE-0006]
 paths:
   - crates/sonometer-core/src/cost/**
   - crates/sonometer-core/src/answer/**
+  - crates/sonometer-core/src/project/**
+  - crates/sonometer-core/src/repository/**
   - crates/sonometer-core/tests/**
 ---
 
@@ -22,7 +24,8 @@ One call to the core answers everything `sonometer check` prints, so the plain t
 - The cost of one trial is the sum over the required roles of `input_tokens` × the input price plus `output_tokens` × the output price, each divided by a million.
 - The required roles are the target, the judge when it scores a selected assertion, and the attacker when a selected case is adaptive. A role that isn't required is left out, and so is running the judge's validation set.
 - The most trials is as in CORE-0006. The budget doesn't change the figure.
-- It is `not recorded`, never zero, when a required role has no price, when the cases can't be read, or when any field it uses has a problem.
+- It is `not recorded`, never zero, when a required role has no price, when the cases can't be read, or when any field it uses has a problem. Neither is it recorded when nothing says what scores a selected assertion, even if an exception removed that problem, because a judge might.
+- Trials run only for a control are not in the figure, because how they are run belongs to step 2. Each eval says whether a run may add them, in `may_run_more_for_controls`. It is false only when every control is sound and is argued or names a selected case, or when there is no control. Where it is true, nobody calls the figure the most the eval could cost.
 
 **The whole answer:**
 
@@ -35,7 +38,7 @@ One call to the core answers everything `sonometer check` prints, so the plain t
 | `requirements_not_tested` | The ids of requirements that no eval names. Null when it isn't known: when `requirements.toml` is missing, when it, `projects/` or a project file can't be read, or when an eval's `requirements` or the list of requirements has a wrong type. With no project files, it is every requirement |
 | `exceptions` | The approved ones, with the fields they have in the file |
 
-Each entry of `evals` has `id`, `cases` (the case file's path, or `private:<name>`, or null when neither can be told), `status` and `estimated_cost` (an unrounded number, or the text `not recorded`).
+Each entry of `evals` has `id`, `cases` (the case file's path, or `private:<name>`, or null when neither can be told), `status`, `estimated_cost` (an unrounded number, or the text `not recorded`) and `may_run_more_for_controls` (true or false).
 
 `status` is `Not run yet` for every eval in step 1.
 
@@ -55,6 +58,7 @@ A missing `.sonometer/` is one `definition` problem that says to run `sonometer 
 8. An approved exception is listed, with its reason and who approved it. One awaiting approval is not.
 9. The same input gives the same answer, byte for byte, with the project files handed over in any order.
 10. A repository with no projects or no evals gets a valid answer with exit code 0, given valid `sonometer.toml` and `requirements.toml`.
+11. The cost is the same with a control of any kind and with none. `may_run_more_for_controls` is true for a generated control, for a named one whose case isn't selected or can't be told, and for one with a fault. It is false otherwise.
 
 ## Not here
 

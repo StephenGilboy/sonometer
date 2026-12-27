@@ -1,0 +1,61 @@
+# The fifth of six parts: the reader of `.sonometer/`.
+# This is round 2 for this part. The number follows on from the reviews before it.
+story = "CLI-0002"
+kind = "code"
+round = 6
+pull_request = 34
+commit = "3d81cac52e17eca4a26b9e18ea37a2eac81cfe0b"
+verdict = "approve"
+reviewed_on = 2026-12-27
+# 31 changes to `places.ts` and `reader.ts`, each made alone in a copy, with `reader.test.ts` run each time. The unchanged copy passed.
+# A test failed for 29. The other two are the last lines below.
+broke = [
+  "An adapter outside: always found, never found, looked at through `join`, without the root, or by its last name alone; a folder, a device or anything else there counted; an error counted as found; and the file opened, or opened and read: 'an adapter is there only when a file is, inside or outside'. Reading it also ended the whole test file, because one link leads to `/dev/zero`",
+  "An adapter inside: a folder counted, none found, and a missing one found: the same test",
+  "An adapter that can't be opened, found or looked at again: 'what the system refuses to read cannot be opened, and is not missing'",
+  "Two names that look the same: the last one kept, and the first one kept: 'two project files whose names look the same are not taken for one'",
+  "A listed name split at its `\\`, a folder in `projects/` counted, and the list ended at a folder: 'only the .toml files directly in projects/ count'",
+  "A listed file that is gone called missing, and half a surrogate pair passed on: 'a project file that was listed and is gone cannot be opened, and is not missing' and 'a file name that is no text spoils nothing but itself'",
+  "The decoder's error: every one taken for bad bytes, none, the two swapped, and another code: 'a file too long for one text cannot be opened, and is not called invalid' and the tests of what is not UTF-8",
+  "The check after a step dropped, and the one after a link dropped: 'a case file is looked for step by step, and never outside' and the tests of links",
+  "NO TEST FAILED: any error with a code taken for bad bytes. See the second finding",
+  "NO TEST FAILED, and only Windows can tell: names compared before they are made well-formed text",
+]
+not_checked = [
+  "macOS and Windows.",
+  "A file swapped for a link between the look and the read. The plan leaves that out.",
+]
+
+# All four findings of CLI-0002-code-5 are settled. Each was tried with real files:
+#
+# 1. 35 adapters, most of them behind links that lead outside, as root and as a user without rights. All 13 that are files were found, also
+#    in a chain, after a `..` that follows a link, and with no permission to read. None of the other 22 was: missing names,
+#    folders, a pipe, a socket, devices, `/proc`, loops, links to nowhere, and names that are too long or hold a null character.
+#    `strace` saw what the whole process opened. In and around the repository that was `projects/` and the project file, and nothing outside,
+#    no pipe and no device. Looking asks the system about the file, and neither opens nor reads it.
+# 2. A broken `\xff.toml` beside a sound `\ufffd.toml`: the name comes back once, as one that can't be opened. One case is left, below.
+# 3. The test now compares what was read from `back\slash.toml`, and fails when the name is split.
+# 4. A case file of 600 MB can't be opened, one with bad bytes beside it is not text, and a sound one is read.
+#
+# What the answer reveals about a place outside: whether a file is there, and only behind a link that is in the repository. The core
+# already refuses a path that itself starts at `/` or climbs out with `..`, so those are never looked for. A missing file, a folder and a
+# device can't be told apart. No size, content or real path is passed on. The story asks to note which paths exist, and the plan says so
+# for this case.
+#
+# `pnpm verify` passed here on this commit, with 172 TypeScript tests, and `check` is green on it. Since 724bf3f only the
+# reader, its test, the notes and the last verdict changed. Nothing changes the gate: no script, lint setting, pinned tool, workflow or
+# lockfile is in the pull request. `main` is still at 7537762, where the branch starts. Nothing in the diff is private.
+#
+# Neither finding holds up this part.
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/reader.ts:55"
+what = "One case of two names that look the same still loses a file without a word. With a broken file called `\\xff.toml` beside a FOLDER whose name really is `\\ufffd.toml`, both names lead to the folder, both are left out, and `projects/` is said to be open and empty. It takes two very odd names, one of them a folder."
+fix = "When a name was listed twice, make it one that can't be opened, before asking whether it is a folder. Or say in the notes that it can happen."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/test/reader.test.ts:331"
+what = "The test of a file too long for one text throws an error that Node doesn't. The real one is an `Error` with the code `ERR_STRING_TOO_LONG`, and the test's is a `RangeError` with no code. So when every error with a code is taken for bad bytes, the test still passes, and a real file of 600 MB would be called invalid again. The code is right today."
+fix = "Give the test's error the code `ERR_STRING_TOO_LONG`."

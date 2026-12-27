@@ -1,6 +1,7 @@
 //! `[eval.cases]`: where an eval's cases are, and which ones it selects.
 
-use super::{Known, files};
+use super::{Known, case_file, files};
+use crate::cases::{Selection, Shape};
 use crate::fields::{
     Fault, Field, Kind, Place, Table, check_fields, check_table, check_unknown, optional, required,
     sound, sound_texts,
@@ -81,6 +82,16 @@ const SELECT_FIELDS: &[Field] = &[
 ];
 
 pub fn check(place: &Place, cases: &Table, known: &Known) -> Vec<Finding> {
+    let findings = check_table_alone(place, cases, known);
+    if findings.is_empty() {
+        case_file::check(place, cases, known)
+    } else {
+        findings
+    }
+}
+
+/// What can be said without looking at a case.
+pub fn check_table_alone(place: &Place, cases: &Table, known: &Known) -> Vec<Finding> {
     let names: Vec<&str> = FIELDS
         .iter()
         .map(|field| field.name)
@@ -132,6 +143,27 @@ pub fn file(cases: &Table) -> Option<&str> {
 pub fn selected_assertions(eval: &Table) -> Option<Vec<&str>> {
     let select = eval.get(CASES.name)?.get(SELECT.name)?.as_object()?;
     sound_texts(select, SELECT_FIELDS, "assertions")
+}
+
+/// What a case file calls its fields, with the usual name where none is given.
+pub fn shape(cases: &Table) -> Shape<'_> {
+    let named = |field| sound(cases, FIELDS, field)?.as_str();
+    Shape {
+        list: named("list"),
+        id: named("id").unwrap_or("id"),
+        kind: named("kind").unwrap_or("kind"),
+        assertions: named("assertions").unwrap_or("assertions"),
+        assertion_name: named("assertion_name").unwrap_or("name"),
+    }
+}
+
+pub fn selection(cases: &Table) -> Option<Selection<'_>> {
+    let select = cases.get(SELECT.name)?.as_object()?;
+    Some(Selection {
+        assertions: sound_texts(select, SELECT_FIELDS, "assertions")?,
+        kinds: sound_texts(select, SELECT_FIELDS, "kinds"),
+        exclude: sound_texts(select, SELECT_FIELDS, "exclude").unwrap_or_default(),
+    })
 }
 
 fn check_select(place: &Place, select: &Table) -> Vec<Finding> {

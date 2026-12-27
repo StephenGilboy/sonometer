@@ -84,7 +84,7 @@ impl SourceFile {
 }
 
 impl DataFile {
-    pub(super) fn value(&self, path: &str) -> Result<&Value, Fault> {
+    pub(crate) fn value(&self, path: &str) -> Result<&Value, Fault> {
         match self {
             DataFile::Parsed(value) => Ok(value),
             DataFile::NotOpened => Err(Blocked::CannotOpen.fault(path, "file")),

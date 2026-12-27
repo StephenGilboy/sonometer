@@ -23,6 +23,8 @@ Sonometer works with the case files a repository already has, in the shape they 
 
 **Selecting.** A case is selected when it has at least one assertion named in `select.assertions`, its kind is in `select.kinds` if that is given, and its id isn't in `select.exclude`. A case is scored only on the selected assertions. A case with no assertions field is allowed and never selected, because a control case may have none.
 
+When a field under `cases` has a problem of its own, or a private set is named, the cases aren't looked at. Nobody can say then which ones were meant, so nothing in the table below is reported for that eval, except about its validation set, and its cases count as not known.
+
 **Faults.** Each is one `definition` problem in the project file, on a field under the eval:
 
 | Fault | Field |
@@ -59,7 +61,7 @@ Sonometer works with the case files a repository already has, in the shape they 
 
 An empty list is reported once, as an empty set.
 
-**Files that can't be read,** in the sense of CORE-0002. A case file or validation set that isn't valid JSON, can't be opened or is a link that leads outside gives one `definition` problem whose `file` is that file, with no `field` and no `eval`, even when several evals use it. A file the definition names that doesn't exist was reported by CORE-0004 and isn't reported again. A file that the caller found and didn't read counts as one that can't be opened. A path that is only an adapter has to be there and nothing more, so whatever stopped the caller from opening it isn't a problem. These problems come after the project files and before `exceptions.toml`, by path.
+**Files that can't be read,** in the sense of CORE-0002. A case file or validation set that isn't valid JSON, can't be opened or is a link that leads outside gives one `definition` problem whose `file` is that file, with no `field` and no `eval`, even when several evals use it. A file the definition names that doesn't exist was reported by CORE-0004 and isn't reported again. A file that the caller found and didn't read counts as one that can't be opened. A path that is only an adapter has to be there and nothing more, so whatever stopped the caller from opening it isn't a problem. These problems come after the project files and before `exceptions.toml`, by path. A path counts as it is written, so `evals/cases.json` and `evals/./cases.json` are two.
 
 **What later stories need from this one:** for each eval, whether its cases could be read, which are selected and how many the file holds, which control covers each, and which fields already have a problem.
 

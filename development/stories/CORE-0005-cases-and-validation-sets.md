@@ -1,12 +1,14 @@
 ---
 id: CORE-0005
 title: Cases and validation sets
-status: ready
+status: done
 depends_on: [CORE-0004]
 paths:
   - crates/sonometer-core/src/cases/**
   - crates/sonometer-core/src/project/**
-  - crates/sonometer-core/tests/cases*
+  - crates/sonometer-core/src/repository/**
+  - crates/sonometer-core/src/fields/**
+  - crates/sonometer-core/tests/**
 ---
 
 # Cases and validation sets
@@ -17,9 +19,11 @@ Sonometer works with the case files a repository already has, in the shape they 
 
 ## What to build
 
-**Reading a case file.** Take the list, and from each case its id, its kind, its assertions' names, and the fields the definition names. Ignore every other field. Kinds are the repository's own labels and mean nothing to Sonometer. An id, a kind and an assertion's name are texts that aren't blank. Any other value, a number included, counts as missing and is reported where a missing one would be. While any case's id has a problem, an id that a definition names and the file lacks isn't reported, because it may be the same fault.
+**Reading a case file.** Take the list, and from each case its id, its kind, its assertions' names, and the fields the definition names. Ignore every other field. Kinds are the repository's own labels and mean nothing to Sonometer. An id, a kind and an assertion's name are texts that aren't blank. Any other value, a number included, counts as missing and is reported where a missing one would be. While a problem with an id is reported on `cases.file`, an id that a definition names and the file lacks isn't reported, because it may be the same fault. In the same way, a name in `select.assertions` that no case uses isn't reported while there is a problem on `cases.assertions` or `cases.assertion_name`. An assertion that isn't a table has no name.
 
 **Selecting.** A case is selected when it has at least one assertion named in `select.assertions`, its kind is in `select.kinds` if that is given, and its id isn't in `select.exclude`. A case is scored only on the selected assertions. A case with no assertions field is allowed and never selected, because a control case may have none.
+
+When a field under `cases` has a problem of its own, or a private set is named, the cases aren't looked at. Nobody can say then which ones were meant, so nothing in the table below is reported for that eval, except about its validation set, and its cases count as not known.
 
 **Faults.** Each is one `definition` problem in the project file, on a field under the eval:
 
@@ -44,9 +48,15 @@ Sonometer works with the case files a repository already has, in the shape they 
 - When the list can't be found or holds something that isn't a table, that is the only problem reported from this table.
 - When no case is selected, that is the only problem on `cases` and `assertions`.
 - A field whose value is null is missing. A case is adaptive when the field named by `adaptive` is there and not null.
-- One fault in several cases is one finding, and the sentence names the cases. `case` is set only when one case is concerned.
-- A field that cases lack is reported once, at the first place the definition names it: `planted_text`, then `assertions`. Where several assertions share the fault, `field` names the first and the sentence names them all.
-- `text` holds text that isn't blank. `any_of` holds a list with at least one text. For `cost`, the check only confirms that the three inputs are there and that the reference case exists. An input that a judge's question uses must be there, and may hold anything.
+- One fault in several cases is one finding, and the sentence names the cases. `case` is set only when one case is concerned, and only by an id of its own. A case with no id, or with one that another case has too, is named by its place in the list, from 1.
+- Two different faults on one field are two findings, in the order of the table, such as a selected case with no id and an id that two others share.
+- A field that cases lack is reported once, at the first place the definition names it: `planted_text`, then `assertions`. Where several assertions share the fault, `field` names the first in the order of `select.assertions`, and the sentence names them all.
+- What is wrong with a field that inputs name is one of four things: it is missing, it isn't a text, it isn't a list of texts, or it doesn't name a case. Each is a finding of its own, which names only the assertions and cases where that is so. A case already reported on `planted_text` isn't reported again for the same field.
+- An input is looked for in the selected cases that have that assertion, because the others aren't scored on it. When a case has two assertions of that name, both are looked at. An input that isn't used, or that has a fault in the definition, isn't looked for.
+- A case covered by three controls is one problem, on the second. A control covers the cases whose ids it lists, selected or not, and `*` covers every selected case. A control whose `cases` has a fault covers none.
+- A control's `case` is looked for only when its `kind` is `named`. With a faulty `kind` it may not belong there.
+- An attacker isn't asked for when `roles` itself, or `roles.attacker`, isn't a table. A case is adaptive even when the field holds `false`, and the sentence says why.
+- `text` holds text that isn't blank. `any_of` holds a list with at least one text and nothing that is blank or not a text, because a blank text appears in every reply. For `cost`, the check only confirms that the three inputs are there and that the reference case exists. A `reference` that isn't a text names no case. An input of an `own` assertion, or one that a judge's question uses, must be there, and may hold anything.
 
 **Validation sets.** The file is a list. Each entry has `id`, `shown` (the text the judge reads) and `verdict`. All problems are on `judge.validation_set`:
 
@@ -57,9 +67,17 @@ Sonometer works with the case files a repository already has, in the shape they 
 
 An empty list is reported once, as an empty set.
 
-**Files that can't be read,** in the sense of CORE-0002. A case file or validation set that isn't valid JSON, can't be opened or is a link that leads outside gives one `definition` problem whose `file` is that file, with no `field` and no `eval`, even when several evals use it. A file the definition names that doesn't exist was reported by CORE-0004 and isn't reported again.
+- `id`, `shown` and `verdict` are texts that aren't blank. Anything else counts as missing, so a verdict of null, or of `{ "pass": null }`, is never read as one. A verdict is compared as it is written.
+- An `assertion` of null is missing. Any other value that isn't the name of an entry under `assertions`, a number or a blank text included, is a name with no entry.
+- Entries for an assertion that isn't selected, or that no judge scores, are ignored whole: nothing in them is looked at.
+- When no judge scores a selected assertion, or a fault in the definition leaves it unknown who scores one of them, only the list and the three fields are checked, in every entry. When a fault leaves the `verdicts` of one assertion unknown, no verdict is compared with them, and the others are checked as usual.
+- One fault in several entries is one finding that names them by id, or by place in the list, from 1, when an entry has no id or shares it with another. Two entries may have the same id. `case` is never set, because an entry isn't a case of the eval.
+- Different faults are findings of their own, in this order: one of the three is missing, `assertion` is missing, `assertion` has no entry, the verdict isn't allowed. A verdict that never appears is reported only when no entry has a problem, because that problem may be why.
+- The set is checked whatever is wrong with the cases, a private case set included.
 
-**What later stories need from this one:** for each eval, whether its cases could be read, which are selected and how many the file holds, which control covers each, and which fields already have a problem.
+**Files that can't be read,** in the sense of CORE-0002. A case file or validation set that isn't valid JSON, can't be opened or is a link that leads outside gives one `definition` problem whose `file` is that file, with no `field` and no `eval`, even when several evals use it. A file the definition names that doesn't exist was reported by CORE-0004 and isn't reported again. A file that the caller found and didn't read counts as one that can't be opened. A path that is only an adapter has to be there and nothing more, so whatever stopped the caller from opening it isn't a problem. These problems come after the project files and before `exceptions.toml`, by path. A path counts as it is written, so `evals/cases.json` and `evals/./cases.json` are two.
+
+**What later stories need from this one:** for each eval, whether its cases could be read, which are selected and how many the file holds, which control covers each, which are adaptive, which fields already have a problem, and whether the validation set it names is there and couldn't be read.
 
 ## Acceptance
 

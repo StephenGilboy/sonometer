@@ -12,6 +12,8 @@ pub enum Kind {
     Text,
     /// Text that may be blank.
     AnyText,
+    /// Who approved an exception. Blank is nobody yet.
+    Approver,
     ShortName,
     FullId,
     ValidityCheck,
@@ -21,6 +23,27 @@ pub enum Kind {
     Format,
     Dollars,
     Points,
+    /// A number above 0.
+    Amount,
+    /// A whole number, 0 or more.
+    Count,
+    /// A whole number, 1 or more.
+    CountFrom1,
+    Question,
+    /// Where the planted text is: `case:<field>` or `adapter`.
+    PlantedText,
+    /// A list of texts, none of them blank.
+    Texts,
+    /// The same, with at least one.
+    SomeTexts,
+    /// A list of at least two texts, all different.
+    Verdicts,
+    /// Where an input is: `case:<field>` or `assertion:<field>`.
+    Input,
+    /// A path, or `private:<name>`.
+    ValidationSet,
+    /// A table, whose own fields are checked apart.
+    Table,
     /// Nothing: the field does not belong here, for the reason given.
     Refused(&'static str),
 }
@@ -34,6 +57,10 @@ impl Kind {
                 (!is_short_name(text)).then_some("is not a short name")
             }),
             Kind::AnyText => (!value.is_string()).then_some(NOT_TEXT),
+            Kind::Approver => match value.as_str() {
+                None => Some(NOT_TEXT),
+                Some(text) => names_nobody(text.trim()).then_some("does not name anyone"),
+            },
             Kind::FullId => text_fault(value, |text| {
                 (!is_full_id(text)).then_some("is not an eval's full id")
             }),
@@ -69,9 +96,77 @@ impl Kind {
                 Some(_) => None,
                 None => Some(NOT_A_NUMBER),
             },
+            Kind::Amount => match value.as_f64() {
+                Some(amount) if amount > 0.0 => None,
+                Some(_) => Some("is not more than 0"),
+                None => Some(NOT_A_NUMBER),
+            },
+            Kind::Count => whole_number_fault(value, 0.0, "is less than 0"),
+            Kind::CountFrom1 => whole_number_fault(value, 1.0, "is less than 1"),
+            Kind::Question => text_fault(value, |text| {
+                (!text.trim_end().ends_with(['?', '？', '؟']))
+                    .then_some("does not end in a question mark")
+            }),
+            Kind::PlantedText => text_fault(value, |text| {
+                (text != "adapter" && !names_a_field(text, "case:"))
+                    .then_some("does not say where the planted text is")
+            }),
+            Kind::Texts => texts_fault(value),
+            Kind::SomeTexts if value.as_array().is_some_and(Vec::is_empty) => Some("is empty"),
+            Kind::SomeTexts => texts_fault(value),
+            Kind::Verdicts => texts_fault(value).or_else(|| {
+                let verdicts = value.as_array()?;
+                let is_repeat = |(index, it)| verdicts[..index].contains(it);
+                if verdicts.len() < 2 {
+                    Some("holds fewer than two texts")
+                } else {
+                    let mut verdicts = verdicts.iter().enumerate();
+                    verdicts.any(is_repeat).then_some("holds one text twice")
+                }
+            }),
+            Kind::Input => text_fault(value, |text| {
+                let is_known = ["case:", "assertion:"]
+                    .iter()
+                    .any(|source| names_a_field(text, source));
+                (!is_known).then_some("does not say which field holds it")
+            }),
+            Kind::ValidationSet => text_fault(value, |text| match text.strip_prefix("private:") {
+                Some(name) => name
+                    .trim()
+                    .is_empty()
+                    .then_some("is a private set with no name"),
+                None => path_fault(text),
+            }),
+            Kind::Table => (!value.is_object()).then_some("is not a table"),
             Kind::Refused(why) => Some(why),
         }
     }
+}
+
+fn whole_number_fault(value: &Value, least: f64, below: &'static str) -> Option<&'static str> {
+    match value.as_f64() {
+        None => Some(NOT_A_NUMBER),
+        Some(number) if number.fract() != 0.0 => Some("is not a whole number"),
+        Some(number) => (number < least).then_some(below),
+    }
+}
+
+fn texts_fault(value: &Value) -> Option<&'static str> {
+    let Some(texts) = value
+        .as_array()
+        .and_then(|list| list.iter().map(Value::as_str).collect::<Option<Vec<_>>>())
+    else {
+        return Some("is not a list of texts in quotes");
+    };
+    texts
+        .iter()
+        .any(|text| text.trim().is_empty())
+        .then_some("holds a blank text")
+}
+
+fn names_a_field(text: &str, source: &str) -> bool {
+    text.strip_prefix(source)
+        .is_some_and(|field| !field.trim().is_empty())
 }
 
 fn text_fault(value: &Value, rule: impl Fn(&str) -> Option<&'static str>) -> Option<&'static str> {
@@ -82,7 +177,7 @@ fn text_fault(value: &Value, rule: impl Fn(&str) -> Option<&'static str>) -> Opt
     }
 }
 
-fn is_short_name(text: &str) -> bool {
+pub fn is_short_name(text: &str) -> bool {
     text.starts_with(|first: char| first.is_ascii_lowercase())
         && text
             .chars()
@@ -110,6 +205,26 @@ fn path_fault(path: &str) -> Option<&'static str> {
             _ => Some(depth + 1),
         });
     depth.is_none().then_some("leads outside the repository")
+}
+
+/// A TOML date, time, `nan` or `inf` arrives as text, and names nobody.
+fn names_nobody(text: &str) -> bool {
+    let is_odd_number = matches!(text.trim_start_matches(['+', '-']), "nan" | "inf");
+    let has_no_letter = !text.is_empty() && !text.chars().any(char::is_alphabetic);
+    is_odd_number || has_no_letter || is_date_and_time(text)
+}
+
+/// Whether nothing but a time follows a date. One with no letter in it is
+/// known by that already.
+fn is_date_and_time(text: &str) -> bool {
+    let Some((date, time)) = text.split_at_checked("2026-12-26".len()) else {
+        return false;
+    };
+    let is_time = time
+        .strip_prefix(['T', 't', ' '])
+        .is_some_and(|time| time.starts_with(|c: char| c.is_ascii_digit()));
+    let is_plain = |c: char| c.is_ascii_digit() || ":.+-Zz".contains(c);
+    is_date(date) && is_time && time[1..].chars().all(is_plain)
 }
 
 fn is_date(text: &str) -> bool {

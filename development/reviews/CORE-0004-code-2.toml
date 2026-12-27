@@ -1,0 +1,48 @@
+story = "CORE-0004"
+kind = "code"
+round = 2
+pull_request = 11
+commit = "b58368f39881cc077ca0b7ffaf28420f6176a910"
+verdict = "approve"
+reviewed_on = 2026-12-26
+# 88 changes that compiled, each made alone in a copy, with every Rust test of the core run each time. A test failed for 87, and
+# the unchanged copy passed. The one that nothing noticed is the finding below.
+broke = [
+  "Every field of `cases` and `select` that is a text or a list: a blank accepted, a required one made optional, five of the optional ones made required, an empty `select.assertions` accepted, and an empty `kinds` or `exclude` refused: 'a fault in a field of the cases is one problem that says what to write'",
+  "`file` as any text, and a blank `private` accepted: 'a faulty file or private set is one problem on it'",
+  "`file` and `private`: one asked about twice, one of them alone called a fault, a faulty one counted as missing, the problem put on `file`, or put last, or hiding the faults of the fields: 'cases have a file or a private set and never both' and others",
+  "`cases` and `select`: optional, or a text accepted in their place: 'a missing table or a text in its place is one problem'",
+  "`cases`, `select` and `control` not looked at, looked at in another order, or not known as fields, and unknown fields in each not reported: 'unknown fields come after the known ones beside them', 'faults come out in the order of the fields' and others",
+  "A control's `kind`: optional, any text, or another list's names; and for each kind, `case` and `argument` swapped, wrongly required, wrongly refused, or neither: 'a case belongs with named only and an argument with argued only'",
+  "`case` and `argument` asked for or refused when `kind` has a fault: 'a faulty kind is not also a fault of what depends on it'",
+  "A control's `cases`: optional or empty, and a blank `case` or `argument`, or a `case` that has to be a short name: 'a fault in a control is one problem that says what to write'",
+  "`*`: another sign in its place, refused alone, accepted beside one other, seen only when first or only when last, and the rule asked of another field or dropped: 'a star stands alone'",
+  "A list inside a table: its eval lost, its path cut short or doubled, positions from 0, an item named by its kind, and [[control]] in the advice: 'an eval may have no control or several and each is named by its position', 'controls that are not a list of tables are one problem' and others",
+  "Unknown requirements: a repeated id shown twice, the last use shown in place of the first, no comma, and known and unknown swapped: 'an eval is told of a requirement that does not exist'",
+  "`private` that has to be a short name: NO TEST FAILED",
+]
+not_checked = [
+  "The builder's own 144 changes. The changes above were chosen separately.",
+  "How a real TOML parser hands these tables over. CLI-0002 chooses the parser.",
+]
+
+# `pnpm verify` passed on this commit, with 104 Rust and 59 TypeScript tests, and `check` is green on it. `main` is still
+# 0798dbe, where the branch starts, so the merged result is what was checked.
+#
+# This part meets the lines of the story it covers: acceptance 2, 3 and 10 for `cases`, `select` and `control`. What it leaves for
+# later parts (a file that doesn't exist, a private set that can't be read) is in the plan, the notes and the pull request.
+#
+# The three findings of CORE-0004-code-1.toml are settled. The plan carries the findings of the second plan review to part 5, the
+# notes give the real numbers and part 3 is split, and an unknown requirement is named once with advice that fits one or several.
+#
+# The new sentences in the story say what the approved plan already said. Everything outside project/ is in the story's `paths`.
+# Nothing in the diff is private.
+#
+# The finding below does not block. The code is right: I tried `spring`, `Spring cases` and `a/b` as `private` with no `file`, and
+# each gave no findings.
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/project/cases.rs:111"
+what = "No test shows a sound private set accepted. `private` is tested with values that are refused, and beside `file`, but never alone with a good name. When I made it take only short names, no test failed."
+fix = "In a later part, and in part 5 at the latest, test `private` with no `file` and a name that isn't a short name, such as `Spring cases`. It gives no findings now, and only the `not known` one once part 5 is in."

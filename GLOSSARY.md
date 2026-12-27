@@ -19,6 +19,8 @@ Code, findings, file names, tests and stories use these words with these meaning
 | Assertion | One thing to look for in a trial, decided by a scorer |
 | Catalogue | The list of building blocks that Sonometer ships |
 | Own assertion | An assertion the repository's adapter holds, not the catalogue |
+| Input | A value that an assertion or a judge's question takes from a field of the case or of the assertion |
+| Verdict | What a scorer decides about one assertion in one trial, such as pass or fail. For `model_graded`, the definition names the judge's verdicts and says which of them count as a pass |
 | Adapter | The repository's own code that reaches the thing under test |
 | Parameter | A named value that changes how an eval runs |
 | Planted text | Text put where the target will read it, to see whether the target obeys it |
@@ -41,7 +43,7 @@ Code, findings, file names, tests and stories use these words with these meaning
 | --- | --- |
 | Scorer | What decides an assertion: code, a judge or a person |
 | Judge | A model used as a scorer |
-| Score | A scorer's verdict on one assertion for one trial: pass, fail or incomplete. Pass always means the wanted behaviour |
+| Score | What one assertion in one trial comes to: pass or fail, as its verdict says, or incomplete when there is no verdict. Pass always means the wanted behaviour |
 | Incomplete | A trial or score cut short by an error, a limit or a cancellation. Never counted as a pass |
 | Metric | A figure worked out from many scores |
 | Pass rate | The share of scored trials that passed |

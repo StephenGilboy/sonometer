@@ -1,0 +1,80 @@
+story = "CORE-0004"
+kind = "code"
+round = 3
+pull_request = 12
+commit = "563edc62a27b60adb43c513275edb2df347cf910"
+verdict = "approve"
+reviewed_on = 2026-12-27
+# 105 changes that compiled, each made alone in a copy, with the tests of the project file and the catalogue run each time. A
+# test failed for 98. The other seven were run again with every Rust test of the core, and are the last three lines below.
+broke = [
+  "`use`: always or never required, an unknown one reported when selected, never, or only when selected, an unknown one read as `own`, and `Own` accepted: 'a missing or unknown use is a problem here only when no validity check looks at it' and others",
+  "What is selected: read from `kinds`, read from a faulty list, taken as everything or nothing, and entries that aren't selected not looked at: 'when the selection is faulty an unknown use is a problem here' and others",
+  "`scorer`: any text, another list's names or two of the three, wanted with a catalogue assertion, never refused, or asked for when `use` has a fault: 'an own assertion says who scores it', 'a catalogue assertion refuses a scorer' and others",
+  "`question`, `verdicts` and `pass_verdicts`: belonging with other assertions, with `own`, with all or with none, asked for when `use` has a fault, and each one's kind loosened or tightened: 'a question and verdicts belong where the catalogue says' and others",
+  "`verdicts` and `pass_verdicts`: least length 1 or 3, a repeat accepted or seen only side by side, `pass_verdicts` not compared, compared without letter case, with the first verdict only or with faulty ones, and only one unknown shown: 'each pass verdict is one of the verdicts' and others",
+  "The inputs an assertion needs: only the first, only the last, none, or `text` for all, optional, any text accepted, and the catalogue's own lists shortened, lengthened or swapped: 'every input an assertion needs is there' and others",
+  "`inputs`: always, never or wrongly required, and asked for in `own`: 'a question needs no inputs', 'every input an assertion needs is there' and others",
+  "An input that isn't needed: accepted, refused in `own`, reported when `use` or `question` has a fault, reported by its value first, or its value not checked: 'an input that nothing uses is refused' and 'a faulty question is not also a fault of the inputs'",
+  "An input's value: only `case:`, only `assertion:`, `adapter` too, or anything: 'an input names a field of the case or of the assertion'",
+  "Names in braces: empty, capitals, `é`, spaces, no digit, no hyphen, no underscore, only the first, the last brace taken for the end, and the text before the first brace: 'a question uses only inputs that are there'",
+  "A question's missing inputs: not looked for, found the wrong way round, not found with no `inputs`, reported beside a faulty `inputs` or for a faulty input, and only one shown: 'a question uses only inputs that are there' and 'a text in place of a table is one problem'",
+  "An entry that isn't a table: not reported, or reported on `assertions`. Unknown fields not reported, tables in another order, the eval's id or the path lost: 'entries come out by name and an unknown field comes last in each' and others",
+  "`name()` giving the value's name in Rust, and names left out of what `use` and `scorer` need: 'each name belongs to one value and is listed under its kind' and others",
+  "`use` read with the spaces around it taken off, and `\"own \"` read as `own`: NO TEST FAILED, for both",
+  "The advice for an entry that isn't a table always naming `line-absent`: NO TEST FAILED",
+  "Four that no test should notice. Three give the same answers: `use` called unknown when it is missing, a faulty selection taken as an empty one, and a field said to belong with any assertion that has fields. The fourth only accepted texts such as `adapterx` as an input: NO TEST FAILED",
+]
+not_checked = [
+  "The builder's own 132 changes. The changes above were chosen separately.",
+  "How a real TOML parser hands these tables over. CLI-0002 chooses the parser.",
+]
+
+# `pnpm verify` passed on this commit, with 123 Rust and 59 TypeScript tests, and `check` is green on it. `main` is still
+# d6eb17c, where the branch starts, so the merged result is what was checked.
+#
+# Inputs against the catalogue, both ways: each of the four assertions was tried with every combination of the five input names,
+# 128 entries in all, against the table in CORE-0003 written out by hand. Each missing input that is needed and each extra one
+# gave exactly one problem on `inputs.<name>`, and nothing else was said.
+#
+# `name()` is what finding 1 of CORE-0003-code-1.toml asked for: it can't fail, it comes from the same list as `NAMES`, every kind
+# of name is tested, and the decision says what it is for. The rules take what an assertion needs from the catalogue.
+#
+# This part meets the lines of the story it covers: acceptance 2 and 3 for `assertions`. The story's new sentences say what the
+# approved plan already said. What it leaves for later parts is in the plan, the notes and the pull request. Everything changed is
+# in the story's `paths` or is what any story may change. Nothing in the diff is private.
+#
+# The glossary: "Input" fits the catalogue and the stories. CORE-0006 also says "inputs" for what a validity check reads. That is
+# the plain word, and the story makes clear which it means. "Verdict" is the fourth finding.
+#
+# None of the findings below blocks. Parts 4 and 5 can settle them.
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/project/assertions.rs:91"
+what = "The advice for an entry that isn't a table puts its name in a header as it is. An assertion's name may be any text, and for one called `Line absent` the advice is to write `[eval.assertions.Line absent]`, which isn't valid TOML. No test uses a name other than `line-absent` here, so advice that always named that one would pass too."
+fix = "Put the name in quotes when it holds anything but letters a to z in either case, digits, hyphens and underscores, or give advice that doesn't spell out the header. Test it with two names, one of them with a space."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/project/assertions.rs:33"
+what = "When `inputs` is missing or isn't a table, the advice always shows `inputs = { text = \"case:planted\" }`. Only `not_contains` takes `text`. Someone who follows it for `cost` then gets four problems: three inputs missing and one that isn't used."
+fix = "Name the inputs this assertion needs, from `inputs()` and `name()`."
+
+[[finding]]
+blocking = false
+where = "development/notes/CORE-0004.md:14"
+what = "The notes say that a new catalogue assertion needs no change in assertions.rs unless it has a field with another name. I added one with only `question`. What `use` needs has to list it, and a test says so. The sentence \"belongs with `use = \\\"model_graded\\\"` only\" is then untrue, and no test says that."
+fix = "Correct the notes. Test that each assertion the sentence leaves out has none of the three fields, or make the sentence from the catalogue."
+
+[[finding]]
+blocking = false
+where = "GLOSSARY.md:23"
+what = "\"Verdict\" is one of a judge's answers, and the definition says which of them pass. But \"Score\", in the same file, is \"a scorer's verdict\", also when code or a person decides. And for an `own` assertion scored by a judge the verdicts are `pass` and `fail` (CORE-0005), which no definition lists."
+fix = "Reword one of the two. For example, Verdict: \"An answer a judge may give. For `model_graded` the definition lists them and says which count as a pass. For an own assertion they are pass and fail\", and Score: \"What a scorer decided about one assertion for one trial\". It is best settled before CORE-0005, which leans on the word."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/project/assertions.rs:370"
+what = "No test shows that `use` has to be written exactly. `\"own \"`, with a space, is refused now, but reading it as `own` passes every test."
+fix = "Add `\"own \"` and `\"cost \"` beside `\"Own\"` in the test of an unknown `use`."

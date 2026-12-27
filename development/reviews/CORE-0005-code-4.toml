@@ -1,0 +1,71 @@
+# The fourth of six parts: planted texts, controls and the attacker role, against the selected cases.
+story = "CORE-0005"
+kind = "code"
+round = 1
+pull_request = 18
+commit = "cc42ebc883129ffbad824e98201fecd5b7df0145"
+verdict = "approve"
+reviewed_on = 2026-12-27
+# 71 changes that compiled, each made alone in a copy, with the tests of the cases, the project file and the repository run
+# each time. The unchanged copy passed. A test failed for 65. The last four lines are the other six.
+broke = [
+  "The planted text: not reported, looked for in every case, a blank, an empty or any other value accepted, another field looked at, put on `adapter`, and `adapter` taken as a field: 'a selected case with no planted text is a problem' and others",
+  "The attacker: not reported, asked for by cases that aren't selected or aren't adaptive, asked for when it is there, only with no `roles` or never then, the target looked for in its place, and put on `judge`: 'an adaptive case asks for an attacker', 'an attacker is not called missing when the roles have a fault' and others",
+  "Adaptive: false taken as not adaptive, null taken as adaptive, and a field used that the definition doesn't name: 'an adaptive case asks for an attacker' and 'an adaptive field that is null or absent asks for no attacker'",
+  "`evals`: no case adaptive, no control, the last control for the first, positions from 0, and a faulty control not counted in the positions: 'each selected case is listed with the first control that covers it' and others",
+  "What a control covers: `*` covers unselected cases or none, ids only when selected, in any letter case or only the first, and `*` beside an id taken as every case or as an id: 'a case that is not selected is covered only by its id', 'a control whose cases have a fault covers none' and others",
+  "A wrong id in a control: not reported, hidden by an empty selection, not hidden by a faulty id, looked for only in selected cases, compared in any letter case or without its blanks, right ids named beside it, and not looked for under a named control: 'a control that names an id the file lacks is a problem' and others",
+  "When an id counts as faulty: with an empty selection, for one of its two reasons only, and for a case that isn't selected: 'an id is not called absent while the id of a case is a problem' and others",
+  "A case under two controls: not reported, put on the first, the last or each later one, only for selected cases, and said before a wrong id: 'a case covered by two controls is a problem on the second' and others",
+  "The control case: not reported, has to be selected, looked for with any kind, a faulty kind or a blank, and put on `cases`: 'a control case that the file lacks is a problem and need not be selected' and others",
+  "Names of cases: a shared id used in the sentence or in `case`, only the second of the two named by its place, and `case` set to the first of two: 'a case that shares its id is named by its place' and others",
+  "Carrying the findings: lost inside a table or in the items of a list, matched by the last name alone, and the eval's id left out: 'faults from the cases stand in the order of the fields' and others",
+  "NOT NOTICED: `planted` and `attack` always written in the two sentences, whatever name the definition gives. See the first finding",
+  "NOT NOTICED: a control with a faulty `kind` taken to cover no case. See the first finding",
+  "NOT NOTICED, and no fault: a finding carried on a whole table lost in `check_table`. Nothing makes one yet. See the fourth finding",
+  "NOT NOTICED, and no fault: a carried finding put before the definition's own fault on the same field, or left out beside one. A field never has both, as the notes say",
+]
+not_checked = [
+  "The builder's own 79 changes. The changes above were chosen separately.",
+  "The faults that parts 5 and 6 will report. Until then a case that lacks an input, or a wrong `reference`, gives no finding, as the plan says.",
+]
+
+# This part does what the plan gives it, and each of its rows in the story's table gives one problem on the right field.
+#
+# - `pnpm verify` passed on this commit, with 191 Rust and 59 TypeScript tests, and `check` is green on it. `main` is still
+#   a69ecbc, where the branch starts, so the merged result is what was checked.
+# - Acceptance 7 and 8, and the parts of 3, 4, 6, 10 and 11 that belong here, are tested. Each refusal has a partner that is accepted.
+# - The three findings of CORE-0005-code-3.toml are settled. A case that shares its id is named by its place, with no `case`.
+# - The third finding of CORE-0005-code-2.toml is settled for this part: `evals` says whether each selected case is adaptive and
+#   gives the first control that covers it. That is enough for CORE-0006 and CORE-0007. The validation set is still for part 6.
+# - `control` is empty also when the control that should cover a case has a fault. That fault is in `findings`, and CORE-0006
+#   already counts every field of a control as an input, so it isn't reported as a case with no control.
+# - The changes to the story follow the approved plan or fill in what a control covers. The Intent is untouched.
+# - Every rule is in the core, nothing changed outside the story's paths, the words match the glossary, and nothing in the
+#   diff is private. No sentence holds a value from a case beyond its id.
+#
+# None of the findings below holds up this part. All can be settled in part 5.
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/cases/fit.rs:33"
+what = "Two small promises have no test, though the code keeps them. The sentences about the planted text and the attacker name the field that the definition gives, but every faulty case in the tests uses `planted` and `attack`, so a sentence that always said those would break nothing. It is the gap that the last review found for the four fields under `cases`. And a control with a faulty `kind` still covers its cases, because only a fault in `cases` stops that, but no test says so."
+fix = "Give the planted text and the adaptive field another name in one faulty definition, and compare both sentences. Put a control with `kind = \"none\"` first and one that covers the same case second, and expect a problem on `control.1.kind` and one on `control.2.cases`."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/project/fit.rs:81"
+what = "`is_absent` asks `has_faulty_id` again for every id that a control lists, and that compares every id in the file with those before it. The time grows with the cube of the size: when one control lists every case, an optimized build took 0.1 seconds for 500 cases, 0.9 for 1,000 and 6.9 for 2,000. With `*` it took 8 milliseconds for 2,000. The answers are right."
+fix = "Ask once, before the closure, and use the answer in it. That was tried, and the 2,000 cases took 19 milliseconds. Do the same for `reference` in part 5."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/project/fit.rs:58"
+what = "The advice for a missing planted text says to \"write `planted_text` with the name of the field that holds it\". A person who does that writes `planted_text = \"planted\"`, which is refused, because it needs `case:` before the name."
+fix = "Say it as the definition's own advice does: write `planted_text` with `case:` and the name of the field that holds it."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/fields/mod.rs:189"
+what = "`check_table` puts out findings carried on the table itself when the table is sound. No finding of this part is on such a field: `roles.attacker` is reported only when it isn't there, and `check_fields` puts that one out. Nothing tests the line, and removing it changes no answer."
+fix = "If part 5 or 6 puts a finding on a whole table, test it there. If neither does, remove the line and correct the comment on `carried`."

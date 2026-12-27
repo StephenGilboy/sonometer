@@ -1,6 +1,7 @@
 //! What the caller found when it looked for the files.
 
 use crate::fields::{Fault, Table};
+use serde_json::Value;
 use std::collections::BTreeMap;
 
 pub enum Folder<T> {
@@ -17,6 +18,21 @@ pub enum SourceFile {
         line: Option<usize>,
     },
     Parsed(Table),
+}
+
+/// A file that a definition names and the caller found. For a path that is
+/// only an adapter, any of these says that it is there. For a case file or a
+/// validation set, the content counts.
+#[derive(Clone)]
+pub enum DataFile {
+    /// Right for an adapter. Any other file counts as one that can't be opened.
+    NotOpened,
+    Blocked(Blocked),
+    /// The line of the mistake, when the parser gives it.
+    NotJson {
+        line: Option<usize>,
+    },
+    Parsed(Value),
 }
 
 /// Why a file or folder that is there was not opened.
@@ -62,15 +78,26 @@ impl SourceFile {
                 needs: "Create this file.".into(),
             }),
             SourceFile::Blocked(blocked) => Err(blocked.fault(path, "file")),
-            SourceFile::NotToml { line } => {
-                let place = line.map_or(String::new(), |line| format!(" on line {line}"));
-                Err(Fault {
-                    sentence: format!(
-                        "`{path}` is not valid TOML{place}, so nothing in it was checked."
-                    ),
-                    needs: "Correct the TOML.".into(),
-                })
-            }
+            SourceFile::NotToml { line } => Err(not_valid(path, "TOML", *line)),
         }
+    }
+}
+
+impl DataFile {
+    pub(crate) fn value(&self, path: &str) -> Result<&Value, Fault> {
+        match self {
+            DataFile::Parsed(value) => Ok(value),
+            DataFile::NotOpened => Err(Blocked::CannotOpen.fault(path, "file")),
+            DataFile::Blocked(blocked) => Err(blocked.fault(path, "file")),
+            DataFile::NotJson { line } => Err(not_valid(path, "JSON", *line)),
+        }
+    }
+}
+
+fn not_valid(path: &str, language: &str, line: Option<usize>) -> Fault {
+    let place = line.map_or(String::new(), |line| format!(" on line {line}"));
+    Fault {
+        sentence: format!("`{path}` is not valid {language}{place}, so nothing in it was checked."),
+        needs: format!("Correct the {language}."),
     }
 }

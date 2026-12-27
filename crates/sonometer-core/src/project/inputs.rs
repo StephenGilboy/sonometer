@@ -1,0 +1,173 @@
+//! Where the inputs of the selected assertions don't fit the cases.
+
+use super::assertions::{ASSERTIONS, INPUTS, Source, UsedInput, used_inputs};
+use super::case_file::{CaseFile, about};
+use super::{eval, fit};
+use crate::cases::Case;
+use crate::catalogue::Input;
+use crate::fields::{Fault, Kind, Place, Table, listed};
+use crate::finding::Finding;
+use serde_json::Value;
+
+/// What can be wrong with the field that holds an input, in the order that
+/// two of them on one field come out.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Wrong {
+    Missing,
+    NotText,
+    NotTexts,
+    NotACase,
+}
+
+const EVERY_WRONG: [Wrong; 4] = [
+    Wrong::Missing,
+    Wrong::NotText,
+    Wrong::NotTexts,
+    Wrong::NotACase,
+];
+
+/// One problem for each field and what is wrong with it, however many
+/// assertions and cases share it. It is on the first of those assertions, in
+/// the order they are selected.
+pub fn check<'a>(place: &Place, eval: &'a Table, file: &CaseFile<'a>) -> Vec<Finding> {
+    let names = file.selection.assertions.iter().copied();
+    let used = |name| {
+        used_inputs(eval, name)
+            .into_iter()
+            .map(move |it| (name, it))
+    };
+    let inputs: Vec<(&str, UsedInput)> = names.flat_map(used).collect();
+    let mut sources: Vec<Source> = Vec::new();
+    for (_, input) in &inputs {
+        if !sources.contains(&input.source) {
+            sources.push(input.source);
+        }
+    }
+    let faults = Faults::new(eval, file);
+    let on_source = |source: &Source| {
+        let users: Vec<_> = inputs
+            .iter()
+            .filter(|(_, it)| it.source == *source)
+            .collect();
+        let find = |wrong| faults.finding(place, &users, wrong);
+        EVERY_WRONG.into_iter().filter_map(find).collect::<Vec<_>>()
+    };
+    sources.iter().flat_map(on_source).collect()
+}
+
+struct Faults<'a, 'b> {
+    file: &'b CaseFile<'a>,
+    selected: Vec<&'b Case<'a>>,
+    /// The field for the planted text, and the places in the list of the
+    /// cases that were reported for it.
+    planted: Option<(&'b str, Vec<usize>)>,
+    has_faulty_id: bool,
+}
+
+impl<'a, 'b> Faults<'a, 'b> {
+    fn new(eval: &'b Table, file: &'b CaseFile<'a>) -> Self {
+        let planted = eval::planted_field(eval).map(|field| {
+            let cases = fit::not_planted(file, field);
+            (field, cases.into_iter().map(|case| case.number).collect())
+        });
+        Faults {
+            file,
+            selected: file.selected(),
+            planted,
+            has_faulty_id: file.has_faulty_id(),
+        }
+    }
+
+    /// `users` are the assertions with an input from one field.
+    fn finding(
+        &self,
+        place: &Place,
+        users: &[&(&str, UsedInput)],
+        wrong: Wrong,
+    ) -> Option<Finding> {
+        let is_at_fault = |(name, input): &(&str, UsedInput), case: &Case| {
+            self.wrongs(name, input, case).contains(&wrong)
+        };
+        let mut users = users.to_vec();
+        users.retain(|user| self.selected.iter().any(|case| is_at_fault(user, case)));
+        let mut cases = self.selected.clone();
+        cases.retain(|case| users.iter().any(|user| is_at_fault(user, case)));
+        let (name, input) = users.first()?;
+        let place = place
+            .inside(ASSERTIONS.name)
+            .inside(name)
+            .inside(INPUTS.name);
+        let names: Vec<&str> = users.iter().map(|(name, _)| *name).collect();
+        about(&place, input.name, cases, |cases| {
+            wrong.fault(input.source, cases, &listed(&names))
+        })
+    }
+
+    /// What is wrong with an input in one case. A case that isn't scored on
+    /// the assertion needs none.
+    fn wrongs(&self, name: &str, input: &UsedInput, case: &Case) -> Vec<Wrong> {
+        let assertions = case.named(name);
+        let values: Vec<Option<&Value>> = match input.source {
+            Source::Case(_) if assertions.is_empty() || self.is_reported(input, case) => Vec::new(),
+            Source::Case(field) => vec![case.value(field)],
+            Source::Assertion(field) => assertions.iter().map(|it| it.value(field)).collect(),
+        };
+        let wrong = |value: Option<&Value>| match value {
+            None => Some(Wrong::Missing),
+            Some(value) => self.wrong_value(input.taken_for?, value),
+        };
+        values.into_iter().filter_map(wrong).collect()
+    }
+
+    fn wrong_value(&self, input: Input, value: &Value) -> Option<Wrong> {
+        let is_case = |id: &str| self.file.has_id(id);
+        let (is_right, wrong) = match input {
+            Input::Text => (Kind::Text.fault(value).is_none(), Wrong::NotText),
+            Input::AnyOf => (Kind::SomeTexts.fault(value).is_none(), Wrong::NotTexts),
+            // The id may be the very one that has a problem.
+            Input::Reference => (
+                self.has_faulty_id || value.as_str().is_some_and(is_case),
+                Wrong::NotACase,
+            ),
+            Input::Multiple | Input::Calls => return None,
+        };
+        (!is_right).then_some(wrong)
+    }
+
+    /// Whether `planted_text` has a problem with this very field.
+    fn is_reported(&self, input: &UsedInput, case: &Case) -> bool {
+        self.planted.as_ref().is_some_and(|(field, cases)| {
+            input.source == Source::Case(field) && cases.contains(&case.number)
+        })
+    }
+}
+
+impl Wrong {
+    fn fault(self, source: Source, cases: &str, assertions: &str) -> Fault {
+        let field = match source {
+            Source::Case(field) => format!("The field `{field}`"),
+            Source::Assertion(field) => format!("The field `{field}` of the assertion"),
+        };
+        let (what, needs) = match self {
+            Wrong::Missing => ("is missing or null in", "Write it in each"),
+            Wrong::NotText => (
+                "is blank or not text in",
+                "Write it in each, as text in quotes",
+            ),
+            Wrong::NotTexts => (
+                "is not a list of one or more texts, with none of them blank, in",
+                "Write it in each, as a list such as [\"a line\"]",
+            ),
+            Wrong::NotACase => (
+                "does not hold the id of a case in the case file, in",
+                "Write the id of the reference case in each",
+            ),
+        };
+        Fault {
+            sentence: format!(
+                "{field} {what} the selected {cases}, and is an input of {assertions}."
+            ),
+            needs: format!("{needs}, or correct the name of the field in `inputs`."),
+        }
+    }
+}

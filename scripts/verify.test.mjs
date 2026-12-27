@@ -88,7 +88,7 @@ describe("in a copy of the repository", () => {
   before(() => {
     root = copyRepository({ after: (clean) => cleanups.push(clean) });
     symlinkSync(join(REPOSITORY, "node_modules"), join(root, "node_modules"));
-    for (const built of ["dist", "wasm"]) {
+    for (const built of ["dist", "types", "wasm"]) {
       const folder = join("packages/sonometer", built);
       cpSync(join(REPOSITORY, folder), join(root, folder), { recursive: true });
     }
@@ -142,6 +142,18 @@ describe("in a copy of the repository", () => {
     assert.equal(lints.passed, true, lints.output);
   });
 
+  /**
+   * @param {string} file
+   * @returns {[string, string, string, (text: string) => string, RegExp]}
+   */
+  const wouldNotRun = (file) => [
+    `a test that would never run, ${file},`,
+    "tests",
+    file,
+    add("export {};\n"),
+    new RegExp(`would never run.*\\n${file.replace(/[[\]{}.]/g, "\\$&")}\\n`, "s"),
+  ];
+
   /** @type {[fault: string, step: string, file: string, change: (text: string) => string, says: RegExp][]} */
   const faults = [
     [
@@ -162,13 +174,16 @@ describe("in a copy of the repository", () => {
       ),
       /invented fault/,
     ],
-    [
-      "a test file that would not be run",
-      "tests",
-      "packages/sonometer/src/fault.spec.ts",
-      add("export {};\n"),
-      /never run.*packages\/sonometer\/src\/fault\.spec\.ts/s,
-    ],
+    ...[
+      "src/fault.spec.ts",
+      "test/fault.tests.ts",
+      "test/fault-test.ts",
+      "test/Fault.Test.ts",
+      "test/fault.test.tsx",
+      "test/test.ts",
+      "test/[id]/fault.test.ts",
+      "test/{a,b}/fault.test.ts",
+    ].map((file) => wouldNotRun(`packages/sonometer/${file}`)),
     [
       "a type error in the source",
       "types",
@@ -183,6 +198,16 @@ describe("in a copy of the repository", () => {
       add('export const fault: number = "text";\n'),
       /test\/fault\.ts.*TS2322/,
     ],
+    ...["fault.test.ts", "test/deep/fault.test.mjs"].map(
+      /** @returns {[string, string, string, (text: string) => string, RegExp]} */
+      (file) => [
+        `a type error in ${file}`,
+        "types",
+        `packages/sonometer/${file}`,
+        add('import { join } from "node:path";\n\njoin(1);\n'),
+        /fault\.test\.m?[jt]s.*TS2345/,
+      ],
+    ),
     [
       "a type error in a script",
       "types",
@@ -267,6 +292,44 @@ describe("in a copy of the repository", () => {
     });
   }
 
+  test("a failing TypeScript test is noticed when NODE_OPTIONS asks for fewer tests", () => {
+    const typeScriptTests = { name: "tests", actions: step("tests").actions.slice(-1) };
+    const fault = add(
+      'import { test } from "node:test";\n\ntest("invented fault", () => {\n  throw new Error();\n});\n',
+    );
+    withChange("packages/sonometer/test/fault.test.ts", fault, () => {
+      for (const option of ["--test-only", "--test-name-pattern=nothing"]) {
+        const { passed } = run([typeScriptTests], root, { ...process.env, NODE_OPTIONS: option });
+        assert.equal(passed, false, option);
+      }
+    });
+  });
+
+  test("a lint is noticed when the environment tells Rust to allow everything", () => {
+    const fault = add("\npub fn fault(value: Option<u32>) -> u32 {\n    value.unwrap()\n}\n");
+    withChange(CORE, fault, () => {
+      for (const name of ["RUSTFLAGS", "CARGO_ENCODED_RUSTFLAGS", "CARGO_BUILD_RUSTFLAGS"]) {
+        const env = { ...process.env, [name]: "--cap-lints=allow" };
+        const { passed, output } = run([step("formatting and lints")], root, env);
+        assert.equal(passed, false, name);
+        assert.match(output, /used `unwrap\(\)`/);
+      }
+    });
+  });
+
+  test("unwrap() in code that only WebAssembly builds stops the lints", () => {
+    const fault = add(
+      '\n#[cfg(target_arch = "wasm32")]\npub fn fault(value: Option<u32>) -> u32 {\n    value.unwrap()\n}\n',
+    );
+    for (const file of [CORE, "crates/sonometer-wasm/src/lib.rs"]) {
+      withChange(file, fault, () => {
+        const { passed, output } = run([step("formatting and lints")], root);
+        assert.equal(passed, false, file);
+        assert.match(output, /used `unwrap\(\)`/);
+      });
+    }
+  });
+
   test('an unsafe block in the binding stops the step "formatting and lints"', () => {
     const fault = add("\npub fn fault(value: *const u32) -> u32 {\n    unsafe { *value }\n}\n");
     withChange("crates/sonometer-wasm/src/lib.rs", fault, () => {
@@ -299,7 +362,7 @@ mod more {
 
 test("the build starts by removing what the last one made", (t) => {
   const root = temporaryFolder(t);
-  const folders = ["dist", "wasm"].map((name) => join(root, "packages/sonometer", name));
+  const folders = ["dist", "types", "wasm"].map((name) => join(root, "packages/sonometer", name));
   for (const folder of folders) {
     mkdirSync(folder, { recursive: true });
     writeFileSync(join(folder, "old.js"), "");
@@ -308,13 +371,19 @@ test("the build starts by removing what the last one made", (t) => {
   assert.deepEqual(folders.filter(existsSync), []);
 });
 
-test("the build packages the core as it is now, wherever cargo is told to put its output", (t) => {
+test('the build packages the core as it is now, and a field renamed in Rust stops the step "types"', (t) => {
   const root = copyRepository(t);
   symlinkSync(join(REPOSITORY, "node_modules"), join(root, "node_modules"));
   const core = join(root, CORE);
   const text = readFileSync(core, "utf8");
   writeFileSync(core, text.replace(/(DEFINITION_FORMAT: u32) = \d+/, "$1 = 77"));
+  const plan = join(root, "crates/sonometer-core/src/plan/mod.rs");
+  const field = "    pub cases_interval: Interval,";
+  const answers = readFileSync(plan, "utf8");
+  assert.ok(answers.includes(field), "the field to rename is gone");
+  writeFileSync(plan, answers.replace(field, `    #[serde(rename = "renamed")]\n${field}`));
   writeFileSync(join(root, "packages/sonometer/src/left-out.test.ts"), "");
+  // Cargo is also told to put its output somewhere else.
   const env = { ...process.env, CARGO_TARGET_DIR: join(root, "elsewhere") };
   const { passed, output } = run([step("build")], root, env);
   assert.equal(passed, true, output);
@@ -324,6 +393,9 @@ test("the build packages the core as it is now, wherever cargo is told to put it
   });
   assert.match(version.stdout, /definition format 77/);
   assert.equal(existsSync(join(dist, "left-out.test.js")), false, "a test was packaged");
+  const types = run([step("types")], root, env);
+  assert.equal(types.passed, false);
+  assert.match(types.output, /'cases_interval' does not exist/);
 });
 
 test("each lockfile that doesn't match its manifest stops the install", (t) => {
@@ -349,7 +421,13 @@ test("each lockfile that doesn't match its manifest stops the install", (t) => {
 
 test("a repository with no TypeScript tests is a failure and not a pass", (t) => {
   const root = temporaryFolder(t);
-  for (const folder of ["node_modules/a", "target/a", "packages/a/dist", "packages/a/wasm"]) {
+  for (const folder of [
+    "node_modules/a",
+    "target/a",
+    "packages/a/dist",
+    "packages/a/types",
+    "packages/a/wasm",
+  ]) {
     mkdirSync(join(root, folder), { recursive: true });
     writeFileSync(join(root, folder, "not-ours.test.js"), "");
   }

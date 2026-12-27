@@ -1,0 +1,79 @@
+# The last of five parts, reviewed for the first time.
+story = "CORE-0004"
+kind = "code"
+round = 5
+pull_request = 14
+commit = "604abcb6172c0f5d2b67ff99553068ddf1defa77"
+verdict = "changes"
+reviewed_on = 2026-12-27
+# 106 changes that compiled, each made alone in a copy, with the tests of the project file, the repository and the catalogue run
+# each time. A test failed for 99. The other seven are the last lines below.
+broke = [
+  "`approved_by`: any text accepted, a missing one a fault, `nan` or `inf` or either sign let through, `Nan`, `Inf` and `-nan-` refused, only a to z counted as letters, digits counted as letters, and the rules for odd numbers, for no letters and for a date with a time each left out: 'an exception is approved by somebody and not by a date or a number'",
+  "A date with a time: `T`, `t` or a space not known, either letter case of `Z`, the dot, the minus or the colon not known, any text after the date taken for a time, and a date that isn't real taken for one: the same test",
+  "A blank `approved_by` called a fault of its own, or taken for a name: 'an exception nobody approved is awaiting approval and changes nothing'",
+  "The advice for a refused `approved_by`, and one that is not text accepted: 'a missing wrong or blank value is one problem that says what to write' and others",
+  "An exception's eval: never or always absent, not reported with no evals at all, not reported beside awaiting approval, hiding awaiting approval, left out of the findings, and left out of what counts: 'an exception for an eval that does not exist is a problem and changes nothing' and others",
+  "What leaves the evals unknown: `projects/` blocked, a file that can't be read, a missing or faulty `project.slug`, a faulty `eval` and a faulty slug of an eval, each passed over: 'no exception is told that its eval does not exist when the evals cannot be told'",
+  "`named_files`: the wrong kind, only the first eval, a validation set only when a judge is needed, faulty paths returned, a private set or a case file beside one returned, and nothing after a file that can't be read: 'the complete example names its adapter and its case file', 'a faulty path is never returned and is one problem' and others",
+  "Files not found: not reported for each of the three fields, reported the wrong way round, reported only when none was found, and another sentence: 'a file that was not found is one problem on the field that names it'",
+  "Private sets: not reported, a problem, with a `needs`, in another place, reported beside `file` or when blank, and `private:` read without its colon, in any letter case, after a space or inside a path: 'a private set is not known and names no file' and others",
+  "The advice for `inputs`: only the first of a question's inputs, a question where none belongs, none to remove, and always `text`: 'a text in place of a table is one problem'",
+  "The whole story again. 2: the eval's id lost everywhere, and from `roles` and `control`. 4: a repeat not reported or reported twice, and positions from 0. 5: `adapter` refused. 6: a judge always asked for, or the wrong way round. 7: requirements called absent when they can't be told. 8: a path that leaves the root. 10: each of the five tables optional. 11: the id taken from `project.slug`, or from neither. A test failed for each",
+  "NO TEST FAILED: a sound `project.slug` that isn't the file's name taken as leaving the evals known",
+  "NO TEST FAILED: the eval's full id left out of every finding about `assertions`",
+  "NO TEST FAILED: a private set called not known beside a faulty `file`, and `file` looked for beside a faulty `private`",
+  "NO TEST FAILED: `2026-12-26T07:32:00+02:00` accepted as a name",
+  "NO TEST FAILED: `NaN` and `Infinity` refused in `approved_by`. The decision says they never arrive",
+  "NO TEST FAILED, and none should: evals called absent when `.sonometer/` itself can't be opened. No exception is read then",
+]
+not_checked = [
+  "The builder's own 111 changes. The changes above were chosen separately.",
+  "How a real TOML parser hands over dates and odd numbers. CLI-0002 chooses the parser.",
+]
+
+# The code is right in everything I tried. What is asked for is two small tests, and no change to the code.
+#
+# This part marks the story done, so every acceptance line was looked at. Each has a test. For 1, 3, 4, 5, 6, 8, 9, 10 and
+# 11 no gap was found, here or left over from earlier rounds. Parts of 2 and 7 have one: the rule can be broken and every test still passes. Those are the two blocking findings.
+#
+# `approved_by`: 288 dates with a time, with every separator, with and without seconds, a fraction and an offset, and dates and
+# times alone, were all refused. About 30 names were accepted, `Nan`, `Inf`, `Nan Goldin`, `Zoë 2`, `2Pac`, `Z` and names in six
+# other scripts among them. No approval that TOML could write without quotes got past, as the decision says it crosses.
+#
+# `pnpm verify` passed on this commit, with 144 Rust and 59 TypeScript tests, and `check` is green on it. `main` is still e3507e9,
+# where the branch starts, so the merged result is what was checked.
+#
+# The findings of CORE-0004-plan-2, CORE-0004-code-2 and CORE-0004-code-4 are settled, each with the test it asked for. "Score"
+# in the glossary fits "Verdict" and the stories. The decision on dates is right for a field that holds any text. Everything
+# changed is in the story's `paths` or is what any story may change. Nothing in the diff is private.
+
+[[finding]]
+blocking = true
+where = "crates/sonometer-core/tests/exceptions_toml/mod.rs:505"
+what = "Acceptance 7 says no exception is told that its eval doesn't exist when a `project.slug` isn't the same as the file's name. The test has `b.toml` with the slug `a-form` and asks only about `a-form/planted-text`. When I dropped the comparison in `project::evals`, that eval counted as existing, so the test passed for the wrong reason. An exception for `b/planted-text`, which is the full id by acceptance 11, was then told that no project file has its eval, and to correct the id or remove the exception."
+fix = "In 'no exception is told that its eval does not exist when the evals cannot be told', ask about `b/planted-text` too, or an eval that is in neither. I tried that test: it passes on this commit and fails with the comparison dropped."
+
+[[finding]]
+blocking = true
+where = "crates/sonometer-core/tests/project/eval.rs:293"
+what = "Acceptance 2 asks for the eval's full id on each problem. Losing it from every finding about `assertions` passes every test. 'every finding inside an eval has its full id' covers the other tables but not that one."
+fix = "Add a fault in an assertion to that test, such as `assertions.line-absent.inputs`. I tried one: it passes on this commit and fails with the id lost."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/project/files.rs:193"
+what = "The story says that with both `file` and `private` the file isn't looked for and nothing is said of the private set. That is tested only with both of them sound. With one of them faulty, the code is right and no test would notice if it stopped being so."
+fix = "Add `file = \"/a\"` with a sound `private`, and a sound `file` with a blank `private`. Each gives two problems, on `cases` and on the faulty one, and names only the adapter."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/exceptions_toml/mod.rs:537"
+what = "A date with a time is tried with the offsets `Z` and `-06:00`, and never with a plus. Without `+` in the list of characters, `2026-12-26T07:32:00+02:00` would approve an exception."
+fix = "Add that value to the refused ones."
+
+[[finding]]
+blocking = false
+where = "development/stories/CLI-0002-reading-and-list.md:43"
+what = "`NaN` and `Infinity` count as approval, because the decision says that they cross as `nan` and `inf`. JavaScript's own text for them is the wrong one, and acceptance 6 of CLI-0002 asks only that `nan` turns into text. A builder who uses `String(value)` would meet that line and let an unquoted `nan` approve an exception."
+fix = "Nothing here. The builder of CLI-0002 tests the exact texts `nan`, `inf` and `-inf`, and that an exception with `approved_by = nan` in a real file doesn't count."

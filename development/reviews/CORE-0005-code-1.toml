@@ -1,0 +1,60 @@
+# The first of five parts: case files and validation sets that can't be read.
+story = "CORE-0005"
+kind = "code"
+round = 1
+pull_request = 15
+commit = "b1b3e39e9295609a99b161bf4d8b987b9d4c0b39"
+verdict = "approve"
+reviewed_on = 2026-12-27
+# 32 changes, each made alone in a copy, with the tests of the cases, the project file and the repository run each time.
+# All of them compiled. A test failed for 31. The other one is the last line, and it belongs to part 2.
+broke = [
+  "Each of these taken as fine: a file that wasn't opened, one that is blocked, a link that leads outside, one that isn't JSON, and one that isn't JSON with a line: 'a file that cannot be read is one problem that says why however many evals use it' and others",
+  "A file that can't be opened, or isn't JSON, taken as not found: the same test and others",
+  "A file that wasn't found also called unreadable, and one that wasn't found never reported: 'a file that was not found is not also one that cannot be read' and 'a file that was not found is one problem on the field that names it'",
+  "Adapters checked too, only case files, only validation sets, and files that no definition names: 'an adapter only has to be there unless it is a case file too' and others",
+  "A path passed over when it is an adapter as well as a case file: 'an adapter only has to be there unless it is a case file too'",
+  "One problem for each use of a path: 'a file with two uses is one problem when it cannot be read'. One for each project file that names it: 'exceptions that differ or share a faulty eval or check are not a repeat'",
+  "Only the first unreadable file reported: 'an eval may name a validation set' and others",
+  "The problems put before the project files, after `exceptions.toml`, or in the reverse order of their paths: 'files that cannot be read come by path between the projects and the exceptions'",
+  "Nothing looked at beside another problem in a project file, an unreadable `requirements.toml` or an unreadable project file: many tests",
+  "The line left out or one too high, JSON called TOML, TOML called JSON, the line left out for TOML, the reasons swapped, and 'folder' for 'file': 'a file that cannot be read is one problem that says why however many evals use it' and the tests of the other files",
+  "NOT NOTICED: content that isn't a list called invalid JSON. No test passes such a file as a case file yet. See the second finding",
+]
+not_checked = [
+  "How a real caller fills the map. CLI-0002 writes it.",
+  "The acceptance lines of the story. All of them belong to parts 2 to 5, and the status rightly stays `ready`.",
+]
+
+# This part does what the plan gave it. A file that the caller found and couldn't read, or forgot to read, is always one
+# problem when a definition uses it as a case file or a validation set. No way was found for one to count as missing, empty or
+# fine. Only a path that is nothing but an adapter is passed over, as the story says, and a test shows both sides of that.
+#
+# - Findings 4 and 8 of CORE-0005-plan-1.toml are settled. `DataFile` and the notes say what each value means for an adapter.
+#   `tests/unread/` takes out one finding for each path, compares all of it, and fails when it isn't there. No older test was
+#   loosened: each still sees every other finding, and a second copy of the same one. The other plan findings are for later parts.
+# - Every refusal has a partner that is accepted.
+# - The changes outside the story's first `paths` are the ones that the plan review accepted. The Intent is untouched.
+# - Every rule is in the core. The words match the glossary, and each sentence says what to do.
+# - `pnpm verify` passed on this commit, with 149 Rust and 59 TypeScript tests, and `check` is green on it. `main` is still
+#   3769b74, where the branch starts, so the merged result is what was checked. Nothing in the diff is private.
+#
+# None of the findings below holds up this part.
+
+[[finding]]
+blocking = false
+where = "development/stories/CORE-0005-cases-and-validation-sets.md:62"
+what = "One file written in two ways gives two problems. With `evals/cases.json` in one eval and `evals/./cases.json` in another, both paths are accepted, and each gets its own problem for the same broken file. The story promises one, even when several evals use the file. Nothing is hidden by it."
+fix = "In part 2, say in the story that a path counts as it is written, so two spellings are two paths. That is the simplest, and it fits `named_files`. Treating them as one would need the same rule there and in the map."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/repository/input.rs:89"
+what = "Until part 2, a case file or validation set that holds null, a number, a text or an empty table gives no finding, because only its being valid JSON is looked at. The plan says that such gaps stay open until their part, and no command uses this yet."
+fix = "Part 2 tests null, `{}`, a text and an empty list as the whole case file, and part 5 the same as a validation set. An empty list must not pass as fine: there it is an eval with no selected case, or an empty set."
+
+[[finding]]
+blocking = false
+where = "development/notes/CORE-0005.md:13"
+what = "The table for the caller doesn't mention a file whose bytes aren't valid UTF-8. Node's usual way of reading text replaces such bytes without a word. The file could then parse, and Sonometer would judge ids and texts that the file doesn't hold."
+fix = "Add to the notes in part 2 that a file that isn't valid UTF-8 is passed as `NotJson`, and must not be repaired while it is read. The orchestrator can point the builder of CLI-0002 to it."

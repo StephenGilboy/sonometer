@@ -1,0 +1,56 @@
+# The fifth of six parts: the inputs of assertions, against the selected cases that have those assertions.
+story = "CORE-0005"
+kind = "code"
+round = 1
+pull_request = 19
+commit = "97fb4809bc8a752adaab97e6ef3e5b5f5e56703a"
+verdict = "approve"
+reviewed_on = 2026-12-27
+# 75 changes that compiled, each made alone in a copy, with the tests of the cases, the project file and the repository run
+# each time. The unchanged copy passed. A test failed for 61. The last three lines are the other 14.
+broke = [
+  "What an input holds: for `text` a blank or any value accepted, for `any_of` an empty list, any list, a list with one text among others, or a text accepted and two texts refused, the two rules swapped, and a rule for a number put on `multiple` and `calls`: 'a text is there and not blank in every selected case', 'a list of texts holds at least one and no blank one' and others",
+  "The reference: never wrong, always or never hidden by a faulty id, only a selected case accepted, one that isn't a text accepted, and any letter case accepted: 'the inputs of cost are there and the reference case exists'",
+  "A missing field: never said, not said of an own assertion or a question, and hidden by a faulty id: 'an input of a question or an own assertion may hold anything but nothing' and others",
+  "The planted text: said again of an input, and hiding another field, every case or the same field whatever it holds: 'what is said of the planted text is not said again of an input'",
+  "Where an input is looked for: in cases without the assertion, in cases that aren't selected, in only the first or the last assertion of that name, and the field of the case taken for that of the assertion or the reverse: 'an input can be a field of each assertion of that name' and others",
+  "One finding for each field: assertions with no fault named, only cases that all share, on the last assertion, only one named, sorted by name, fields not joined, assertions that aren't selected looked at, and a missing field said last: 'one field is one problem on the first assertion that takes it' and 'each thing wrong with a field is a finding of its own'",
+  "Which inputs are used: one with a fault, one the question doesn't use, all when the question has a fault, none of a question or an own assertion, and none when `scorer` has a fault: 'only an input that is used and has no fault is looked for' and others",
+  "Carrying the findings: lost for an input that the catalogue doesn't name: 'a fault in an input stands beside those of the definition' and others",
+  "The findings of the last review: a faulty id always or never seen by a control, the old advice for a planted text, a blank planted text accepted, and `planted` or `attack` always written: 'an id is not called absent while the id of a case is a problem', 'both sentences use the names that the definition gives to the fields' and others",
+  "NOT NOTICED: only the first input of an own assertion looked at, and only the first that a question uses. See the first finding",
+  "NOT NOTICED: only the first fault told when a case has two assertions of one name, a planted text's fault hiding a field of the assertion with the same name, a field split at its last colon, and blanks removed around a field's name or a reference. See the first finding",
+  "NOT NOTICED, and no fault, seven changes: the findings on inputs made after those on controls, the last three kinds of fault in another order (two changes), an id that two cases share refused as a reference, a carried finding put before the definition's own on the same field, findings on a whole table put out again, and `inputs` read without asking first whether it is a table. None changes an answer",
+]
+not_checked = [
+  "The builder's own 54 changes. The changes above were chosen separately.",
+  "Validation sets, which are the sixth part.",
+]
+
+# This part does what the plan gives it. Its two rows in the story's table give one problem each, on the field given.
+#
+# - `pnpm verify` passed on this commit, with 204 Rust and 59 TypeScript tests, and `check` is green on it. `main` is still
+#   78d9f05, where the branch starts, so the merged result is what was checked.
+# - Acceptance 5, and the parts of 3, 4, 8 and 11 that belong here, are tested. Each refusal has a partner that is accepted.
+# - The four findings of CORE-0005-code-4.toml are settled. Removing the line in `check_table` changed no answer.
+# - An optimized build took 80 milliseconds for 2,000 cases with one reference each, 0.3 seconds with ten `cost` assertions in
+#   each case, and 2.1 for 4,000 cases with ten. The time grows with the square of the number of cases, which is enough here.
+# - With a faulty id in the file, a `reference` that isn't even a text is also held back until the id is right. The story allows
+#   it, and the eval has a problem either way.
+# - The changes to the story follow the approved plan or fill in what it left open. The Intent is untouched.
+# - Every rule is in the core, nothing changed outside the story's paths, the words match the glossary, and nothing in the
+#   diff is private. No sentence holds a value from a case beyond its id.
+#
+# Neither finding below holds up this part. Both can be settled in part 6.
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/cases/inputs.rs:194"
+what = "Some promises have no test, though the code was run on each and keeps it. The first matters most: every own assertion and question that is looked for has one input in use, so code that looked only at the first would leave the others unread and say nothing. The rest are smaller. A case with two assertions of one name, one with the field missing and one with a wrong type, gives two findings. A fault on `planted_text` with `case:planted` doesn't hide a missing `assertion:planted` in the same case. `case:a:b` names the field `a:b`. Blanks around a field's name or a `reference` are not removed."
+fix = "Give an own assertion and a question two inputs each, with only the second missing, and then both. Add a case with the two different faults in its two assertions, and one that lacks both the planted text and the assertion's field of that name. Add a field with a colon in its name, and a reference of `\"tide-table \"`."
+
+[[finding]]
+blocking = false
+where = "development/notes/CORE-0005.md:14"
+what = "The notes tell the next builder to add each new kind of finding to the test 'faults from the cases stand in the order of the fields', \"which has one for each field\". It has none on an input. Those are in 'a fault in an input stands beside those of the definition', in another file."
+fix = "Name both tests in the notes, or add an input that a case lacks to the first one."

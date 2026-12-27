@@ -1,11 +1,11 @@
 //! `exceptions.toml`: changes to validity checks, each for one eval.
 
 use crate::fields::{
-    Fault, Field, Kind, Place, Table, check_fields, check_items, check_unknown, items, optional,
-    required, sound, sound_text,
+    Fault, Field, Kind, Place, Table, check_fields, check_items, check_unknown, items, only_with,
+    optional, required, sound, sound_text,
 };
 use crate::finding::{Check, Finding};
-use serde_json::Value;
+use std::collections::BTreeSet;
 
 /// An exception that counts: approved, and with no fault.
 #[derive(Clone, Debug, PartialEq)]
@@ -37,16 +37,17 @@ fn fields(exception: &Table) -> [Field; 7] {
         Kind::OneOf(&[DOES_NOT_APPLY, THRESHOLD]),
         "Write `does_not_apply` or `threshold`.",
     );
-    let with_threshold = |name, kind, needs| match sound(exception, &[CHANGE], CHANGE.name)
-        .and_then(Value::as_str)
-    {
-        Some(THRESHOLD) => required(name, kind, needs),
-        Some(_) => optional(
-            name,
-            Kind::Refused("does not belong with `change = \"does_not_apply\"`"),
-            "Remove it, or write `change = \"threshold\"`.",
-        ),
-        None => optional(name, kind, needs),
+    let is_threshold = sound(exception, &[CHANGE], CHANGE.name).map(|change| change == THRESHOLD);
+    let with_threshold = |name, kind, needs| {
+        only_with(
+            is_threshold,
+            required(name, kind, needs),
+            optional(
+                name,
+                Kind::Refused("does not belong with `change = \"does_not_apply\"`"),
+                "Remove it, or write `change = \"threshold\"`.",
+            ),
+        )
     };
     [
         required(
@@ -75,22 +76,24 @@ fn fields(exception: &Table) -> [Field; 7] {
             Kind::Text,
             "Write why this exception is right for the eval.",
         ),
-        optional("approved_by", Kind::AnyText, APPROVE),
+        optional("approved_by", Kind::Approver, NAME_THEM),
     ]
 }
 
 const APPROVE: &str = "The Owner approves it by writing their name here.";
+const NAME_THEM: &str = "The Owner approves it by writing their name here, not a date or a number.";
 
-pub fn check(file: &str, table: &Table) -> Vec<Finding> {
+/// `evals` holds the full ids that exist, or is `None` when they can't be told.
+pub fn check(file: &str, table: &Table, evals: Option<&BTreeSet<String>>) -> Vec<Finding> {
     let top = Place::top(file);
     let targets = targets(table);
     let check = |place: &Place, index: usize, exception: &Table| {
         let place = Place {
-            file: place.file,
             path: place.path.clone(),
             eval: eval(exception),
+            ..*place
         };
-        check_exception(&place, index, exception, &targets)
+        check_exception(&place, index, exception, &targets, evals)
     };
     [
         check_items(&top, table, "exception", |_| None, check),
@@ -99,14 +102,14 @@ pub fn check(file: &str, table: &Table) -> Vec<Finding> {
     .concat()
 }
 
-pub fn approved(table: &Table) -> Vec<Exception> {
+pub fn approved(table: &Table, evals: Option<&BTreeSet<String>>) -> Vec<Exception> {
     let targets = targets(table);
     items(table, "exception")
         .unwrap_or_default()
         .into_iter()
         .enumerate()
         .filter(|(index, exception)| {
-            check_exception(&Place::top(""), *index, exception, &targets).is_empty()
+            check_exception(&Place::top(""), *index, exception, &targets, evals).is_empty()
         })
         .filter_map(|(_, exception)| read(exception))
         .collect()
@@ -138,13 +141,21 @@ fn check_exception(
     index: usize,
     exception: &Table,
     targets: &[Option<Target>],
+    evals: Option<&BTreeSet<String>>,
 ) -> Vec<Finding> {
     let fields = fields(exception);
     let known = fields.each_ref().map(|field| field.name);
     let check = validity_check(exception);
     let target = &targets[index];
     let is_repeat = target.is_some() && targets[..index].contains(target);
+    let is_absent = eval(exception)
+        .zip(evals)
+        .is_some_and(|(eval, evals)| !evals.contains(&eval));
     let rule = |name: &str| match name {
+        "eval" if is_absent => Some(Fault {
+            sentence: "No project file has this eval.".into(),
+            needs: "Correct the id, or remove this exception.".into(),
+        }),
         "check" if is_repeat => Some(Fault {
             sentence: "An exception above is for the same eval and check.".into(),
             needs: "Keep one of them, and remove the other.".into(),

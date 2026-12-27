@@ -1,0 +1,191 @@
+//! What is in a validation set, against the assertions that a judge scores.
+
+use super::assertions::{ASSERTIONS, Judged, judged};
+use super::{Known, judge};
+use crate::fields::{Fault, Kind, Place, Table};
+use crate::finding::Finding;
+use serde_json::Value;
+
+const FIELD: &str = "validation_set";
+
+/// One entry that counts. What isn't a text, or is blank, is missing.
+struct Entry<'a> {
+    /// Its id, or its place in the list when it has no id of its own.
+    name: String,
+    is_whole: bool,
+    verdict: Option<&'a str>,
+    assertion: Result<&'a Judged<'a>, NoAssertion>,
+}
+
+/// Why an entry tests no assertion.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum NoAssertion {
+    NotSaid,
+    Unknown,
+    /// A judge doesn't score it, or it isn't selected. The entry is ignored.
+    NotJudged,
+}
+
+fn path(eval: &Table) -> Option<&str> {
+    judge::file(eval.get(judge::JUDGE.name)?.as_object()?)
+}
+
+pub fn is_unreadable(eval: &Table, known: &Known) -> bool {
+    let is_unreadable = |path| Some(known.files.get(path)?.value(path).is_err());
+    path(eval).and_then(is_unreadable).unwrap_or_default()
+}
+
+/// It depends on the definition alone, so a fault in the cases hides nothing
+/// here.
+pub fn check(place: &Place, eval: &Table, known: &Known) -> Vec<Finding> {
+    let set = path(eval).and_then(|path| known.files.get(path)?.value(path).ok());
+    let place = place.inside(judge::JUDGE.name);
+    let faults = set.map(|set| faults(eval, set)).unwrap_or_default();
+    let problem = |fault| place.problem(FIELD, fault);
+    faults.into_iter().map(problem).collect()
+}
+
+fn faults(eval: &Table, set: &Value) -> Vec<Fault> {
+    let Some(list) = set.as_array() else {
+        return vec![Fault {
+            sentence: "The validation set is not a list of entries.".into(),
+            needs: "Write a list, with `id`, `shown` and `verdict` in each entry.".into(),
+        }];
+    };
+    if list.is_empty() {
+        return vec![Fault {
+            sentence: "The validation set is empty.".into(),
+            needs: "Add at least one entry for each verdict that the judge may return.".into(),
+        }];
+    }
+    let judged = judged(eval).unwrap_or_default();
+    let ids: Vec<&str> = list
+        .iter()
+        .filter_map(|entry| text(entry.get("id")?))
+        .collect();
+    let entries: Vec<Entry> = (1..)
+        .zip(list)
+        .map(|(number, entry)| read(eval, &judged, &ids, number, entry))
+        // With no judged assertion to compare with, each entry counts.
+        .filter(|entry| {
+            judged.is_empty() || !matches!(entry.assertion, Err(NoAssertion::NotJudged))
+        })
+        .collect();
+    let faults: Vec<Fault> = [
+        about(&entries, |entry| !entry.is_whole, "`id`, `shown` or `verdict` is missing, blank or not text", "Write all three in each, as text in quotes."),
+        about(
+            &entries,
+            |entry| judged.len() > 1 && matches!(entry.assertion, Err(NoAssertion::NotSaid)),
+            "A judge scores more than one assertion, and `assertion` is missing",
+            "Write `assertion` in each, with the name of the assertion it is for.",
+        ),
+        about(
+            &entries,
+            |entry| !judged.is_empty() && matches!(entry.assertion, Err(NoAssertion::Unknown)),
+            "`assertion` does not name an assertion of this eval",
+            "Correct the name in each, or remove the entry.",
+        ),
+        about(
+            &entries,
+            has_other_verdict,
+            "The verdict is not one that the judge may return",
+            "Write one of the assertion's `verdicts` in each, or `pass` or `fail` for an assertion of your own.",
+        ),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    if faults.is_empty() {
+        // Any fault may be what keeps a verdict from appearing.
+        never_appears(&judged, &entries).into_iter().collect()
+    } else {
+        faults
+    }
+}
+
+fn read<'a>(
+    eval: &Table,
+    judged: &'a [Judged],
+    ids: &[&str],
+    number: usize,
+    entry: &'a Value,
+) -> Entry<'a> {
+    let text = |field: &str| entry.get(field).and_then(text);
+    let assertion = match entry.get("assertion") {
+        None | Some(Value::Null) => match judged {
+            [only] => Ok(only),
+            _ => Err(NoAssertion::NotSaid),
+        },
+        Some(name) => {
+            let is_named = |it: &&Judged| name == it.name;
+            let is_known = |name| eval.get(ASSERTIONS.name).and_then(|it| it.get(name));
+            let not_judged = match name.as_str().and_then(is_known) {
+                Some(_) => NoAssertion::NotJudged,
+                None => NoAssertion::Unknown,
+            };
+            judged.iter().find(is_named).ok_or(not_judged)
+        }
+    };
+    let uses = |id: &&str| ids.iter().filter(|it| *it == id).count();
+    let own_id = text("id").filter(|id| uses(id) == 1);
+    Entry {
+        name: own_id.map_or_else(|| format!("number {number}"), |id| format!("`{id}`")),
+        is_whole: ["id", "shown", "verdict"]
+            .iter()
+            .all(|it| text(it).is_some()),
+        verdict: text("verdict"),
+        assertion,
+    }
+}
+
+fn text(value: &Value) -> Option<&str> {
+    value.as_str().filter(|_| Kind::Text.fault(value).is_none())
+}
+
+fn has_other_verdict(entry: &Entry) -> bool {
+    let allowed = entry.assertion.ok().and_then(|it| it.verdicts.as_ref());
+    entry
+        .verdict
+        .zip(allowed)
+        .is_some_and(|(verdict, allowed)| !allowed.contains(&verdict))
+}
+
+/// One problem for all the entries that share a fault.
+fn about(
+    entries: &[Entry],
+    is_faulty: impl Fn(&Entry) -> bool,
+    what: &str,
+    needs: &str,
+) -> Option<Fault> {
+    let faulty = entries.iter().filter(|entry| is_faulty(entry));
+    let names: Vec<&str> = faulty.map(|entry| entry.name.as_str()).collect();
+    (!names.is_empty()).then(|| Fault {
+        sentence: format!("{what} in the validation set, in: {}.", names.join(", ")),
+        needs: needs.into(),
+    })
+}
+
+fn never_appears(judged: &[Judged], entries: &[Entry]) -> Option<Fault> {
+    let appears = |it: &Judged, verdict: &str| {
+        entries.iter().any(|entry| {
+            entry.verdict == Some(verdict) && entry.assertion.is_ok_and(|its| its.name == it.name)
+        })
+    };
+    let missing: Vec<String> = judged
+        .iter()
+        .flat_map(|it| {
+            let verdicts = it.verdicts.iter().flatten();
+            let never = verdicts.filter(|verdict| !appears(it, verdict));
+            never
+                .map(|verdict| format!("`{verdict}` of `{}`", it.name))
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    (!missing.is_empty()).then(|| Fault {
+        sentence: format!(
+            "The validation set has no entry for a verdict that the judge may return: {}.",
+            missing.join(", ")
+        ),
+        needs: "Add an entry for each, with a text where that verdict is the right one.".into(),
+    })
+}

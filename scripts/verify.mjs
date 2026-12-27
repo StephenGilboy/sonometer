@@ -38,6 +38,16 @@ export const command =
       .join("\n");
   };
 
+/**
+ * Runs an action without the environment variables whose names match, because
+ * they could make it pass over what it is there to check.
+ * @type {(names: RegExp, action: Action) => Action}
+ */
+const without = (names, action) => (context) => {
+  const env = Object.entries(context.env).filter(([name]) => !names.test(name));
+  return action({ ...context, env: Object.fromEntries(env) });
+};
+
 /** @type {(name: string, ...args: string[]) => Action} */
 const runInstalled = (name, ...args) => command(join("node_modules", ".bin", name), ...args);
 
@@ -49,7 +59,7 @@ const checkTools = ({ root, env }) => {
 
 /** @type {Action} */
 const removeOldOutput = ({ root }) => {
-  for (const folder of ["dist", "wasm"]) {
+  for (const folder of ["dist", "types", "wasm"]) {
     rmSync(join(root, PACKAGE, folder), { recursive: true, force: true });
   }
   return undefined;
@@ -64,7 +74,7 @@ const markWasmAsCommonJs = ({ root }) => {
   return undefined;
 };
 
-const NOT_OURS = /(^|\/)(node_modules|\.git)$|^target$|^packages\/[^/]+\/(dist|wasm)$/;
+const NOT_OURS = /(^|\/)(node_modules|\.git)$|^target$|^packages\/[^/]+\/(dist|types|wasm)$/;
 
 /**
  * Every file in the repository, leaving out what is installed or built.
@@ -80,23 +90,33 @@ function filesIn(root, folder = "") {
   });
 }
 
+const LOOKS_LIKE_A_TEST = /(^|[/._-])(tests?|specs?)\.[cm]?[jt]sx?$/i;
+const RUNS = /^[^[\]{}()*?!\\]+\.test\.[cm]?[jt]s$/;
+
+/** @type {Action} */
+const refuseTestsThatWouldNotRun = ({ root }) => {
+  const wrong = filesIn(root).filter((file) => LOOKS_LIKE_A_TEST.test(file) && !RUNS.test(file));
+  if (wrong.length === 0) return undefined;
+  return `These look like tests but would never run:\n${wrong.join("\n")}\nEnd each name in .test.ts or .test.mjs, and keep brackets, braces and * ? ! \\ out of its path.`;
+};
+
 /**
  * Names every test file, because `node --test` passes when a pattern matches
- * none. It also passes, running nothing, when NODE_TEST_CONTEXT is set.
+ * none. It reads each name as a pattern too, which is why some are refused.
  * @type {Action}
  */
 const testTypeScript = (context) => {
-  const files = filesIn(context.root).filter((file) =>
-    /[._-](test|spec)\.[cm]?[jt]sx?$/.test(file),
-  );
-  const wrong = files.filter((file) => !/\.test\.[cm]?[jt]s$/.test(file));
-  if (wrong.length > 0) {
-    return `These look like tests but would never run. End their names in .test.ts or .test.mjs:\n${wrong.join("\n")}`;
-  }
+  const files = filesIn(context.root).filter((file) => RUNS.test(file));
   if (files.length === 0) return "It found no TypeScript tests to run.";
-  const { NODE_TEST_CONTEXT: _, ...env } = context.env;
-  return command(process.execPath, "--test", ...files)({ ...context, env });
+  return command(process.execPath, "--test", ...files)(context);
 };
+
+/** @type {(...args: string[]) => Action} */
+const clippy = (...args) =>
+  without(
+    /RUSTFLAGS$/,
+    command("cargo", "clippy", "--locked", "--workspace", ...args, "--", "-D", "warnings"),
+  );
 
 /** @type {Step[]} */
 export const STEPS = [
@@ -112,16 +132,8 @@ export const STEPS = [
     name: "formatting and lints",
     actions: [
       command("cargo", "fmt", "--all", "--check"),
-      command(
-        "cargo",
-        "clippy",
-        "--locked",
-        "--workspace",
-        "--all-targets",
-        "--",
-        "-D",
-        "warnings",
-      ),
+      clippy("--all-targets"),
+      clippy("--target", "wasm32-unknown-unknown"),
       runInstalled("biome", "ci", "--error-on-warnings"),
     ],
   },
@@ -136,6 +148,10 @@ export const STEPS = [
       ),
       command("wasm-bindgen", "--target", "nodejs", "--out-dir", join(PACKAGE, "wasm"), WASM),
       markWasmAsCommonJs,
+      command(
+        ...["cargo", "run", "--locked", "--package", "sonometer-types", "--"],
+        join(PACKAGE, "types"),
+      ),
       runInstalled("tsc", "--project", join(PACKAGE, "tsconfig.build.json")),
     ],
   },
@@ -146,7 +162,14 @@ export const STEPS = [
       runInstalled("tsc", "--project", "scripts"),
     ],
   },
-  { name: "tests", actions: [command("cargo", "test", "--locked", "--workspace"), testTypeScript] },
+  {
+    name: "tests",
+    actions: [
+      refuseTestsThatWouldNotRun,
+      command("cargo", "test", "--locked", "--workspace"),
+      without(/^NODE_(OPTIONS|TEST_CONTEXT)$/, testTypeScript),
+    ],
+  },
 ];
 
 /**

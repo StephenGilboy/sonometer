@@ -1,0 +1,178 @@
+//! A project file: a project and its evals.
+
+mod assertions;
+mod case_file;
+mod cases;
+mod control;
+mod eval;
+mod files;
+mod fit;
+mod inputs;
+mod judge;
+mod roles;
+mod validation_set;
+
+use crate::fields::{
+    Fault, Field, Kind, Place, Table, check_fields, check_items, check_table, check_unknown,
+    is_short_name, item_places, items, optional, required, sound,
+};
+use crate::finding::Finding;
+use crate::repository::DataFile;
+pub use case_file::{Cases, SelectedCase};
+pub use files::{FileKind, NamedFile, named_files};
+use std::collections::{BTreeMap, BTreeSet};
+
+const PROJECT: Field = required(
+    "project",
+    Kind::Table,
+    "Write [project] on a line of its own, with `slug` and `name` below it.",
+);
+
+const FIELDS: &[Field] = &[
+    SLUG,
+    required(
+        "name",
+        Kind::Text,
+        "Write the project's name as people know it.",
+    ),
+    optional(
+        "description",
+        Kind::AnyText,
+        "Write what this project is about, or remove this field.",
+    ),
+];
+
+/// A project's, and an eval's.
+const SLUG: Field = required(
+    "slug",
+    Kind::ShortName,
+    "Write a name made of a to z, 0 to 9 and hyphens that starts with a letter.",
+);
+
+/// What a project file is compared with.
+pub struct Known<'a> {
+    /// The ids that exist, or `None` when they can't be told.
+    pub requirements: Option<BTreeSet<&'a str>>,
+    /// The files that the caller found.
+    pub files: &'a BTreeMap<String, DataFile>,
+}
+
+/// The full id of every eval, or `None` when a fault leaves some of them
+/// unknown.
+pub fn evals(file_name: &str, table: &Table) -> Option<BTreeSet<String>> {
+    let project = table.get(PROJECT.name)?.as_object().and_then(slug)?;
+    if short_name(file_name) != Some(project) {
+        return None;
+    }
+    let evals = items(table, "eval")?;
+    let id = |eval| Some(format!("{project}/{}", slug(eval)?));
+    evals.into_iter().map(id).collect()
+}
+
+/// Which cases an eval tests.
+#[derive(Debug)]
+pub struct Eval {
+    /// The path of its project file.
+    pub file: String,
+    /// Its own path in that file, such as `eval.planted-text`.
+    pub field: String,
+    /// The full id, or `None` when a fault leaves it unknown.
+    pub id: Option<String>,
+    /// `None` when they can't be told, because they can't be read or a problem
+    /// was found first.
+    pub cases: Option<Cases>,
+    /// Whether it names a validation set that is there and can't be read. The
+    /// finding about that is on the file, so it names no eval.
+    pub has_unreadable_validation_set: bool,
+}
+
+/// Every eval in a project file, in its order.
+pub fn evals_with_cases(file: &str, file_name: &str, table: &Table, known: &Known) -> Vec<Eval> {
+    let places = item_places(&Place::top(file), table, "eval", slug);
+    let eval = |(place, eval): (Place, &Table)| Eval {
+        file: file.to_string(),
+        field: place.path,
+        id: full_id(file_name, eval),
+        cases: case_file::cases(eval, known),
+        has_unreadable_validation_set: validation_set::is_unreadable(eval, known),
+    };
+    places.unwrap_or_default().into_iter().map(eval).collect()
+}
+
+fn full_id(file_name: &str, eval: &Table) -> Option<String> {
+    Some(format!("{}/{}", short_name(file_name)?, slug(eval)?))
+}
+
+pub fn check(file: &str, file_name: &str, table: &Table, known: &Known) -> Vec<Finding> {
+    let top = Place::top(file);
+    let project = short_name(file_name);
+    let slugs: Vec<Option<&str>> = items(table, "eval")
+        .unwrap_or_default()
+        .into_iter()
+        .map(slug)
+        .collect();
+    let check_eval = |place: &Place, index: usize, eval: &Table| {
+        let slug = slugs[index];
+        let place = Place {
+            path: place.path.clone(),
+            eval: full_id(file_name, eval),
+            ..*place
+        };
+        // Every repeat has the same `field`, so only the first one is reported.
+        let uses_before = slugs[..index].iter().filter(|it| **it == slug).count();
+        let carried = [
+            fit::check(&place, eval, known),
+            validation_set::check(&place, eval, known),
+        ]
+        .concat();
+        let place = Place {
+            carried: &carried,
+            ..place
+        };
+        eval::check(&place, eval, uses_before == 1, known)
+    };
+    [
+        check_table(&top, table, &PROJECT, |place, table| {
+            check_project(place, project, table)
+        }),
+        check_items(&top, table, "eval", slug, check_eval),
+        check_unknown(&top, table, &["project", "eval"]),
+    ]
+    .concat()
+}
+
+/// The project's part of its evals' full ids, from the name of its file.
+fn short_name(file_name: &str) -> Option<&str> {
+    file_name
+        .strip_suffix(".toml")
+        .filter(|name| is_short_name(name))
+}
+
+fn slug(table: &Table) -> Option<&str> {
+    sound(table, &[SLUG], SLUG.name)?.as_str()
+}
+
+fn check_project(place: &Place, file_name: Option<&str>, project: &Table) -> Vec<Finding> {
+    let known: Vec<&str> = FIELDS.iter().map(|field| field.name).collect();
+    let slug = slug(project);
+    let rule = |name: &str| {
+        let file_name = file_name.filter(|_| name == SLUG.name)?;
+        (slug != Some(file_name)).then(|| Fault {
+            sentence: "`slug` is not the same as this file's name.".into(),
+            needs: format!("Write `slug = \"{file_name}\"`, or rename the file."),
+        })
+    };
+    let own = match file_name {
+        Some(_) => check_fields(place, project, FIELDS, rule),
+        // No slug could be right, so what is there is not looked at.
+        None => {
+            let fault = Fault {
+                sentence: "This file's name is not a short name.".into(),
+                needs: "Rename the file with a to z, 0 to 9 and hyphens, starting with a letter, such as `the-chat.toml`.".into(),
+            };
+            let others = check_fields(place, project, &FIELDS[1..], rule);
+            [vec![place.problem(SLUG.name, fault)], others].concat()
+        }
+    };
+    [own, check_unknown(place, project, &known)].concat()
+}

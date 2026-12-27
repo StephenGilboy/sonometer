@@ -7,10 +7,12 @@ mod sonometer;
 
 use crate::fields::{Fault, Table, file_problem};
 use crate::finding::Finding;
+use crate::project::{self, Known};
+pub use crate::project::{Cases, Eval, FileKind, NamedFile, SelectedCase};
 pub use exceptions::{Change, Exception};
-pub use input::{Blocked, Definitions, Folder, SourceFile};
+pub use input::{Blocked, DataFile, Definitions, Folder, SourceFile};
 pub use sonometer::{Price, Prices};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 const ROOT: &str = ".sonometer";
 const SONOMETER: &str = ".sonometer/sonometer.toml";
@@ -26,9 +28,38 @@ pub struct Repository {
     pub prices: Prices,
     /// The ones that count: approved, and with no fault.
     pub exceptions: Vec<Exception>,
+    /// Every eval that could be read, by project file and in its order.
+    pub evals: Vec<Eval>,
 }
 
-pub fn check_repository(root: &Folder<Definitions>) -> Repository {
+/// Every file that the definitions name. The caller looks for each of them,
+/// reads all but the adapters, and passes what it found on to
+/// `check_repository`.
+pub fn named_files(root: &Folder<Definitions>) -> BTreeSet<NamedFile> {
+    let Folder::Open(Definitions {
+        projects: Folder::Open(files),
+        ..
+    }) = root
+    else {
+        return BTreeSet::new();
+    };
+    files
+        .iter()
+        .filter_map(|(name, file)| file.table(name).ok())
+        .flat_map(project::named_files)
+        .collect()
+}
+
+/// `found` holds each path from `named_files` where the caller found a file.
+pub fn check_repository(
+    root: &Folder<Definitions>,
+    found: &BTreeMap<String, DataFile>,
+) -> Repository {
+    let evals = match root {
+        Folder::Open(definitions) => evals(&definitions.projects),
+        _ => None,
+    };
+    let evals = evals.as_ref();
     let findings = match root {
         Folder::Missing => vec![file_problem(
             ROOT,
@@ -41,10 +72,13 @@ pub fn check_repository(root: &Folder<Definitions>) -> Repository {
         Folder::Open(definitions) => [
             check_file(SONOMETER, &definitions.sonometer, sonometer::check),
             check_file(REQUIREMENTS, &definitions.requirements, requirements::check),
-            check_projects(&definitions.projects),
+            check_projects(definitions, found),
+            check_data_files(root, found),
             match definitions.exceptions {
                 SourceFile::Missing => Vec::new(),
-                _ => check_file(EXCEPTIONS, &definitions.exceptions, exceptions::check),
+                _ => check_file(EXCEPTIONS, &definitions.exceptions, |path, table| {
+                    exceptions::check(path, table, evals)
+                }),
             },
         ]
         .concat(),
@@ -60,7 +94,35 @@ pub fn check_repository(root: &Folder<Definitions>) -> Repository {
         findings,
         results: sonometer.and_then(sonometer::results),
         prices: sonometer.map(sonometer::prices).unwrap_or_default(),
-        exceptions: exceptions.map(exceptions::approved).unwrap_or_default(),
+        exceptions: exceptions
+            .map(|table| exceptions::approved(table, evals))
+            .unwrap_or_default(),
+        evals: match root {
+            Folder::Open(definitions) => evals_with_cases(definitions, found),
+            _ => Vec::new(),
+        },
+    }
+}
+
+fn evals_with_cases(definitions: &Definitions, found: &BTreeMap<String, DataFile>) -> Vec<Eval> {
+    let Folder::Open(files) = &definitions.projects else {
+        return Vec::new();
+    };
+    let known = known(definitions, found);
+    let in_file = |(name, file): (&String, &SourceFile)| {
+        let table = file.table(name).ok()?;
+        let path = format!("{PROJECTS}/{name}");
+        Some(project::evals_with_cases(&path, name, table, &known))
+    };
+    files.iter().filter_map(in_file).flatten().collect()
+}
+
+/// What the project files are compared with.
+fn known<'a>(definitions: &'a Definitions, found: &'a BTreeMap<String, DataFile>) -> Known<'a> {
+    let requirements = definitions.requirements.table(REQUIREMENTS).ok();
+    Known {
+        requirements: requirements.and_then(requirements::ids),
+        files: found,
     }
 }
 
@@ -75,15 +137,48 @@ fn check_file(
     }
 }
 
-/// Reports what can't be read. What the files say is not looked at here.
-fn check_projects(projects: &Folder<BTreeMap<String, SourceFile>>) -> Vec<Finding> {
+/// Case files and validation sets that can't be read, each once.
+fn check_data_files(
+    root: &Folder<Definitions>,
+    found: &BTreeMap<String, DataFile>,
+) -> Vec<Finding> {
+    let paths: BTreeSet<String> = named_files(root)
+        .into_iter()
+        .filter(|file| file.kind != FileKind::Adapter)
+        .map(|file| file.path)
+        .collect();
+    let problem = |path: String| {
+        let fault = found.get(&path)?.value(&path).err()?;
+        Some(file_problem(&path, fault))
+    };
+    paths.into_iter().filter_map(problem).collect()
+}
+
+/// The full id of every eval, or `None` when they can't all be told.
+fn evals(projects: &Folder<BTreeMap<String, SourceFile>>) -> Option<BTreeSet<String>> {
     match projects {
+        Folder::Missing => Some(BTreeSet::new()),
+        Folder::Blocked(_) => None,
+        Folder::Open(files) => {
+            let in_file =
+                |(name, file): (&String, &SourceFile)| project::evals(name, file.table(name).ok()?);
+            let evals: Option<Vec<_>> = files.iter().map(in_file).collect();
+            Some(evals?.into_iter().flatten().collect())
+        }
+    }
+}
+
+fn check_projects(definitions: &Definitions, found: &BTreeMap<String, DataFile>) -> Vec<Finding> {
+    let known = known(definitions, found);
+    match &definitions.projects {
         Folder::Missing => Vec::new(),
         Folder::Blocked(why) => vec![file_problem(PROJECTS, why.fault(PROJECTS, "folder"))],
         Folder::Open(files) => files
             .iter()
             .flat_map(|(name, file)| {
-                check_file(&format!("{PROJECTS}/{name}"), file, |_, _| Vec::new())
+                check_file(&format!("{PROJECTS}/{name}"), file, |path, table| {
+                    project::check(path, name, table, &known)
+                })
             })
             .collect(),
     }

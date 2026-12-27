@@ -1,0 +1,65 @@
+story = "CORE-0004"
+kind = "code"
+round = 1
+pull_request = 9
+commit = "f545d93cef55b919919f13c3b36ae055d2e7ea7e"
+verdict = "approve"
+reviewed_on = 2026-12-26
+# 70 changes that compiled, each made alone in a copy, with every Rust test run each time. A test failed for all 70, and the
+# unchanged copy passed.
+broke = [
+  "Each number kind's limit moved by one or its comparison loosened, 1.5 let through as a whole number, and `Count`, `CountFrom1` and `Dollars` swapped for one another: 'a fault in an evals own field is one problem that says what to write' and 'reached trials are 1 or more and spare trials 0 or more'",
+  "Question marks: one left out, one anywhere in the text enough, spaces at the end refused, and the rule dropped: 'a fault in an evals own field is one problem that says what to write'",
+  "`planted_text` with `adapter` refused, `assertion:` for `case:`, a blank name accepted, and the field required; a list of texts that is empty, holds a blank or holds a number accepted; `adapter` as any text; `metric` with another list's names or none; `usd` alone as a unit: the same test and others",
+  "`only_with` with its two answers swapped, and required or refused when the stopping rule has a fault; `until_reached` not needing the two fields, and `first_success` needing them: 'reached and spare trials belong with until_reached only', 'a faulty stopping rule is not also a fault of what depends on it' and the tests of exceptions",
+  "A table inside a table: its eval lost, its path cut short, its own fault not reported, and a text accepted in its place: 'every finding inside an eval has its full id', 'a missing budget or a text in its place is one problem' and others",
+  "Slugs: every repeat reported, the first use reported, the eval itself or the later ones counted, and the problem put on `name`: 'evals with one slug are one problem on the second' and others",
+  "The full id with its halves swapped, with the first eval's slug, or from `project.slug`: 'a slug that is not the files name is a problem and the full id uses the files name' and others",
+  "The file's name: any name accepted, no `.toml` needed, the comparison with `slug` reversed or asked of another field, `slug` looked at as well, and the problem alone or last: 'a file whose name is not a short name is one problem and its evals have no full id' and others",
+  "Requirements: known and unknown swapped, two unknown ones not reported, no look-up, a look-up when they can't be told, a faulty id skipped, a `requirement` that isn't a list read as empty, and the wrong file read: 'an eval is told of a requirement that does not exist' and 'no eval is told of a requirement when the requirements cannot be told'",
+  "Unknown fields not reported at the top, in `[project]`, in an eval or in `budget`, and `judge` or `parameters` not known: 'unknown fields come after the known ones beside them', 'an eval may name a validation set' and others",
+  "`budget` after `adapter`: 'faults come out in the order of the fields'",
+  "A blank parameter or description refused, `parameters` required, and `project.name` not required: 'a parameter is text and a fault is on the parameter', 'a fault in a projects own field is one problem that names no eval' and others",
+  "`change` compared the wrong way round in exceptions.rs, which now uses `only_with`: the tests of exceptions",
+]
+not_checked = [
+  "The builder's own 217 changes. The changes above were chosen separately.",
+  "The part with `cases`, which the notes say is already written. It is not in this pull request.",
+  "How a real TOML parser hands over dates and odd numbers. CLI-0002 chooses the parser.",
+]
+
+# `pnpm verify` passed on this commit, with 94 Rust and 59 TypeScript tests, and `check` is green on it. `main` is still 315cc11, where
+# the branch starts, so the merged result is what was checked.
+#
+# This part meets the lines of the story it covers: acceptance 4, 5 and 11 whole, and 1, 2, 3, 7 and 10 as far as `[project]`,
+# an eval's own fields, `budget`, `parameters` and requirements go. Each refusal has a value beside it that is accepted.
+#
+# Four parts in place of three: accepted, as the plan's risks foresaw. Every table and rule of the story, and every row of the
+# plan's changes to it, was placed in a part, and none is left without one. What is missing is written down only in the review
+# of the plan, as the first finding says.
+#
+# Until part 4, five tables of an eval are known and not looked at, so no findings doesn't mean that a file is sound. The notes
+# and the pull request say so, and nothing outside the core calls `check_repository` yet.
+#
+# Everything outside project/ and repository/ is in the story's amended `paths`, or is the line in lib.rs that any story may
+# add. No name from the catalogue is used as a value by hand but in sentences, which are tested. Nothing in the diff is private.
+#
+# No finding below blocks.
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0004.md:22"
+what = "The three findings in CORE-0004-plan-2.toml belong to what is now part 4, and nothing in the plan or the notes carries them there. The first of them says part 3, which is now another part. They are: test an exception for an eval that doesn't exist, approved and awaiting approval, and that it doesn't count; write in the story what `approved_by` refuses; and split a text after ten bytes without a panic, tested with `李小龙李小龙`."
+fix = "Before part 4, add the three to the plan or to the notes, under that part. The rest of the new rule in acceptance 7, about a wrong `project.slug`, a faulty slug and an `eval` that isn't a list, goes into the story there too."
+
+[[finding]]
+blocking = false
+where = "development/notes/CORE-0004.md:24"
+what = "The notes say that this part passed 800 lines with `cases`. Without `cases` it is about 440 changed lines of code and 750 of tests, near 1,200 where the plan guessed 660. At that rate part 3 would come to about 1,100, far above the 400 that AGENTS.md aims for."
+fix = "Give the real numbers in the notes. Expect to split part 3, with `assertions` apart from `roles` and `judge`."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/project/eval.rs:161"
+what = "`requirements = [\"R9\", \"R9\"]` gives a sentence that names `R9` twice, and the advice says \"the id\" when several are unknown."
+fix = "In a later part, name each unknown id once, and say \"Correct each id\" or the like."

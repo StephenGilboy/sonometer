@@ -3,7 +3,7 @@
 use crate::catalogue::Control;
 use crate::fields::{
     Fault, Field, Kind, Place, Table, check_fields, check_items, check_unknown, only_with,
-    optional, required, sound_name,
+    optional, required, sound, sound_name, sound_texts,
 };
 use crate::finding::Finding;
 
@@ -15,6 +15,43 @@ const KIND: Field = required(
 
 /// Stands for every selected case.
 const EVERY_CASE: &str = "*";
+
+/// The name of the list of controls.
+pub const CONTROL: &str = "control";
+
+const CASE: &str = "Write the id of the case that leaves out the thing being tested.";
+
+/// The cases that a control covers.
+pub enum Covers<'a> {
+    EverySelected,
+    Ids(Vec<&'a str>),
+}
+
+/// `None` when the field has a fault.
+pub fn covers(control: &Table) -> Option<Covers<'_>> {
+    let ids = sound_texts(control, &fields(control), "cases")?;
+    match ids[..] {
+        [EVERY_CASE] => Some(Covers::EverySelected),
+        _ if ids.contains(&EVERY_CASE) => None,
+        _ => Some(Covers::Ids(ids)),
+    }
+}
+
+/// The control case of a named control.
+pub fn control_case(control: &Table) -> Option<&str> {
+    match sound_name(control, &[KIND], KIND.name)? {
+        Control::Named => sound(control, &fields(control), "case")?.as_str(),
+        Control::Generated | Control::Argued => None,
+    }
+}
+
+/// A named control whose case isn't in the case file.
+pub fn unknown_case(id: &str) -> Fault {
+    Fault {
+        sentence: format!("`case` names what no case in the case file has: `{id}`."),
+        needs: CASE.into(),
+    }
+}
 
 pub fn check(place: &Place, eval: &Table) -> Vec<Finding> {
     check_items(place, eval, "eval.control", |_| None, check_control)
@@ -38,11 +75,7 @@ fn fields(control: &Table) -> [Field; 4] {
         KIND,
         only_with(
             takes_case,
-            required(
-                "case",
-                Kind::Text,
-                "Write the id of the case that leaves out the thing being tested.",
-            ),
+            required("case", Kind::Text, CASE),
             refused("case", "belongs with `kind = \"named\"` only"),
         ),
         only_with(

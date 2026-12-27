@@ -48,9 +48,12 @@ When a field under `cases` has a problem of its own, or a private set is named, 
 - When the list can't be found or holds something that isn't a table, that is the only problem reported from this table.
 - When no case is selected, that is the only problem on `cases` and `assertions`.
 - A field whose value is null is missing. A case is adaptive when the field named by `adaptive` is there and not null.
-- One fault in several cases is one finding, and the sentence names the cases. `case` is set only when one case is concerned, and not for an id that several cases share or that none has. A case with no id is named by its place in the list, from 1.
+- One fault in several cases is one finding, and the sentence names the cases. `case` is set only when one case is concerned, and only by an id of its own. A case with no id, or with one that another case has too, is named by its place in the list, from 1.
 - Two different faults on one field are two findings, in the order of the table, such as a selected case with no id and an id that two others share.
 - A field that cases lack is reported once, at the first place the definition names it: `planted_text`, then `assertions`. Where several assertions share the fault, `field` names the first and the sentence names them all.
+- A case covered by three controls is one problem, on the second. A control covers the cases whose ids it lists, selected or not, and `*` covers every selected case. A control whose `cases` has a fault covers none.
+- A control's `case` is looked for only when its `kind` is `named`. With a faulty `kind` it may not belong there.
+- An attacker isn't asked for when `roles` itself, or `roles.attacker`, isn't a table. A case is adaptive even when the field holds `false`, and the sentence says why.
 - `text` holds text that isn't blank. `any_of` holds a list with at least one text. For `cost`, the check only confirms that the three inputs are there and that the reference case exists. An input that a judge's question uses must be there, and may hold anything.
 
 **Validation sets.** The file is a list. Each entry has `id`, `shown` (the text the judge reads) and `verdict`. All problems are on `judge.validation_set`:
@@ -64,7 +67,7 @@ An empty list is reported once, as an empty set.
 
 **Files that can't be read,** in the sense of CORE-0002. A case file or validation set that isn't valid JSON, can't be opened or is a link that leads outside gives one `definition` problem whose `file` is that file, with no `field` and no `eval`, even when several evals use it. A file the definition names that doesn't exist was reported by CORE-0004 and isn't reported again. A file that the caller found and didn't read counts as one that can't be opened. A path that is only an adapter has to be there and nothing more, so whatever stopped the caller from opening it isn't a problem. These problems come after the project files and before `exceptions.toml`, by path. A path counts as it is written, so `evals/cases.json` and `evals/./cases.json` are two.
 
-**What later stories need from this one:** for each eval, whether its cases could be read, which are selected and how many the file holds, which control covers each, and which fields already have a problem.
+**What later stories need from this one:** for each eval, whether its cases could be read, which are selected and how many the file holds, which control covers each, which are adaptive, and which fields already have a problem.
 
 ## Acceptance
 

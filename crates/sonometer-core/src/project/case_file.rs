@@ -1,5 +1,6 @@
 //! What an eval's cases come to, and where `[eval.cases]` doesn't fit them.
 
+use super::fit::Coverage;
 use super::{Known, cases};
 use crate::cases::{Case, Selection, Shape, Unusable, read};
 use crate::fields::{Fault, Place, Table, listed};
@@ -19,64 +20,87 @@ pub struct SelectedCase {
     pub id: Option<String>,
     /// The selected assertions it has, in the order they are selected.
     pub assertions: Vec<String>,
+    pub is_adaptive: bool,
+    /// The first control that covers it, by its position from 1.
+    pub control: Option<usize>,
 }
 
-/// A case file that could be read, with what the definition says of it.
-struct CaseFile<'a> {
-    shape: Shape<'a>,
+/// A case file that holds cases, with what the definition says of it.
+pub struct CaseFile<'a> {
+    pub shape: Shape<'a>,
     selection: Selection<'a>,
-    cases: Result<Vec<Case<'a>>, Unusable>,
+    pub cases: Vec<Case<'a>>,
+}
+
+impl<'a> CaseFile<'a> {
+    pub fn selected(&self) -> Vec<&Case<'a>> {
+        self.cases
+            .iter()
+            .filter(|case| self.selects(case))
+            .collect()
+    }
+
+    pub fn selects(&self, case: &Case) -> bool {
+        self.selection.selects(case)
+    }
+
+    pub fn has_id(&self, id: &str) -> bool {
+        self.cases.iter().any(|case| case.id == Some(id))
+    }
+
+    /// Whether `check` reports an id. What isn't found may be that very one.
+    pub fn has_faulty_id(&self) -> bool {
+        let selected = self.selected();
+        let is_missing = selected.iter().any(|case| case.id.is_none());
+        !selected.is_empty() && (is_missing || used_twice(&self.cases).is_some())
+    }
 }
 
 /// `None` when the file can't be read, or when `[eval.cases]` has a problem.
 /// Nobody can say then which cases were meant.
-fn open<'a>(table: &'a Table, known: &Known<'a>) -> Option<CaseFile<'a>> {
+fn open<'a>(table: &'a Table, known: &Known<'a>) -> Option<Result<CaseFile<'a>, Unusable>> {
     if !cases::check_table_alone(&Place::top(""), table, known).is_empty() {
         return None;
     }
     let path = cases::file(table)?;
     let file = known.files.get(path)?.value(path).ok()?;
     let shape = cases::shape(table);
-    let cases = read(file, &shape);
-    Some(CaseFile {
-        cases,
+    let selection = cases::selection(table)?;
+    Some(read(file, &shape).map(|cases| CaseFile {
         shape,
-        selection: cases::selection(table)?,
-    })
+        selection,
+        cases,
+    }))
+}
+
+/// The eval's case file, or `None` when its cases can't be told.
+pub fn of<'a>(eval: &'a Table, known: &Known<'a>) -> Option<CaseFile<'a>> {
+    open(eval.get(cases::CASES.name)?.as_object()?, known)?.ok()
 }
 
 /// The eval's cases, or `None` when they can't be told.
 pub fn cases(eval: &Table, known: &Known) -> Option<Cases> {
-    let file = open(eval.get(cases::CASES.name)?.as_object()?, known)?;
-    let cases = file.cases.ok()?;
-    let selected = cases
-        .iter()
-        .filter(|case| file.selection.selects(case))
-        .map(|case| SelectedCase {
-            id: case.id.map(str::to_string),
-            assertions: file
-                .selection
-                .scored_on(case)
-                .into_iter()
-                .map(str::to_string)
-                .collect(),
-        })
-        .collect();
+    let file = of(eval, known)?;
+    let coverage = Coverage::of(eval);
+    let texts = |names: Vec<&str>| names.into_iter().map(str::to_string).collect();
+    let selected = file.selected().into_iter().map(|case| SelectedCase {
+        id: case.id.map(str::to_string),
+        assertions: texts(file.selection.scored_on(case)),
+        is_adaptive: file.shape.is_adaptive(case),
+        control: coverage.controls(&file, case).first().copied(),
+    });
     Some(Cases {
-        total: cases.len(),
-        selected,
+        total: file.cases.len(),
+        selected: selected.collect(),
     })
 }
 
 /// Where `[eval.cases]` doesn't fit the case file, in the order of its fields.
 pub fn check(place: &Place, table: &Table, known: &Known) -> Vec<Finding> {
-    let Some(file) = open(table, known) else {
-        return Vec::new();
-    };
-    let list = file.shape.list;
-    match &file.cases {
-        Err(why) => vec![unusable(place, list, why)],
-        Ok(cases) => check_cases(place, &file.shape, &file.selection, cases),
+    match open(table, known) {
+        None => Vec::new(),
+        Some(Err(why)) => vec![unusable(place, cases::shape(table).list, &why)],
+        Some(Ok(file)) => check_cases(place, &file),
     }
 }
 
@@ -108,13 +132,13 @@ fn unusable(place: &Place, list: Option<&str>, why: &Unusable) -> Finding {
     place.problem(field, Fault { sentence, needs })
 }
 
-fn check_cases(
-    place: &Place,
-    shape: &Shape,
-    selection: &Selection,
-    cases: &[Case],
-) -> Vec<Finding> {
-    let selected: Vec<&Case> = cases.iter().filter(|it| selection.selects(it)).collect();
+fn check_cases(place: &Place, file: &CaseFile) -> Vec<Finding> {
+    let CaseFile {
+        shape,
+        selection,
+        cases,
+    } = file;
+    let selected = file.selected();
     if selected.is_empty() {
         return vec![place.problem("select", none_selected(cases.len()))];
     }
@@ -165,10 +189,10 @@ fn check_cases(
     let names = absent("assertions", "name", names.collect())
         .filter(|_| list.is_none() && name.is_none())
         .map(|fault| select.problem("assertions", fault));
-    let no_case = |id: &&str| !cases.iter().any(|case| case.id == Some(id));
+    let no_case = |id: &&str| !file.has_id(id);
     let exclude = selection.exclude.iter().copied().filter(no_case);
     let exclude = absent("exclude", "id", exclude.collect())
-        .filter(|_| ids.is_empty())
+        .filter(|_| !file.has_faulty_id())
         .map(|fault| select.problem("exclude", fault));
 
     ids.into_iter()
@@ -209,7 +233,7 @@ fn used_twice(cases: &[Case]) -> Option<Fault> {
     })
 }
 
-fn absent(field: &str, what: &str, names: Vec<&str>) -> Option<Fault> {
+pub fn absent(field: &str, what: &str, names: Vec<&str>) -> Option<Fault> {
     (!names.is_empty()).then(|| Fault {
         sentence: format!(
             "`{field}` names what no case in the case file has: {}.",
@@ -227,20 +251,20 @@ fn write_text(what: &str, field: &str) -> String {
 
 /// One problem for all the cases that share a fault. `fault` is given their
 /// names, such as "case `a`" or "cases `a`, number 2".
-fn about(
+pub fn about(
     place: &Place,
     field: &str,
     cases: Vec<&Case>,
     fault: impl Fn(&str) -> Fault,
 ) -> Option<Finding> {
-    let name = |case: &&Case| match case.id {
+    let name = |case: &&Case| match case.own_id() {
         Some(id) => format!("`{id}`"),
         None => format!("number {}", case.number),
     };
     let names: Vec<String> = cases.iter().map(name).collect();
     let (what, case) = match cases[..] {
         [] => return None,
-        [case] => ("case", case.id.map(str::to_string)),
+        [case] => ("case", case.own_id().map(str::to_string)),
         _ => ("cases", None),
     };
     let fault = fault(&format!("{what} {}", names.join(", ")));

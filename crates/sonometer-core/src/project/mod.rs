@@ -6,6 +6,7 @@ mod cases;
 mod control;
 mod eval;
 mod files;
+mod fit;
 mod judge;
 mod roles;
 
@@ -107,12 +108,17 @@ pub fn check(file: &str, file_name: &str, table: &Table, known: &Known) -> Vec<F
     let check_eval = |place: &Place, index: usize, eval: &Table| {
         let slug = slugs[index];
         let place = Place {
-            file: place.file,
             path: place.path.clone(),
             eval: full_id(file_name, eval),
+            ..*place
         };
         // Every repeat has the same `field`, so only the first one is reported.
         let uses_before = slugs[..index].iter().filter(|it| **it == slug).count();
+        let carried = fit::check(&place, eval, known);
+        let place = Place {
+            carried: &carried,
+            ..place
+        };
         eval::check(&place, eval, uses_before == 1, known)
     };
     [

@@ -154,6 +154,7 @@ pub fn shape(cases: &Table) -> Shape<'_> {
         kind: named("kind").unwrap_or("kind"),
         assertions: named("assertions").unwrap_or("assertions"),
         assertion_name: named("assertion_name").unwrap_or("name"),
+        adaptive: named("adaptive"),
     }
 }
 

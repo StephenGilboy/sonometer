@@ -2,6 +2,7 @@
 //! selects from it. Nothing here knows how a definition is written.
 
 use serde_json::{Map, Value};
+use std::collections::BTreeSet;
 
 /// The names that a case file gives its fields.
 pub struct Shape<'a> {
@@ -11,6 +12,15 @@ pub struct Shape<'a> {
     pub kind: &'a str,
     pub assertions: &'a str,
     pub assertion_name: &'a str,
+    /// The field that marks a case as adaptive.
+    pub adaptive: Option<&'a str>,
+}
+
+impl Shape<'_> {
+    pub fn is_adaptive(&self, case: &Case) -> bool {
+        self.adaptive
+            .is_some_and(|field| case.value(field).is_some())
+    }
 }
 
 pub struct Selection<'a> {
@@ -21,9 +31,12 @@ pub struct Selection<'a> {
 
 /// One case. What isn't a text, or is blank, counts as missing.
 pub struct Case<'a> {
+    fields: &'a Map<String, Value>,
     /// Its place in the list, from 1.
     pub number: usize,
     pub id: Option<&'a str>,
+    /// Whether another case has the same id, so that it tells neither apart.
+    pub shares_id: bool,
     pub kind: Option<&'a str>,
     /// The name of each assertion. `None` when the field isn't a list.
     pub assertions: Option<Vec<Option<&'a str>>>,
@@ -51,13 +64,21 @@ pub fn read<'a>(file: &'a Value, shape: &Shape) -> Result<Vec<Case<'a>>, Unusabl
     if !not_tables.is_empty() {
         return Err(Unusable::NotTables(not_tables));
     }
+    let ids = list.iter().filter_map(|item| text(item.get(shape.id)));
+    let mut once = BTreeSet::new();
+    let shared: BTreeSet<&str> = ids.filter(|id| !once.insert(*id)).collect();
     let cases = (1..).zip(list.iter().filter_map(Value::as_object));
     Ok(cases
-        .map(|(number, table)| Case {
-            number,
-            id: text(table.get(shape.id)),
-            kind: text(table.get(shape.kind)),
-            assertions: names(table, shape),
+        .map(|(number, table)| {
+            let id = text(table.get(shape.id));
+            Case {
+                fields: table,
+                number,
+                id,
+                shares_id: id.is_some_and(|id| shared.contains(id)),
+                kind: text(table.get(shape.kind)),
+                assertions: names(table, shape),
+            }
         })
         .collect())
 }
@@ -76,7 +97,17 @@ fn text(value: Option<&Value>) -> Option<&str> {
     value?.as_str().filter(|text| !text.trim().is_empty())
 }
 
-impl Case<'_> {
+impl<'a> Case<'a> {
+    /// The id, when it tells this case from every other.
+    pub fn own_id(&self) -> Option<&'a str> {
+        self.id.filter(|_| !self.shares_id)
+    }
+
+    /// What a field holds. Null is a missing one.
+    pub fn value(&self, field: &str) -> Option<&'a Value> {
+        self.fields.get(field).filter(|value| !value.is_null())
+    }
+
     pub fn has_assertion(&self, name: &str) -> bool {
         self.assertions
             .as_ref()

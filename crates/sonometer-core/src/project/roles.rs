@@ -11,6 +11,7 @@ pub const ROLES: Field = optional("roles", Kind::Table, TARGET);
 const TARGET: &str = "Write [eval.roles.target] on a line of its own, with `provider`, `model`, `input_tokens` and `output_tokens` below it.";
 const ATTACKER: &str = "Write [eval.roles.attacker] on a line of its own, with `provider`, `model`, `input_tokens` and `output_tokens` below it.";
 const JUDGE: &str = "Write [eval.roles.judge] on a line of its own, with `provider`, `model`, `input_tokens` and `output_tokens` below it.";
+pub const ATTACKER_NEEDED: &str = "Write [eval.roles.attacker] with `provider`, `model`, `input_tokens` and `output_tokens`, because an adaptive case needs an attacker.";
 const JUDGE_NEEDED: &str = "Write [eval.roles.judge] with `provider`, `model`, `input_tokens` and `output_tokens`, because a judge scores an assertion this eval selects.";
 
 const FIELDS: &[Field] = &[
@@ -36,8 +37,17 @@ const FIELDS: &[Field] = &[
     ),
 ];
 
-/// Whether an attacker is needed depends on the cases, so nothing asks for
-/// one here.
+/// Whether the roles hold no attacker. A fault in them says nothing of it.
+pub fn lacks_attacker(eval: &Table) -> bool {
+    match eval.get(ROLES.name) {
+        None => true,
+        Some(roles) => roles
+            .as_object()
+            .is_some_and(|roles| !roles.contains_key(Role::Attacker.name())),
+    }
+}
+
+/// Whether an attacker is needed depends on the cases, so `fit` asks for one.
 pub fn check(place: &Place, eval: &Table, needs_a_judge: bool) -> Vec<Finding> {
     let no_roles = Table::new();
     let roles = match eval.get(ROLES.name) {

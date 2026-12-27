@@ -71,6 +71,27 @@ pub struct Reading {
     pub files: BTreeMap<String, DataFile>,
 }
 
+/// Where `sonometer init` runs, and what it found of `sonometer.toml`.
+#[derive(Deserialize, TS)]
+pub struct Place {
+    pub folder_name: String,
+    pub sonometer: SourceFile,
+}
+
+/// The text of a file that is there, and the one that `init` would write.
+#[derive(Deserialize, TS)]
+pub struct Texts {
+    pub there: String,
+    pub wanted: String,
+}
+
+/// The text of a file that is there, and a line that it needs.
+#[derive(Deserialize, TS)]
+pub struct Needed {
+    pub there: String,
+    pub line: String,
+}
+
 impl<T> Folder<T> {
     fn cross<U>(self, inside: impl FnOnce(T) -> U) -> core::Folder<U> {
         match self {

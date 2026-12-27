@@ -4,13 +4,18 @@ import type {
   CasesNeeded,
   CheckAnswer,
   Definitions,
+  Differences,
   Folder,
   ListAnswer,
   NamedFile,
+  Needed,
+  Place,
   PlannedIntervals,
   Reading,
   Reply,
+  Setup,
   SourceFile,
+  Texts,
 } from "../types/answers.d.ts";
 import * as core from "../wasm/sonometer_wasm.js";
 
@@ -42,6 +47,17 @@ export const namedFiles = (root: Folder<Definitions>): NamedFile[] =>
 /** Everything there is to say about a repository's evals before a run. */
 export const check = (reading: Reading): CheckAnswer =>
   answered(core.check(JSON.stringify(reading)));
+
+/** What `sonometer init` writes, all but the skills. */
+export const setup = (place: Place): Setup => answered(core.setup(JSON.stringify(place)));
+
+/** The lines that only one of two texts has. Two empty lists mean the same text. */
+export const differences = (texts: Texts): Differences =>
+  answered(core.differences(JSON.stringify(texts)));
+
+/** What to put at the end of a file, or `null` when the line is there. */
+export const addition = (needed: Needed): string | null =>
+  answered(core.addition(JSON.stringify(needed)));
 
 /** The types rule out a question that the core can't read, so that one is a bug. */
 function answered<T>(text: string): T {

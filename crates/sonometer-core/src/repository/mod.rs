@@ -49,6 +49,16 @@ pub struct Repository {
     pub requirements_not_tested: Result<Vec<String>, Vec<String>>,
 }
 
+/// The folder results are written to, from what was found of `sonometer.toml`,
+/// or `None` when the file can't be read or `results` has a fault. A file that
+/// is missing names none, and there is a usual one for that.
+pub(crate) fn results_folder(file: &SourceFile) -> Option<String> {
+    match file {
+        SourceFile::Missing => sonometer::results(&Table::new()),
+        _ => sonometer::results(file.table(SONOMETER).ok()?),
+    }
+}
+
 /// Every file that the definitions name. The caller looks for each of them,
 /// reads all but the adapters, and passes what it found on to
 /// `check_repository`.

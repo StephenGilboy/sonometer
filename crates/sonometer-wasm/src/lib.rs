@@ -4,7 +4,7 @@
 
 pub mod question;
 
-use question::Reading;
+use question::{Needed, Place, Reading, Texts};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::json;
@@ -12,6 +12,7 @@ use sonometer_core::answer;
 use sonometer_core::list;
 use sonometer_core::plan::{self, Reply};
 use sonometer_core::repository;
+use sonometer_core::start;
 use wasm_bindgen::prelude::wasm_bindgen;
 
 /// The definition format the core reads, as a JSON number.
@@ -53,6 +54,30 @@ pub fn check(question: &str) -> String {
     answered(question, |reading: Reading| {
         let root = question::definitions(reading.root);
         answer::answer(&root, &question::files(reading.files))
+    })
+}
+
+/// A `Reply<Setup>` to a `Place`.
+#[wasm_bindgen]
+pub fn setup(question: &str) -> String {
+    answered(question, |place: Place| {
+        start::setup(&place.folder_name, &place.sonometer.into())
+    })
+}
+
+/// A `Reply<Differences>` to `Texts`.
+#[wasm_bindgen]
+pub fn differences(question: &str) -> String {
+    answered(question, |Texts { there, wanted }| {
+        start::differences(&there, &wanted)
+    })
+}
+
+/// A `Reply<Option<String>>` to a `Needed`: what to put at the end of the file.
+#[wasm_bindgen]
+pub fn addition(question: &str) -> String {
+    answered(question, |Needed { there, line }| {
+        start::addition(&there, &line)
     })
 }
 

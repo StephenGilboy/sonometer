@@ -1,0 +1,93 @@
+# The last of six parts: the command `sonometer list`, which finishes the story.
+# This is round 1 for this part. The number follows on from the reviews of the parts before it.
+story = "CLI-0002"
+kind = "code"
+round = 7
+pull_request = 37
+commit = "bd97086ac0bb60ea4f8272a5439f12bdcb7dd914"
+verdict = "approve"
+reviewed_on = 2026-12-27
+# 58 changes, each made alone in a copy. Then the package was built, and `list.test.ts`, `cli.test.ts`, `plan.test.ts` and
+# `reader.test.ts` were run. The unchanged copy passed. A test failed for 56. The other two are the last lines below.
+broke = [
+  "Exit codes: 0 or 1 when something can't be read, always 2, and 1 for a bad argument: 'a project file that cannot be read is named, and the good ones are listed', 'anything but --json is refused with one sentence' and others",
+  "Standard error: nothing named, only the first named, and names written to standard output: the first of those tests",
+  "JSON: --json ignored, always on, the core's whole answer, the entries alone, several lines, and escaped twice: 'with no .sonometer folder, the text is the catalogue under its headings' and others",
+  "Text: a heading swapped, the scorer or what passes left out, inputs and fields swapped, `none` lost, null printed, no line break at the end, own assertions left out, not marked, or everything marked: the same test and 'an own assertion in two evals is one entry, marked as this repository's own'",
+  "The folder above read in place of this one: 'a .sonometer folder above the one it runs in is not found' and others",
+  "Escaping: taken off a name, a sentence, an argument and a command, one at a time, only the first character escaped, decimal codes, every letter beyond ASCII escaped, and control characters, U+2028 and direction marks each let through: 'characters that would garble the terminal are escaped, and other letters are not' and others",
+  "Arguments: a bare --, a stray value, a repeat and --json=yes passed over, --json lost, the first letter named for the whole argument, what follows = kept, also after a line break, `toString` taken for a number, a wrong example, and the names of `plan` and `list` swapped: 'anything but --json is refused with one sentence' and the refusals in `plan.test.ts`",
+  "`cli.ts`: no look for Temporal, exit code 1 without it, `list` not registered, standard error lost, and a replaced word in the summary: 'a Node without what Sonometer needs is named before any file is read' and '--help prints the commands to standard output and succeeds'",
+  "The reader: two names that look the same taken for one, with and without a folder, a listed file that is gone called missing, and every error taken for bad bytes: a test for each in `reader.test.ts`",
+  "NO TEST FAILED: `process.exit` in place of `process.exitCode`, which cuts long output short. See the second finding",
+  "NO TEST FAILED: U+2029 let through",
+]
+not_checked = [
+  "macOS and Windows.",
+  "How any one terminal shows the characters. What was compared is the bytes that are printed.",
+]
+
+# The built command was run in the example repository, an empty folder, a folder below the repository, and some 20 faulty ones.
+#
+# Acceptance:
+# 1, 2, 5. The catalogue alone with exit code 0, and one entry for a `marker` in two evals. Text and JSON hold the same entries.
+# 3, 9. One repository with a broken file, bytes that aren't UTF-8, a pipe, and links to `/etc/hostname`, to nowhere and to itself:
+#    each is named on a line of its own, the good files are listed, and the exit code is 2. The same for `.sonometer` and
+#    `projects/` as a file or a link that leads outside or nowhere. A user without rights gets the same for a file and a folder
+#    that the system refuses.
+# 4, 7, 8. A folder below finds nothing. A `.txt` file and a folder called `dir.toml` change nothing. No `projects/` gives exit code 0.
+# 6, 10. Done in the parts before, and their tests still pass.
+#
+# Security:
+# - `strace` shows that `list` opens `projects/` and the project files in the repository, nothing that a link outside leads to, no
+#   pipe, and nothing for writing. The example's adapter wrote no file.
+# - An own assertion for every control, invisible and space character of Unicode, one name each, and five such file names. In the text and on
+#   standard error no control character, U+2028, U+2029 or direction mark comes out raw, and each stays on one line. Zero-width
+#   characters do come out, as the emoji in the test need. They can make two names look alike, but the story doesn't forbid them.
+# - JSON has only its own escaping, as the story says. The fourth finding is about that.
+#
+# Output: 8.5 MB of text and 11 MB of JSON came through a slow pipe whole, with exit code 2. JSON is always one document on one line,
+# and what couldn't be read is only on standard error.
+#
+# `sonometer plan` gives the figures, sentences and exit codes of its story, tried 17 ways. Only the name of an argument with one
+# dash too few changed, as asked.
+#
+# Earlier findings: both of CLI-0002-code-6, both of CLI-0001-code-2, and those left for this part in CLI-0002-code-2 and CLI-0002-code-3
+# are settled. The help for one command is a follow-up, which is right, because it belongs to every command.
+#
+# `pnpm verify` passed here on this commit, with 343 Rust and 188 TypeScript tests, and `check` is green on it. `main` is
+# 9b9bd22, where the branch starts, so the merged result is what was checked. The Intent is unchanged. Nothing changes the gate: no
+# script, lint setting, pinned tool, lockfile or workflow is in the diff. `engines` in the package's manifest only says which
+# Node it needs. Nothing in the diff is private.
+#
+# None of the findings holds up the story. The first matters most to CLI-0003, where exit code 1 means a problem was found.
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/cli.ts:41"
+what = "`sonometer list | true`, and `sonometer list | head -1` on a long list, end with a stack trace on standard error (`write EPIPE`) and exit code 1, because the reader of the pipe has gone. `plan` did this before too. A full disk does the same. For `check`, exit code 1 would say that a problem was found."
+fix = "In CLI-0003, listen for `error` on standard output and standard error. End quietly on `EPIPE`, and otherwise with one sentence, and never with exit code 1. Test it with a pipe that is closed at once."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/cli.ts:43"
+what = "The code is right, but no test would notice if long output were cut off. With `process.exit(exitCode)` in the last line, all tests pass, and a list of 8.5 MB stops at 65,536 bytes when the reader of the pipe is slow."
+fix = "Test the command with more than 64 KB of output through a pipe that is read late, and compare it with the whole. `check --json` can easily be that long."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/commands/list.ts:23"
+what = "When the folder it runs in has been removed, or lies in one that the user may not look into, `list` ends with a stack trace and exit code 1. `process.cwd()` throws in the first case, and `realpathSync` in the reader in the second."
+fix = "Say in one sentence that this folder can't be read, and exit 2. The step that CLI-0003 plans for whatever throws can cover `list` too, if it also covers `process.cwd()`."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/commands/list.ts:24"
+what = "`--json` prints U+007F to U+009F, U+2028, U+2029 and direction marks raw, because `JSON.stringify` leaves them. The story allows it: JSON needs only its own escaping. But U+009B starts a command in some terminals."
+fix = "The shared function that the plan review of CLI-0003 asks for, which writes them as `\\u009b`. Use it in `list` too, and see that the parsed output is unchanged."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/test/list.test.ts:245"
+what = "No test has U+2029, so it could be let through unnoticed. `escape.ts` handles it today."
+fix = "Add it beside U+2028 in the name that the test uses."

@@ -50,15 +50,16 @@ function projects(root: string): Folder<ProjectFiles> {
   if (names === "missing" || "blocked" in names) return names;
   if (names.open === undefined) return CANNOT_OPEN;
   const files = new Map<string, SourceFile>();
+  const seen = new Set<string>();
   for (const listed of names.open.filter((name) => name.endsWith(".toml"))) {
-    const text = readText(root, [ROOT, "projects", listed]);
-    if (text === "folder") continue;
     // On Windows, a name can hold what the core refuses as text.
     const name = listed.toWellFormed();
-    // It was listed, so it is there. Two odd names can look the same as text,
-    // and then nobody can tell which file was read.
-    const isUnclear = text === "missing" || files.has(name);
-    files.set(name, isUnclear ? CANNOT_OPEN : sourceFile(text));
+    const text = readText(root, [ROOT, "projects", listed]);
+    // Two odd names can look the same as text, and then nobody can tell which
+    // of them was read. What is missing was listed, so it is there.
+    if (seen.has(name) || text === "missing") files.set(name, CANNOT_OPEN);
+    else if (text !== "folder") files.set(name, sourceFile(text));
+    seen.add(name);
   }
   return { open: Object.fromEntries(files) };
 }

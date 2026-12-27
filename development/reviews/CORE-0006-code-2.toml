@@ -1,0 +1,63 @@
+# The second of five parts: the frame of the validity checks, and `saw_it`, `picked_fairly`, `independent` and `finished`.
+# This is round 1 for this part. The number follows on from the review of the first part.
+story = "CORE-0006"
+kind = "code"
+round = 2
+pull_request = 22
+commit = "9a179bb3226b3f62bfbeddc664679de46df6d347"
+verdict = "approve"
+reviewed_on = 2026-12-27
+# 81 changes that compiled, each made alone in a copy, with the tests of the validity checks, the project file, the cases and
+# the repository run each time. The unchanged copy passed. A test failed for 71. Of the other 10, five change no answer.
+broke = [
+  "Whose problems count: another file's, any eval's, none at all, any problem of the eval, all but the first: 'a fault in one eval changes nothing in another', 'a fault in what saw_it reads is not reported again' and others",
+  "`saw_it`: the two metrics swapped, a planted text asked of `pass_rate`, never asked for, always or never there, fine once planted, a faulty `metric` read as either metric, a faulty planted text ignored, and the planted text named before the metric: 'an attack eval with no planted text is a problem' and others",
+  "`picked_fairly`: each of the three careful rules fine, two sentences swapped, a faulty rule careful, and one read as `fixed`: 'trials are picked fairly only when their number is fixed' and 'a faulty stopping rule is not also a fault of what depends on it'",
+  "`independent`: fewer than one, two fine, turned round, `4.0` not read, reached times spare, the larger of the two, only one of them, `trials_per_case` under `until_reached`, the reached trials under `budget` or `first_success`, and each fault read as 0, 1 or `fixed`: 'until_reached counts the trials to reach and to spare' and others",
+  "`finished`: fine, left out, and given a field: 'only a run shows whether every trial finished and no field says it'",
+  "The frame: each state turned into another, the wrong check, eval, file or field, no `needs`, two checks swapped, the order turned round, only the first eval, no id, the wrong input named, and the answers put in `findings` too: nearly every test",
+  "`threshold` or `value` accepted beside `does_not_apply` for `saw_it`: 'threshold and value are refused with does_not_apply'",
+  "NOT NOTICED: `spare_trials` named before `reached_trials` when both have a problem, and a `case` on every answer. See the second finding",
+  "NOT NOTICED: an answer of not known in `findings` counted as a problem. The notes say so, and part 3 has the test",
+  "NOT NOTICED: a problem on a field of the same name in a table inside the eval, and matching by the eval's id instead of its file. Both differ only for definitions with another fault, and the code is right",
+]
+not_checked = [
+  "The builder's own 61 changes. The changes above were chosen separately.",
+  "Parsing real TOML. Nothing calls the core with a file yet.",
+  "Parts 3 to 5, which aren't pushed yet.",
+]
+
+# No answer was found that says fine, or says nothing, about something that wasn't read.
+#
+# The four checks were written a second time from the story, before their code was read, and compared with it for 3,283 evals:
+# every metric, planted text, stopping rule and count, each sound, missing and faulty in several ways, with a case file that
+# is there, missing or not JSON. State, field, the input named and `needs` were the same each time, and each input named
+# held exactly one reported problem. That test is not kept.
+#
+# - Findings 4, 5 and 6 of CORE-0006-plan-1.toml are settled: the file is matched, `1.0` is read, and `most_trials` and `read`
+#   are where CORE-0007 can call them. Finding 1 is settled for these four checks. Finding 4's exception goes with part 5.
+# - The three findings of CORE-0006-code-1.toml are settled, and the story's `paths` and the words in CORE-0002 fit.
+# - Acceptance 6 is met here in full, and 2, 7, 12 and 13 for these four checks.
+# - `enough` can move to part 5. Nothing is lost if part 5 takes all that belongs to it. See the first finding.
+#
+# `pnpm verify` passed on this commit, with 234 Rust and 71 TypeScript tests, and left nothing behind in git. `check` is green
+# on it. `main` has moved to 396a46f since. The two merge with no conflict, and `pnpm verify` passed on the merged result too.
+# The words match the glossary, no Intent changed, and nothing in the diff is private.
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0006.md:23"
+what = "`enough` moves from part 4 to part 5, and nothing in the repository says so. The plan still puts it in part 4, and the notes' differences from the plan leave it out. The reviewer of part 4 would look for it there, and the reviewer of part 5 wouldn't know all that came with it."
+fix = "Say it in the notes with part 3, and what goes with it to part 5: acceptance 3 and 11, `enough` in 2, 7 and 9, the widths in the plan's tests, and what finding 1 of the plan's review asks of `enough` (its fine sentence, a private set, a case file that can't be read, a changed width)."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/validity.rs:137"
+what = "Three things the story or the plan settles have no test. `said` leaves out `case`, so an answer that names a wrong case would pass, and the plan says that expected values hold it. No test has a fault in both `reached_trials` and `spare_trials`, where the first in the story's order has to be named. No test has two evals with one slug, where the story now says that a fault in one counts for both. The code is right in all three."
+fix = "Put `case` in what the tests compare before part 4, whose `happens_anyway` sets it. Add the other two tests with any later part."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/validity/run.rs:41"
+what = "Under `until_reached` the sentence says that a trial that does not finish is replaced by another. With `spare_trials = 0`, which acceptance 6 uses, none is replaced, so the sentence is untrue of that eval. The state is what the story asks for."
+fix = "Say what the rule allows, such as: This rule may replace a trial that does not finish while a case has trials to spare, so the result can leave out whatever stopped it."

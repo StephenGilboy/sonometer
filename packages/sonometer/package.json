@@ -12,11 +12,16 @@
     "node": ">=26"
   },
   "files": [
+    "LICENSE-CONTENT",
     "dist",
+    "notices",
     "skills",
     "wasm"
   ],
   "dependencies": {
     "smol-toml": "1.9.1"
-  }
+  },
+  "bundledDependencies": [
+    "smol-toml"
+  ]
 }

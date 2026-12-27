@@ -6,6 +6,8 @@
 function stop(sentence: string) {
   // The exit code when there is no answer, as in `stopped.ts`.
   process.exitCode = 3;
+  // Without this, a sentence that can't be written would change it to 1.
+  process.stderr.on("error", () => {});
   process.stderr.write(sentence);
 }
 

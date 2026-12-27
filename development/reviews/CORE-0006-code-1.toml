@@ -1,0 +1,62 @@
+# The first of five parts: the findings that earlier reviews left open.
+story = "CORE-0006"
+kind = "code"
+round = 1
+pull_request = 21
+commit = "ccde384bb796486df2879d66de65baf5aa24cceb"
+verdict = "approve"
+reviewed_on = 2026-12-27
+# 34 changes that compiled, each made alone in a copy, with the tests of the repository, the cases and the project file run
+# each time. The unchanged copy passed. A test failed for 31.
+broke = [
+  "`threshold` with a check that has no width: a missing one not reported, one that is there told to write `fine_width`, the old advice given in either place, and the same said for `enough`: 'a threshold belongs to enough only and no advice says otherwise' and others",
+  "Which checks have no width: only `saw_it`, all but `finished`, all but `independent`, `enough` itself, and a faulty check taken for one: the same test, 'a faulty check or change is not also a fault of what depends on it' and others",
+  "`threshold` asked for whatever `change` holds, or when `change` is missing: the same two tests and others",
+  "`value`: asked for with a check that has no width, never asked for, refused there, not checked there, and given the sentence about `enough` too: 'a threshold belongs to enough only and no advice says otherwise' and 'a missing wrong or blank value is one problem that says what to write'",
+  "A repeat: the second of two never called one, and a first one with no `reason` not compared: 'a second exception for one eval and check is a problem and so is a third'",
+  "Names: a space at the end ignored, and any text that begins with an allowed name accepted: 'change and threshold hold only the names they allow'",
+  "Whose validation set is looked at: only the first eval's, and only the last one's: 'the set of every eval is checked'",
+  "A set passed over beside an unknown field in `[eval.judge]` or a missing `roles.judge`, and its verdicts not compared beside a faulty `question` or `pass_verdicts`: 'a set is checked beside a fault in what does not change its verdicts'",
+  "`has_unreadable_validation_set` always false: 'an eval says whether its validation set is there and cannot be read'",
+  "NOT NOTICED, three ways: what is said of `threshold` and `value` beside `does_not_apply` when the check isn't `enough`. With one of the three, such an exception counts. See the first finding",
+]
+not_checked = [
+  "The builder's own 16 changes. The changes above were chosen separately.",
+  "Parsing real TOML. Nothing calls the core with a file yet.",
+]
+
+# This part settles what it says it does, and no fault was found in the code.
+#
+# - CORE-0005-code-6.toml: a second eval with a faulty set of its own, and a faulty verdict beside each of the other four faults.
+# - CORE-0002-code-4.toml: a repeat whose first has no `reason`, a `threshold` with all seven other checks, one with no
+#   `change`, and names with a space at the end. Its third finding is settled in the code. Its second was settled in CORE-0004.
+# - Finding 7 of CORE-0006-plan-1.toml: one problem on `threshold`, whether missing, misspelt or of a wrong type, with and
+#   without `value`. `value` isn't asked for, and one that is there is still checked. CORE-0002 says so.
+# - Findings 1 to 6 of the plan review belong to later parts.
+#
+# The rules for one exception were also written a second time from the story and compared with the code, for 5,500 exceptions:
+# every kind of check, `change`, `threshold` and `value`, approved or not, with and without an unknown field. The fields, their
+# order, the advice and which exceptions count were the same each time. That test is not kept. It shows that the code gives
+# the right answer in the case that no test here notices.
+#
+# `pnpm verify` passed on this commit, with 222 Rust and 71 TypeScript tests, and left nothing behind in git. `check` is green
+# on it. `main` is 5786241, which the branch already holds, so the merged result is what was checked. Each refusal has a
+# partner that is accepted. The words match the glossary, no Intent changed, and nothing in the diff is private.
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/exceptions_toml/mod.rs:273"
+what = "`threshold` and `value` beside `change = \"does_not_apply\"` are tried with the check `enough` only. Now that the fields depend on the check too, a change could accept both for `saw_it`, and every test would pass. Such an exception would count, and it would be read as a width for `saw_it`. The code refuses it today."
+fix = "Try the same four with another check, such as `saw_it`, and expect the same sentence. It can go with any later part, and has to be in before part 5, which uses the exceptions."
+
+[[finding]]
+blocking = false
+where = "development/stories/CORE-0002-findings-and-repository-files.md:86"
+what = "The story says that when `change` has a fault, `threshold` is neither asked for nor refused. With a check that isn't `enough`, one that is there is refused, as it was before this change, and the new test expects it. The code is right, because no `change` could make it belong there. The comment on `fields` in `exceptions.rs` has the same gap."
+fix = "Add to the story and the comment that a `threshold` that is there is still refused when the check is sound and isn't `enough`."
+
+[[finding]]
+blocking = false
+where = "development/stories/CORE-0006-validity-checks.md:6"
+what = "The approved plan adds `project/**`, `repository/**` and `tests/**` to the story's `paths`, and this part changes files there, but the story still lists only `validity/`."
+fix = "Bring the plan's changes to the story with part 2."

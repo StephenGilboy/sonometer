@@ -424,6 +424,78 @@ fn a_set_is_checked_whatever_is_wrong_with_the_cases() {
 }
 
 #[test]
+fn the_set_of_every_eval_is_checked() {
+    let mut project = with(&[("a", graded())]);
+    let mut second = project["eval"][0].clone();
+    second["slug"] = json!("second");
+    second["judge"]["validation_set"] = json!("evals/second.json");
+    project["eval"]
+        .as_array_mut()
+        .into_iter()
+        .for_each(|evals| evals.push(second.clone()));
+    let fields = |first: Value, second: Value| -> Vec<String> {
+        let files = [
+            (ADAPTER, DataFile::NotOpened),
+            (CASES, DataFile::NotOpened),
+            (SET, DataFile::Parsed(first)),
+            ("evals/second.json", DataFile::Parsed(second)),
+        ];
+        let findings = check(definitions(project.clone()), files);
+        // The one with no field is about the case file, which wasn't read.
+        findings.into_iter().filter_map(|it| it.field).collect()
+    };
+    let faulty = || json!([entry("second", json!("perhaps"))]);
+    let first_field = "eval.planted-text.judge.validation_set";
+    let second_field = "eval.second.judge.validation_set";
+    assert_eq!(fields(sound(), sound()), [""; 0]);
+    assert_eq!(fields(sound(), faulty()), [second_field]);
+    assert_eq!(fields(faulty(), sound()), [first_field]);
+    assert_eq!(fields(faulty(), faulty()), [first_field, second_field]);
+}
+
+#[test]
+fn a_set_is_checked_beside_a_fault_in_what_does_not_change_its_verdicts() {
+    let faulty = |field: &str, value: Value| {
+        let mut project = with(&[("a", graded())]);
+        let eval = &mut project["eval"][0];
+        match field.rsplit_once('.') {
+            Some((table, name)) => eval[table][name] = value,
+            None => eval["assertions"]["a"][field] = value,
+        }
+        project
+    };
+    let mut no_judge = with(&[("a", graded())]);
+    no_judge["eval"][0]["roles"]
+        .as_object_mut()
+        .and_then(|roles| roles.remove("judge"));
+    for (project, field) in [
+        (faulty("judge.colour", json!("red")), "judge.colour"),
+        (no_judge, "roles.judge"),
+        (faulty("question", json!("")), "assertions.a.question"),
+        (
+            faulty("pass_verdicts", json!([])),
+            "assertions.a.pass_verdicts",
+        ),
+    ] {
+        let fields = |set: Value| {
+            let found = found_with(project.clone(), DataFile::NotOpened, set);
+            let mut found: Vec<_> = found
+                .into_iter()
+                .filter(|(field, _)| !field.is_empty())
+                .collect();
+            found.sort();
+            found
+        };
+        let only = fields(sound());
+        assert_eq!(only.len(), 1, "{only:?}");
+        assert_eq!(only[0].0, field);
+        let mut both = vec![only[0].clone(), (FIELD.to_string(), OTHER.to_string())];
+        both.sort();
+        assert_eq!(fields(json!([entry("second", json!("perhaps"))])), both);
+    }
+}
+
+#[test]
 fn an_eval_says_whether_its_validation_set_is_there_and_cannot_be_read() {
     let project = with(&[("a", graded())]);
     let is_unreadable = |project: &Value, path: &str, file: DataFile| {

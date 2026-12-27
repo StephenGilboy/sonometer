@@ -1,0 +1,74 @@
+# Part 2 of 4, the last check: only the commit that follows CLI-0005-code-3, and whether it settles that review's two findings.
+# Both rounds of changes for this part are used. The number follows on from the review before it.
+story = "CLI-0005"
+kind = "code"
+round = 4
+pull_request = 45
+commit = "c66d3e39b6f5b955d151da83c32d7f6a5a6f1a8b"
+verdict = "approve"
+reviewed_on = 2026-12-27
+# 14 changes to the new lines of names.ts, each made alone in a copy, with names.test.ts run. The unchanged copy passed.
+# A test failed for 11, and for names.ts as it was at the last verdict.
+broke = [
+  "Tables: none refused, only a table and not a list of them, only a list of them, the answer turned round, and every list refused: 'a name that exists is accepted, and one that doesn't is caught', and for most of them 'the names in a table that is a value are held to that table'",
+  "Indented code: the new pattern not asked, no marker before the last, no number, no `>`, no tab, and six spaces for five: 'code formatting that the test doesn't read is refused'",
+  "NO TEST FAILED: `every` for `some` in the new line of `hasValue`, and no spaces allowed before the first marker. See the second finding",
+  "NO TEST FAILED: four spaces for five. That is only stricter, and would refuse a right skill out loud",
+]
+not_checked = [
+  "Anything outside the one commit, except where it touches these lines. The three reviews before this one cover the rest.",
+  "A real skill. None exists until part 3.",
+  "`check` on GitHub, which was still running on this commit when this was written.",
+  "macOS and Windows.",
+]
+
+# Finding 1 of CLI-0005-code-3 (a table for a field that takes none) is settled. Each of the 41 fields on the page that takes no table, and the three roles,
+# was given an invented name in a table, in a list of tables, in a table inside a table, in a list beside a text, and with a dot, each in
+# a block and in the text. All are refused. So are `cases = { flie = "evals/cases.json" }`, a wrong name beside the right one, a wrong
+# name in `select` inside `cases`, the same inside `eval`, quoted keys, and fields of `[[price]]`, `[[requirement]]` and `[[exception]]`.
+# One form is left, a list inside a list, which is the first finding below.
+#
+# Finding 2 (indented code) is settled. 21 forms are refused: five or more spaces, or tabs, after each kind of marker and after `>`,
+# with markers and quotes inside each other.
+#
+# Right examples are still accepted: 10 settings with and without braces, 22 pieces of plain Markdown with lists, quotes, rules and
+# tables, and the whole page of fields.
+#
+# Why neither finding blocks: AGENTS.md has no rule that says what blocks, so this holds them against the acceptance line and ground
+# rule 5. The first is a gap in both by the letter. But no field takes a list of lists, so nobody gets there by a slip in a name, which
+# is what acceptance 2 is for, and no skill exists yet that could hold one. The second is two missing tests for code that works.
+# Part 3 changes these files anyway.
+#
+# LEFT FOR PART 3, `write-an-eval`:
+# - Both findings below.
+# - Finding 4 of CLI-0005-code-1: what each stopping rule, metric and scorer is, and which to start with.
+# - Finding 1 of CLI-0004-code-4: a test that each file in `skills/` is UTF-8 with no byte order mark. No skill file exists yet.
+# - Findings 4, 5 and 7 of CLI-0005-plan-1: the whole path of `fields.md` at the step where the eval is written, the two files that
+#   are added to and never replaced, and what a `description` may hold.
+# - The names test run on every skill that `init` wrote, with the skills in the folder that it knows, and failing if it finds none.
+#   `known` reads a folder without them, so `.sonometer/skills/write-an-eval/SKILL.md` is refused today.
+# - `json` and `ts` blocks aren't read by the names test, on purpose. So each one in a skill needs a test that holds it against the
+#   check or the fixture, and a block that no such test reads has to fail.
+# - Comments in `sh` and `toml` blocks aren't read by it either. So no comment in a skill should be the only place that names a field
+#   or a command.
+# - `private:spring` and `assertion:line-absent` alone in the text are refused out loud, though they are true. Add them if a skill
+#   needs them.
+# - Acceptance 1 and 3, and the terms, the Owner and the front matter for this skill. The result of the one session in the notes.
+# LEFT FOR PART 4, the other three skills:
+# - Findings 4 and 7 of CLI-0005-plan-1 again, the kinds of control from finding 4 of CLI-0005-code-1, and acceptance 7.
+# - Acceptance 1, 2, 5 and 6 for all four, and `status: done`.
+#
+# The commit touches only names.ts, names.test.ts and the notes. Nothing in it is Stephen's to merge under AGENTS.md, and nothing in
+# it is private. `pnpm verify` passed here on this commit, with 323 TypeScript tests. `main` hasn't moved (c506682).
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/test/names.ts:270"
+what = "A table in a list inside a list is still accepted for most fields that take none, and nobody looks inside: `adapter = [[{ colour = 1 }]]`. `flat()` opens one level only."
+fix = "In part 3, write `[value].flat(Infinity)`, and add that line to the test. Tried: it is refused for every field, the right examples are still accepted, and the tests pass."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/test/names.test.ts:111"
+what = "Two parts of the new lines have no test. `every` in place of `some` would accept `requirements = [\"R1\", { colour = 1 }]`, and without the ` *` at its start, `INDENTED_AFTER` would pass over `  -     sonometer run`. Both are refused today."
+fix = "In part 3, add those two lines to the tests."

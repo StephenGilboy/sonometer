@@ -1,0 +1,11 @@
+format = 1
+slug = "larkfield-library"
+name = "Larkfield library"
+
+[[price]]
+provider = "example"
+model = "model-q"
+input_per_million = 0.50
+output_per_million = 4.00
+read_on = 2026-12-20
+source = "https://example.com/prices"

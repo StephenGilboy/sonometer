@@ -141,6 +141,27 @@ test("without an answer from Sonometer, the verdict is not known", (t) => {
       reason: "`sonometer check` gave no answer.",
     });
   }
+  // A whole answer doesn't count when Sonometer then stops.
+  const whole = `import { writeSync } from "node:fs";\nwriteSync(1, '{"evals":[],"findings":[]}');\n`;
+  for (const stops of ["process.exitCode = 3;", 'process.kill(process.pid, "SIGKILL");']) {
+    writeFileSync(join(folder, "stops.mjs"), whole + stops);
+    assert.deepEqual(judge(folder, join(folder, "stops.mjs")), {
+      verdict: "not known",
+      reason: "`sonometer check` gave no answer.",
+    });
+  }
+  for (const [printed, exitCode] of [
+    ['{"evals":[null],"findings":[]}', 0],
+    ['{"evals":[],"findings":[null]}', 1],
+  ]) {
+    writeFileSync(
+      join(folder, "null.mjs"),
+      `console.log(${JSON.stringify(printed)}); process.exitCode = ${exitCode};`,
+    );
+    const { verdict, reason } = judge(folder, join(folder, "null.mjs"));
+    assert.equal(verdict, "not known");
+    assert.match(reason, /^The judge stopped: .*null/);
+  }
   for (const [where, command] of [
     [join(folder, "itself"), COMMAND],
     [gone, COMMAND],
@@ -156,7 +177,7 @@ const root = process.getuid?.() === 0 ? "root may open every folder" : false;
 test("a folder that the person may not open is not known", { skip: root }, (t) => {
   const folder = join(temporaryFolder(t), "closed");
   mkdirSync(folder);
-  for (const mode of [0o000, 0o400]) {
+  for (const mode of [0o000, 0o300, 0o400]) {
     chmodSync(folder, mode);
     const { verdict, reason } = judge(folder, COMMAND);
     assert.deepEqual([verdict, /closed" can't be opened\.$/.test(reason)], ["not known", true]);

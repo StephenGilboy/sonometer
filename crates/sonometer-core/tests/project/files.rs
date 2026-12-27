@@ -198,4 +198,18 @@ fn a_case_file_beside_a_private_set_is_neither_looked_for_nor_called_private() {
         "`cases` has both `file` and `private`. Keep the one this eval uses, and remove the other.";
     let expected = [(State::Problem, "eval.planted-text.cases", both.to_string())];
     assert_eq!(said(&findings), expected);
+    // A fault in one of them doesn't make the other the one that was meant.
+    for (file, private, faulty) in [
+        ("/a", "Spring cases", "cases.file"),
+        (CASES, " ", "cases.private"),
+    ] {
+        let project = eval_with("cases.private", Some(json!(private)));
+        let root = folder(changed(project, "eval.0.cases.file", Some(json!(file))));
+        assert_eq!(named(&root), files(&[(ADAPTER, FileKind::Adapter)]));
+        let findings = check_with(&root, &[ADAPTER.to_string()]);
+        let faulty = format!("eval.planted-text.{faulty}");
+        let fields: Vec<_> = said(&findings).iter().map(|it| (it.0, it.1)).collect();
+        let problems = ["eval.planted-text.cases", &faulty].map(|field| (State::Problem, field));
+        assert_eq!(fields, problems);
+    }
 }

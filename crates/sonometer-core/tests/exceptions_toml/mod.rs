@@ -9,7 +9,6 @@ use serde_json::{Value, json};
 use sonometer_core::finding::Check;
 use sonometer_core::repository::{Blocked, Change, Definitions, Exception, Folder, SourceFile};
 use std::collections::BTreeMap;
-use std::slice;
 
 pub const EXCEPTIONS: &str = ".sonometer/exceptions.toml";
 
@@ -480,7 +479,8 @@ fn an_exception_for_an_eval_that_does_not_exist_is_a_problem_and_changes_nothing
 
 #[test]
 fn no_exception_is_told_that_its_eval_does_not_exist_when_the_evals_cannot_be_told() {
-    let absent = with(removes(), json!({ "eval": "a-form/planted-text" }));
+    let [by_slug, by_file] = ["a-form/planted-text", "b/planted-text"]
+        .map(|eval| with(removes(), json!({ "eval": eval })));
     let beside = |name: &str, file: SourceFile| {
         let files = [
             ("the-chat.toml".to_string(), parsed(example())),
@@ -515,14 +515,13 @@ fn no_exception_is_told_that_its_eval_does_not_exist_when_the_evals_cannot_be_to
         .into_iter()
         .map(|(file, _)| beside("b.toml", file));
     for projects in folders.into_iter().chain(unread) {
-        assert_eq!(
-            with_projects(projects, slice::from_ref(&absent)),
-            (vec![], 1)
-        );
+        // The two names of `b.toml` can differ, and either may be the wrong one.
+        let both = [by_slug.clone(), widens(), by_file.clone()];
+        assert_eq!(with_projects(projects, &both), (vec![], 3));
     }
     // Any other fault in the project file leaves its evals known.
     let sound = beside("b.toml", faulty("colour", json!(1)));
-    assert_eq!(with_projects(sound, &[absent]).1, 0);
+    assert_eq!(with_projects(sound, &[by_slug, by_file]).1, 1);
 }
 
 #[test]
@@ -535,6 +534,7 @@ fn an_exception_is_approved_by_somebody_and_not_by_a_date_or_a_number() {
         "2026-12-26T07:32:00Z",
         "2026-12-26t07:32:00.5z",
         "2026-12-26T07:32:00-06:00",
+        "2026-12-26T07:32:00+02:00",
         "2026-12-26 07:32:00",
         "2026-12-26 07:32:00-06:00",
         "2026-12-26 07:32:00Z",

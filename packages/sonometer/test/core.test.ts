@@ -52,7 +52,10 @@ test("a refusal is a sentence and not an exception", () => {
 });
 
 type Schema = {
-  type?: string;
+  type?: string | string[];
+  anyOf?: Schema[];
+  items?: Schema;
+  enum?: string[];
   $ref?: string;
   properties?: Record<string, Schema>;
   required?: string[];
@@ -63,6 +66,9 @@ type Schema = {
 function fieldTypes(schema: Schema, all = schema.$defs ?? {}): unknown {
   if (schema.$ref !== undefined)
     return fieldTypes(all[schema.$ref.replace("#/$defs/", "")] ?? {}, all);
+  if (schema.anyOf !== undefined) return schema.anyOf.map((one) => fieldTypes(one, all));
+  if (schema.enum !== undefined) return schema.enum;
+  if (schema.items !== undefined) return [schema.type, fieldTypes(schema.items, all)];
   if (schema.type !== "object") return schema.type;
   const { properties = {}, required = [] } = schema;
   assert.deepEqual(Object.keys(properties).sort(), [...required].sort(), "a field is optional");
@@ -106,6 +112,28 @@ test("the schema of the cases needed has the fields of the answer, with their ty
     types.map(([name]) => name),
     Object.keys(answered(casesNeeded(25))),
   );
+});
+
+test("the schema of the list has the fields of an entry, all of them required, with their types", () => {
+  const entry = [
+    ["kind", ["assertion", "scorer", "role", "metric", "stopping_rule", "control", "score"]],
+    ["name", "string"],
+    ["scorer", [["code", "judge", "person"], "null"]],
+    [
+      "inputs",
+      [
+        ["array", "null"],
+        ["text", "any_of", "multiple", "calls", "reference"],
+      ],
+    ],
+    ["fields", [["array", "null"], "string"]],
+    ["passes_when", ["string", "null"]],
+    ["own", "boolean"],
+  ];
+  assert.deepEqual(fieldTypes(readSchema("list")), [
+    ["format", "integer"],
+    ["entries", ["array", entry]],
+  ]);
 });
 
 function readSchema(name: string): Schema {

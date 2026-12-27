@@ -6,6 +6,7 @@ pub mod catalogue;
 mod cost;
 mod fields;
 pub mod finding;
+pub mod list;
 pub mod plan;
 mod project;
 pub mod repository;

@@ -1,0 +1,69 @@
+# The third of six parts: the core's answer to `sonometer list`.
+# This is round 1 for this part. The number follows on from the reviews of the parts before it.
+story = "CLI-0002"
+kind = "code"
+round = 3
+pull_request = 31
+commit = "e2125d0633f093d2c45fa7892c176dac1a8611ed"
+verdict = "approve"
+reviewed_on = 2026-12-27
+# 43 changes, each made alone in a copy, with `tests/list.rs` and `tests/catalogue.rs` run each time, and `core.test.ts` for the
+# six that change what is generated. The unchanged copy passed. A test failed for 42. The last line is the other one.
+broke = [
+  "The order: the own ones first, backwards, by scorer and then name, and scorers backwards under one name: 'own assertions come by name and then in the catalogue's order of scorers' and others",
+  "Which pairs: one for each name only, the same pair twice, every scorer called code: the same test, 'an own assertion in several evals and files is one entry' and others",
+  "What is looked at: only the first file, the first or last eval, the first assertion, and `evals` for `eval`: 'an assertion that is not soundly the repository's own is left out' and others",
+  "What counts: a faulty scorer taken for code, catalogue assertions taken for own ones, and the sound evals of a list that also holds a number: the same test, and 'evals that are not a list of tables leave out only their own file'",
+  "The entries: no catalogue, another format, an own one not marked, its fields empty: tests in `list.rs` and 'an own assertion is marked and keeps its name and scorer'",
+  "A folder: `.sonometer/` or `projects/` that can't be read passed over, the two paths swapped, each path wrong, called a file, and 'its' for 'this repository's': 'a folder that cannot be read is named beside the catalogue'",
+  "A file: one that isn't TOML, can't be opened or is gone passed over, its folder left out of its name, called a folder, the line wrong, one that is gone said to lead outside, and another sentence for a link outside: 'a project file that cannot be read is named and the others are listed'",
+  "Several files: none named, only the first named, and backwards: 'every project file that cannot be read is named in order'",
+  "What is generated: the schema of what is read, the schema of an entry in place of the list, a field renamed, null fields left out, and the scorers in another order: 'the schema of the list has the fields of an entry, all of them required, with their types' and tests in `catalogue.rs`",
+  "NO TEST FAILED, and none can yet: the TypeScript type `ListAnswer` not written. Nothing uses it until part 4, where the step \"types\" would stop",
+]
+not_checked = [
+  "How the command prints this, its exit codes, and the escaping of names and file names. Those are parts 4 to 6.",
+  "macOS and Windows.",
+]
+
+# I worked out the answers from the story before reading the code, and they agree:
+#
+# - The order. I made 20,000 random repositories with up to three files, faulty entries among them, and compared the answer with
+#   a second calculation of my own. 9,061 of them had assertions of their own. The pairs, their order and the files named were
+#   the same every time. Under one name the scorers come as code, judge, person, whichever file or eval has them. That is the
+#   order of the catalogue because the enum is ordered by the one list in `names.rs`, which settles the last finding of
+#   CORE-0003-plan-1.
+# - What is left out. Every file and folder that wasn't read is named, whatever the reason. A faulty definition is left out
+#   without a word, which the story and the approved plan ask for because `sonometer check` reports it. I tested that reason with
+#   26 kinds of fault: `use` or `scorer` missing, misspelt, blank or no text, an entry, `assertions` or `eval` of the wrong kind,
+#   and a misspelt `[[evals]]` or `assertion`. Where the list left something out, `check_repository` had a problem to report
+#   for it, or for the case selection that it has to know first. An own assertion with a fault elsewhere, such as an
+#   unknown field, is still listed.
+#
+# The names come from the catalogue, as the decision asks: no name of a scorer or kind is written by hand here, and `scoring()`
+# decides what is an own assertion. The findings on this part in CLI-0002-plan-1 and CLI-0002-plan-2 are settled, and so are all
+# three of CLI-0002-code-2 as far as this part can: the notes are corrected and the four rows are in `toml.test.ts`. The Node
+# sentence belongs to part 6.
+#
+# I generated the types and schemas from `main` and from this commit. The two schemas of `sonometer plan` are the same, and the
+# TypeScript file only gained the new types.
+#
+# `pnpm verify` passed on this commit, with 288 Rust and 133 TypeScript tests, and `check` is green on it. The branch starts from
+# `main` at 788a3cf, which is still the newest, so the merged result is what was checked. Nothing changes the gate: no script,
+# lint setting, pinned version, lockfile or workflow is in the diff. The paths are those that the plan adds to the story. No
+# test got weaker: `core.test.ts` only learned to read lists, choices and null. The Intent is unchanged, and nothing in the diff
+# is private.
+#
+# Neither finding holds up this part.
+
+[[finding]]
+blocking = false
+where = "development/stories/CLI-0002-reading-and-list.md:32"
+what = "The story says that an own assertion is left out when its scorer is missing or invalid. The code leaves out more, as the plan says: every own assertion of a file in which `eval` isn't a list of tables, also the sound ones beside one wrong item. An entry with a misspelt `use` isn't taken for an own one either. The story still has the narrow sentence, and the notes don't mention the difference."
+fix = "Correct the sentence in the story in one of the next parts, along with the plan's other changes to the story."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/list/mod.rs:28"
+what = "Somebody whose own assertion is missing from the list because of a fault gets exit code 0 and no hint. The story decided that, so the code is right. But only a person who already knows the rule would think of running `sonometer check`."
+fix = "Nothing in this part. In part 6, `sonometer list --help` could say that an own assertion with a fault isn't shown and that `sonometer check` reports it."

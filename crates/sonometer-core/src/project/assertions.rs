@@ -3,8 +3,8 @@
 use super::cases;
 use crate::catalogue::{Assertion, Input, Score, Scorer};
 use crate::fields::{
-    Fault, Field, Kind, Place, Table, check_fields, check_unknown, listed, only_with, optional,
-    required, sound, sound_name, sound_text, sound_texts,
+    Fault, Field, Kind, Place, Table, check_fields, check_unknown, items, listed, only_with,
+    optional, required, sound, sound_name, sound_text, sound_texts,
 };
 use crate::finding::Finding;
 use serde_json::Value;
@@ -112,6 +112,21 @@ pub fn scoring(eval: &Table, name: &str) -> Scoring {
         }
         None => Scoring::NoUse,
     }
+}
+
+/// The name and scorer of each assertion in a project file that the repository
+/// holds itself. One with a fault in either is left out.
+pub fn own_assertions(table: &Table) -> Vec<(&str, Scorer)> {
+    let in_eval = |eval| {
+        let entries = Table::get(eval, ASSERTIONS.name).and_then(Value::as_object);
+        let names = entries.into_iter().flat_map(Table::keys);
+        names.filter_map(|name| match scoring(eval, name) {
+            Scoring::Own(scorer) => Some((name.as_str(), scorer?)),
+            _ => None,
+        })
+    };
+    let evals = items(table, "eval").unwrap_or_default();
+    evals.into_iter().flat_map(in_eval).collect()
 }
 
 /// What to write for an assertion with no `use` that can be used.

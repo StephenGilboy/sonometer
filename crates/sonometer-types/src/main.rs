@@ -1,7 +1,10 @@
 //! Writes the TypeScript types and the JSON Schemas of what crosses from the
 //! core, into the folder it is given. `pnpm verify` runs it in each build.
 
-use schemars::{Schema, schema_for};
+use schemars::generate::SchemaSettings;
+use schemars::{JsonSchema, Schema};
+use sonometer_core::catalogue::{Entry, EntryKind, Input, Scorer};
+use sonometer_core::list::{List, ListAnswer};
 use sonometer_core::plan::{CasesNeeded, PlannedIntervals, Reply};
 use sonometer_core::statistics::Interval;
 use std::error::Error;
@@ -30,6 +33,12 @@ fn types() -> String {
     let config = Config::default().with_large_int("number");
     [
         "// Generated from the Rust types. Don't edit it.\n".to_string(),
+        declaration::<EntryKind>(&config),
+        declaration::<Scorer>(&config),
+        declaration::<Input>(&config),
+        declaration::<Entry>(&config),
+        declaration::<List>(&config),
+        declaration::<ListAnswer>(&config),
         declaration::<Interval>(&config),
         declaration::<PlannedIntervals>(&config),
         declaration::<CasesNeeded>(&config),
@@ -44,9 +53,17 @@ fn declaration<T: TS>(config: &Config) -> String {
 }
 
 /// One schema for each object that a command prints as JSON.
-fn schemas() -> [(&'static str, Schema); 2] {
+fn schemas() -> [(&'static str, Schema); 3] {
     [
-        ("plan-intervals", schema_for!(PlannedIntervals)),
-        ("plan-cases-needed", schema_for!(CasesNeeded)),
+        ("list", schema::<List>()),
+        ("plan-intervals", schema::<PlannedIntervals>()),
+        ("plan-cases-needed", schema::<CasesNeeded>()),
     ]
+}
+
+/// The schema of what is written, where a field that may be null is always
+/// there. A schema of what may be read would call it optional.
+fn schema<T: JsonSchema>() -> Schema {
+    let settings = SchemaSettings::default().for_serialize();
+    settings.into_generator().into_root_schema_for::<T>()
 }

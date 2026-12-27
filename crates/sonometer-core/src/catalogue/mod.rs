@@ -4,10 +4,12 @@
 mod names;
 
 pub use names::{Assertion, Control, EntryKind, Input, Metric, Role, Score, Scorer, StoppingRule};
+use schemars::JsonSchema;
 use serde::Serialize;
+use ts_rs::TS;
 
-/// One building block. What doesn't apply to it is `None`.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+/// One building block. What doesn't apply to it is null.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema, TS)]
 pub struct Entry {
     pub kind: EntryKind,
     pub name: String,

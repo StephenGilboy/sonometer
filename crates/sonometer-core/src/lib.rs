@@ -5,6 +5,7 @@ mod cases;
 pub mod catalogue;
 mod fields;
 pub mod finding;
+pub mod list;
 pub mod plan;
 mod project;
 pub mod repository;

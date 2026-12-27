@@ -19,7 +19,7 @@ use crate::fields::{
 };
 use crate::finding::Finding;
 use crate::repository::DataFile;
-pub use assertions::use_advice;
+pub use assertions::{own_assertions, use_advice};
 pub use case_file::{Cases, SelectedCase};
 pub use definition::{Definition, Scoring, Unusable};
 pub use files::{FileKind, NamedFile, named_files};

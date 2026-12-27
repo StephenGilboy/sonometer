@@ -1,0 +1,61 @@
+# Part 1 of 3: `--help` for each command, and findings 1, 4 and 5 of CLI-0003-code-3.toml.
+story = "CLI-0004"
+kind = "code"
+round = 1
+pull_request = 40
+commit = "6317895ab15ddd2d0acc90fca062c5e8f89e43fd"
+verdict = "approve"
+reviewed_on = 2026-12-27
+# 45 changes, each made alone in a copy. The package was built, and check.test.ts, cli.test.ts, list.test.ts and plan.test.ts were
+# run. The unchanged copy passed. A test failed for all but the six in the last line below.
+broke = [
+  "Where `--help` stands: only first, only last, only alone, any argument that starts with it, never, also for `--version`, and before an unknown command is named: '--help after a command says what the command takes, and does nothing else', '--help prints the commands to standard output and succeeds' and 'the unknown command ... is named'",
+  "How help is given: exit code 2, on standard error, without the summary, and no hint in `sonometer --help`: the first two of those tests",
+  "Refusals: `--help` not named among what is known, the last two joined wrongly, and no sentence for `--help=yes`: 'anything but --json and --help is refused with one sentence', its likes for `list` and `plan`, and '--help after a command ...'",
+  "The help texts: exit code 1 of `check` taken away or swapped with 0, `--json` or `--rate` taken away, exit code 3 of `list` taken away, and what `list` leaves out taken away: '--help after a command ...'",
+  "Costs: what a cost leaves out said always, never, beside no evals, not beside a missing cost, or above the evals, the reasons only when every cost is missing, and an empty heading: 'what follows the findings is said in the words that fit'",
+  "No answer: the advice swapped, never given, given for a size too, and a core that stops not taken for size: 'when the core stops, there is no answer, and the exit code is one that no answer has'",
+  "What finding 1 of CLI-0003-code-3 lists: only the first file that hides evals or requirements, only the first `|`, and escaping taken off a requirement's id, the largest file's path, the system's words and the error's own: 'each eval has its own cost, beside files that may hold more', 'what would garble the terminal is escaped', 'the largest of several files is the one named' and 'what the system says of a folder is escaped'",
+  "NO TEST FAILED: the command run before its help is printed, no line break at the end of the help, `--cases` and `--trials` swapped in the help of `plan`, its second usage line taken away, and in the help of `check` the line on what it reads taken away and exit code 2 made to say that everything was read. See the third finding",
+]
+not_checked = [
+  "macOS and Windows.",
+  "Parts 2 and 3, which aren't built yet.",
+]
+
+# Nothing blocks. The built command was run by hand, outside its tests.
+#
+# - `--help` was put in every position among other arguments, in an empty folder and in the complete example: 588 runs of `plan`,
+#   `list` and `check`, with numbers, a number missing, `--json` once and twice, `--`, unknown and misspelt arguments. Each gave the
+#   same text on standard output, nothing on standard error and exit code 0, and no file changed.
+# - `strace` shows that `check --help` opens nothing in the folder, writes nothing, connects to nothing and starts nothing. It
+#   works in a folder that has been removed. With a full disk the exit code is 3.
+# - `--help=yes`, `--help=`, `-h`, `-help`, `--hlep`, `--Help`, `help`, `--helpp` and `--no-help` after a command exit 2 with one
+#   sentence that names `--help`. An unknown command with `--help` exits 2 and lists the commands.
+# - The help texts were held against what the commands do: no `.sonometer/`, no `projects/`, a missing case file, one that isn't
+#   JSON beside another problem, a private set, no price, own assertions with a fault, and `eval = "x"`. The first finding is
+#   what isn't so.
+#
+# Findings 1, 4 and 5 of CLI-0003-code-3 and the follow-up on help are settled, but for the second finding below. Of
+# CLI-0004-plan-2, the first two findings are for part 3, and the third is about its size, so none concerns this part.
+#
+# `pnpm verify` passed on this commit, with 346 Rust and 269 TypeScript tests, and `check` on GitHub is green on it. `main` hasn't
+# moved since (4afe8fa). No `## Intent` changed, no dependency and nothing of the gate. Nothing in the diff is private.
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/commands/list.ts:26"
+what = "`list --help` says \"Exit code 0: everything is shown\", two lines below the sentence that a faulty own assertion is left out. Tried: with one good own assertion and two with a fault, `list` shows one and exits 0. With `eval = \"x\"` it shows none and exits 0. It doesn't block, because the sentence above it is right. In `check --help`, \"It reads .sonometer/ and the files that it names\" is also too wide: an adapter is only looked for and never opened."
+fix = "In `list`: \"Exit code 0: every file it needs could be read.\" In `check`, add that it never opens an adapter. Part 3 can do both, with a test that `everything` isn't claimed."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/stopped.ts:22"
+what = "When the core stops and no case file was read, the sentence still ends at the error: `Sonometer stopped before it had an answer: RuntimeError: unreachable.` The test holds it so. That goes for `plan`, which reads no file at all, so there the fault can only be Sonometer's own, and for `list`. Finding 4 of CLI-0003-code-3 asked that a newcomer is told what to do."
+fix = "Say that it is a mistake in Sonometer in `plan`. Where files were read and none is known to be the largest, say that a very large file can cause this. Part 3 can do it, because `init` calls the core too."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/test/cli.test.ts:74"
+what = "The test is called '... and does nothing else', and nothing holds that: with the command run first and then its help printed, every test passes. It harms nothing for three commands that only read, but `init` writes. The meaning of the help can be broken unnoticed too, such as `--cases` and `--trials` swapped."
+fix = "Part 3 has the plan's test that `init --help` leaves the folder empty. Break it this way and see that it fails, with `--help` last as well as first. Hold the three help texts whole, as 'the whole text of the complete example' does for an answer."

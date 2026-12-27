@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { REPOSITORY, temporaryFolder } from "./copy.mjs";
-import { cratesBuiltInto, licenceTexts, noticesPage } from "./notices.mjs";
-import { pack } from "./pack.mjs";
+import { kit } from "./kit.mjs";
+import { cratesBuiltInto, licenceTexts, noticesPage, rustNotices } from "./notices.mjs";
+import { buildThen, copyKnown, pack, stepsToBuild } from "./pack.mjs";
+import { STEPS } from "./verify.mjs";
 
 const PACKAGE = join(REPOSITORY, "packages/sonometer");
 
@@ -164,6 +166,140 @@ test("without one folder to put the file in, it says how to use it and builds no
     assert.deepEqual([status, stdout], [2, ""]);
     assert.equal(stderr, "Usage: node scripts/pack.mjs <folder to put the file in>\n");
   }
+  const file = join(REPOSITORY, "README.md");
+  const command = [join(REPOSITORY, "scripts/pack.mjs"), file];
+  const { status, stdout, stderr } = spawnSync(process.execPath, command, { encoding: "utf8" });
+  assert.deepEqual([status, stdout, stderr], [2, "", "There is a file in the way.\n"]);
+});
+
+test("an old build is never packed: every step up to the build comes first", (t) => {
+  const names = ["tools", "install", "formatting and lints", "build"];
+  assert.deepEqual(
+    stepsToBuild(STEPS).map(({ name }) => name),
+    names,
+  );
+  assert.throws(() => stepsToBuild(STEPS.slice(0, 3)), /No step is called "build"/);
+
+  /** @type {string[]} */
+  const said = [];
+  t.mock.method(console, "error", (/** @type {string} */ it) => said.push(it));
+  const printed = t.mock.method(console, "log", () => {});
+  const root = repositoryWith(t, { "a.txt": "a" });
+  /** @type {string[]} */
+  let order = [];
+  /** @param {string} name @param {string} [problem] @returns {typeof STEPS[number]} */
+  const step = (name, problem) => ({
+    name,
+    actions: [
+      () => {
+        order.push(name);
+        return problem;
+      },
+    ],
+  });
+  const work = () => {
+    order.push("work");
+    return "made";
+  };
+  assert.equal(buildThen(root, work, [step("one"), step("build"), step("tests")]), 0);
+  assert.deepEqual(order, ["one", "build", "work"]);
+  assert.deepEqual(printed.mock.calls[0]?.arguments, ["made"]);
+  assert.doesNotMatch(said.join("\n"), /committed/);
+
+  for (const steps of [[step("one", "broken"), step("build")], [step("build", "broken")], []]) {
+    order = [];
+    assert.equal(buildThen(root, work, steps), 1);
+    assert.ok(!order.includes("work"));
+  }
+
+  said.length = 0;
+  const fails = () => {
+    throw new Error("One sentence.");
+  };
+  assert.equal(buildThen(root, fails, [step("build")]), 1);
+  assert.equal(said.at(-1), "One sentence.");
+
+  // Both a changed file and a new one, but not what the work itself writes.
+  writeFileSync(join(root, "a.txt"), "b");
+  writeFileSync(join(root, "new.txt"), "");
+  const writes = () => {
+    writeFileSync(join(root, "made.tgz"), "");
+    return "made";
+  };
+  assert.equal(buildThen(root, writes, [step("build")]), 0);
+  assert.equal(
+    said.at(-1),
+    "\nIt was made with changes that aren't committed:\n M a.txt\n?? new.txt",
+  );
+});
+
+/**
+ * @param {import("node:test").TestContext} t
+ * @param {Record<string, string>} files all of them committed
+ */
+function repositoryWith(t, files) {
+  const root = temporaryFolder(t);
+  for (const [file, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(root, file)), { recursive: true });
+    writeFileSync(join(root, file), text);
+  }
+  /** @param {string[]} args */
+  const git = (...args) => execFileSync("git", args, { cwd: root, stdio: "pipe" });
+  git("init", "--quiet");
+  git("add", "--all");
+  const who = ["-c", "user.name=Test", "-c", "user.email=", "-c", "commit.gpgsign=false"];
+  git(...who, "commit", "--quiet", "--message", "All");
+  return root;
+}
+
+test("a file that git doesn't know is named, and nothing is copied", (t) => {
+  const root = repositoryWith(t, {
+    ...{ ".gitignore": ".env\n", "skills/a/SKILL.md": "a", "skills/é.md": "e", other: "" },
+  });
+  const to = join(root, "to");
+  copyKnown(root, "skills", to);
+  assert.deepEqual(filesIn(to), ["a/SKILL.md", "é.md"]);
+
+  const never = join(root, "never");
+  // git ignores the first one, so `git status` doesn't show it.
+  for (const file of [".env", "SKILL.md~"]) writeFileSync(join(root, "skills/a", file), "");
+  writeFileSync(join(root, "unknown elsewhere"), "");
+  assert.throws(() => copyKnown(root, "skills", never), {
+    message:
+      "git doesn't know these files, and they would be copied along:\nskills/a/.env\nskills/a/SKILL.md~\nRemove them, or add them with `git add`.",
+  });
+  assert.ok(!existsSync(never));
+});
+
+test("neither the packed file nor the kit takes a file that git doesn't know", (t) => {
+  const own = "packages/sonometer";
+  const root = repositoryWith(t, {
+    [`${own}/package.json`]: '{ "bundledDependencies": [] }',
+    ...{ [`${own}/dist/a.js`]: "", [`${own}/wasm/a.js`]: "", [`${own}/skills/a.md`]: "" },
+    "fixtures/cold-agent/a.md": "",
+  });
+  writeFileSync(join(root, own, "skills/draft.md"), "");
+  assert.throws(() => pack(root, join(root, "to")), /\npackages\/sonometer\/skills\/draft\.md\n/);
+  writeFileSync(join(root, "fixtures/cold-agent/.env"), "");
+  assert.throws(() => kit(root, join(root, "kit")), /\nfixtures\/cold-agent\/\.env\n/);
+  assert.ok(!existsSync(join(root, "kit")));
+});
+
+test("Rust's own notices, when they aren't installed, are asked for", (t) => {
+  const folder = temporaryFolder(t);
+  const docs = join(folder, "share/doc/rust");
+  mkdirSync(join(docs, "licenses"), { recursive: true });
+  const page = join(docs, "COPYRIGHT-library.html");
+  for (const file of [join(docs, "licenses/MIT.txt"), page]) {
+    assert.throws(
+      () => rustNotices(folder),
+      (/** @type {Error} */ { message }) => {
+        return message.includes(`there is no ${file}. Install this toolchain again with rustup.`);
+      },
+    );
+    writeFileSync(file, "text");
+  }
+  assert.deepEqual(rustNotices(folder), { mit: "text", page });
 });
 
 /**

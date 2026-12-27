@@ -9,15 +9,30 @@ import { fileURLToPath } from "node:url";
 const CASES = "evals/cases.json";
 
 /**
+ * @typedef {{ verdict: "pass" | "fail" | "not known", reason: string }} Verdict
+ */
+
+/** @param {string} reason @returns {Verdict} */
+const unknown = (reason) => ({ verdict: "not known", reason });
+
+/**
  * Asks the `sonometer check` of this repository, and not the one installed in
  * the folder, which a session could have changed.
  * @param {string} folder that a session has finished with
  * @param {string} command the built `bin.js`
- * @returns {{ verdict: "pass" | "fail" | "not known", reason: string }}
+ * @returns {Verdict}
  */
 export function judge(folder, command) {
-  /** @param {string} reason */
-  const unknown = (reason) => ({ verdict: /** @type {const} */ ("not known"), reason });
+  try {
+    return askCheck(folder, command);
+  } catch (error) {
+    // Whatever else goes wrong here says nothing about the session.
+    return unknown(`The judge stopped: ${error instanceof Error ? error.message : error}`);
+  }
+}
+
+/** @type {typeof judge} */
+function askCheck(folder, command) {
   if (!existsSync(command)) return unknown("Sonometer isn't built. Run `pnpm verify` first.");
   try {
     if (!statSync(folder, { throwIfNoEntry: false })?.isDirectory()) {

@@ -1,6 +1,6 @@
 // The notices that go with the packed file. The WebAssembly holds code of other
 // people's crates, and their licences ask for their text to travel with it.
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 /**
@@ -64,6 +64,25 @@ export function licenceTexts(crate, mit) {
     );
   }
   return [mit.replace(blank, () => `Copyright (c) ${crate.authors.join(", ")}`)];
+}
+
+/**
+ * What rustup installs with the compiler: the text of MIT, and where the page
+ * with the notices of the standard library is.
+ * @param {string} sysroot
+ */
+export function rustNotices(sysroot) {
+  const docs = join(sysroot, "share/doc/rust");
+  const mit = join(docs, "licenses/MIT.txt");
+  const page = join(docs, "COPYRIGHT-library.html");
+  for (const file of [mit, page]) {
+    if (!existsSync(file)) {
+      throw new Error(
+        `Rust's own notices aren't installed: there is no ${file}. Install this toolchain again with rustup.`,
+      );
+    }
+  }
+  return { mit: readFileSync(mit, "utf8"), page };
 }
 
 /**

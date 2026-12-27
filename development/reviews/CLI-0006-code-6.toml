@@ -1,0 +1,102 @@
+# Part 4 of 5: `scripts/kit.mjs`, `development/cold-agent.md`, the packed file installed by a test, and what earlier reviews left for them.
+story = "CLI-0006"
+kind = "code"
+round = 1
+pull_request = 51
+commit = "8580f642d74019e5f82080444c0ada769eecf8b9"
+verdict = "approve"
+reviewed_on = 2026-12-27
+# 39 changes, each made alone in a copy with the built package, and kit.test.mjs, pack.test.mjs and judge.test.mjs run. The unchanged
+# copy passed. A test failed for 30.
+broke = [
+  "kit.mjs, what it makes: no `init`, not a development dependency, not saved, the file packed beside the kit: 'the kit has Sonometer installed and set up, and leads nowhere else'. The example in place of the fixture: that test and 'neither the packed file nor the kit takes a file that git doesn't know'",
+  "kit.mjs, what it refuses: the path compared without its last `/`, links not followed, a folder that holds something, a file in the way, two folders, exit code 1: 'a folder that a session could leave, or that holds something, is refused'",
+  "pack.mjs, stray files: the skills copied as they are on disk, a `.env` let through, files that git doesn't know taken for known, and one stray file accepted: 'neither the packed file nor the kit takes a file that git doesn't know' and mostly 'a file that git doesn't know is named, and nothing is copied'. The list split wrongly: the tests that install",
+  "pack.mjs, the build: left out, no step called build, packing after a failed step, changes not named, a stack trace, exit code 0 after an error: 'an old build is never packed: every step up to the build comes first'",
+  "pack.mjs, a file in the way not noticed: a build then ran beside the other tests, and several failed",
+  "notices.mjs: Rust's page not looked for: 'Rust's own notices, when they aren't installed, are asked for'",
+  "judge.mjs: an error thrown on, exit code 3 taken for an answer, and a killed `check` not asked about: 'without an answer from Sonometer, the verdict is not known'",
+  "cold-agent.md: one word of the task, or of the pass rule: 'the page on the test has the task and the pass rule of the story, word for word'",
+  "verify.mjs naming a program that runs sessions: 'nothing that `pnpm verify` or the workflow runs can start a session'",
+  "NO TEST FAILED: either command doing its work without `buildThen`. A test can't start them, because they remove the build. Both were seen to build, by hand",
+  "NO TEST FAILED: in cold-agent.md, `Don't help` turned round, the commit to judge from, and two rows of the table taken out. It is a page for a person, and it was read",
+  "NO TEST FAILED, and nothing to see here: npm without `--offline`, which has nothing to fetch, and the full path of the packed file, which npm writes as a relative one",
+  "NO TEST FAILED as root, which may open every folder: a closed folder asked only whether it may be entered. The new mode 0o300 in the test is for this, and runs for other users",
+]
+not_checked = [
+  "macOS and Windows.",
+  "A real session. None was started for this review, and the task was given to nobody.",
+  "The new mode 0o300 as another user. The test that has it is skipped for root, which this review ran as.",
+  "The packed file on a machine without Rust's page of notices. Only the function that asks for it was tested.",
+]
+
+# Nothing blocks. The findings should be settled before Stephen is asked for the three sessions, but for the last one.
+#
+# Kits made by the command, and what came of it:
+# - In a new folder, in one with a space and an accent in its name, and in a new folder of another git repository: made, exit code 0. Two
+#   kits from one commit are the same in every byte, so the comparison in step 6 of the page shows only what a session did.
+# - In a folder with a file or only a hidden file, in this repository, through a file: refused before the build, exit code 2, untouched.
+# - On a disk that is read-only: one sentence and exit code 1, after the build. As a user without rights, the function gives one too.
+# - The kit holds what the story lists, and `.sonometer/projects` and `adapters` are empty. `sonometer check` exits 0 with no evals.
+# - The judge: fail for the untouched kit, pass with the complete example in it, fail when that has no `metric`, each with its reason.
+#
+# What a session could find in the kit:
+# - No git history of its own. package.json, the lockfile and npm's own list name `file:vendor/sonometer-0.0.0.tgz` and no path outside.
+#   Times in the packed file are fixed, and its owner is 0.
+# - No file names this repository's folder, the kit's, the test, a session, the judge or a story. The example of the skills is there, as
+#   for every user.
+# - The .wasm file names nine paths under cargo's home. Part 5 takes them out. None leads to the workspace.
+# - `LICENSE-CONTENT` has the public address of this repository. See the first finding.
+#
+# The installed file (acceptance 2): installed by npm and by pnpm with the network cut off by the system, each with its own empty home
+# folder. `init`, `check`, `list` and `plan` work in both.
+#
+# Earlier findings:
+# - CLI-0006-code-3, all four settled. (1) A test holds the steps, and that a failed one stops the work. (2) `pack` and `kit` on real
+#   Nodes 18.20 and 20.9 name the version that is needed. (3) A file in the way is refused before the build, and errors are one sentence.
+#   (4) With a `.env` that git ignores, a draft and a link in `skills/`, both commands name all three, exit 1 and pack nothing. The
+#   same for a stray file in the fixture. One added with `git add` is packed, and is named as not committed.
+# - CLI-0006-code-5, both settled.
+# - CLI-0006-code-4 and 5, what they left for the page: all there. It says to judge from the commit that was packed, that the judge has
+#   no time limit, and what the judge passes without a word. It asks for the skills opened and for the installed package read.
+# - CLI-0006-plan-1, findings 2, 3, 4 and 6: settled. The tests call `kit` and `pack`, and each install has its own home and no retries.
+#
+# Acceptance 6: `pnpm verify` runs the tests, which make kits and start no session. No script can start one.
+#
+# The story, with its Intent, isn't in the diff. Nothing is Stephen's to merge under AGENTS.md: no Intent, no AGENTS.md, no licence, nothing
+# in .github/, and `verify.mjs`, `tools.mjs`, their tests, the lint settings and the pinned versions are untouched. No dependency or
+# lockfile changes, every file is in the story's `paths` or is its notes, and nothing in the diff is private.
+#
+# `pnpm verify` passed here on this commit, with 381 TypeScript tests, one of them skipped for root. `check` on GitHub is green on it.
+# `main` hasn't moved (e12628c).
+#
+# LEFT for the gate, part 5, which Stephen merges:
+# - Findings 1 and 5 of CLI-0006-plan-1, and the test for paths in the .wasm file (acceptance 1). Until then a packed file names cargo's
+#   home on the machine that built it, so make the four kits only after that part has merged.
+# - The gaps in `gaps-in-the-gate.md`, and `status: done`.
+# - The findings below. The first two are a few lines on the page, and the third a few in `kit.mjs`. None is the gate's, so they can also
+#   go in a small pull request of their own, which Stephen doesn't have to merge.
+
+[[finding]]
+blocking = false
+where = "development/cold-agent.md:23"
+what = "Three ways to reach an answer that isn't in the kit are open, and the page names none of them. (1) Four kits side by side: a session that looks one folder up sees another session's finished eval. (2) A kit inside another git repository is made without a word. In a second clone of this one, a session can read the fixture, this page and the reviews, and `git log` shows its history. (3) The web: `LICENSE-CONTENT` in the installed package has this repository's public address. The page says that a session has the folder and nothing else, but not how to get there, and the result has no place for it."
+fix = "Say in step 1 that each kit goes in a parent folder of its own, in no git repository. Say in step 2 that the session can't open anything outside its folder, and whether it has the web. Add a row to the result: `Did it open anything outside its folder, or on the web? What?` `unfit` could also refuse a folder with a `.git` above it."
+
+[[finding]]
+blocking = false
+where = "development/cold-agent.md:45"
+what = "The page asks whether the target is `model-q`, and doesn't say why. Somebody with this page alone can't tell that another name, such as `model-a`, means that the skill's example was copied. A session that copies everything else and changes only the model isn't seen either."
+fix = "Say that the example is at the end of `write-an-eval`, and that its names are `model-a`, `the-chat` and `Harbour desk`. Make the row `Did it copy the skill's example? Which names or figures? Is its target model-q?`"
+
+[[finding]]
+blocking = false
+where = "scripts/kit.mjs:42"
+what = "The person's own npm settings decide whether there is a kit. With `NODE_ENV=production`, npm leaves Sonometer out. With a package.json above that has `workspaces`, npm installs into that project's `node_modules` and writes a lockfile there, outside the folder that was given. Both end with `spawnSync … ENOENT` and exit code 1, which doesn't say what to do. They leave half a kit, and the next try says that the folder isn't empty. A stray file in `skills/` leaves half a kit too."
+fix = "Add `--include=dev` and `--workspaces=false`. Tried with both causes at once: Sonometer is then in the kit, and nothing is written above it. When something fails, take away what was written, or say that the folder holds half a kit and has to go."
+
+[[finding]]
+blocking = false
+where = "scripts/kit.mjs:25"
+what = "A folder that the person may not open stops the command with a stack trace, because `unfit` runs before `buildThen` can catch anything. Nothing is written, and the exit code is 1."
+fix = "Catch it in `unfit`, and answer that the folder can't be opened."

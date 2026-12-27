@@ -1,7 +1,7 @@
 // `node scripts/judge.mjs <folder>`: whether a session of the cold-agent test
 // passed. The rule is in the story CLI-0006, and it is all that is judged.
 import { spawnSync } from "node:child_process";
-import { existsSync, realpathSync, statSync } from "node:fs";
+import { accessSync, constants, existsSync, realpathSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -19,19 +19,24 @@ export function judge(folder, command) {
   /** @param {string} reason */
   const unknown = (reason) => ({ verdict: /** @type {const} */ ("not known"), reason });
   if (!existsSync(command)) return unknown("Sonometer isn't built. Run `pnpm verify` first.");
-  if (!statSync(folder, { throwIfNoEntry: false })?.isDirectory()) {
-    return unknown(`There is no folder ${JSON.stringify(folder)}.`);
+  try {
+    if (!statSync(folder, { throwIfNoEntry: false })?.isDirectory()) {
+      return unknown(`There is no folder ${JSON.stringify(folder)}.`);
+    }
+    accessSync(folder, constants.R_OK | constants.X_OK);
+  } catch {
+    return unknown(`The folder ${JSON.stringify(folder)} can't be opened.`);
   }
   const { status, stdout, stderr } = spawnSync(process.execPath, [command, "check", "--json"], {
     cwd: folder,
     encoding: "utf8",
     maxBuffer: 1024 * 1024 * 1024,
   });
-  if (status === null || status > 2 || stdout === "") {
-    return unknown(`\`sonometer check\` gave no answer. ${stderr.trim()}`);
+  const answer = status === null || status > 2 ? undefined : answerIn(stdout);
+  if (answer === undefined) {
+    return unknown(`\`sonometer check\` gave no answer. ${stderr?.trim() ?? ""}`.trim());
   }
-  /** @type {import("../packages/sonometer/types/answers.d.ts").CheckAnswer} */
-  const { evals, findings } = JSON.parse(stdout);
+  const { evals, findings } = answer;
   if (status !== 0) {
     const problems = findings.filter(({ state }) => state === "problem");
     const lines = problems.map(({ file, sentence }) => `\n  ${file}: ${sentence}`);
@@ -45,6 +50,22 @@ export function judge(folder, command) {
   const others = evals.map(({ id, cases }) => `\n  ${id} reads ${cases ?? "no case file"}`);
   const none = evals.length === 0 ? " There are no evals." : others.join("");
   return { verdict: "fail", reason: `No eval reads ${CASES}.${none}` };
+}
+
+/**
+ * What `check --json` printed, unless it isn't an answer. A damaged build can
+ * print something else and still exit 0.
+ * @param {string} text
+ * @returns {import("../packages/sonometer/types/answers.d.ts").CheckAnswer | undefined}
+ */
+function answerIn(text) {
+  try {
+    const answer = JSON.parse(text);
+    const lists = [answer.evals, answer.findings];
+    return lists.every((it) => Array.isArray(it)) ? answer : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 const EXIT_CODES = { pass: 0, fail: 1, "not known": 2 };

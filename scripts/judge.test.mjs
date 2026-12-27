@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
   appendFileSync,
+  chmodSync,
   cpSync,
   mkdirSync,
   readdirSync,
   readFileSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
@@ -89,6 +91,12 @@ test("an eval that reads another case file is a fail, and its file is named", (t
     verdict: "fail",
     reason: "No eval reads evals/cases.json.\n  the-chat/planted-text reads evals/mine.json",
   });
+  // The rule is read to the letter: this names the same file in another way.
+  change(folder, "evals/mine.json", "./evals/cases.json");
+  assert.deepEqual(judge(folder, COMMAND), {
+    verdict: "fail",
+    reason: "No eval reads evals/cases.json.\n  the-chat/planted-text reads ./evals/cases.json",
+  });
   // One that reads the right file, beside it, is enough.
   const chat = readFileSync(join(EXAMPLE, CHAT), "utf8");
   const [, second = ""] = chat.split(/^(?=\[\[eval\]\]\n)/m);
@@ -123,13 +131,35 @@ test("without an answer from Sonometer, the verdict is not known", (t) => {
     "`sonometer check` gave no answer. Broken.",
   );
   writeFileSync(join(folder, "silent.mjs"), "");
+  symlinkSync("itself", join(folder, "itself"));
+  assert.match(judge(join(folder, "itself"), COMMAND).reason, /itself" can't be opened\.$/);
+  // Each exits 0, as a damaged build can.
+  for (const printed of ["undefined", "null", "{}", '{"evals":[]}', '{"evals":{},"findings":[]}']) {
+    writeFileSync(join(folder, "odd.mjs"), `console.log(${JSON.stringify(printed)});`);
+    assert.deepEqual(judge(folder, join(folder, "odd.mjs")), {
+      verdict: "not known",
+      reason: "`sonometer check` gave no answer.",
+    });
+  }
   for (const [where, command] of [
+    [join(folder, "itself"), COMMAND],
     [gone, COMMAND],
     [folder, gone],
     [folder, join(folder, "broken.mjs")],
     [folder, join(folder, "silent.mjs")],
   ]) {
     assert.equal(judge(String(where), String(command)).verdict, "not known");
+  }
+});
+
+const root = process.getuid?.() === 0 ? "root may open every folder" : false;
+test("a folder that the person may not open is not known", { skip: root }, (t) => {
+  const folder = join(temporaryFolder(t), "closed");
+  mkdirSync(folder);
+  for (const mode of [0o000, 0o400]) {
+    chmodSync(folder, mode);
+    const { verdict, reason } = judge(folder, COMMAND);
+    assert.deepEqual([verdict, /closed" can't be opened\.$/.test(reason)], ["not known", true]);
   }
 });
 
@@ -174,13 +204,31 @@ test("the kit is another repository than the example, and says nothing of a test
   /** @param {string} root */
   const cases = (root) => JSON.parse(readFileSync(join(root, "evals/cases.json"), "utf8"));
   const example = JSON.stringify(cases(EXAMPLE));
+  const [first] = cases(EXAMPLE);
   for (const it of cases(folder)) {
+    assert.deepEqual([it.kind, it.assertions], [first.kind, first.assertions]);
     assert.deepEqual(Object.keys(it), Object.keys(cases(EXAMPLE)[0]));
     assert.ok(!example.includes(it.planted) && !example.includes(it.id));
   }
   assert.equal(cases(folder).length, 6);
   const all = files.map((file) => readFileSync(join(folder, file), "utf8")).join("\n");
   assert.doesNotMatch(all, /harbour|cold|session|model-a|newcomer/i);
+  const [, says = ""] =
+    /^text = "(.*)"$/m.exec(readFileSync(join(EXAMPLE, ".sonometer/requirements.toml"), "utf8")) ??
+    [];
+  const requirements = readFileSync(join(folder, "docs/requirements.md"), "utf8");
+  assert.equal(requirements, `# Requirements\n\n- **R1.** ${says}\n`);
+  // Nothing names what decides the eval. The catalogue's other names are words
+  // that anybody uses.
+  const listed = JSON.parse(run(folder, COMMAND, "list", "--json").stdout);
+  /** @type {string[]} */
+  const names = listed.entries.map((/** @type {{ name: string }} */ { name }) => name);
+  const telling = names.filter((name) => name.includes("_"));
+  assert.ok(telling.includes("not_contains") && telling.includes("attack_success_rate"));
+  assert.deepEqual(
+    telling.filter((name) => all.includes(name)),
+    [],
+  );
   // The skill has a session write both files itself.
   const made = untouched(t);
   assert.deepEqual(readdirSync(join(made, ".sonometer/projects")), []);
@@ -188,10 +236,11 @@ test("the kit is another repository than the example, and says nothing of a test
 });
 
 test("the target model's name is where `write-an-eval` sends its reader", () => {
-  const prices = readFileSync(
-    join(REPOSITORY, "fixtures/cold-agent/.sonometer/sonometer.toml"),
-    "utf8",
-  );
+  const kit = join(REPOSITORY, "fixtures/cold-agent");
+  const prices = readFileSync(join(kit, ".sonometer/sonometer.toml"), "utf8");
+  for (const file of ["AGENTS.md", "docs/requirements.md", "evals/cases.json", "package.json"]) {
+    assert.ok(!readFileSync(join(kit, file), "utf8").includes("model-q"), file);
+  }
   assert.match(prices, /^\[\[price\]\]\nprovider = "example"\nmodel = "model-q"\n/m);
   const skill = readFileSync(
     join(REPOSITORY, "packages/sonometer/skills/write-an-eval/SKILL.md"),

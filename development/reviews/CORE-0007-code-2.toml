@@ -1,0 +1,64 @@
+# The second of two parts, the whole answer. It sets the story to done, so the whole acceptance list was checked too.
+story = "CORE-0007"
+kind = "code"
+round = 1
+pull_request = 32
+commit = "c31d181112efb656647de349f47a65952120dd54"
+verdict = "changes"
+reviewed_on = 2026-12-27
+# 49 changes, each made alone in a copy. `tests/answer.rs` and `tests/cost.rs` were run each time, and every test of the core
+# when those noticed nothing. The unchanged copy passed. 48 were noticed, and the second finding is the other one.
+broke = [
+  "The exit code: 1 wins over 2, 2 becomes 1, only definitions counted, only problems on an eval counted, and any state but fine counted: 'a problem anywhere gives exit code 1', 'careful and not known give exit code 0' and others",
+  "What can't be read: each of `.sonometer/`, `projects/`, a project file, `sonometer.toml`, `requirements.toml`, `exceptions.toml` and the data files left out, a missing file counted, and invalid TOML not counted: 'a file that cannot be read gives exit code 2 and the rest is still checked' and others",
+  "Findings: the checks before the definitions, the checks left out, and null for no `needs`: 'findings come from the definitions first and then from the checks', 'the schema has the fields that the answer has'",
+  "An empty list for null, 0 for not recorded, another word for it, and the mark for controls flipped: 'an eval says where its cases are' and others",
+  "Files that hide something: the two lists swapped, an unread project or `projects/` hiding nothing, projects not named beside `requirements.toml`, the order, the path without its folder, evals hidden for the reasons of requirements, and a list given although a project hides something: 'a project file that hides something is named' and others",
+  "Requirements: the tested ones listed, an id listed twice, a faulty id skipped, a number among an eval's ids skipped, and no `requirements` hiding something: 'requirements that cannot be told are not listed', 'an eval with a fault still names what is written there' and others",
+  "Misspelt lists: `eval`, `requirement`, `requirements` and `control` each not noticed, and any unknown field counted: 'a project file that hides something is named', 'a list of controls with its name misspelt may need more'",
+  "Controls: one selected control case of several is enough, and cases with a problem trusted: 'a named control beside cases that cannot be read may need more'",
+  "Where the cases are: `private` wins beside a faulty `file`, and no `private:` mark: 'an eval says where its cases are'",
+  "Exceptions: the change nested, and another name for `change`: 'the exceptions that count are listed with the fields of the file'",
+  "The costs given to the evals in reverse order: nothing failed. See the second finding",
+]
+not_checked = [
+  "The answer as it comes out of the WebAssembly, and its TypeScript type under `tsc`. CLI-0003 binds and lists the types. Their text was printed and read here.",
+]
+
+# The first two findings block, and both are small. The next round can be limited to them.
+#
+# Checked and sound:
+# - `pnpm verify` passed on this commit, with 324 Rust and 132 TypeScript tests, and `check` on GitHub is green on it.
+# - No `## Intent` changed, in this story or any other. Nothing Stephen has to merge is in the diff, and nothing private.
+# - The exit codes and answers were worked out from the story before the code was read, and all agree but the first finding. No
+#   repository was found that has a problem and exits 0, or that exits 2 with nothing in the findings to say why.
+# - Both findings of CORE-0007-code-1.toml, all four of CORE-0007-plan-2.toml and the one for this story in STEP-1-plan-3.toml
+#   are dealt with. The gap in the first finding below is one that the wording of CORE-0007-plan-2.toml left open.
+# - The changes to the story match the table in the plan. Acceptance 1 to 5 are tested by the first part, and 6 to 12 here.
+# - CLI-0003 can print everything its story asks from this answer alone, once the first finding is fixed. Its two new acceptance
+#   lines are right.
+# - A misspelt list reported more than once is not a fault of this story. It needs a follow-up file. See the third finding.
+
+[[finding]]
+blocking = true
+where = "crates/sonometer-core/src/fields/mod.rs:221"
+what = "A list with its name misspelt is noticed only when the right name is nowhere in the file. The usual slip is one header of several. Three were tried. With [[eval]] and then [[evals]] that names R2, `files_hiding_evals` is empty and `requirements_not_tested` is [\"R2\"], so R2 is said to have no eval when one names it. With [[requirement]] R1 and [[requirements]] R2, the list is empty, which reads as if every requirement were tested. With an argued [[eval.control]] and a generated [[eval.controls]], `may_run_more_for_controls` is false, so the figure would be called the most the eval could cost. Each exits 1 with a problem on the unknown field, but the answer states something about what nobody read. Acceptance 7 asks for null and the file's name when a project file has [[evals]], and acceptance 11 for true with [[eval.controls]]. Neither says that the right name must be absent."
+fix = "For `eval`, `requirement` and `control`, also count an unknown field that holds a list with a table in it, whether or not the right name is there. That was tried: all three came out right and every test of the core still passed, so `colour = \"red\"` beside [[eval]] still hides nothing. `requirements` in an eval holds texts and can keep the present rule. Say it in the bullet under the table in the story and in the row on controls, and test the three cases."
+
+[[finding]]
+blocking = true
+where = "crates/sonometer-core/src/answer/mod.rs:86"
+what = "No test notices when a cost goes to the wrong eval. The costs were given to the evals in reverse order, and every test of the core passed, because wherever a test has two evals their costs are the same. The code is right today, but it pairs two lists by their order, and `may_run_more_for_controls` goes with the cost."
+fix = "Test an answer with evals of different costs and different controls, one of them with a faulty slug and so no entry, and expect each figure and mark beside its own id."
+
+[[finding]]
+blocking = false
+where = "development/notes/CORE-0007.md:48"
+what = "With [[requirements]], every eval is told that its requirement doesn't exist, and with [[evals]], every exception that its eval doesn't. A person is sent to correct ids that are right. CORE-0004's acceptance 7 already keeps quiet when the list can't be told for other reasons, and this is one more. A note of a finished story is not where the next builder looks for work."
+fix = "Add a file in `development/followups/` that says so. The likely fix is for `requirements::ids` and `project::evals` to give nothing in the cases where this story says the list is hidden."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-types/src/main.rs:49"
+what = "`schema_for!` describes what may be read, not what is written. For `CheckAnswer` it leaves `requirements_not_tested`, and for `EvalAnswer` `cases`, out of `required`, though the answer always holds both and the TypeScript type says so. Someone who follows the schema could treat an unknown list as one that needs no mention. The decision types-come-from-two-derives.md wants the two to agree."
+fix = "Say it in the notes for CLI-0003, which adds these types to that file. Making the schema with `SchemaSettings::default().for_serialize()` was tried: both fields are then required, and those a finding leaves out are not. No change to the core is needed."

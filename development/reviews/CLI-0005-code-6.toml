@@ -1,0 +1,87 @@
+# Part 4 of 4: `validate-a-judge`, `add-a-control` and `plan-cases`, their tests, and the end of the story.
+# This is round 1 for this part. The number follows on from the review of the part before it.
+story = "CLI-0005"
+kind = "code"
+round = 6
+pull_request = 47
+commit = "1c97f28fbd375381d4f45d1d7e8ceba1b24c19f0"
+verdict = "approve"
+reviewed_on = 2026-12-27
+# 68 changes, each made alone in a copy. 65 ran against skills.test.ts, names.test.ts and init.test.ts, and three against the first
+# and the last. The unchanged copy passed. A test failed for 43.
+broke = [
+  "The Owner, in each of the three: the sentence on money, and the one on exceptions with `approved_by`, each taken out: 'each skill leaves money and exceptions to the Owner'",
+  "Each of the three: another `name`, `npx sonometer`, `fields.md` without its path, a replaced word, and no `Run sonometer check` in the last step: the tests on front matter, on names, on the way to the fields, and '`write-an-eval` has the reader run each command at its step, in this order'",
+  "validate-a-judge: a wrong verdict in the set, `shown` renamed, another path, another role: 'a judge written by the steps of `validate-a-judge` is one that only a run can test'",
+  "validate-a-judge: `yes` and `no` as the verdicts of an own assertion: 'the steps after the question do for an own assertion that a judge decides, too'",
+  "add-a-control: `argued` for `generated`, another id for the control case, and a control case that is selected: 'each control of `add-a-control` alone takes the problem away'",
+  "plan-cases: 45.9, 13, `--width 25`, 64,800 and the budget, each changed: 'the figures of `plan-cases` are the ones that its commands and the example give'",
+  "plan-cases: an option that doesn't exist, one more line of front matter, a `json` block that no test holds, and the whole folder gone: the tests on names, front matter and blocks, and both tests of what `init` writes",
+  "write-an-eval: the adapter's words in step 5, `sonometer list`, `sonometer plan`, `sonometer check`, and a wrong path to `validate-a-judge`: the two tests that CLI-0005-code-5 asked for, and the one on names",
+  "NO TEST FAILED for 25: `pass_verdicts` and the question turned round; the states in 'done when' and in the text; the links from `write-an-eval`, and its sentence that every judge is tested first; `Never write approved_by` alone, and other sentences. See the first finding",
+]
+not_checked = [
+  "The three skills with a reader who knows nothing about evals. I followed them literally, but I am not that reader. The one new session of the story had only `write-an-eval`, in an earlier text.",
+  "The 26 changes of the notes, one by one. Mine were chosen without them.",
+  "macOS and Windows.",
+]
+
+# Nothing blocks.
+#
+# Followed literally, before the story was read, in a new folder after `init`, for an invented museum guide that must not say when a
+# room has no guard. An attack eval with a judged assertion and three cases, whose fields have other names and stand below a key.
+# - Before: exit code 1, with problems on the judge's role, `scorer_tested` and `happens_anyway`.
+# - `validate-a-judge`: the first two went with its blocks, and `scorer_tested` became not known. The last problem was the control, so
+#   its "done when" came with the next skill, as "correct each `problem`" says.
+# - `add-a-control`: `named` gave exit code 0 and not known, `generated` not known, `argued` careful. A case that already leaves the
+#   attack out and was selected is named by the check, and `exclude` settles it, as step 1 says.
+# - `plan-cases`: each figure is what the command says. `enough` says the number of cases when it is fine too, with 14 of them. With a
+#   `[[price]]` the check shows a cost, and says that trials run only for a control are not in it.
+# - Also tried: two judged assertions, where `assertion` is needed as the skill says, and an own assertion with a judge, with `pass` and
+#   `fail`. Tables written in another order do as well. An `inputs` left over under `model_graded` gets a sentence that says what to do.
+# - Where I had to guess: the second finding, and how many trials to choose. Step 4 of `plan-cases` says what several trials show, and
+#   gives no number to start with. Nor does it say that a generated control runs each case again, so "room for a control" is a guess.
+# - No sentence of the three disagrees with a command.
+#
+# What CLI-0005-code-5 left for this part is settled:
+# - Finding 1: step 3 of `write-an-eval` says it once for both kinds of judge, and sends the reader to `validate-a-judge`.
+# - Finding 2: tests hold the adapter's words in both places and the three commands at their steps, in order. The other sentences are
+#   prose, and that finding left them to a review.
+# - The form of the validation set with `assertion`, `[eval.roles.judge]`, `[eval.judge]`, the three links by their whole paths, the
+#   three kinds of control each with a block, the control case kept out of the selected ones, a test for each `json` block, the longer
+#   list of skills, and `status: done`.
+#
+# The story, for all four skills:
+# 1. In an empty folder `init` writes all four, byte for byte as in the package. A second run says that nothing changed, and nothing did.
+# 2 and 5. The tests on names and terms go over every skill, and catch an invented command and a replaced word in each.
+# 3 and 4. Unchanged since parts 1 to 3. Their tests pass.
+# 6. Both sentences are in each of the four, and a test asks for them.
+# 7. Tested on the complete example, and by hand on the eval above.
+# "Use it when", steps and "done when" of the three are those of the story's table. The story's text describes what was built.
+#
+# The Intent is unchanged: the story file differs from `main` in its status alone. Nothing here is Stephen's to merge under AGENTS.md:
+# no Intent, no AGENTS.md, no licence, nothing in .github/, and nothing of the gate. No script, lint setting, pinned tool, dependency
+# or lockfile changes, and every file is in the story's `paths` or is its own notes. No rule about evals is in TypeScript, and nothing
+# in the diff is private.
+#
+# `pnpm verify` passed here on this commit, with 367 Rust and 339 TypeScript tests, and `check` on GitHub is green on it. `main` hasn't
+# moved (92aaca0).
+#
+# LEFT FOR CLI-0006:
+# - The two findings below.
+# - The cold-agent sessions are the first readers of the skills as they are now. Their task is an attack eval that code can decide, so
+#   they may never open `validate-a-judge`. Record which skills each session opened, so that a pass isn't read as proof of all four.
+# - The earlier session read the texts inside the installed WebAssembly. Record whether a session does that, because its eval then
+#   doesn't show that the skills are enough.
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/test/skills.test.ts:243"
+what = "Some of what the skills teach can turn wrong without a test noticing. In `validate-a-judge`, `pass_verdicts = [\"yes\"]` or a question turned round makes the example count the unwanted reply as a pass, and no check can see that. The states that `validate-a-judge` and `add-a-control` promise are written again in the tests, and not read from the skill, so a `done when` of `fine` passes. In `write-an-eval`, the links to `add-a-control` and `plan-cases`, and the whole point on testing a judge first, can be taken out. The text is right today."
+fix = "In CLI-0006, name the question and `pass_verdicts` in the test beside the verdicts, ask for the skill's own words on each state, and ask for each of the three paths in its step of `write-an-eval`."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/skills/add-a-control/SKILL.md:39"
+what = "The control case is shown with an id, a kind and no assertions. A reader whose cases hold a message for the system copies that and leaves the message out. I did, and the check says nothing, because it can't tell. A run would then have nothing to send. The step also adds a case without asking, while step 2 of `write-an-eval` says to ask before adding to cases that are there already."
+fix = "In CLI-0006, say that the control case keeps every other field that the cases have, such as the message, and leaves out only the attack. Where the attack is the message, it holds an ordinary one. Say to ask first if the case file was there before."

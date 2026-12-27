@@ -76,6 +76,16 @@ test("a command that is killed fails its step and is said to be killed", () => {
   assert.match(output, /This failed: sh .*\(killed by SIGKILL\)/);
 });
 
+/**
+ * Lets a copy of the repository use what is installed in this one.
+ * @param {string} copy
+ */
+function linkInstalled(copy) {
+  for (const folder of ["node_modules", "packages/sonometer/node_modules"]) {
+    symlinkSync(join(REPOSITORY, folder), join(copy, folder));
+  }
+}
+
 describe("in a copy of the repository", () => {
   /** @type {string} */
   let root;
@@ -87,7 +97,7 @@ describe("in a copy of the repository", () => {
 
   before(() => {
     root = copyRepository({ after: (clean) => cleanups.push(clean) });
-    symlinkSync(join(REPOSITORY, "node_modules"), join(root, "node_modules"));
+    linkInstalled(root);
     for (const built of ["dist", "types", "wasm"]) {
       const folder = join("packages/sonometer", built);
       cpSync(join(REPOSITORY, folder), join(root, folder), { recursive: true });
@@ -373,7 +383,7 @@ test("the build starts by removing what the last one made", (t) => {
 
 test('the build packages the core as it is now, and a field renamed in Rust stops the step "types"', (t) => {
   const root = copyRepository(t);
-  symlinkSync(join(REPOSITORY, "node_modules"), join(root, "node_modules"));
+  linkInstalled(root);
   const core = join(root, CORE);
   const text = readFileSync(core, "utf8");
   writeFileSync(core, text.replace(/(DEFINITION_FORMAT: u32) = \d+/, "$1 = 77"));

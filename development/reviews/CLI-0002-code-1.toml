@@ -1,0 +1,48 @@
+# The first of six parts: the TOML parser as a dependency, and the link to it in the copies that the step tests break.
+story = "CLI-0002"
+kind = "code"
+round = 1
+pull_request = 26
+commit = "feb269dbbae7be246586b413d551d77a73bb70ed"
+verdict = "approve"
+reviewed_on = 2026-12-27
+# Nothing in the repository imports the parser yet, so the link was broken with a small file added in `src/` that does.
+broke = [
+  "The package's own `node_modules` not linked, with that file and `cli.ts` importing it: 'the untouched copy passes the lints, the types and the tests' (`tsc` can't find `smol-toml`) and 'the build packages the core as it is now, and a field renamed in Rust stops the step \"types\"' (the built command doesn't start). So each of the two places needs the link",
+  "The root `node_modules` not linked: the same two tests",
+  "By hand, `pnpm install --frozen-lockfile` with the package's manifest changed to `^1.9.1`, to `1.9.0`, and to no dependency: each stopped with ERR_PNPM_OUTDATED_LOCKFILE. Unchanged, it passed",
+  "By hand, one character of the hash in `pnpm-lock.yaml` changed, with an empty store: the install failed on the integrity check",
+  "NOT NOTICED: the package's own `node_modules` not linked, with nothing importing the parser. The plan and the notes say so, and part 2 brings the file that notices",
+]
+not_checked = [
+  "The parser's own code, line by line. How it reads TOML is for part 2.",
+  "macOS and Windows.",
+]
+
+# Nothing that the gate refuses today gets through. `scripts/verify.mjs`, `scripts/copy.mjs`, the tools, the lint and type
+# settings, `.github/` and the Rust code are unchanged. In `scripts/verify.test.mjs` no test or assertion changed: one line
+# became a function that links two folders instead of one, called in the same two places. In a copy with both links,
+# TypeScript lists as many of our files as with only the root link, and biome checks as many. The search for tests passes over
+# every `node_modules`.
+#
+# With the file that imports the parser, and the link, both tests pass. For the first, `cli.ts` must not import it: see the
+# finding.
+#
+# The dependency. `smol-toml` 1.9.1 is at an exact version in the manifest and the lockfile, as AGENTS.md asks. It is the
+# newest release, from 9 October 2026. The hash in the lockfile is that of the file on the npm registry, and what is installed
+# is the same, file by file. npm confirms the registry's signature and the attestation of where it was built. It has no
+# dependencies and no script that runs on install, and the OSV database lists no known fault in it. BSD-3-Clause lets it be
+# used beside the Big Time licence, if its notice stays with it. As a dependency it is installed with its own LICENSE file.
+#
+# `pnpm verify` passed on a clean clone of this commit, with 257 Rust and 123 TypeScript tests, and left nothing behind in git.
+# `check` is green on it, from app 15368. `main` has moved to 504192f since. The two merge with no conflict, and
+# `pnpm verify` passed on the merged result too, with 266 Rust and 123 TypeScript tests.
+#
+# No acceptance line belongs to this part. The Intent and the story are unchanged. `scripts/verify.test.mjs` is outside the
+# story's `paths`, and the approved plan names it and says why. Nothing in the diff is private.
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/test/cli.test.ts:31"
+what = "'--version prints whatever format the core returns' copies the built package to a temporary folder without its `node_modules`. As soon as `cli.ts` imports the parser, directly or through a command, that test fails with an empty output that doesn't say why. The plan names this under its risks, but the notes say that a new dependency needs no other change in the copies."
+fix = "In the part that first makes `cli.ts` reach the parser, link the package's `node_modules` into that copy too. It is an ordinary test, so it isn't a gate change. Say in the notes that this copy is a third one."

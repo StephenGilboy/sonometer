@@ -11,5 +11,8 @@
   "files": [
     "dist",
     "wasm"
-  ]
+  ],
+  "dependencies": {
+    "smol-toml": "1.9.1"
+  }
 }

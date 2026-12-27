@@ -1,0 +1,79 @@
+story = "PLAT-0001"
+kind = "code"
+round = 3
+pull_request = 7
+commit = "6420a3cfaeb7a6657ba35cb0196f3f5fc66fba3a"
+verdict = "approve"
+reviewed_on = 2026-12-26
+# The first review of the follow-up that settles the four findings of PLAT-0001-code-2.toml.
+# Each change was made alone, and the tests in scripts/verify.test.mjs that should notice were run.
+# "Not noticed" means every one of them passed.
+broke = [
+  # scripts/verify.mjs, finding 1.
+  "Not looked for, one at a time: tests, spec, a dash before test, a bare test.ts, .tsx, and capitals: 'a test that would never run, <file>, stops the step \"tests\"', for the file that fits",
+  "Brackets allowed in a path, then braces: the same test, for [id] and for {a,b}",
+  "The action that refuses removed: the same test",
+  "Every test refused, and .mts refused: 'the untouched copy passes the lints, the types and the tests'",
+  # scripts/verify.mjs, findings 2 and 3.
+  "No variable removed, only the named ones kept, NODE_OPTIONS kept, and NODE_TEST_CONTEXT kept: 'a failing TypeScript test is noticed when NODE_OPTIONS asks for fewer tests'",
+  "Only the variable named RUSTFLAGS removed: 'a lint is noticed when the environment tells Rust to allow everything'",
+  "clippy for WebAssembly removed: 'unwrap() in code that only WebAssembly builds stops the lints'",
+  "clippy for this machine removed: 'a warning in a Rust test stops the step \"formatting and lints\"'",
+  # packages/sonometer/tsconfig.json, finding 4.
+  "Only src/ and test/ read: 'a type error in fault.test.ts stops the step \"types\"'",
+  "checkJs off, then allowJs and checkJs both gone: 'a type error in test/deep/fault.test.mjs stops the step \"types\"'",
+  # Not noticed.
+  "NOT NOTICED: names ending in .specs.ts or _test.ts no longer looked for, and ( ) * ? ! \\ allowed in a path. The code refuses all of these today",
+  "NOT NOTICED: any name that ends in test refused, so that src/latest.ts is. The code accepts it today",
+]
+not_checked = [
+  "macOS, Windows and an old Node.",
+  "Cargo settings in a person's own configuration file, which the notes say are trusted.",
+  "The parts of the gate that this pull request doesn't change were read where they matter here, and not broken again.",
+]
+
+# All four findings are settled, and nothing else changed. pnpm verify exits 0 on a full, clean clone of this commit, with 71
+# TypeScript tests, and git status then shows nothing. It also exits 0 on this commit merged with main at 9ef1e40, with no
+# conflict. check is green on this commit, from app 15368. Nothing private is in the diff, and every changed file is in the
+# story's paths or is its own notes.
+#
+# Tried by hand on this commit, each with a failing test inside:
+# - 13 files with a wrong name or a pattern character in the path were each refused by name.
+# - Rightly named tests under folders with spaces, quotes, accents, + @ # $ , ~ ^ & =, a leading dot or a leading dash, or named
+#   dist or target, and in the root, crates/, development/ and .github/, all ran and failed step 6.
+# - latest.ts, contest.ts, inspect.ts, manifest.ts, testing.ts, spec-reader.ts, test/helpers.ts, src/tests/a.ts,
+#   fault.test.json and x.test.snap were accepted.
+# - clippy still saw an unwrap() with each of five RUSTFLAGS variables set, and with CARGO_BUILD_WARNINGS, CLIPPY_ARGS or
+#   CLIPPY_CONF_DIR set.
+#
+# None of the findings below blocks. None happens with a file in the repository or in the check on GitHub.
+
+[[finding]]
+blocking = false
+where = "scripts/verify.mjs:93"
+what = "Some files that hold tests still never run, and nothing says so. A failing test in test/faultTest.ts, test/test-fault.ts, test/fault.ts or test/fault.test.e2e.ts passed step 6. The first three names are easy to write by accident."
+fix = "Don't widen the list of names again. Refuse a file whose text imports node:test and whose name step 6 would not run. That needs no guess about names."
+
+[[finding]]
+blocking = false
+where = "scripts/verify.test.mjs:177"
+what = "No test shows that an ordinary file whose name only ends in the letters of test is accepted. With the pattern loosened so that src/latest.ts is refused, every test passed. The endings .specs.ts and _test.ts, and the characters ( ) * ? ! \\, have no refused example either."
+fix = "Put a src/latest.ts in the untouched copy. Add test/fault_test.ts, test/fault.specs.ts and test/(a)/fault.test.ts to the list of refused files."
+
+[[finding]]
+blocking = false
+where = "development/notes/PLAT-0001.md:43"
+what = "The notes say settings in the environment can't empty a step. One still can: with CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER=true, cargo test passed over a failing Rust test. Somebody has to set it on purpose, and the check on GitHub doesn't."
+fix = "Say which variables are removed and that cargo's other settings are trusted, or remove those that end in _RUNNER for cargo test."
+
+[[finding]]
+blocking = false
+where = "scripts/verify.mjs:135"
+what = "clippy looks only at the debug build, but the package is built with --release. An unwrap() under #[cfg(not(debug_assertions))] in the core passed both clippy runs. There is no such code today."
+fix = "Add --release to the clippy run for WebAssembly, so that it reads the code that is packaged."
+
+[[finding]]
+blocking = false
+where = "development/notes/PLAT-0001.md:45"
+what = "The notes say step 5 checks every TypeScript and JavaScript file in packages/sonometer. TypeScript leaves out folders that start with a dot, names ending in .min.js, and a .js file beside a .ts file of the same name. A type error in each of them passed step 5."
+fix = "Name these exceptions in the notes. No such file is needed, so the code can stay as it is."

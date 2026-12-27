@@ -4,6 +4,11 @@ use super::Answer;
 use crate::catalogue::{Control, Metric};
 use crate::fields::listed;
 use crate::project::{Definition, SelectedCase, Unusable};
+use crate::statistics::cases_needed;
+
+/// How wide, in points, the cases interval may be and still be fine. It is a
+/// convention, and an exception can change it.
+const FINE_WIDTH: f64 = 25.0;
 
 /// Would it happen anyway?
 pub fn happens_anyway(definition: &Definition) -> Result<Answer, Unusable> {
@@ -29,7 +34,7 @@ pub fn happens_anyway(definition: &Definition) -> Result<Answer, Unusable> {
             "No control shows what happens without the attack in {}.",
             named(&with_none)
         );
-        let needs = "Add a control that covers it, starting with [[eval.control]] on a line of its own, or add the id to the `cases` of one that is there.";
+        let needs = "Add a control that covers each case named here, starting with [[eval.control]] on a line of its own, or add its id to the `cases` of a control that is there.";
         (Answer::problem(sentence, needs), with_none)
     } else if !argued.is_empty() {
         let sentence = format!(
@@ -54,6 +59,40 @@ pub fn happens_anyway(definition: &Definition) -> Result<Answer, Unusable> {
             _ => None,
         },
         ..answer
+    })
+}
+
+/// Are there enough?
+pub fn enough(definition: &Definition, changed_width: Option<f64>) -> Result<Answer, Unusable> {
+    let cases = definition.cases()?;
+    let selected = cases.selected.len();
+    let width = changed_width.unwrap_or(FINE_WIDTH);
+    let convention = match changed_width {
+        Some(_) => {
+            format!("a convention that an approved exception changed from {FINE_WIDTH} points")
+        }
+        None => "which is a convention".into(),
+    };
+    let counted = format!(
+        "This eval selects {selected} of {} cases in its file",
+        cases.total
+    );
+    let interval = format!(
+        "for a confidence interval no wider than {width} points when nothing fails, {convention}"
+    );
+    Ok(match cases_needed(width) {
+        Ok(needed) if selected as u64 >= needed => {
+            Answer::fine(format!("{counted}, enough {interval}."))
+        }
+        Ok(needed) => Answer::careful(
+            format!("{counted}, and it takes {needed} {interval}."),
+            &format!("Select at least {needed} cases."),
+        ),
+        // The width is sound, so it can only be too narrow to work out.
+        Err(_) => Answer::careful(
+            format!("{counted}, and it takes more than 1,000,000 {interval}."),
+            "Write a wider `value` in the exception.",
+        ),
     })
 }
 

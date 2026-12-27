@@ -2,6 +2,10 @@
 
 #[path = "validity/control.rs"]
 mod control;
+#[path = "validity/enough.rs"]
+mod enough;
+#[path = "validity/exceptions.rs"]
+mod exceptions;
 #[path = "validity/run.rs"]
 mod run;
 #[path = "validity/scorers.rs"]
@@ -23,7 +27,7 @@ const CASES: &str = "evals/cases.json";
 const THE_CHAT: &str = ".sonometer/projects/the-chat.toml";
 
 /// The checks, in the order they are shown.
-const ORDER: [Check; 7] = [
+const ORDER: [Check; 8] = [
     Check::SawIt,
     Check::HappensAnyway,
     Check::ScorerKnown,
@@ -31,6 +35,7 @@ const ORDER: [Check; 7] = [
     Check::PickedFairly,
     Check::Independent,
     Check::Finished,
+    Check::Enough,
 ];
 
 const RUN: &str = "Run the eval.";
@@ -96,6 +101,17 @@ fn files() -> BTreeMap<String, DataFile> {
 /// Every test gets its answers here, so each sentence takes the terms test,
 /// and every eval is seen to have each check once and in order.
 fn answer(projects: &[(&str, Value)], files: &BTreeMap<String, DataFile>) -> Repository {
+    answer_with(projects, files, &[], &[])
+}
+
+/// The same with these exceptions, which take these checks away from these
+/// evals and from nothing else.
+fn answer_with(
+    projects: &[(&str, Value)],
+    files: &BTreeMap<String, DataFile>,
+    exceptions: &[Value],
+    gone: &[(&str, Check)],
+) -> Repository {
     let requirement = json!({ "id": "R1", "text": "It never lies.", "source": "docs/a.md" });
     let projects = projects.iter().cloned();
     let answer = check_repository(
@@ -109,14 +125,15 @@ fn answer(projects: &[(&str, Value)], files: &BTreeMap<String, DataFile>) -> Rep
                     .map(|(name, file)| (name.to_string(), parsed(file)))
                     .collect(),
             ),
-            exceptions: SourceFile::Missing,
+            exceptions: parsed(json!({ "exception": exceptions })),
         }),
         files,
     );
     let expected = answer
         .evals
         .iter()
-        .flat_map(|eval| ORDER.map(|check| (check, eval.id.as_deref(), eval.file.as_str())));
+        .flat_map(|eval| ORDER.map(|check| (check, eval.id.as_deref(), eval.file.as_str())))
+        .filter(|(check, eval, _)| !gone.iter().any(|it| (Some(it.0), it.1) == (*eval, *check)));
     let checks = answer.validity_checks.iter();
     let found = checks.map(|it| (it.check, it.eval.as_deref(), it.file.as_str()));
     assert!(found.eq(expected), "{:?}", answer.validity_checks);
@@ -187,4 +204,23 @@ fn assert_unusable(check: Check, field: &str, faults: Vec<(Value, &str)>) {
         assert_eq!(of(&answer, check), expected);
         assert_eq!(problems(&answer), [named]);
     }
+}
+
+#[test]
+fn the_complete_example_gives_eight_answers_and_no_problem() {
+    let answer = the_chat(example());
+    let checks = answer.validity_checks.iter();
+    let states: Vec<_> = checks.map(|it| (it.check, it.state)).collect();
+    let expected = [
+        (Check::SawIt, State::NotKnown),
+        (Check::HappensAnyway, State::Careful),
+        (Check::ScorerKnown, State::Fine),
+        (Check::ScorerTested, State::Fine),
+        (Check::PickedFairly, State::Fine),
+        (Check::Independent, State::NotKnown),
+        (Check::Finished, State::NotKnown),
+        (Check::Enough, State::Careful),
+    ];
+    assert_eq!(states, expected);
+    assert_eq!(answer.findings, []);
 }

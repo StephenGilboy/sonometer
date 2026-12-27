@@ -7,7 +7,9 @@ use super::{
 };
 use serde_json::{Value, json};
 use sonometer_core::finding::Check;
-use sonometer_core::repository::{Blocked, Change, Definitions, Exception, Folder, SourceFile};
+use sonometer_core::repository::{
+    Blocked, Change, Definitions, Exception, Folder, SourceFile, Threshold,
+};
 use std::collections::BTreeMap;
 
 pub const EXCEPTIONS: &str = ".sonometer/exceptions.toml";
@@ -76,6 +78,11 @@ fn check_exceptions(exceptions: &[Value]) -> Vec<(String, String)> {
         .collect()
 }
 
+fn fine_width(value: f64) -> Change {
+    let threshold = Threshold::FineWidth;
+    Change::Threshold { threshold, value }
+}
+
 /// The exceptions that count.
 fn counted(exceptions: &[Value]) -> Vec<Exception> {
     repository(&folder(file(exceptions))).exceptions
@@ -104,7 +111,7 @@ fn approved_exceptions_are_returned_with_what_they_change() {
         Exception {
             eval: "the-chat/planted-text".into(),
             check: Check::Enough,
-            change: Change::FineWidth(50.0),
+            change: fine_width(50.0),
             reason: "Six cases are all there are.".into(),
             approved_by: "Ada".into(),
         },
@@ -247,7 +254,7 @@ fn a_width_is_more_than_0_and_at_most_100() {
     for value in [0.01, 1.0, 99.5, 100.0] {
         let exceptions = [with(widens(), json!({ "value": value }))];
         assert_eq!(check_exceptions(&exceptions), []);
-        assert_eq!(counted(&exceptions)[0].change, Change::FineWidth(value));
+        assert_eq!(counted(&exceptions)[0].change, fine_width(value));
     }
     for (value, wrong) in [
         (0.0, "is not more than 0"),

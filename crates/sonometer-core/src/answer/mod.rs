@@ -1,0 +1,113 @@
+//! Everything that `sonometer check` prints, worked out in one call.
+
+use crate::finding::{Finding, State};
+use crate::repository::{
+    DataFile, Definitions, EstimatedCost, Eval, Exception, Folder, check_repository,
+};
+use schemars::JsonSchema;
+use serde::Serialize;
+use std::collections::BTreeMap;
+use ts_rs::TS;
+
+/// The format of the answer. It isn't the format of a definition.
+const FORMAT: u32 = 1;
+
+/// Everything there is to say about a repository's evals before a run.
+#[derive(Debug, PartialEq, Serialize, JsonSchema, TS)]
+pub struct CheckAnswer {
+    /// The format of this answer.
+    pub format: u32,
+    /// 2 when something couldn't be read, otherwise 1 with a problem, and 0
+    /// with none.
+    pub exit_code: u8,
+    /// What was found in the definitions, then what each validity check says.
+    pub findings: Vec<Finding>,
+    /// Every eval that has a full id.
+    pub evals: Vec<EvalAnswer>,
+    /// The files that keep `evals` from being whole. There are no evals only
+    /// when both are empty.
+    pub files_hiding_evals: Vec<String>,
+    /// The ids of the requirements that no eval names, or null when they can't
+    /// all be told.
+    pub requirements_not_tested: Option<Vec<String>>,
+    /// The files that keep `requirements_not_tested` from being told.
+    pub files_hiding_requirements: Vec<String>,
+    /// The ones that count: approved, and with no fault.
+    pub exceptions: Vec<Exception>,
+}
+
+/// What is known of one eval before a run.
+#[derive(Debug, PartialEq, Serialize, JsonSchema, TS)]
+pub struct EvalAnswer {
+    /// The full id.
+    pub id: String,
+    /// The case file's path, or `private:` and the name of a private set. Null
+    /// when neither can be told.
+    pub cases: Option<String>,
+    pub status: Status,
+    pub estimated_cost: Dollars,
+    /// Whether a run may add trials for a control alone, which are not in
+    /// `estimated_cost`. If not, that is the most the eval could cost.
+    pub may_run_more_for_controls: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema, TS)]
+pub enum Status {
+    #[serde(rename = "Not run yet")]
+    NotRunYet,
+}
+
+/// US dollars, or that they can't be told. Never 0 for what can't be told.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, JsonSchema, TS)]
+#[serde(untagged)]
+pub enum Dollars {
+    Recorded(f64),
+    NotRecorded(NotRecorded),
+}
+
+/// A value that is missing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema, TS)]
+pub enum NotRecorded {
+    #[serde(rename = "not recorded")]
+    NotRecorded,
+}
+
+/// `found` is as in `check_repository`.
+pub fn answer(root: &Folder<Definitions>, found: &BTreeMap<String, DataFile>) -> CheckAnswer {
+    let repository = check_repository(root, found);
+    let findings = [repository.findings, repository.validity_checks].concat();
+    let has_problem = findings
+        .iter()
+        .any(|finding| finding.state == State::Problem);
+    let exit_code = match repository.has_unread {
+        true => 2,
+        false => u8::from(has_problem),
+    };
+    let evals = repository.evals.into_iter().zip(repository.estimated_costs);
+    let (requirements_not_tested, files_hiding_requirements) =
+        match repository.requirements_not_tested {
+            Ok(ids) => (Some(ids), Vec::new()),
+            Err(files) => (None, files),
+        };
+    CheckAnswer {
+        format: FORMAT,
+        exit_code,
+        findings,
+        evals: evals.filter_map(eval_answer).collect(),
+        files_hiding_evals: repository.files_hiding_evals,
+        requirements_not_tested,
+        files_hiding_requirements,
+        exceptions: repository.exceptions,
+    }
+}
+
+fn eval_answer((eval, cost): (Eval, EstimatedCost)) -> Option<EvalAnswer> {
+    let not_recorded = Dollars::NotRecorded(NotRecorded::NotRecorded);
+    Some(EvalAnswer {
+        id: eval.id?,
+        cases: eval.case_set,
+        status: Status::NotRunYet,
+        estimated_cost: cost.dollars.map_or(not_recorded, Dollars::Recorded),
+        may_run_more_for_controls: cost.may_run_more_for_controls,
+    })
+}

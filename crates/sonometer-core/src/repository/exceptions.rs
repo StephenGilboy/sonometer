@@ -5,24 +5,39 @@ use crate::fields::{
     optional, required, sound, sound_text,
 };
 use crate::finding::{Check, Finding};
+use schemars::JsonSchema;
+use serde::Serialize;
 use std::collections::BTreeSet;
+use ts_rs::TS;
 
 /// An exception that counts: approved, and with no fault.
-#[derive(Clone, Debug, PartialEq)]
+///
+/// It is written with the fields it has in the file.
+#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema, TS)]
 pub struct Exception {
+    /// The eval's full id.
     pub eval: String,
     pub check: Check,
+    #[serde(flatten)]
     pub change: Change,
     pub reason: String,
     pub approved_by: String,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, JsonSchema, TS)]
+#[serde(tag = "change", rename_all = "snake_case")]
 pub enum Change {
     /// The check gives no finding for this eval.
     DoesNotApply,
+    /// The check uses another number than its own.
+    Threshold { threshold: Threshold, value: f64 },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum Threshold {
     /// How wide, in points, the interval of `enough` may be and still be fine.
-    FineWidth(f64),
+    FineWidth,
 }
 
 const DOES_NOT_APPLY: &str = "does_not_apply";
@@ -205,7 +220,10 @@ fn approver(exception: &Table) -> Option<&str> {
 /// Reads an exception that has no fault.
 fn read(exception: &Table) -> Option<Exception> {
     let change = match exception.get("value") {
-        Some(value) => Change::FineWidth(value.as_f64()?),
+        Some(value) => Change::Threshold {
+            threshold: Threshold::FineWidth,
+            value: value.as_f64()?,
+        },
         None => Change::DoesNotApply,
     };
     Some(Exception {

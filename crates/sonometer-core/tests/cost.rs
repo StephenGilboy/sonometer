@@ -449,6 +449,22 @@ fn trials_run_only_for_a_control_are_left_out_and_that_is_said() {
 }
 
 #[test]
+fn a_list_of_controls_with_its_name_misspelt_may_need_more() {
+    let controls = json!([{ "cases": ["*"], "kind": "generated" }]);
+    let misspelt = [("controls", controls)];
+    let expected = (Some(EXAMPLE), true);
+    assert_eq!(with_controls(Value::Null, &misspelt), expected);
+    // One header of two is misspelt.
+    let argued = || eval_with(&[])["eval"][0]["control"].clone();
+    assert_eq!(with_controls(argued(), &misspelt), expected);
+    // Beside a list of controls, nothing else looks like one.
+    for other in [json!("red"), json!(["red"]), json!({ "red": 1 }), json!([])] {
+        let answer = with_controls(argued(), &[("colour", other)]);
+        assert_eq!(answer, (Some(EXAMPLE), false));
+    }
+}
+
+#[test]
 fn a_named_control_case_counts_when_it_is_selected() {
     let left_out = [("cases.select.exclude", json!(["lost-rope"]))];
     let control = || json!([named("lost-rope")]);
@@ -472,6 +488,16 @@ fn a_named_control_beside_cases_that_cannot_be_read_may_need_more() {
     let project = eval_with(&[("control", control())]);
     let unread = ask(definitions(project), DataFile::NotJson { line: None });
     assert!(estimate(&unread).may_run_more_for_controls);
+    // Nor can a problem with the cases say which ones are selected.
+    let misspelt = [("cases.select.exclude", json!(["lost-rop"]))];
+    assert_eq!(with_controls(control(), &misspelt), (None, true));
+    let mut twice = cases();
+    twice[0]["id"] = json!("lost-rope");
+    twice[0]["assertions"] = json!([]);
+    let project = eval_with(&[("control", control())]);
+    let twice = ask(definitions(project), DataFile::Parsed(twice));
+    assert_eq!(estimate(&twice).dollars, None);
+    assert!(estimate(&twice).may_run_more_for_controls);
     // An argument needs no trials, whatever the cases are.
     let project = eval_with(&[("cases", private)]);
     let argued = ask(definitions(project), DataFile::NotOpened);

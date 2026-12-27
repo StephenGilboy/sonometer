@@ -20,8 +20,8 @@ A person or an agent runs one command and learns everything that is wrong with t
 **`sonometer check [--json]`.** It uses the reader from CLI-0002, calls the core once more for the whole answer, prints it and exits with its `exit_code`.
 
 - **JSON** is the core's answer as it is, on standard output, for every exit code.
-- **Plain text** has one line for each finding, giving its state, eval, check, file, field and sentence, then what it needs. After the findings come each eval's status and estimated cost, the requirements with no eval (or that this isn't known, naming the file that couldn't be read), and the approved exceptions. It says that the cost leaves out roles that aren't needed and the judge's validation set. Where `may_run_more_for_controls` is false, it calls the cost the most the eval could cost. Where it is true, it doesn't, and says that trials run only for a control aren't included. It ends with a one-line count of each state.
-- With no evals, it says so.
+- **Plain text** has one line for each finding, giving its state, eval, check, file, field and sentence, then what it needs. After the findings come each eval's status and estimated cost, the requirements with no eval (or that this isn't known, naming the files in `files_hiding_requirements`), and the approved exceptions. It says that the cost leaves out roles that aren't needed and the judge's validation set. Where `may_run_more_for_controls` is false, it calls the cost the most the eval could cost. Where it is true, it doesn't, and says that trials run only for a control aren't included. It ends with a one-line count of each state.
+- With no evals and nothing in `files_hiding_evals`, it says that there are none. When that field isn't empty, it names the files that may hold more evals, whether or not it shows any. For neither field does it say that a file couldn't be read, because some could: it points to the problems listed above.
 - An unknown argument exits 2, as in CLI-0001.
 
 **Fixtures.** `fixtures/harbour-desk/` is the complete example. For each fault below, a fixture is that example with one thing changed. Keep each as a small description of its change, so that the example is written once.
@@ -132,6 +132,7 @@ argument = "Only the planted document contains the line, so the chat cannot say 
 10. With a project file, or `projects/` itself, that is a link leading outside the repository, it exits 2 and names it. It never says there are no evals.
 11. The command writes nothing, calls no network and never loads the adapter.
 12. With a generated control in place of the argued one, the text gives the same cost, says that trials run only for a control aren't included, and doesn't call it the most the eval could cost.
+13. With `eval = "x"` in the only project file, it exits 1 and names the file as one that may hold evals. It doesn't say that the file couldn't be read, or that there are no evals.
 
 ## Not here
 

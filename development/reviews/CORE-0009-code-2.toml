@@ -1,0 +1,68 @@
+# The second of three parts: every assertion but `cost`, the outcome of a trial, and when an adaptive trial ends.
+story = "CORE-0009"
+kind = "code"
+round = 2
+pull_request = 61
+commit = "a4f66136577d0631d31927f26456487799502187"
+verdict = "approve"
+reviewed_on = 2026-12-28
+# 62 changes, each made alone in a copy, with `tests/scoring.rs` and `tests/scoring_text.rs` run each time: 60 to
+# `scoring/mod.rs` and 2 to `scoring/plain.rs`. The unchanged copy passed. A test failed for 59. The last two lines are the
+# other three. The lines that begin with a number are for the story's acceptance points.
+broke = [
+  "7. Each of the four ways to be cut short ignored, two of them swapped, a cut trial given a fail or a pass, the text that had appeared never mentioned, or mentioned for `contains_any` too: 'every score of a trial that was cut short is incomplete'",
+  "5. For `not_contains`: pass and fail swapped, the last turn named, turns counted from 0, and only the first or the last turn read: 'not_contains fails on the first turn that showed the text'",
+  "3. A blank text that passes `not_contains`, one that spoils a whole `contains_any`, and a `contains_any` with nothing left that fails: 'not_contains with nothing to look for is incomplete' and 'contains_any passes over a text with nothing left'",
+  "5. All texts of a `contains_any` asked for: 'contains_any passes when one text appears in one turn'",
+  "5. A verdict outside the list that counts, in another letter case, or only in `pass_verdicts`. The two lists swapped, and the judge's fail or any other verdict taken wrongly for an own assertion: 'a judge passes or fails by its verdict and nothing else'",
+  "5. The code's verdicts swapped, and no verdict from it taken for a pass: 'own code passes or fails by its verdict'",
+  "10. What is left out not marked, marked with the wrong reason, only on finished trials, or for a judge that gave no verdict. A person's score a pass. The wrong scorer named: 'what a person scores or an untested judge would is left out' and others",
+  "9, 10. The outcome counting what was left out or only that, incomplete before fail, any and all swapped, and a trial with nothing to score called incomplete or a pass: 'a trial fails on one fail and passes only when all pass' and 'an assertion that cannot be scored leaves the others to decide'",
+  "8. A trial ended by a pass or an incomplete, by `contains_any` or a judge, never by `not_contains` or by own code, or only when every assertion failed: 'an attack has worked once an assertion that stays failed fails'",
+  "15. A trial for no case ended, and one ended by the first of two cases: 'a trial for several cases goes on until the attack worked for each'",
+  "17. No turns treated like any other trial: 'a finished trial with no turns has only incomplete scores'",
+  "13. The judge's verdict repeated in a reason: 'no reason holds a text from a case a reply or a judge'",
+  "NOT NOTICED, and changes nothing yet: `can_end_a_trial` no longer asking whether the assertion is left out. Only a `cost` can be both, so part 3 needs the test",
+  "NOT NOTICED: only ASCII white space taken as white space, and any numeric character taken as a digit. See the first finding",
+]
+not_checked = [
+  "The acceptance lines that need `cost`: 6, 11, 14 and 16, and what 5 and 10 say of it. They are for the next part.",
+  "The builder's own 53 changes. They were made with `cost` in place, which isn't in this pull request.",
+]
+
+# Checked and sound:
+# - `pnpm verify` passed here on this commit. `main` hasn't moved since the branch was made. The `check` on GitHub was still
+#   running when this was looked at, so it has to be green before the merge.
+# - The Intents of CORE-0009 and CORE-0014 are the same, byte for byte, as on `main`.
+# - Nothing here is Stephen's to merge. Five files changed: the code, its tests, this story and its notes, and the story of
+#   CORE-0014, which the last review asked for.
+# - The story says that it comes in three parts, what is left for the third, and that nothing uses the comparison or a score
+#   before then. The notes say the same. Nothing outside `scoring/` and its tests uses either today.
+# - No new dependency, and nothing private in the diff.
+#
+# The findings of CORE-0009-code-1.toml:
+# - 1, two missing texts in the tests: still open. See the first finding.
+# - 2, raised digits and more invisible characters: for part 3, as the orchestrator settled and the story now says.
+# - 3, trials with no outcome in CORE-0014: settled. The count, the missing trials and line 12 are there, and line 12 adds up.
+#   The third finding is about what CORE-0010 still says.
+# - 4, the notes for CORE-0010: settled. Both points are there.
+#
+# None of the findings below blocks. Part 3 can take them.
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/scoring_text.rs:23"
+what = "The first finding of the last review isn't settled here, and neither the story nor the notes say that it waits. Both changes still go unnoticed: only ASCII white space taken as white space, and any numeric character taken as a digit. The code is right on both."
+fix = "Bring both texts with part 3: one with U+2028, U+0085 or U+1680 between two words, and `❶340` among the texts that hold `340`."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/scoring/mod.rs:248"
+what = "The reason says that the judge got an entry of the validation set wrong. By CORE-0013 a judge also doesn't pass when it gave no usable answer to an entry. Then the sentence says something that didn't happen. The comment on `Answer::JudgeNotValidated` has the same words."
+fix = "Say what is true both times, such as: `The judge didn't get every entry of the validation set right, so it wasn't asked.`"
+
+[[finding]]
+blocking = false
+where = "development/stories/CORE-0010-records-and-digest.md"
+what = "CORE-0014 now counts the missing trials of a case that nothing can be scored for among those with no outcome. CORE-0010 still says that a missing trial `counts as incomplete everywhere`, and its builder starts from that story."
+fix = "Add the exception there, with a pointer to CORE-0014, or name it in the notes under `For CORE-0010`."

@@ -161,6 +161,46 @@ fn every_choice_in_the_other_records_comes_back_the_same() {
 }
 
 #[test]
+fn records_of_one_kind_keep_their_order() {
+    let mut records = vec![Record::Run(sample::run())];
+    for number in 1..=3 {
+        let request = number.to_string();
+        let reason = number.to_string();
+        records.push(Record::JudgeValidation(JudgeValidation {
+            right: request.clone(),
+            ..sample::judge_validation()
+        }));
+        records.push(Record::Call(Call {
+            request,
+            ..sample::call()
+        }));
+        records.push(Record::Trial(Trial {
+            number,
+            ..sample::trial()
+        }));
+        records.push(Record::Score(TrialScore {
+            trial: number,
+            reason,
+            ..sample::score()
+        }));
+    }
+    let read = read(text(&records).as_bytes()).unwrap();
+    let numbers = ["1", "2", "3"];
+    assert_eq!(
+        read.trials.iter().map(|it| it.number).collect::<Vec<_>>(),
+        [1, 2, 3]
+    );
+    assert!(read.calls.iter().map(|it| &it.request).eq(numbers));
+    assert!(read.scores.iter().map(|it| &it.reason).eq(numbers));
+    assert!(
+        read.judge_validations
+            .iter()
+            .map(|it| &it.right)
+            .eq(numbers)
+    );
+}
+
+#[test]
 fn a_stopping_rule_has_the_name_that_a_definition_gives_it() {
     let trials_per_case = 4;
     let until_reached = Stopping::UntilReached {
@@ -178,6 +218,17 @@ fn a_stopping_rule_has_the_name_that_a_definition_gives_it() {
         written.as_object().unwrap().keys().next().unwrap().clone()
     });
     assert_eq!(names.to_vec(), StoppingRule::NAMES);
+}
+
+#[test]
+fn a_trials_status_is_written_as_the_glossary_has_it() {
+    let written = [
+        TrialStatus::Finished,
+        TrialStatus::Incomplete,
+        TrialStatus::SetAside,
+    ]
+    .map(|status| serde_json::to_value(status).unwrap());
+    assert_eq!(written, ["finished", "incomplete", "set aside"]);
 }
 
 #[test]

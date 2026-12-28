@@ -132,15 +132,18 @@ fn changed_once(value: &Value, change: &impl Fn(&Value) -> Vec<Value>) -> Vec<Va
     let deeper = match value {
         Value::Object(fields) => fields
             .iter()
-            // These two hold names that aren't Sonometer's, or may be fewer.
-            .filter(|(name, _)| !["parameters", "roles"].contains(&name.as_str()))
             .flat_map(|(name, inner)| {
                 let put = |inner| {
                     let mut fields = fields.clone();
                     fields.insert(name.clone(), inner);
                     Value::Object(fields)
                 };
-                changed_once(inner, change).into_iter().map(put)
+                // These two hold names that aren't Sonometer's, or may be fewer.
+                let is_open = ["parameters", "roles"].contains(&name.as_str());
+                let changed = changed_once(inner, change).into_iter();
+                changed
+                    .skip(if is_open { change(inner).len() } else { 0 })
+                    .map(put)
             })
             .collect(),
         Value::Array(items) => (0..items.len())
@@ -220,7 +223,11 @@ fn an_exception_whose_fields_do_not_fit_is_damage() {
     is_damaged(&with(exception("something")), 1);
     let mut width = exception("does_not_apply");
     width["value"] = json!(30.0);
-    is_damaged(&with(width), 1);
+    is_damaged(&with(width.clone()), 1);
+    width["threshold"] = json!("fine_width");
+    is_damaged(&with(width.clone()), 1);
+    width["change"] = json!("threshold");
+    assert!(read(with(width).as_bytes()).is_ok());
 }
 
 #[test]

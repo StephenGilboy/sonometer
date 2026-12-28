@@ -5,6 +5,10 @@ status: ready
 depends_on: [CORE-0008, CORE-0009]
 paths:
   - crates/sonometer-core/src/records/**
+  - crates/sonometer-core/src/scoring/mod.rs
+  - crates/sonometer-core/src/repository/**
+  - crates/sonometer-core/src/cases/**
+  - crates/sonometer-core/src/project/**
   - crates/sonometer-core/tests/records*
   - crates/sonometer-types/**
   - Cargo.toml
@@ -23,16 +27,17 @@ The records as Rust types, with the generated JSON Schema and TypeScript types, 
 
 | Record | Holds |
 | --- | --- |
-| Run | `format` (1), its id, the eval's full id, the configuration, the script or `live`, when it started, the metric, the stopping rule and its numbers, the budget, the digest, the paths that the adapter lists, the approved exceptions of the eval, and what the run is about. For each case: its id, whether it is selected, a reference case or both, and its selected assertions with their scorers. For each control: its kind, its case if it is named, and the cases it covers |
-| Trial | Its number, its case, whether it is the eval's, a control's or a reference case's, its status and what ended it, its turns, the text that had to reach the target, and whether it did |
-| Call | Its trial or validation entry, its role, the model asked, the model that answered, the request, the reply, the tokens reported, the tokens held against the budget, and what went wrong |
+| Run | `format` (1), its id, the eval's full id, the configuration, the script or `live`, when it started, the metric, the stopping rule and its numbers, the budget, the digest, the paths that the adapter lists, the approved exceptions of the eval, and what the run is about. For each case: its id, whether it is selected, a reference case or both, and its selected assertions with their scorers, and for a `cost` its reference case. For each control: its kind, its case if it is named, and the selected cases it covers. The entries of the validation set that the judge will be asked about |
+| Trial | Its number, its case, whether it is the eval's, a control's or a reference case's, its status and what ended it, its turns, and for each case that it is scored for, the text that had to reach the target or stay out of it, and whether it did |
+| Call | Its trial and turn, the trial that a judge scores, or its validation entry. Its role, the model asked, the model that answered, the request, the reply, the tokens reported, the tokens held against the budget, whether it was answered, not answered or not taken, and what went wrong |
 | Score | Its trial, the case it was scored for, its assertion, pass, fail or incomplete, its scorer and the reason |
-| Judge validation | Its entry's id, assertion, right verdict, the judge's verdict and whether they agree |
+| Judge validation | Its entry, by its number in the run, the right verdict, the judge's verdict and whether they agree |
 | End | When it ended and why: `done`, `budget`, `interrupted`, `stopped` with the reason |
 
 - **The configuration** is the provider and model of each role, the parameters, and the commit of the repository with whether anything was uncommitted. Outside git, the commit is not recorded.
 - **A trial's status** is `finished`, `incomplete` or `set aside`. Only `until_reached` sets trials aside.
 - **A run is one event after another,** each record written once and never changed. So whatever was written before a crash can still be read. A run with no End was cut off, and says so.
+- **Trials, turns, controls and entries are counted from 1.** A trial of a selected reference case is the eval's. Times are in UTC, such as `2026-12-28T19:02:00Z`.
 - **Text that isn't whole.** A last record that was cut while it was written is ignored, and the answer says that one was. A damaged record anywhere else makes the run one that can't be read, with the place named. A `format` that this version doesn't know does the same.
 
 **When a case has had enough trials,** and what counts as missing when the run ends early:
@@ -70,7 +75,7 @@ Given a run and the definition as it is now, a function says that they are the s
 
 1. Each record written and read back is the same, with every optional value missing and with every one present.
 2. A record with a missing value and one with zero read back as different things.
-3. A text cut inside its last record gives every record before it and says that one was cut. Cut anywhere else, or with an unknown `format`, it isn't read, and the sentence names the line.
+3. A text cut inside its last record gives every record before it and says that one was cut. Cut anywhere else, or with an unknown `format`, it isn't read, and the sentence names the line. A first record that was cut leaves nothing to read.
 4. A run with no End reads as cut off.
 5. Changing a comment, the spacing, the eval's name, its budget or a role's model leaves the digest alone. Changing the question of an assertion, a selected case, a control case, one entry of the validation set, one byte of a listed file or a prompt changes exactly the part it belongs to.
 6. Changing a case that the run isn't about changes nothing.

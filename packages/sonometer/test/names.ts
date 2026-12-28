@@ -159,6 +159,17 @@ export function entryFields(t: Test, candidates: string[]): string[] {
   return candidates.filter((field) => problems(field).length > 0);
 }
 
+/** How an input may start, such as `case:`, in what the check says of a wrong one. */
+export function inputStarts(t: Test): string[] {
+  const inputs = '\nuse = "cost"\ninputs = { reference = "nowhere" }\n';
+  const folder = repository(t, {
+    replace: [[CHAT, '\nuse = "not_contains"\ninputs = { text = "case:planted" }\n', inputs]],
+  });
+  const { findings } = check(readRepository(folder));
+  const about = findings.filter(({ field }) => field?.endsWith(".inputs.reference"));
+  return about.flatMap(({ needs }) => spans(needs ?? "").filter((it) => it.endsWith(":")));
+}
+
 const POLITE =
   '[{ "name": "line-absent" }, { "name": "polite" }]\n  },\n  {\n    "id": "crane-hire"';
 
@@ -220,6 +231,7 @@ export function known(t: Test, initialised: string): Known {
       // What stands for a name of one's own, such as `<role>`.
       ...[...tables.keys()].flatMap((header) => header.match(/<\w+>/g) ?? []),
       ...entryFields(t, ["id", "shown", "verdict", "assertion"]),
+      ...inputStarts(t),
       ...texts([definitions, cases]),
     ]),
     caseFields: new Set(cases.flatMap(Object.keys)),

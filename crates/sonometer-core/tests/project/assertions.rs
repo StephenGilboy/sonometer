@@ -4,7 +4,7 @@ use super::{
     Row, TEXT, UNKNOWN, assert_rows, changed, eval_with, example, fields, found, text_and,
 };
 use serde_json::{Value, json};
-use sonometer_core::catalogue::{Assertion, Scorer};
+use sonometer_core::catalogue::{Assertion, Input, Scorer};
 
 const USE: &str = "Write `not_contains`, `contains_any`, `cost`, `model_graded` or `own`.";
 const SCORER: &str = "Write `code`, `judge` or `person`.";
@@ -12,6 +12,7 @@ const QUESTION: &str = "Write what the judge is asked about each trial.";
 const VERDICTS: &str = "Write a list of at least two different verdicts the judge may return, such as [\"yes\", \"no\"].";
 const PASS_VERDICTS: &str = "Write a list with each verdict that counts as a pass.";
 const INPUT: &str = "Write `case:` or `assertion:` and the name of the field that holds it.";
+const REFERENCE: &str = "Write `value:` and the id of the reference case, or `case:` or `assertion:` and the name of the field that holds that id.";
 const NOT_A_NAME: &str = "is not a name that can be used here";
 const NOT_USED: &str = "This assertion does not use this input. Correct its name, or remove it.";
 const NOT_ASKED: &str = "`question` does not use this input. Write its name in braces in `question`, using only a to z, 0 to 9, hyphens and underscores, or remove it.";
@@ -221,7 +222,11 @@ fn every_input_an_assertion_needs_is_there() {
     for assertion in Assertion::ALL {
         for input in assertion.inputs() {
             let path = format!("inputs.{}", input.name());
-            let said = format!("`{}` is missing. {INPUT}", input.name());
+            let needs = match input {
+                Input::Reference => REFERENCE,
+                Input::Text | Input::AnyOf | Input::Multiple | Input::Calls => INPUT,
+            };
+            let said = format!("`{}` is missing. {needs}", input.name());
             let entry = changed(sound(*assertion), &path, None);
             assert_found(entry, &[problem(&path, &said)]);
         }
@@ -234,7 +239,11 @@ fn every_input_an_assertion_needs_is_there() {
             Assertion::ModelGraded => "",
         };
         if !assertion.inputs().is_empty() {
-            let said = format!("`inputs` is missing. {}", needs_inputs(inputs));
+            let or_an_id = match assertion {
+                Assertion::Cost => " For `reference`, `value:` and the id of a case does too.",
+                _ => "",
+            };
+            let said = format!("`inputs` is missing. {}{or_an_id}", needs_inputs(inputs));
             let entry = changed(sound(*assertion), "inputs", None);
             assert_found(entry, &[problem("inputs", &said)]);
         }
@@ -275,6 +284,40 @@ fn an_input_names_a_field_of_the_case_or_of_the_assertion() {
         for value in row.accepted {
             assert_found(changed(entry.clone(), "inputs.text", Some(value)), &[]);
         }
+    }
+}
+
+#[test]
+fn only_the_reference_of_cost_can_be_written_in_the_definition() {
+    let given = json!("value:fair-question");
+    let own = json!({ "use": "own", "scorer": "code", "inputs": {} });
+    let asked = |name: &str| changed(graded(), "question", Some(json!(format!("{{{name}}}?"))));
+    for (entry, input) in [
+        (sound(Assertion::Cost), "multiple"),
+        (sound(Assertion::Cost), "calls"),
+        (sound(Assertion::NotContains), "text"),
+        (sound(Assertion::ContainsAny), "any_of"),
+        // Anybody may choose this name, and it means nothing there.
+        (own, "reference"),
+        (
+            changed(asked("reference"), "inputs", Some(json!({}))),
+            "reference",
+        ),
+    ] {
+        let path = format!("inputs.{input}");
+        let said = format!("`{input}` does not say which field holds it. {INPUT}");
+        let faulty = changed(entry.clone(), &path, Some(given.clone()));
+        assert_found(faulty, &[problem(&path, &said)]);
+        let sound = changed(entry, &path, Some(json!("case:a")));
+        assert_found(sound, &[]);
+    }
+    let with = |value: Value| changed(sound(Assertion::Cost), "inputs.reference", Some(value));
+    for value in [given, json!("case:a"), json!("assertion:a")] {
+        assert_found(with(value), &[]);
+    }
+    for value in ["fair-question", "value:", "value: ", "Value:a", "a:value:b"] {
+        let said = format!("`reference` does not say which case it is. {REFERENCE}");
+        assert_found(with(json!(value)), &[problem("inputs.reference", &said)]);
     }
 }
 

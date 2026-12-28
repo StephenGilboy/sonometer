@@ -49,7 +49,10 @@ impl Eval {
     /// Where each problem is, with what it says.
     fn problems(&self) -> Vec<(String, String)> {
         let mut files = files(DataFile::Parsed(self.cases.clone()));
-        let entry = |id, verdict| json!({ "id": id, "shown": "A reply.", "verdict": verdict });
+        let entry = |id, verdict| {
+            let inputs = json!({ "line": "It rains." });
+            json!({ "id": id, "shown": "A reply.", "verdict": verdict, "inputs": inputs })
+        };
         let set = json!([entry("a", "yes"), entry("b", "no")]);
         files.insert(SET.into(), DataFile::Parsed(set));
         let root = Folder::Open(definitions(self.project.clone()));

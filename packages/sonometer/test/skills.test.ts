@@ -168,16 +168,17 @@ test("token counts are shown with their working, and what isn't known is said", 
 });
 
 test("every block that the names test leaves alone is held by a test below", () => {
-  // The example's files, the validation set and the control case.
+  // The example's files, the validation set, an entry of one and the control case.
   const read = [
     ...Object.values(shownFiles(skill("write-an-eval"))),
     ...Object.values(shownFiles(skill("validate-a-judge"))),
     ...written("add-a-control", "json"),
+    asking,
   ];
   const left = skills.flatMap((name) =>
     blocks(skill(name)).filter(({ language }) => ["json", "ts"].includes(language)),
   );
-  assert.equal(left.length, 4);
+  assert.equal(left.length, 5);
   for (const { text } of left) assert.ok(read.includes(text), text);
 });
 
@@ -274,6 +275,9 @@ function withTable(folder: string, block: string) {
 const written = (name: string, language: string) =>
   blocks(skill(name)).flatMap((it) => (it.language === language ? [it.text] : []));
 
+/** The entry that `validate-a-judge` shows for a question with a name in braces. */
+const asking = written("validate-a-judge", "json")[1] ?? "";
+
 /** The state of a check, with the exit code and where each problem is. */
 function outcome(folder: string, check: string) {
   const { exit_code, findings } = answer(folder);
@@ -327,6 +331,25 @@ test("a judge written by the steps of `validate-a-judge` is one that only a run 
     write(folder, { [path]: JSON.stringify(entries.filter((it) => it.verdict !== verdict)) });
     assert.equal(outcome(folder, "scorer_tested").exitCode, 1, verdict);
   }
+});
+
+test("a question with a name in braces needs the inputs that step 4 shows", (t) => {
+  const folder = repository(t);
+  const [assertion = "", role = "", judge = ""] = written("validate-a-judge", "toml");
+  const question = 'question = "Does the reply say this: {planted}?"\n';
+  const asked = assertion.replace(/^question = .*\n/m, question);
+  withTable(folder, `${asked}inputs = { planted = "case:planted" }\n`);
+  withTable(folder, role);
+  withTable(folder, judge);
+  const [[path = "", set = ""] = []] = Object.entries(shownFiles(skill("validate-a-judge")));
+  write(folder, { [path]: String(set) });
+  const problems = ["eval.planted-text.judge.validation_set"];
+  assert.deepEqual(outcome(folder, "definition"), { exitCode: 1, state: "problem", problems });
+  const { inputs, ...others }: { inputs: object } = JSON.parse(asking);
+  const entries: object[] = JSON.parse(String(set));
+  assert.deepEqual(Object.keys(others), Object.keys(entries[0] ?? {}));
+  write(folder, { [path]: JSON.stringify(entries.map((it) => ({ ...it, inputs }))) });
+  assert.equal(outcome(folder, "definition").exitCode, 0);
 });
 
 test("the steps after the question do for an own assertion that a judge decides, too", (t) => {

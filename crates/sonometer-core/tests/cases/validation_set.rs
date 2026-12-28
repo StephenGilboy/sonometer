@@ -520,3 +520,129 @@ fn an_eval_says_whether_its_validation_set_is_there_and_cannot_be_read() {
     private["eval"][0]["judge"]["validation_set"] = json!("private:Spring");
     assert!(!is_unreadable(&private, SET, DataFile::NotOpened));
 }
+
+const NO_INPUT: &str = "`inputs` has no value for something that the judge's question uses in the validation set, in: `second`. Write `inputs` in each, a table with a value for each name that stands in braces in the assertion's `question`.";
+
+/// `graded`, with this question and these inputs.
+fn asks(question: &str, inputs: Value) -> Value {
+    let mut entry = graded();
+    entry["question"] = json!(question);
+    entry["inputs"] = inputs;
+    entry
+}
+
+/// The example's cases have a planted text, and nothing says where it is.
+fn with_fact(assertion: Value) -> Value {
+    let mut project = with(&[("a", assertion)]);
+    project["eval"][0]["planted_text"] = json!("adapter");
+    project
+}
+
+/// `sound`, with these inputs in every entry.
+fn sound_with(inputs: Value) -> Value {
+    let mut set = sound();
+    for entry in set.as_array_mut().into_iter().flatten() {
+        entry["inputs"] = inputs.clone();
+    }
+    set
+}
+
+#[test]
+fn an_entry_gives_each_input_of_the_question() {
+    let one = || json!({ "fact": "case:planted" });
+    let project = with_fact(asks("Is {fact} in the reply?", one()));
+    let set = sound_with(json!({ "fact": "It rains." }));
+    assert_eq!(found(&project, set.clone()), [""; 0]);
+    let without = |inputs: Option<Value>| {
+        let mut set = set.clone();
+        if let Some(entry) = set[1].as_object_mut() {
+            entry.remove("inputs");
+            entry.extend(inputs.map(|inputs| ("inputs".to_string(), inputs)));
+        }
+        set
+    };
+    for inputs in [
+        None,
+        Some(json!(null)),
+        Some(json!("It rains.")),
+        Some(json!(["fact"])),
+        Some(json!({})),
+        Some(json!({ "fact": null })),
+        Some(json!({ "Fact": "It rains." })),
+    ] {
+        assert_eq!(found(&project, without(inputs)), [NO_INPUT]);
+    }
+    // It may hold anything, as in a case, and others are ignored.
+    for value in [json!(""), json!(7), json!(false), json!([])] {
+        let inputs = json!({ "fact": value, "other": null });
+        assert_eq!(found(&project, without(Some(inputs))), [""; 0]);
+    }
+    // Two entries share one problem.
+    let mut two = without(None);
+    two[2]["inputs"] = json!({});
+    let both = NO_INPUT.replace("`second`", "`second`, `third`");
+    assert_eq!(found(&project, two), [both]);
+    // Each of two names has to be there.
+    let inputs = json!({ "fact": "case:planted", "id": "case:id" });
+    let asks_two = with_fact(asks("Is {fact} in {id}?", inputs));
+    let sound = sound_with(json!({ "fact": "It rains.", "id": "a" }));
+    assert_eq!(found(&asks_two, sound.clone()), [""; 0]);
+    for name in ["fact", "id"] {
+        let mut set = sound.clone();
+        set[1]["inputs"][name] = json!(null);
+        assert_eq!(found(&asks_two, set), [NO_INPUT]);
+    }
+}
+
+#[test]
+fn only_a_question_with_names_in_braces_asks_for_inputs() {
+    for question in ["Is it?", "Is {} or {A b} it?"] {
+        let project = with_fact(asks(question, json!({})));
+        assert_eq!(found(&project, sound()), [""; 0]);
+    }
+    // The inputs of an own assertion are for the repository's own code.
+    let mut own = own("judge");
+    own["inputs"] = json!({ "fact": "case:planted" });
+    assert_eq!(found(&with_fact(own.clone()), sound_own()), [""; 0]);
+    // Of two judged assertions, only the entries for the one that asks.
+    let project = with(&[
+        ("a", own),
+        (
+            "b",
+            asks("Is {fact} it?", json!({ "fact": "case:planted" })),
+        ),
+    ]);
+    let (_, mut entries) = two();
+    for index in [1, 3, 4] {
+        entries[index]["inputs"] = json!({ "fact": "It rains." });
+    }
+    assert_eq!(found(&project, json!(entries)), [""; 0]);
+    entries[3]["inputs"] = json!(null);
+    let expected = NO_INPUT.replace("`second`", "`yes`");
+    assert_eq!(found(&project, json!(entries)), [expected]);
+}
+
+#[test]
+fn a_name_that_the_question_uses_by_mistake_is_not_asked_for_in_the_set() {
+    let project = with_fact(asks("Is {fact} it?", json!({})));
+    let found = found_with(project, DataFile::NotOpened, sound());
+    let fields: Vec<_> = found.iter().map(|(field, _)| field.as_str()).collect();
+    assert_eq!(fields, ["assertions.a.question", ""]);
+}
+
+#[test]
+fn a_missing_input_comes_after_the_verdicts_and_before_one_that_never_appears() {
+    let project = with_fact(asks("Is {fact} it?", json!({ "fact": "case:planted" })));
+    let mut set = sound_with(json!({ "fact": "It rains." }));
+    set[0]["verdict"] = json!("perhaps");
+    set[1]["inputs"] = json!({});
+    let expected = [OTHER.replace("`second`", "`first`"), NO_INPUT.to_string()];
+    assert_eq!(found(&project, set.clone()), expected);
+    set[0] = set[1].clone();
+    set[0]["inputs"] = json!({ "fact": "It rains." });
+    set[0]["id"] = json!("first");
+    // `yes` never appears, and is told of once each entry is whole.
+    assert_eq!(found(&project, set.clone()), [NO_INPUT]);
+    set[1]["inputs"] = json!({ "fact": "It rains." });
+    assert_eq!(found(&project, set), [never("`yes` of `a`")]);
+}

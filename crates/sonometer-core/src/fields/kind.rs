@@ -40,6 +40,8 @@ pub enum Kind {
     Verdicts,
     /// Where an input is: `case:<field>` or `assertion:<field>`.
     Input,
+    /// The same, or `value:<case id>`.
+    Reference,
     /// A path, or `private:<name>`.
     ValidationSet,
     /// A table, whose own fields are checked apart.
@@ -127,10 +129,11 @@ impl Kind {
                 }
             }),
             Kind::Input => text_fault(value, |text| {
-                let is_known = ["case:", "assertion:"]
-                    .iter()
-                    .any(|source| names_a_field(text, source));
-                (!is_known).then_some("does not say which field holds it")
+                (!is_input(text)).then_some("does not say which field holds it")
+            }),
+            Kind::Reference => text_fault(value, |text| {
+                (!is_input(text) && !names_a_field(text, "value:"))
+                    .then_some("does not say which case it is")
             }),
             Kind::ValidationSet => text_fault(value, |text| match text.strip_prefix("private:") {
                 Some(name) => name
@@ -170,6 +173,12 @@ fn texts_fault(value: &Value) -> Option<&'static str> {
         .then_some("holds a blank text")
 }
 
+fn is_input(text: &str) -> bool {
+    let mut sources = ["case:", "assertion:"].iter();
+    sources.any(|source| names_a_field(text, source))
+}
+
+/// Whether anything but blanks follows the source.
 fn names_a_field(text: &str, source: &str) -> bool {
     text.strip_prefix(source)
         .is_some_and(|field| !field.trim().is_empty())

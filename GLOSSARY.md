@@ -19,7 +19,7 @@ Code, findings, file names, tests and stories use these words with these meaning
 | Assertion | One thing to look for in a trial, decided by a scorer |
 | Catalogue | The list of building blocks that Sonometer ships |
 | Own assertion | An assertion the repository's adapter holds, not the catalogue |
-| Input | A value that an assertion or a judge's question takes from a field of the case or of the assertion |
+| Input | A value that an assertion or a judge's question takes from a field of the case or of the assertion. The definition itself may hold the id of a reference case |
 | Verdict | What a scorer decides about one assertion in one trial, such as pass or fail. For `model_graded`, the definition names the judge's verdicts and says which of them count as a pass |
 | Adapter | The repository's own code that reaches the thing under test |
 | Parameter | A named value that changes how an eval runs |

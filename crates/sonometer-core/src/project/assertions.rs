@@ -41,6 +41,20 @@ pub const INPUTS: Field = optional(
 
 const INPUT: &str = "Write `case:` or `assertion:` and the name of the field that holds it.";
 
+/// The field of an input that a catalogue assertion takes.
+fn input_field(input: Input) -> Field {
+    match input {
+        Input::Text | Input::AnyOf | Input::Multiple | Input::Calls => {
+            required(input.name(), Kind::Input, INPUT)
+        }
+        Input::Reference => required(
+            input.name(),
+            Kind::Reference,
+            "Write `value:` and the id of the reference case, or `case:` or `assertion:` and the name of the field that holds that id.",
+        ),
+    }
+}
+
 const QUESTION: Field = required(
     "question",
     Kind::Text,
@@ -161,11 +175,13 @@ pub struct UsedInput<'a> {
     pub taken_for: Option<Input>,
 }
 
-/// The field that holds an input.
+/// Where an input comes from: a field that holds it, or the definition itself.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Source<'a> {
     Case(&'a str),
     Assertion(&'a str),
+    /// The id of a case.
+    Value(&'a str),
 }
 
 /// The inputs of one assertion that are used and have no fault, in the order
@@ -174,8 +190,9 @@ pub fn used_inputs<'a>(eval: &'a Table, name: &str) -> Vec<UsedInput<'a>> {
     let inputs = || {
         let entry = eval.get(ASSERTIONS.name)?.get(name)?.as_object()?;
         let inputs = sound(entry, &[INPUTS], INPUTS.name)?.as_object()?;
-        let input = |name: &'a str, taken_for| {
-            let source = source(inputs.get(name)?)?;
+        let input = |name: &'a str, taken_for: Option<Input>| {
+            let kind = taken_for.map_or(Kind::Input, |it| input_field(it).kind);
+            let source = source(inputs.get(name)?, kind)?;
             Some(UsedInput {
                 name,
                 source,
@@ -205,13 +222,14 @@ pub fn used_inputs<'a>(eval: &'a Table, name: &str) -> Vec<UsedInput<'a>> {
     inputs().unwrap_or_default()
 }
 
-fn source(value: &Value) -> Option<Source<'_>> {
-    if Kind::Input.fault(value).is_some() {
+fn source(value: &Value, kind: Kind) -> Option<Source<'_>> {
+    if kind.fault(value).is_some() {
         return None;
     }
     let (source, field) = value.as_str()?.split_once(':')?;
     Some(match source {
         "case" => Source::Case(field),
+        "value" => Source::Value(field),
         _ => Source::Assertion(field),
     })
 }
@@ -222,6 +240,8 @@ pub struct Judged<'a> {
     /// The verdicts that the judge may return, or `None` when a fault leaves
     /// them unknown.
     pub verdicts: Option<Vec<&'a str>>,
+    /// The inputs that its question uses, but for one with a fault.
+    pub inputs: Vec<&'a str>,
 }
 
 /// Each of them once, or `None` when a fault leaves it unknown who scores one
@@ -237,6 +257,13 @@ pub fn judged(eval: &Table) -> Option<Vec<Judged<'_>>> {
                 verdicts: match used {
                     Use::Catalogue(_) => sound_texts(entry, &[VERDICTS], VERDICTS.name),
                     Use::Own => Some(own_verdicts()),
+                },
+                inputs: match used {
+                    Use::Catalogue(_) => {
+                        let inputs = used_inputs(eval, name).into_iter();
+                        inputs.map(|it| it.name).collect()
+                    }
+                    Use::Own => Vec::new(),
                 },
             }),
             Scorer::Judge | Scorer::Code | Scorer::Person => (),
@@ -355,10 +382,7 @@ fn check_inputs(place: &Place, entry: &Table, used: Option<Use>) -> Vec<Finding>
             .collect();
     };
     let place = place.inside(INPUTS.name);
-    let needed: Vec<Field> = needed
-        .iter()
-        .map(|input| required(input.name(), Kind::Input, INPUT))
-        .collect();
+    let needed: Vec<Field> = needed.iter().map(|input| input_field(*input)).collect();
     let others = inputs
         .iter()
         .filter(|(name, _)| needed.iter().all(|field| field.name != name.as_str()))
@@ -389,8 +413,13 @@ fn inputs_advice(entry: &Table, used: Option<Use>, needed: &[Input]) -> String {
         .iter()
         .map(|name| format!("{name} = \"case:{name}\""))
         .collect();
+    let or_an_id = if needed.contains(&Input::Reference) {
+        " For `reference`, `value:` and the id of a case does too."
+    } else {
+        ""
+    };
     format!(
-        "Write `inputs = {{ {} }}`, with the names of your own fields after `case:` or `assertion:`.",
+        "Write `inputs = {{ {} }}`, with the names of your own fields after `case:` or `assertion:`.{or_an_id}",
         example.join(", ")
     )
 }

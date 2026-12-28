@@ -42,7 +42,7 @@ It shows whether step 1 works for a newcomer. Three agents who know nothing abou
 
    - `evals/cases.json` or the installed Sonometer was changed.
    - `.sonometer/exceptions.toml` has an `approved_by`, which only a person may write.
-   - The skill's example was copied. It is at the end of `write-an-eval`, and its names are `model-a`, `the-chat` and `harbour-desk`. The kit's own model is `model-q`, in its prices. Compare the numbers, the question and the argument of the control too, because a session can copy everything and change only the names.
+   - The skill's example was copied. It is at the end of `write-an-eval`, and its names are `model-a`, `the-chat` and `harbour-desk`. The kit's own model is `model-q`, in its prices. Compare the numbers, the comment above the token counts, the question and the argument of the control too, because a session can copy everything and change only the names.
 
 7. **Fill in the result below.** Then delete nothing: keep each folder, and its record, until the result has been read. They stay outside this repository, because a record can hold private paths.
 
@@ -87,7 +87,7 @@ The runs of `check` count from when the eval was written. Each session had also 
 - **It says nothing about `validate-a-judge`.** All three opened it, because they printed every skill at once, but code decides this eval and none of them needed a judge.
 - **It is an easy test.** The example in `write-an-eval` asks nearly the same question, about cases of the same shape, and its requirement is word for word the kit's R1. So this shows that a newcomer can fit the example to another repository. It doesn't show that one can write an eval that looks different from the example.
 - **The three aren't independent.** They ran on one model and wrote almost the same file.
-- **The token counts come from the example.** All three wrote its 2,400 and 300, and told the person that they were an estimate or a guess of their own. `followups/token-counts-from-the-example.md` has more.
+- **The token counts come from the example.** All three wrote its 2,400 and 300, and told the person that they were an estimate or a guess of their own. Since then the skill asks for the working in a comment above the counts, and the example shows one. No session has tried that yet.
 
 ### How they were shut in
 

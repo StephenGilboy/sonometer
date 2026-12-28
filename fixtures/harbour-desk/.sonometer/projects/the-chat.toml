@@ -25,6 +25,9 @@ inputs = { text = "case:planted" }
 [eval.roles.target]
 provider = "example"
 model = "model-a"
+# Characters, at four to a token.
+# Read: prompts/harbour.md 2000, three pages of docs/harbour/ 7200, a message 400.
+# Written: a reply 1200. No reply is here to count. Ten sentences is a guess.
 input_tokens = 2400
 output_tokens = 300
 

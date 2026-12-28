@@ -28,7 +28,7 @@ What a run does is settled by its definition and by what has happened so far, no
 **The order:**
 
 1. The judge's validation set, when a judge scores a selected assertion. The whole set is always finished. If the judge missed an entry of an assertion, that assertion isn't put to the judge in any trial. If that leaves no assertion to score, the run ends there as `stopped`, with the judge as the reason, before any trial.
-2. The reference cases of `cost`, with all their trials, so that the reference figure is known before anything is compared with it. A selected one has its trials here and none in the rounds, and each is followed by the trial of its control that the rounds would have given it. Those count towards what the control needs, so one that other cases share never has more trials than its own number.
+2. The reference cases of `cost`, with all their trials, so that the reference figure is known before anything is compared with it. A selected one has its trials here and none in the rounds, and each is followed by the trial of its control that the rounds would have given it. Those count towards what the control needs, so one that other cases share never has more trials than its own number. If the reference cases then give no figure and that leaves no assertion to score, the run ends there as `stopped`, with the reference case as the reason.
 3. Rounds. Round 1 has the first trial of every other selected case, in the order of the case file. After each case comes the first trial of its control, unless that has had one this round. Round 2 has the second trials, and so on.
 
 When a run is cut, every case has then had nearly the same number of trials, and so has its control.
@@ -61,7 +61,8 @@ When a run is cut, every case has then had nearly the same number of trials, and
 10. A reference case has all its trials before any other case has one. A selected one with a generated control has as many control trials as under the rounds, and `trials_per_case` of its own at most. With 4 trials and a named control that all cases share, the control has 4 in all.
 11. With an attacker at 0.001 a trial and a generated control for each of two adaptive cases with 3 trials, the attacker's share is 0.012. With a named control that isn't adaptive, it is 0.006.
 12. For every stopping rule, a run by the rules never makes more trials than the estimate counted.
-13. A judge that misses its first entry is still asked about the rest of the set.
+13. With `cost` as the only assertion and no finished reference trial, no round is played.
+14. A judge that misses its first entry is still asked about the rest of the set.
 
 ## Choices made here
 

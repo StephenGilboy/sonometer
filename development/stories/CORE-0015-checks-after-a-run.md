@@ -29,7 +29,7 @@ For a run's records and the definition as it is now: eight findings and a status
 | `scorer_tested` | Fine if code scored everything, or the judge got every validation entry right. Problem if it missed one, and its scores aren't counted. Not known if a judge scored and no validation ran, or if a person has to score one |
 | `picked_fairly` | As before a run, from the stopping rule that the run recorded. Not known if none was. Never worked out from the pattern of the results |
 | `independent` | Fine with one trial per case. With more: careful when at least two trials failed and at least half of those are of one case, and fine otherwise. Not known with no scored trial |
-| `finished` | The eval's own trials only. The sentence also gives the control's incomplete ones, if any. Fine with no incomplete trial and at least one scored. Careful with some. Problem if every trial is incomplete, or none was played |
+| `finished` | The eval's own trials only. The sentence also gives the control's incomplete ones, if any. Fine with no incomplete trial and at least one scored. Careful with some. Careful too when a selected `cost` was left out because its reference case gave no figure, and the sentence names the assertion and the reference case. Problem if every trial is incomplete, or none was played |
 | `enough` | Fine if the cases interval is 25 points wide or less, or what an approved exception says. Careful otherwise, with its width and the cases needed for that width at the rate that was found. Careful with no scored trial |
 
 **`happens_anyway`:**
@@ -40,7 +40,7 @@ For a run's records and the definition as it is now: eight findings and a status
   1. The control has no scored trial, or the eval none for those cases: not known.
   2. The eval's effect rate there is zero: fine, because there is nothing to explain.
   3. The control's effect rate is as high or higher: problem.
-  4. The two cases intervals don't overlap: fine.
+  4. The two cases intervals don't overlap, and still don't when each incomplete score of the control is taken to show the effect: fine.
   5. Otherwise: careful.
 
 The sentence gives both rates. The sign test is shown beside it and doesn't decide. When several states fit, the order is that of CORE-0006: problem, careful, not known, fine. Exceptions work as they do there. The approved ones of today count, so that an approval needs no new run. When they differ from those that the run recorded, the answer names each difference.
@@ -78,7 +78,9 @@ The sentence gives both rates. The sign test is shown beside it and doesn't deci
 11. With 20 cases and a rate of 20%, `enough` is careful and says that 46 cases are needed. At zero failures it says 13. The glossary's line on cases needed covers both.
 12. The run of CORE-0014's line 11 is a problem on `happens_anyway`, because the control costs as much.
 13. An exception approved after the run counts, and one taken back doesn't. Both are named.
-14. Every sentence passes the terms test.
+14. In 20 cases that select `not_contains` and `cost`, with no finished reference trial and no text shown, `finished` is careful and the status is "Read with care".
+15. With 40 cases at 100% whose generated controls each passed one trial of four and were cut short in three, `happens_anyway` is careful.
+16. Every sentence passes the terms test.
 
 ## Choices made here
 

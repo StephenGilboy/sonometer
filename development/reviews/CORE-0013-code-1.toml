@@ -29,7 +29,7 @@ not_checked = [
 
 [[finding]]
 blocking = false
-where = "crates/sonometer-core/tests/prompts/requests.rs:229"
+where = "crates/sonometer-core/tests/prompts/requests.rs:191"
 what = "The only test of a missing input has two of them. With `if missing.len() > 1` in `question`, a question with one missing input goes to the judge with `{line}` still in it, and every test passes. One missing input is the usual case, and a judge would then answer a question that was never filled in."
 fix = "Add `assert_eq!(question(\"{line}\", &given), Err(texts(&[\"line\"])));` to that test. Tried: it passes, and it fails with that change."
 

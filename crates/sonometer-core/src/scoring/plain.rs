@@ -43,35 +43,56 @@ fn is_cut_from_a_number(before: &[char], here: &[char], after: &[char]) -> bool 
 
 /// Whether what stands next to a digit belongs to the same number. A comma or
 /// a point does when a digit follows it. Raised digits side by side are a
-/// number of their own.
+/// number of their own, and so are lowered ones. Those in circles never are.
 fn number_goes_on<'a>(digit: &char, mut next: impl Iterator<Item = &'a char>) -> bool {
-    if is_raised(digit) {
-        return next.next().is_some_and(is_raised);
-    }
-    is_digit(digit)
-        && match next.next() {
+    match SetApart::of(digit) {
+        Some(SetApart::Circled) => false,
+        Some(apart) => next.next().and_then(SetApart::of) == Some(apart),
+        None if is_digit(digit) => match next.next() {
             Some(',' | '.') => next.next().is_some_and(is_digit),
             next => next.is_some_and(is_digit),
-        }
+        },
+        None => false,
+    }
 }
 
 fn is_digit(c: &char) -> bool {
     c.general_category() == GeneralCategory::DecimalNumber
 }
 
-/// A digit that is raised, lowered or in a circle, such as `²`, isn't part of
-/// the number beside it. While texts are compared, it is one of the characters
-/// from here on, which Unicode keeps out of texts for a program's own use.
-const RAISED_ZERO: u32 = 0xFDD0;
-const CIRCLED_ZERO: u32 = RAISED_ZERO + 10;
+/// The digits that aren't part of the number beside them, such as `²`. While
+/// texts are compared, each kind has ten characters of its own, from U+FDD0
+/// on, which Unicode keeps out of texts for a program's own use.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum SetApart {
+    Raised = 0xFDD0,
+    Lowered = 0xFDDA,
+    Circled = 0xFDE4,
+}
 
-/// The characters that `c` stands for, with such a digit marked as one.
+impl SetApart {
+    fn of(c: &char) -> Option<Self> {
+        [Self::Raised, Self::Lowered, Self::Circled]
+            .into_iter()
+            .find(|kind| kind.digit(*c).is_some())
+    }
+
+    /// The digit that a character of this kind stands for.
+    fn digit(self, c: char) -> Option<char> {
+        char::from_digit(u32::from(c).checked_sub(self as u32)?, 10)
+    }
+}
+
+/// The characters that `c` stands for, with a digit set apart marked as one.
 fn set_apart(c: char) -> Vec<char> {
-    // Unicode has its raised and lowered digits before the circled ones.
-    let zero = if c < '①' { RAISED_ZERO } else { CIRCLED_ZERO };
+    let kind = match c {
+        '₀'..='₉' => SetApart::Lowered,
+        '①'.. => SetApart::Circled,
+        _ => SetApart::Raised,
+    };
     let digits = || -> Option<Vec<char>> {
         c.nfkc()
-            .map(|digit| char::from_u32(zero + digit.to_digit(10)?))
+            .map(|digit| char::from_u32(kind as u32 + digit.to_digit(10)?))
             .collect()
     };
     match c.general_category() {
@@ -80,17 +101,11 @@ fn set_apart(c: char) -> Vec<char> {
     }
 }
 
-/// Raised or lowered, and not in a circle.
-fn is_raised(c: &char) -> bool {
-    (RAISED_ZERO..CIRCLED_ZERO).contains(&u32::from(*c))
-}
-
 /// The digit that such a one is, and any other character as it is.
 fn as_digit(c: &char) -> char {
-    match u32::from(*c).checked_sub(RAISED_ZERO) {
-        Some(at @ 0..20) => char::from_digit(at % 10, 10).unwrap_or(*c),
-        _ => *c,
-    }
+    SetApart::of(c)
+        .and_then(|kind| kind.digit(*c))
+        .unwrap_or(*c)
 }
 
 fn plain(text: &str) -> Vec<char> {

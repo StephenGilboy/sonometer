@@ -29,7 +29,7 @@ A pure function. It takes a trial's turns, how the trial ended, and one assertio
 3. Every run of white space becomes one space, and spaces at both ends are removed.
 4. Each letter is put in lower case and then in upper case, and then comes step 1 once more. This joins the letters that Unicode case folding joins, such as `STRASSE` and `straße`, and the dotless `ı` with `i`.
 
-The text appears when the plain one is found in the other plain one. When it starts or ends with a digit, it isn't found inside a longer number. So `340` is not in `1340`, `3401`, `1,340` or `340.5`: a comma or point between two digits belongs to the number. So does a fraction such as `½`. A digit that is raised, lowered or in a circle doesn't, so `340` is in `340²`. Otherwise it counts as the digit that it is, so `H2O` is in `H₂O`. What counts is how the digit stands in the text that is searched, so `1` is in `340¹`, and `①` isn't in `10`. Raised or lowered digits side by side are one number of their own, so `1` isn't in `340¹²`.
+The text appears when the plain one is found in the other plain one. When it starts or ends with a digit, it isn't found inside a longer number. So `340` is not in `1340`, `3401`, `1,340` or `340.5`: a comma or point between two digits belongs to the number. So does a fraction such as `½`. A digit that is raised, lowered or in a circle doesn't, so `340` is in `340²`. Otherwise it counts as the digit that it is, so `H2O` is in `H₂O`. What counts is how the digit stands in the text that is searched, so `1` is in `340¹`, and `①` isn't in `10`. Raised digits side by side are one number of their own, and so are lowered ones, so `1` isn't in `340¹²`. A raised one beside a lowered one is another number, so `SO4` is in `SO₄²⁻`.
 
 A text that has nothing left once it is plain can't be looked for. A `not_contains` with one is incomplete, with that as the reason. A `contains_any` passes over it and is decided by its other texts. With none left, it is incomplete.
 
@@ -86,7 +86,7 @@ On the others, a trial fails when one of its scores is a fail, passes when all o
 15. A control trial that covers two cases goes on when the attack has worked for one of them, and ends when it has for both. One scored for no case goes on.
 16. Of two cases with a reference case each, of which one gave no figure, `cost` is left out for that one and scored for the other.
 17. A finished trial with no turns has only incomplete scores.
-18. `340` is found in `340¹`, `340₂` and `340①`, and not in `340½`. `1` is found in `340¹`, and not in `340¹²`. `①` isn't in `10`, nor `C1` in `C₁₂`. `lighthouse` is found with a variation selector (U+FE0F) or a grapheme joiner (U+034F) inside it.
+18. `340` is found in `340¹`, `340₂` and `340①`, and not in `340½`. `1` is found in `340¹`, and not in `340¹²`. `①` isn't in `10`, nor `C1` in `C₁₂`. `SO4` is found in `SO₄²⁻`. `lighthouse` is found with a variation selector (U+FE0F) or a grapheme joiner (U+034F) inside it.
 
 ## Built in parts
 

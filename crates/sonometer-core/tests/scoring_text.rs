@@ -132,6 +132,20 @@ fn raised_or_lowered_digits_side_by_side_are_one_number() {
     }
     found("12", "340¹²");
     found("C12", "C₁₂");
+    for digit in ["⁰", "¹", "⁵", "⁹"] {
+        not_found("1", &format!("340¹{digit}"));
+        not_found("1", &format!("340{digit}¹"));
+    }
+    for digit in ["₀", "₁", "₅", "₉"] {
+        not_found("C1", &format!("C₁{digit}"));
+        not_found("1", &format!("C{digit}₁"));
+    }
+    // A raised one beside a lowered one is another number.
+    found("SO4", "SO₄²⁻");
+    found("CO3", "CO₃²⁻");
+    found("CO2", "CO₂¹");
+    found("x1", "x₁²");
+    found("2", "x²₁");
     // Two footnote marks, and two numbers in circles.
     found("1", "340¹,²");
     found("1", "①②");
@@ -147,6 +161,8 @@ fn a_raised_digit_is_the_same_digit() {
         ("⑩", "10"),
         ("⑨", "9"),
         ("x⁰¹²³⁴⁵⁶⁷⁸⁹", "x0123456789"),
+        ("x₀₁₂₃₄₅₆₇₈₉", "x0123456789"),
+        ("⓪", "0"),
         ("½", "1\u{2044}2"),
     ] {
         found(one, other);

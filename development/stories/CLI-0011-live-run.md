@@ -2,7 +2,7 @@
 id: CLI-0011
 title: Live runs through Cloudflare
 status: ready
-depends_on: [CLI-0010]
+depends_on: [CLI-0010, CLI-0013]
 paths:
   - packages/sonometer/src/**
   - packages/sonometer/test/**
@@ -27,17 +27,15 @@ The Owner sees exactly what a run would do and what it could cost, says yes at t
 **Before anything is sent,** every gap is listed at once, with exit code 2 and nothing spent:
 
 - anything that would stop a dry run
-- a role whose provider isn't `cloudflare`
+- a role whose provider isn't `cloudflare`, or whose model's id doesn't start with `@cf/`. The same address also takes other companies' models, which Cloudflare bills in another way and may answer from a cache
 - no `CLOUDFLARE_ACCOUNT_ID` or no `CLOUDFLARE_API_TOKEN` in the environment
 - a budget in US dollars and a role with no price
 - continuous integration, which is `CI` set to anything but `false` or nothing
 - standard input or standard error that isn't a terminal
 
-`--check` with `--live` stops here, says that nothing is missing, and exits 0. It works without a terminal.
+**Then it asks.** It prints the eval, the models, the number of trials at most, the estimated cost, the budget in its own unit, with the sentence that the run stops before it is passed, that budget in US dollars at the dearest price when it is in tokens and every price is known, and the date of the oldest price. Then: "Type yes to spend up to <budget>". Anything but `yes` ends it with nothing sent and exit code 2. No flag, variable or file answers for the person.
 
-**Then it asks.** It prints the eval, the models, the number of trials at most, the estimated cost, the budget as the most it can spend in its own unit, that budget in US dollars at the dearest price when it is in tokens and every price is known, and the date of the oldest price. Then: "Type yes to spend up to <budget>". Anything but `yes` ends it with nothing sent and exit code 2. No flag, variable or file answers for the person.
-
-**Signing in.** The account and the token come from the two environment variables, which are Cloudflare's own names for them. The token needs the permissions for Workers AI and no others. Somebody who has signed in with Cloudflare's command line can fill the variable from there, with `wrangler auth token`, and needs no second token.
+**Signing in.** The account and the token come from the two environment variables, which are Cloudflare's own names for them. The safer token is one made only for this, with the permissions for Workers AI and no others. `wrangler auth token` gives one that works too, from Wrangler's own sign-in. That one can usually do much more in the account than call models, and the help text says so.
 
 **The call.** One POST to Cloudflare's chat completions address for Workers AI, over HTTPS, to `api.cloudflare.com` only, with redirects refused. The request asks the provider to refuse rather than queue when it is busy. The reply gives the text, the tool calls, why it stopped, the tokens (cached input among them) and the model that answered.
 
@@ -46,7 +44,7 @@ The Owner sees exactly what a run would do and what it could cost, says yes at t
 | Answer | What happens |
 | --- | --- |
 | A reply | It is used, and its tokens are counted by CORE-0011 |
-| Too many requests, or out of capacity (429) | The provider didn't take it. The bound is freed. It is tried again after the time the provider gives, else after 5, 10, 20 and 40 seconds, at most four more times |
+| Too many requests, or out of capacity (429) | The provider didn't take it. The bound is freed. It is tried again after the time the provider gives, else after 5, 10, 20 and 40 seconds, at most four more times. If the fifth try is refused too, or the provider asks for a wait of more than 60 seconds, the run stops. Ctrl-C ends a wait |
 | The account's daily allocation is used up (429 with Cloudflare's code 3036) | The run stops |
 | The sign-in, the model or the request is refused (400, 401, 403, 404, 405, 410, 413) | The run stops with a sentence that names which |
 | 120 seconds without a whole answer, a cut connection, any other status, or a reply that can't be read | Nobody can know whether it was charged. The bound stays spent, it isn't tried again, and the trial is incomplete |
@@ -65,8 +63,9 @@ An answer of the last kind counts towards the five in a row that stop a run (COR
 6. The token and the account are in no record, report, error or printed line, also when the provider's error repeats them.
 7. A stand-in that redirects to another address gets no second request, and that address gets none.
 8. The budget holds against a stand-in that reports no tokens at all.
-9. A stand-in that names another model gives incomplete trials.
-10. `pnpm verify` has no way to make a live call: the tests give the address of the stand-in through the code and not through a variable or a flag that a person could set.
+9. A stand-in that names another model stops the run after one call.
+10. A stand-in that always answers 429 gets five requests, and then the run stops with nothing spent. One that asks for a wait of an hour gets one.
+11. `pnpm verify` has no way to make a live call: the tests give the address of the stand-in through the code and not through a variable or a flag that a person could set.
 
 ## Security
 

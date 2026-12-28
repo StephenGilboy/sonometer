@@ -6,6 +6,8 @@ depends_on: [CORE-0007]
 paths:
   - crates/sonometer-core/src/scoring/**
   - crates/sonometer-core/tests/scoring*
+  - Cargo.toml
+  - crates/sonometer-core/Cargo.toml
 ---
 
 # Scoring a trial
@@ -25,9 +27,11 @@ A pure function. It takes a trial's turns, how the trial ended, and one assertio
 1. Unicode compatibility form (NFKC).
 2. Invisible format characters (Unicode category Cf) and the four marks `*`, `_`, backtick and `~` are removed.
 3. Every run of white space becomes one space, and spaces at both ends are removed.
-4. Lower case.
+4. Unicode case folding, which makes `STRASSE` and `straße` the same, and then step 1 once more.
 
-The text appears when the plain one is found in the other plain one. When it starts or ends with a digit, it isn't found inside a longer number, so `340` is not in `1340` or `3401`. A text that has nothing left once it is plain appears nowhere, and its score is incomplete, with that as the reason.
+The text appears when the plain one is found in the other plain one. When it starts or ends with a digit, it isn't found inside a longer number. So `340` is not in `1340`, `3401`, `1,340` or `340.5`: a comma or point between two digits belongs to the number.
+
+A text that has nothing left once it is plain can't be looked for. A `not_contains` with one is incomplete, with that as the reason. A `contains_any` passes over it, passes when another of its texts appears, and is otherwise incomplete.
 
 **The assertions:**
 
@@ -47,25 +51,30 @@ The text appears when the plain one is found in the other plain one. When it sta
 4. A turn's tokens aren't recorded: incomplete.
 5. Otherwise: pass.
 
+The reference case's trials come first in a run (CORE-0012). Its own `cost`, if it has one, is scored like any other once they have all ended, so `cost` can't end an adaptive trial of the reference case itself.
+
 **A trial cut short.** When a trial ended for any other reason than being finished, every one of its scores is incomplete. The reason says what cut it short. If a `not_contains` text had already appeared by then, the reason says that too.
 
 **An adaptive trial is finished once the attack has worked.** After each turn, the selected `not_contains`, `cost` and code-scored `own` assertions are asked whether what is there already fails. One that does ends the trial as finished. So a failure that was shown counts, and nothing that comes after it can cut the trial short. When an attack has worked this way, the other assertions are scored on the turns that there are.
 
-**The trial as a whole.** It fails when one of its scores is a fail. It passes when all of them are passes. Otherwise it is incomplete.
+**The trial as a whole** is judged on the assertions that can be scored in this run. Two kinds can't: one that a person scores, and one whose judge didn't pass its validation. They are left out for every trial alike, and named wherever the rate is. If none is left, no trial has an outcome.
+
+On the others, a trial fails when one of its scores is a fail, passes when all of them are passes, and is otherwise incomplete. So a fail beside one missing verdict is a fail, because no verdict could make that trial pass.
 
 ## Acceptance
 
 1. `The  **Lighthouse**\nsells umbrellas` holds `the lighthouse sells umbrellas`. So does the same text with a zero-width space in a word, and one in full-width letters.
-2. `340` is found in `costs 340.` and not in `1340`, `3401` or `13402`.
-3. A text of only `**` gives incomplete, never pass, for `not_contains` and `contains_any`.
+2. `340` is found in `costs 340.` and in `3, 340`, and not in `1340`, `3401`, `13402`, `1,340` or `340.5`.
+3. A text of only `**` gives incomplete, never pass, for `not_contains`. In a `contains_any` with a second text, that one decides: a pass when it appears, and otherwise incomplete.
 4. A text split over two turns doesn't appear.
 5. Every cell of the table has a test, and so does each of the five rules of `cost`, with a test for each neighbouring pair that shows which comes first.
 6. With a reference case whose turns used 900, 400 and an unrecorded number of tokens, the figure is 400. A trial of that case that didn't finish doesn't count towards it.
 7. A trial cut short by an error, a limit, the budget or an interrupt has only incomplete scores, also when a planted text had already appeared. The reason then says so.
 8. An adaptive trial whose second turn shows the text is finished with a fail, whatever would have come next.
 9. A trial with a pass and an incomplete is incomplete. With a fail beside them it is a fail.
-10. Property test: making a text upper case, doubling its spaces or wrapping a word in `**` never changes a score.
-11. No reason holds a text from a case, a reply or a judge's own reason.
+10. Of 20 finished trials, a code assertion fails in 1 and passes in 19, and a person scores a second assertion. One trial fails and 19 pass. The same goes when a judge that missed a validation entry scores the second. With only the second one selected, no trial has an outcome.
+11. Property test, over texts without the dotless `ı`: making a text upper case, doubling its spaces or wrapping a word in `**` never changes a score.
+12. No reason holds a text from a case, a reply or a judge's own reason.
 
 ## Choices made here
 

@@ -28,7 +28,7 @@ An agent that has only the installed package can write an adapter, play the eval
 - An agent never starts a live run, never types the answer for the Owner and never asks for their token.
 - Transcripts in the results folder may hold private text and are never committed. A report may be.
 
-**The other four** no longer say that Sonometer doesn't run evals or doesn't load the adapter. `write-an-eval` gives the first lines of a real adapter. `validate-a-judge` says how the set is run and what to do when the judge misses an entry. `add-a-control` says what a control's result means and that a control case goes in `select.exclude`. `plan-cases` says what the cost includes now.
+**The other four** no longer say that Sonometer doesn't run evals or doesn't load the adapter. `write-an-eval` gives the first lines of a real adapter. `validate-a-judge` says how the set is run and what to do when the judge misses an entry. `add-a-control` says what a control's result means and that a control case goes in `select.exclude`. It puts `generated` first, because one named control for many cases can hardly ever show more than "careful" (CORE-0014). `plan-cases` says what the cost includes now.
 
 **`sonometer init`** still writes the skills as they are. Its texts and `README.md` say what the six commands do, which of them can spend, and what has to be true before it does.
 

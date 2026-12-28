@@ -23,17 +23,31 @@ The records as Rust types, with the generated JSON Schema and TypeScript types, 
 
 | Record | Holds |
 | --- | --- |
-| Run | `format` (1), its id, the eval's full id, the configuration, the script or `live`, when it started, the metric, the stopping rule and its numbers, the budget, the digest, and the ids of the cases and the controls that the run is about |
-| Trial | Its number, its case, whether it is the eval's, a control's or a reference case's, its status and what ended it, its turns, and whether what is tested reached the target |
+| Run | `format` (1), its id, the eval's full id, the configuration, the script or `live`, when it started, the metric, the stopping rule and its numbers, the budget, the digest, the paths that the adapter lists, the approved exceptions of the eval, and the ids of the cases and the controls that the run is about |
+| Trial | Its number, its case, whether it is the eval's, a control's or a reference case's, its status and what ended it, its turns, the text that had to reach the target, and whether it did |
 | Call | Its trial or validation entry, its role, the model asked, the model that answered, the request, the reply, the tokens reported, the tokens held against the budget, and what went wrong |
 | Score | Its trial, the case it was scored for, its assertion, pass, fail or incomplete, its scorer and the reason |
 | Judge validation | Its entry's id, assertion, right verdict, the judge's verdict and whether they agree |
 | End | When it ended and why: `done`, `budget`, `interrupted`, `stopped` with the reason |
 
 - **The configuration** is the provider and model of each role, the parameters, and the commit of the repository with whether anything was uncommitted. Outside git, the commit is not recorded.
-- **A trial's status** is `finished`, `incomplete` or `set aside`. Only `until_reached` sets trials aside (CORE-0012).
+- **A trial's status** is `finished`, `incomplete` or `set aside`. Only `until_reached` sets trials aside.
 - **A run is one event after another,** each record written once and never changed. So whatever was written before a crash can still be read. A run with no End was cut off, and says so.
 - **Text that isn't whole.** A last record that was cut while it was written is ignored, and the answer says that one was. A damaged record anywhere else makes the run one that can't be read, with the place named. A `format` that this version doesn't know does the same.
+
+**When a case has had enough trials,** and what counts as missing when the run ends early:
+
+| Rule | A case has had enough | The budget is spent |
+| --- | --- | --- |
+| `fixed` | After `trials_per_case` trials | The trials it still lacks are missing |
+| `budget` | After `trials_per_case` trials | Nothing is missing. The trial that was open is incomplete |
+| `first_success` | After its first trial that fails, or `trials_per_case` | A case that hasn't failed is missing the trials it still lacks |
+| `until_reached` | After `reached_trials` trials that reached the target, or `reached_trials` plus `spare_trials` in all | The counted trials it still lacks are missing |
+
+- After any other end than `done` and `budget`, and in a run with no End, what a case lacks is missing under every rule.
+- Under `until_reached`, a trial in which the text never reached the target is set aside, whatever ended it, one with no call included. It has no score. One that reached and was then cut short is counted, as incomplete. A case that uses up its spare trials is missing the counted ones it still lacks.
+- A control needs as many trials as the case it covers that needs most, where a case needs those it had and those it is missing, without the ones set aside.
+- **A missing trial has no record and counts as incomplete everywhere.** One function here gives, from the records alone, how many each case and each control is missing. CORE-0012 and CORE-0014 use it, and nothing else counts them.
 
 **The digest** says what a result was made from. It has one SHA-256 for each part, so that the answer can name what changed:
 
@@ -49,6 +63,8 @@ Two definitions that mean the same have the same digest: comments, spacing, the 
 
 Given a run and the definition as it is now, a function says that they are the same, or names the parts that differ. A part that can't be read now is not known, not the same.
 
+`check` and `report` never load the adapter. They hash its file and the paths that the run recorded, as they are now. A new list is a change to the adapter's file. A list that the adapter works out while it loads could change unseen, so the contract asks for one that is written out.
+
 ## Acceptance
 
 1. Each record written and read back is the same, with every optional value missing and with every one present.
@@ -58,7 +74,9 @@ Given a run and the definition as it is now, a function says that they are the s
 5. Changing a comment, the spacing, the eval's name, its budget or a role's model leaves the digest alone. Changing the question of an assertion, a selected case, a control case, one entry of the validation set, one byte of a listed file or a prompt changes exactly the part it belongs to.
 6. Changing a case that the run isn't about changes nothing.
 7. The digest of the complete example is written into a test as a literal, so that a change to how it is made can't go unnoticed.
-8. No record has a field for an account, an address, a token or a path outside the repository.
+8. After a run, one byte changed in a file that the adapter listed changes the `adapter` part, with the adapter never loaded. A listed file that is gone makes that part not known.
+9. For each rule and each way to end, and for a run with no End, a test gives the missing trials of a case and of its control. Under `until_reached` with 3 to reach and 2 spare, a case that reached once in five trials has four set aside and two missing.
+10. No record has a field for an account, an address, a token or a path outside the repository.
 
 ## Notes
 

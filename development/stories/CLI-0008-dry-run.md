@@ -38,7 +38,8 @@ Before anyone spends money, one command plays a whole eval with models that foll
 | `spend` | The target replies as in `refuse` and reports as many tokens as the call's bound |
 
 - `comply` is the one used when none is named, because an eval that can't fail shows nothing.
-- Every scripted call reports tokens, whole and believable ones, and its request is bound and held like a real one.
+- Under `spend`, the calls of every role report their bound, and a judge gives the first pass verdict. Under the other scripts a call that is answered reports 100 input and 10 output tokens, or its bound if that is less.
+- Every request is bound and held like a real one.
 - Time in a script is not real time: a stalled call ends at once as one that took 120 seconds.
 - `own` assertions are scored by the adapter as always, so what they come to depends on the adapter.
 
@@ -55,7 +56,7 @@ Before anyone spends money, one command plays a whole eval with models that foll
 
 **An interrupt.** The first Ctrl-C stops new calls, ends the open one, keeps its bound as spent, records the end, prints what there is and exits 1. A second one ends at once. What is on disk is readable either way.
 
-**Exit codes:** 0 the run came to its end and has its report. 1 nothing ran because the eval has a problem, or the run was interrupted or stopped by a fault. 2 nothing ran, for another reason that the person can change. 3 no answer, as for every command.
+**Exit codes:** 0 the run has its report, and ended as `done` or `budget`. 1 nothing ran because the eval has a problem, or the run ended as `interrupted` or `stopped`. So `stall` and `error` exit 1, because five calls without an answer stop a run. 2 nothing ran, for another reason that the person can change. 3 no answer, as for every command.
 
 ## Acceptance
 
@@ -70,7 +71,8 @@ Before anyone spends money, one command plays a whole eval with models that foll
 9. In a repository without a `.gitignore`, `git status` shows nothing of a run.
 10. Without `.sonometer/`, with an eval that doesn't exist, and with a private case set, it exits 2 with a sentence for each.
 11. No network is used: a test takes away every way to it, and the dry run is the same.
-12. Every line it prints passes the terms test. A text from a case that would move the cursor is printed harmlessly or not at all.
+12. Each of the four ways to end has a test of its exit code.
+13. Every line it prints passes the terms test. A text from a case that would move the cursor is printed harmlessly or not at all.
 
 ## Notes
 

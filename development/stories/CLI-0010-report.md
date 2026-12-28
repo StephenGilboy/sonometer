@@ -33,6 +33,7 @@ The plain text, in this order:
 5. The judge's validation beside the constant judge.
 6. The models, tokens for each role, the actual cost beside the estimated one, and the budget.
 7. When it ran, what ended it, the commit, and whether the definition has changed since.
+8. The approved exceptions, and the assertions that couldn't be scored.
 
 - What isn't recorded says "not recorded". A dry run says so in its first line and beside every rate.
 - `--json` is the core's report as it is. It is what `report.json` in the run's folder holds as well, as it was worked out when the run ended.
@@ -43,7 +44,7 @@ The plain text, in this order:
 
 **Exit codes of `report`:** 0 a report was made and nothing is a problem. 1 one of its checks is a problem. 2 there is no such run, or it can't be read. 3 no answer.
 
-**`run` uses these too:** at its end it exits 1 when a check of the run is a problem. Under a dry run, the checks are shown and don't change the exit code, because a script such as `error` is meant to fail them.
+**`run` uses these too:** at its end it exits 1 when a check of the run is a problem. Under a dry run, the checks are shown and don't change the exit code, because a scripted result is not a finding. How the run ended still sets it, as in CLI-0008.
 
 ## Acceptance
 

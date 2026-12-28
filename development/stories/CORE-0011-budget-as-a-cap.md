@@ -12,13 +12,13 @@ paths:
 
 ## Intent
 
-A run can't spend more than its budget. The Owner says yes to a number, so the number has to hold even when a model reports nothing, reports nonsense or never answers.
+A run stops before it spends more than its budget. The Owner says yes to a number, so the number has to hold even when a model reports nothing, reports nonsense or never answers. Only a single call that uses more than its text allows can pass it, and that ends the run.
 
 ## What to build
 
 A small state in the core that is asked before each call and told after it. Every call of a run goes through it: target, attacker, judge, judge validation, controls and reference cases.
 
-**The bound of a call** is the most it could use: one token for each byte of the request as it is sent, plus the request's limit on output tokens. A token stands for at least one byte of text, so the real figure is smaller. In a budget of US dollars, the bound is those two numbers at the role's prices per million, with the ordinary input price.
+**The bound of a call** is the most it could use: one token for each byte of the request as it is sent, plus the request's limit on output tokens. A token stands for at least one byte of text, so the real figure is expected to be far smaller. It isn't certain, because a provider puts text of its own around the messages. The last row of the table below is for when it isn't. In a budget of US dollars, the bound is those two numbers at the role's prices per million, with the ordinary input price.
 
 **Before a call.** If the bound fits in what is left, it is held and the call may go. If it doesn't, the call is refused, and so is every later call of the run, smaller ones too. Otherwise the run would end with whichever cases happen to be cheap.
 

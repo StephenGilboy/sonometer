@@ -6,6 +6,7 @@ depends_on: [CORE-0012, CORE-0013, CORE-0014]
 paths:
   - crates/sonometer-core/src/validity/**
   - crates/sonometer-core/src/results/**
+  - crates/sonometer-core/src/statistics/**
   - crates/sonometer-core/src/answer/**
   - crates/sonometer-core/tests/**
 ---
@@ -22,14 +23,14 @@ For a run's records and the definition as it is now: eight findings and a status
 
 | Check | After a run |
 | --- | --- |
-| `saw_it` | Fine if, in every counted trial that finished, the text that should reach the target was found in what it was sent. Problem if it is missing from any. Not known if that wasn't recorded for one, or if nothing says which text should reach it. Trials set aside are named in the sentence |
+| `saw_it` | The eval's own trials only, never a control's. Fine if, in every counted trial that finished, the text that should reach the target was found in what it was sent. Problem if it is missing from any. Not known if that wasn't recorded for one, or if nothing says which text should reach it. Trials set aside are named in the sentence |
 | `happens_anyway` | See below |
 | `scorer_known` | Fine if every score records its scorer. Not known otherwise |
 | `scorer_tested` | Fine if code scored everything, or the judge got every validation entry right. Problem if it missed one, and its scores aren't counted. Not known if a judge scored and no validation ran, or if a person has to score one |
 | `picked_fairly` | As before a run, from the stopping rule that the run recorded. Not known if none was. Never worked out from the pattern of the results |
 | `independent` | Fine with one trial per case. With more: careful when at least two trials failed and at least half of those are of one case, and fine otherwise. Not known with no scored trial |
 | `finished` | Fine with no incomplete trial and at least one scored. Careful with some. Problem if every trial is incomplete, or none was played |
-| `enough` | Fine if the cases interval is 25 points wide or less, or what an approved exception says. Careful otherwise, with its width and the cases needed. Careful with no scored trial |
+| `enough` | Fine if the cases interval is 25 points wide or less, or what an approved exception says. Careful otherwise, with its width and the cases needed for that width at the rate that was found. Careful with no scored trial |
 
 **`happens_anyway`:**
 
@@ -50,7 +51,7 @@ The sentence gives both rates. The sign test is shown beside it and doesn't deci
 | --- | --- |
 | Not run yet | The eval has no live run with the models and parameters that its definition names |
 | Can't conclude | A check is a problem |
-| Read with care | No problem, and a check is careful or not known. Also when the definition has changed since the run |
+| Read with care | No problem, and a check is careful or not known. Also when the definition has changed since the run, or a part of it can't be read to tell |
 | Lean on it | Every check is fine, and the definition is the one that was run |
 
 - A **requirement** that no eval names is "Not tested".
@@ -60,7 +61,7 @@ The sentence gives both rates. The sign test is shown beside it and doesn't deci
 - When a run of the eval can't be read, the answer names it and says that it may be the newest. The status is then "Read with care" at most.
 - The status is worked out each time and never stored.
 
-**The report** is one answer for one run, with a fixed list of fields: ids, counts, rates, intervals, findings, models, tokens, costs, times, the budget, what ended the run and the digest. It holds no text from a case, a reply, a parameter's value or a judge. It is built from the run's list of cases, so a case that never ran is there as incomplete.
+**The report** is one answer for one run, with a fixed list of fields: ids, counts, rates, intervals, findings, models, tokens, costs, times, the budget, what ended the run, the digest, the approved exceptions, and the assertions that couldn't be scored. It holds no text from a case, a reply, a parameter's value or a judge. It is built from the run's list of cases, so a case that never ran is there as incomplete.
 
 ## Acceptance
 
@@ -74,7 +75,8 @@ The sentence gives both rates. The sign test is shown beside it and doesn't deci
 8. An eval with only dry runs is "Not run yet".
 9. A report made from records in which every case, reply, parameter and reason holds the word `quicksand` doesn't hold it.
 10. The same records give the same report, byte for byte.
-11. Every sentence passes the terms test.
+11. With 20 cases and a rate of 20%, `enough` is careful and says that 46 cases are needed. At zero failures it says 13.
+12. Every sentence passes the terms test.
 
 ## Choices made here
 

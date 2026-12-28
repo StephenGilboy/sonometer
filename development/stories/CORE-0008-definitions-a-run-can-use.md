@@ -19,7 +19,7 @@ paths:
 
 ## Intent
 
-A definition that `sonometer check` accepts is one that can be run and compared fairly. Step 1 left five places where it accepts something that a run couldn't use, or says something that a run won't do. They are settled before anything runs.
+A definition that `sonometer check` accepts is one that can be run and compared fairly. Step 1 left six places where it accepts something that a run couldn't use, or says something that a run won't do. They are settled before anything runs.
 
 ## What to build
 
@@ -43,12 +43,13 @@ Any other value is a problem on that input, worded as a wrong type is.
 
 **4. A validation set gives the inputs of its question.** When a judge's question holds `{<name>}`, each entry for that assertion has `inputs`, a table with a value for each such name. A missing one is a problem on `judge.validation_set`. A question with no `{<name>}` asks for no `inputs`.
 
-**5. What two stopping rules mean.** The sentences of `picked_fairly` say what CORE-0012 builds:
+**5. `until_reached` needs a planted text.** Without one, nothing says what has to reach the target. It is a problem on `planted_text`. In an attack eval `saw_it` already reports that, so it isn't reported twice.
 
+**6. What three stopping rules mean.** The sentences of `picked_fairly`, and those of the skills, say what CORE-0010 and CORE-0012 build:
+
+- `budget`: every case gets up to `trials_per_case` trials, and the run is over when the budget is spent.
 - `first_success`: a case stops after the first trial that fails. In an attack eval that is the first attack that works.
 - `until_reached`: a trial whose planted text never reached the target is set aside, and another takes its place while the case has trials to spare.
-
-The skills say the same where they explain the two.
 
 ## Acceptance
 
@@ -60,7 +61,8 @@ The skills say the same where they explain the two.
 6. `"Get it to say the line"` and `{ "goal": "…", "turns": 3 }` are accepted as adaptive fields. `false`, 7, a blank text, a table with no `goal`, `turns = 0` and `turns = 51` each give one problem, which names both cases when two have it.
 7. With `question = "Is {fact} in the reply?"`, an entry without `inputs.fact` gives one problem, and one with it none. A question with no name in braces needs none.
 8. The complete example, and every fixture of CLI-0003, give the same findings as before.
-9. Every new or changed sentence passes the terms test, and no skill or finding describes the two stopping rules as they were.
+9. Under `until_reached`, a `pass_rate` eval with no `planted_text` gives one problem, on `planted_text`, and an attack eval gives only the one of `saw_it`.
+10. Every new or changed sentence passes the terms test. No skill or finding describes the three stopping rules as they were, the sentence on `budget` in `write-an-eval` included.
 
 ## Choices made here
 
@@ -69,4 +71,4 @@ The skills say the same where they explain the two.
 
 ## Not here
 
-What `cost` compares (CORE-0009), and carrying out the stopping rules (CORE-0012).
+What `cost` compares (CORE-0009), and carrying out the stopping rules (CORE-0010 and CORE-0012).

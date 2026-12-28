@@ -156,10 +156,6 @@ fn the_inputs_of_cost_are_there_and_the_reference_case_exists() {
             assert_eq!(with_cases(project.clone(), file), expected);
         }
     }
-    // Only a run needs the first two to be right.
-    let odd = at(1, "times", Some(json!("")), &sound);
-    let odd = at(1, "calls", Some(json!([])), &odd);
-    assert_eq!(with_cases(project.clone(), odd), []);
     let on = "assertions.a.inputs.reference";
     let said = not_a_case("`base`", CASE, "`a`");
     for value in [
@@ -183,6 +179,141 @@ fn the_inputs_of_cost_are_there_and_the_reference_case_exists() {
     // One that is missing altogether is still said.
     let file = at(3, "base", None, &file);
     assert_eq!(fields_of(project, file), ["cases.file", on]);
+}
+
+const NOT_AMOUNT: &str = "is not a number above 0 in|Write it in each, as a number without quotes";
+const NOT_COUNT: &str =
+    "is not a whole number, 0 or more, in|Write it in each, as a whole number without quotes";
+
+/// What is said of a number, given what is wrong and what to do about it.
+fn not_right(what: &str, field: &str, cases: &str, users: &str) -> String {
+    let (what, needs) = what.split_once('|').unwrap_or_default();
+    format!("The field {field} {what} {cases}, and is an input of {users}. {needs}, {OTHERWISE}")
+}
+
+#[test]
+fn a_multiple_is_above_0_and_calls_is_a_whole_number() {
+    let project = with_assertions(&[("a", cost("case:base"))]);
+    let fields = json!({ "times": 2, "calls": 3, "base": "tide-table" });
+    let sound = file(json!([{ "name": "a" }]), fields);
+    for (input, field, what, wrong, right) in [
+        (
+            "multiple",
+            "times",
+            NOT_AMOUNT,
+            json!([0, -1, "3", "", [], true]),
+            json!([1.5, 0.1, 1]),
+        ),
+        (
+            "calls",
+            "calls",
+            NOT_COUNT,
+            json!([1.5, -1, "0", {}, false]),
+            json!([0, 2.0, 7]),
+        ),
+    ] {
+        for value in wrong.as_array().into_iter().flatten() {
+            let said = not_right(what, &format!("`{field}`"), CASE, "`a`");
+            let on = format!("assertions.a.inputs.{input}");
+            let expected = problem(&on, Some("crane-hire"), &said);
+            let file = at(1, field, Some(value.clone()), &sound);
+            assert_eq!(with_cases(project.clone(), file.clone()), expected);
+            // A case that isn't selected is not looked at.
+            let mut left_out = project.clone();
+            left_out["eval"][0]["cases"]["select"]["exclude"] = json!(["crane-hire"]);
+            assert_eq!(with_cases(left_out, file), []);
+        }
+        for value in right.as_array().into_iter().flatten() {
+            let file = at(1, field, Some(value.clone()), &sound);
+            assert_eq!(with_cases(project.clone(), file), []);
+        }
+    }
+    // One field for both can be wrong in two ways, or in one.
+    let mut one = cost("case:base");
+    one["inputs"]["calls"] = json!("case:times");
+    let one = with_assertions(&[("a", one)]);
+    let on = |input: &str| format!("assertions.a.inputs.{input}");
+    for (value, expected) in [
+        (json!("2"), vec![on("multiple"), on("calls")]),
+        (json!(1.5), vec![on("calls")]),
+        (json!(0), vec![on("multiple")]),
+        (json!(2), vec![]),
+    ] {
+        let file = at(1, "times", Some(value), &sound);
+        assert_eq!(fields_of(one.clone(), file), expected);
+    }
+    // The assertion may hold them too.
+    let mut entry = cost("case:base");
+    entry["inputs"]["calls"] = json!("assertion:most");
+    let project = with_assertions(&[("a", entry)]);
+    let holds = |most: Value| {
+        at(
+            1,
+            "assertions",
+            Some(json!([{ "name": "a", "most": most }])),
+            &file(
+                json!([{ "name": "a", "most": 0 }]),
+                json!({ "times": 2, "base": "tide-table" }),
+            ),
+        )
+    };
+    assert_eq!(with_cases(project.clone(), holds(json!(1))), []);
+    let said = not_right(NOT_COUNT, "`most` of the assertion", CASE, "`a`");
+    let expected = problem("assertions.a.inputs.calls", Some("crane-hire"), &said);
+    assert_eq!(with_cases(project, holds(json!(1.5))), expected);
+}
+
+#[test]
+fn a_reference_in_the_definition_is_the_id_of_a_case() {
+    let on = "assertions.a.inputs.reference";
+    let given = |id: &str| with_assertions(&[("a", cost(&format!("value:{id}")))]);
+    let sound = file(json!([{ "name": "a" }]), json!({ "times": 2, "calls": 3 }));
+    assert_eq!(with_cases(given("tide-table"), sound.clone()), []);
+    // It need not be selected, and its id may hold anything.
+    let mut left_out = given("a:b c");
+    left_out["eval"][0]["cases"]["select"]["exclude"] = json!(["a:b c"]);
+    let file = at(0, "id", Some(json!("a:b c")), &sound);
+    assert_eq!(with_cases(left_out, file), []);
+    let said = |id: &str, users: &str| {
+        format!(
+            "No case in the case file has the id `{id}`, which is the `reference` of {users}. Write the id of a case in the case file after `value:`."
+        )
+    };
+    let expected = problem(on, None, &said("none", "`a`"));
+    assert_eq!(with_cases(given("none"), sound.clone()), expected);
+    // No case is concerned, also when only one is scored on it.
+    let mut one = sound.clone();
+    for index in 1..6 {
+        one = at(index, "assertions", None, &one);
+    }
+    assert_eq!(with_cases(given("none"), one), expected);
+    // One id is one problem, however many assertions share it.
+    let both = with_assertions(&[("b", cost("value:none")), ("a", cost("value:none"))]);
+    let all = super::inputs::file(
+        json!([{ "name": "a" }, { "name": "b" }]),
+        json!({ "times": 2, "calls": 3 }),
+    );
+    let on_b = "assertions.b.inputs.reference";
+    let expected = problem(on_b, None, &said("none", "`b`, `a`"));
+    assert_eq!(with_cases(both.clone(), all), expected);
+    // One that no selected case has is not looked at.
+    let found = fields_of(both, sound.clone());
+    assert_eq!(
+        found,
+        [on, "cases.select.assertions"]
+            .map(String::from)
+            .into_iter()
+            .rev()
+            .collect::<Vec<_>>()
+    );
+    // It may be the case whose id is a problem.
+    let seven = at(1, "id", Some(json!(7)), &sound);
+    assert_eq!(fields_of(given("7"), seven), ["cases.file"]);
+    // A field of the same name is another source.
+    let two = with_assertions(&[("a", cost("value:base")), ("b", cost("case:base"))]);
+    let fields = json!({ "times": 2, "calls": 3, "base": "none" });
+    let two_files = super::inputs::file(json!([{ "name": "a" }, { "name": "b" }]), fields);
+    assert_eq!(fields_of(two, two_files), [on, on_b]);
 }
 
 fn fields_of(project: Value, file: Value) -> Vec<String> {
@@ -265,6 +396,10 @@ fn only_an_input_that_is_used_and_has_no_fault_is_looked_for() {
         ),
         (
             graded("Is it {line}?", json!({ "line": "none" })),
+            "assertions.a.inputs.line",
+        ),
+        (
+            graded("Is it {line}?", json!({ "line": "value:none" })),
             "assertions.a.inputs.line",
         ),
         (

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { entryFields, initialised, known, wrongNames } from "./names.ts";
+import { entryFields, initialised, inputStarts, known, wrongNames } from "./names.ts";
 
 // What exists is asked once, because it takes the most time. So its folders
 // outlive each test.
@@ -119,7 +119,11 @@ const NAMES: [kind: string, exists: string[], wrong: string[]][] = [
       'inputs = ["case:planted"]',
     ],
   ],
-  ["an input", ["case:planted", "{planted}"], ["case:colour", "file:planted", "{colour}"]],
+  [
+    "an input",
+    ["case:planted", "{planted}", "value:", "case:"],
+    ["case:colour", "file:planted", "{colour}", "file:"],
+  ],
   [
     "a path",
     ["evals/cases.json", ".sonometer/projects/", ".sonometer/exceptions.toml", "AGENTS.md"],
@@ -226,6 +230,10 @@ test("code formatting that the test doesn't read is refused", () => {
 test("a field of a validation set is known by what is said when it is left out", () => {
   const fields = ["id", "shown", "verdict", "assertion"];
   assert.deepEqual(entryFields(outside, [...fields, "colour"]), fields);
+});
+
+test("how an input may start is what the check says", (t) => {
+  assert.deepEqual(inputStarts(t), ["value:", "case:", "assertion:"]);
 });
 
 test("the page of fields names only what exists", () => {

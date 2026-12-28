@@ -15,6 +15,8 @@ struct Entry<'a> {
     is_whole: bool,
     verdict: Option<&'a str>,
     assertion: Result<&'a Judged<'a>, NoAssertion>,
+    /// Whether `inputs` lacks one that the question of its assertion uses.
+    lacks_an_input: bool,
 }
 
 /// Why an entry tests no assertion.
@@ -91,6 +93,12 @@ fn faults(eval: &Table, set: &Value) -> Vec<Fault> {
             "The verdict is not one that the judge may return",
             "Write one of the assertion's `verdicts` in each, or `pass` or `fail` for an assertion of your own.",
         ),
+        about(
+            &entries,
+            |entry| entry.lacks_an_input,
+            "`inputs` has no value for something that the judge's question uses",
+            "Write `inputs` in each, a table with a value for each name that stands in braces in the assertion's `question`.",
+        ),
     ]
     .into_iter()
     .flatten()
@@ -126,6 +134,10 @@ fn read<'a>(
             judged.iter().find(is_named).ok_or(not_judged)
         }
     };
+    let has_input = |name: &&str| {
+        let value = entry.get("inputs").and_then(|inputs| inputs.get(name));
+        value.is_some_and(|value| !value.is_null())
+    };
     let uses = |id: &&str| ids.iter().filter(|it| *it == id).count();
     let own_id = text("id").filter(|id| uses(id) == 1);
     Entry {
@@ -134,6 +146,7 @@ fn read<'a>(
             .iter()
             .all(|it| text(it).is_some()),
         verdict: text("verdict"),
+        lacks_an_input: assertion.is_ok_and(|it| !it.inputs.iter().all(has_input)),
         assertion,
     }
 }

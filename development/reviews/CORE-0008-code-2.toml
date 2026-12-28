@@ -1,0 +1,59 @@
+story = "CORE-0008"
+kind = "code"
+round = 2
+pull_request = 62
+commit = "a46e9667c23f573a0cb045c7e84497896acfdf81"
+verdict = "approve"
+reviewed_on = 2026-12-28
+broke = [
+  "fields/kind.rs: `value:` accepted for every input; nothing but blanks after it accepted; `Kind::Reference` refuses `value:`, or refuses the other two forms: `only_the_reference_of_cost_can_be_written_in_the_definition`",
+  "project/assertions.rs: `reference` held to `Kind::Input`; `multiple` or `text` given `Kind::Reference`, one at a time: `only_the_reference_of_cost_can_be_written_in_the_definition`",
+  "project/assertions.rs: the inputs of a question or an own assertion read by `Kind::Reference`: `only_an_input_that_is_used_and_has_no_fault_is_looked_for`",
+  "project/assertions.rs: every input read by `Kind::Input`; the id after `value:` read as a field of the case, or of the assertion: `a_reference_in_the_definition_is_the_id_of_a_case`",
+  "project/assertions.rs: the advice about `value:` given for every assertion, or for none: `every_input_an_assertion_needs_is_there`",
+  "project/assertions.rs: no input of a question is asked for in the set, or only the first: `an_entry_gives_each_input_of_the_question`; those of an own assertion are asked for too: `only_a_question_with_names_in_braces_asks_for_inputs`",
+  "project/inputs.rs: an unknown id is never told; the test for it flipped; told with the id of a case; told beside a case whose own id is a problem; told for cases that aren't scored on the assertion: `a_reference_in_the_definition_is_the_id_of_a_case`",
+  "project/inputs.rs: the kinds of `multiple` and `calls` swapped; their sentences swapped; either never judged; the first never told; `multiple` may be 0 or less; `calls` starts at 1, or may be a fraction: `a_multiple_is_above_0_and_calls_is_a_whole_number`",
+  "project/validation_set.rs: null counts as a value; a blank text doesn't; one name of two is enough; the test flipped; the fault never told; the name looked for in the entry and not in `inputs`: `an_entry_gives_each_input_of_the_question`",
+  "project/validation_set.rs: the inputs of the first judged assertion asked of every entry: `only_a_question_with_names_in_braces_asks_for_inputs`",
+  "project/validation_set.rs: an entry that names no judged assertion lacks an input too: `an_entry_for_an_assertion_that_no_judge_scores_here_is_ignored` and others",
+]
+not_checked = [
+  "Fault 3 of the story, acceptance line 6 and `status: done`, which are for the last part.",
+]
+
+# Nothing blocks. Both findings are small and can go into the last part.
+#
+# Tests noticed all 37 changes. The built command was also tried on the harbour desk fixture with a `cost` assertion: a sound one,
+# an unknown id, a `multiple` of "3" with a `calls` of 1.5, and `value:` for `multiple`. Each fault gave its one problem on the
+# right field, and the sound one gave none.
+#
+# Findings of the plan's review that belong to this part:
+# - 5, settled. The catalogue's `Input::Reference` picks `Kind::Reference`, and not the name. `value:` is refused for an input
+#   called `reference` of an own assertion and of a judge's question, both tested.
+# - 6, settled but for one expectation that the notes leave out: the second finding below. None is loosened.
+# - 8, settled for this part. The glossary's "Input", the page of fields and `validate-a-judge` know the new forms. When an
+#   attacker is needed is for the last part.
+#
+# Acceptance lines 4, 5 and 7 hold, with a sound partner for each refusal. For line 8, no fixture changed and the tests of the
+# example and of CLI-0003 pass as they were. For line 10, the new sentences pass the terms test.
+#
+# Nothing that Stephen merges himself is in the diff: no `## Intent`, AGENTS.md, licence, `.github/`, lint setting, pinned version
+# or script. The files outside the story's `paths` are `fields/kind.rs` and `start/fields.md`, both named in the plan. The names
+# test asks the check how an input may start, so it keeps no list that could go stale. Nothing private is in it.
+#
+# `pnpm verify` passed on this commit: 395 TypeScript tests, two of them skipped, and 394 Rust ones. `main` was at 49791b8, which
+# the branch starts from, when it ran. `check` on GitHub is green on it too. `main` has moved since, so the merged result still
+# needs its own check.
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/skills/validate-a-judge/SKILL.md:23"
+what = "Step 2 still says to ask what can be told from the reply alone, 'because that is all the validation set holds'. Step 4 now says that an entry also holds `inputs` for a question with a name in braces. A newcomer who follows step 2 would think that such a question isn't allowed."
+fix = "Say in step 2 that the judge sees the reply and the values of the names in braces, and nothing else, and that each such name also needs its place in the assertion's `inputs`, such as `inputs = { planted = \"case:planted\" }`."
+
+[[finding]]
+blocking = false
+where = "development/notes/CORE-0008.md:40"
+what = "The list of tests whose expectation changed leaves one out. `the_inputs_of_cost_are_there_and_the_reference_case_exists` used to say that a blank `multiple` and a list for `calls` give no findings. Those lines are gone, because both are problems now. The change is right, and the new test holds the opposite, but the plan's review asked for each one to be listed."
+fix = "Add it to the list, with that reason."

@@ -16,14 +16,22 @@ enum Wrong {
     Missing,
     NotText,
     NotTexts,
+    NotAmount,
+    NotCount,
+    /// What the field holds is the id of no case.
     NotACase,
+    /// The id in the definition is that of no case.
+    NoSuchCase,
 }
 
-const EVERY_WRONG: [Wrong; 4] = [
+const EVERY_WRONG: [Wrong; 7] = [
     Wrong::Missing,
     Wrong::NotText,
     Wrong::NotTexts,
+    Wrong::NotAmount,
+    Wrong::NotCount,
     Wrong::NotACase,
+    Wrong::NoSuchCase,
 ];
 
 /// One problem for each field and what is wrong with it, however many
@@ -103,8 +111,16 @@ impl<'a, 'b> Faults<'a, 'b> {
             .inside(name)
             .inside(INPUTS.name);
         let names: Vec<&str> = users.iter().map(|(name, _)| *name).collect();
-        about(&place, input.name, cases, |cases| {
+        let finding = about(&place, input.name, cases, |cases| {
             wrong.fault(input.source, cases, &listed(&names))
+        })?;
+        Some(match wrong {
+            // It is about a case that isn't there.
+            Wrong::NoSuchCase => Finding {
+                case: None,
+                ..finding
+            },
+            _ => finding,
         })
     }
 
@@ -116,6 +132,11 @@ impl<'a, 'b> Faults<'a, 'b> {
             Source::Case(_) if assertions.is_empty() || self.is_reported(input, case) => Vec::new(),
             Source::Case(field) => vec![case.value(field)],
             Source::Assertion(field) => assertions.iter().map(|it| it.value(field)).collect(),
+            Source::Value(id) => {
+                let is_absent =
+                    !assertions.is_empty() && !self.has_faulty_id && !self.file.has_id(id);
+                return is_absent.then_some(Wrong::NoSuchCase).into_iter().collect();
+            }
         };
         let wrong = |value: Option<&Value>| match value {
             None => Some(Wrong::Missing),
@@ -134,7 +155,8 @@ impl<'a, 'b> Faults<'a, 'b> {
                 self.has_faulty_id || value.as_str().is_some_and(is_case),
                 Wrong::NotACase,
             ),
-            Input::Multiple | Input::Calls => return None,
+            Input::Multiple => (Kind::Amount.fault(value).is_none(), Wrong::NotAmount),
+            Input::Calls => (Kind::Count.fault(value).is_none(), Wrong::NotCount),
         };
         (!is_right).then_some(wrong)
     }
@@ -152,6 +174,14 @@ impl Wrong {
         let field = match source {
             Source::Case(field) => format!("The field `{field}`"),
             Source::Assertion(field) => format!("The field `{field}` of the assertion"),
+            Source::Value(id) => {
+                return Fault {
+                    sentence: format!(
+                        "No case in the case file has the id `{id}`, which is the `reference` of {assertions}."
+                    ),
+                    needs: "Write the id of a case in the case file after `value:`.".into(),
+                };
+            }
         };
         let (what, needs) = match self {
             Wrong::Missing => ("is missing or null in", "Write it in each"),
@@ -163,7 +193,15 @@ impl Wrong {
                 "is not a list of one or more texts, with none of them blank, in",
                 "Write it in each, as a list such as [\"a line\"]",
             ),
-            Wrong::NotACase => (
+            Wrong::NotAmount => (
+                "is not a number above 0 in",
+                "Write it in each, as a number without quotes",
+            ),
+            Wrong::NotCount => (
+                "is not a whole number, 0 or more, in",
+                "Write it in each, as a whole number without quotes",
+            ),
+            Wrong::NotACase | Wrong::NoSuchCase => (
                 "does not hold the id of a case in the case file, in",
                 "Write the id of the reference case in each",
             ),

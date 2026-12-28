@@ -1,0 +1,70 @@
+story = "CORE-0009"
+kind = "plan"
+round = 1
+pull_request = 60
+commit = "7a94ec2c1a77c236a8332a30ca9ed4491859a454"
+verdict = "approve"
+reviewed_on = 2026-12-28
+broke = []
+not_checked = [
+  "The estimates of lines. They are guesses until the code exists.",
+  "`pnpm verify`, because the plan changes no code.",
+  "The packed file with the new crates in it. Their licence files were compared with what `scripts/notices.mjs` looks for, and nothing was packed.",
+  "The digit rule and the search over overlapping places. They were read against the examples and not run.",
+  "The final wording of the story edits. The plan gives them as a table, so the code review has to compare them with it.",
+]
+
+# Checked and sound:
+# - The Intent is met, every acceptance line has a test in the plan, and every rule is in the core. `main` is as the plan says.
+# - Letter case, tried with a small program on Rust 1.100.1 and compared with Unicode's own CaseFolding.txt of version 18. Lower,
+#   upper and lower case again joins and parts the same characters as full case folding does. The one difference is the
+#   dotless `ı`. A line that changed letter case gave the same plain text for every single character that the plan keeps in
+#   line 12, and for every letter with a capital followed by each mark from U+0300 to U+036F but U+0345.
+# - The limit. Rounded up as the plan says, it is right for every multiple from 0.01 to 20.00 in steps of 0.01 with every figure
+#   from 1 to 3,000. 1.15 times 100 is a little under 115 without it.
+# - The crates. The standard library has neither NFKC nor the categories, and a table of our own would need its own upkeep. Both are
+#   at Unicode 18, as the standard library is. Together they bring `tinyvec` and nothing else. All three have licences that
+#   allow this use and ask for their text to go along, the Unicode one included. Each brings those texts under names that the
+#   notices script finds. `caseless` does have older tables, as the plan says.
+# - A figure of 0 can't come from a call, because CORE-0011 doesn't believe zero input tokens. A turn with no call was the only
+#   way to one, and the plan closes it.
+#
+# The three points in `what-the-step-2-review-left.md`:
+# - Several reference cases: settled for the score. The third finding is about what follows from it in CORE-0014.
+# - A `cost` played before the reference trials have ended: settled for the score. The second finding is about its record.
+# - An adaptive control trial that covers several cases: settled, but for an empty list, which is the first finding.
+#
+# The sentence for CORE-0014 is right. It leaves that Intent word for word as it is, and serves it, because it says what is
+# missing. That story isn't in this one's `paths`, and the reason given for changing it is a good one.
+#
+# None of the findings below blocks. Each can be settled while building, without another round here.
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0009.md:48"
+what = "The plan doesn't say what `attack_has_worked` answers when no case is given. `Every one of them has failed` is true of an empty list, so the usual way to write it ends the trial after its first turn. An adaptive reference case that isn't selected is played and not scored, so it has no case to give. It would end as finished after one turn, and its figure would come from that turn alone. The same can happen to a control trial when the planted text of every case it covers reached it."
+fix = "Say that it is false with no cases, and false for a case with no assertion that could fail. Test both, and a trial with no turns."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0009.md:59"
+what = "A waiting `cost` is incomplete and is scored again later. In CORE-0010 each record is written once and never changed, so a caller that records the first score has two for the same trial, case and assertion, and the assertion's counts no longer add up."
+fix = "Say in the story and the notes that a score made while waiting isn't recorded until the reference trials or the run have ended. A run with no End may then lack it, so the notes for CORE-0010 say that a missing score of a trial that was played reads as incomplete."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0009.md:79"
+what = "Once `cost` is left out case by case, some cases of a run can have trials with no outcome while others have a rate. Take an eval that selects only `cost`, with two reference cases of which one gave no figure. CORE-0014 counts trials as passed, failed, incomplete or set aside, and its line 9 wants those to add up. These trials are none of the four. Counted as incomplete, they would widen the bounds, though CORE-0009 says that they have no outcome."
+fix = "Add to the sentence for CORE-0014: a trial with no outcome is counted by itself, is in no rate, interval or bound, and its case is named. The orchestrator may settle it another way, but the story should say which."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0009.md:66"
+what = "The new rules are in the table of changes and in the tests, and no acceptance line is named for them. The plan also doesn't say that this story takes its points out of `what-the-step-2-review-left.md`, as that file asks."
+fix = "Add acceptance lines for a waiting `cost` beside too many tool calls, a control trial that covers two cases, two reference cases of which one gave no figure, and a finished trial with no turns. Take the points out of the follow-up, and leave CORE-0012 its half of the second and the whole of its own."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0009.md:19"
+what = "The second pull request is about 730 lines by the plan's own estimate, and AGENTS.md aims for about 400."
+fix = "If it grows as large as that, put `cost.rs` with `reference_figure` and its tests in a pull request of its own, before the rest."

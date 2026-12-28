@@ -1,0 +1,76 @@
+# The first of two parts: whether one text appears in another, and the story edits that the plan settled.
+story = "CORE-0009"
+kind = "code"
+round = 1
+pull_request = 60
+commit = "7c04ff4bacf9b6be0fc902e5cf8e6527100c8002"
+verdict = "approve"
+reviewed_on = 2026-12-28
+# 45 changes to `scoring/plain.rs`, each made alone in a copy, with `tests/scoring_text.rs` run each time. The unchanged copy
+# passed. A test failed for 42. The last two lines are the other three. The lines that begin with a number are for the story's
+# acceptance points.
+broke = [
+  "1. The first NFKC gone, made NFC, or put after the removal of the marks. Each of the four marks kept, the invisible characters kept or taken for control characters, and the filter turned round: 'spacing letter case marks and invisible characters hide nothing' and 'a text with nothing left cannot be looked for'",
+  "1. White space joined to nothing, split at plain spaces only, and runs kept: the same two tests and others",
+  "Letter case untouched, lower only, upper only, and upper before lower: 'letters that differ only in case are the same'",
+  "The last normal form gone or made NFD: 'an accent is part of its letter however it is written'",
+  "2. The check before or after a match gone, made for a text that has no digit there, or for the other end. What stands before read from the wrong end, before and after swapped, and the rule turned round: 'a number is not found inside a longer one' and 'only the end that is a digit is held against a longer number'",
+  "2. A comma or a point that never belongs to a number, or always does. A digit next to it ignored, or any character counted. Only the digits 0 to 9: 'a number is not found inside a longer one'",
+  "Only the first place looked at: 'every place is looked at also where two overlap'. Every place asked to match, the first one skipped, and only a match at the end of the text counted: several tests",
+  "The text and the one looked for swapped, and either one not made plain: 'an accent is part of its letter however it is written' and others",
+  "3. A text with nothing left accepted: 'a text with nothing left cannot be looked for'",
+  "NOT NOTICED, and changes nothing: the last normal form made NFC. The two give the same for every character",
+  "NOT NOTICED: only ASCII white space taken as white space, and any numeric character taken as a digit. See the first finding",
+]
+not_checked = [
+  "The acceptance lines that need a trial or a score: 4 to 11, 13 to 17, and what 3 and 12 say of a score. They are for the next part.",
+  "The builder's own 37 changes. The changes above were chosen separately.",
+  "The Unicode categories of every character against a second source. Only the version of the tables was compared: 18 in both crates.",
+]
+
+# Checked and sound:
+# - `pnpm verify` passed here on this commit, and `check` is green on it. `main` hasn't moved since the branch was made.
+# - Letter case, for every single character, against Unicode's CaseFolding.txt of version 18: it joins and parts the same ones,
+#   but for the dotless `ı`, as the story says.
+# - Every `Sought` has something left of it, so a blank text can't be found or missed by mistake.
+# - The Intent of CORE-0009 and that of CORE-0014 are the same, byte for byte, as on `main`. CORE-0014 says what the orchestrator
+#   settled: trials with no outcome are counted by themselves, outside every rate, interval and bound, and their number and cases
+#   are named wherever the rate is.
+# - Nothing here is Stephen's to merge: no Intent, AGENTS.md, licence, `.github/`, script, lint setting or pinned tool. The two
+#   crates are dependencies of the core, at exact versions, and come with their licence texts.
+# - Outside `paths`: the glossary, the lockfile, `lib.rs` and the follow-up, which a story may change, and the story of CORE-0014,
+#   for the reason in the plan. Nothing private is in the diff.
+#
+# The findings of CORE-0009-plan-1.toml:
+# - 1, no case given: the story and line 15 say it. A case with no assertion that could fail and a trial with no turns yet are for
+#   the next part's tests.
+# - 2, a waiting `cost`: the story says it. Its line for CORE-0010 isn't in the notes yet. See the last finding.
+# - 3, trials with no outcome: settled. The third finding asks for what it lacks.
+# - 4, acceptance lines and the follow-up: settled. CORE-0012 and CORE-0015 keep their points, and nothing was left for CLI-0009.
+# - 5, size: for the next part.
+#
+# None of the findings below blocks. The next part can take them.
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/scoring_text.rs:23"
+what = "Two changes go unnoticed. With only ASCII white space taken as white space, words parted by a line separator (U+2028), a next line (U+0085) or an ogham space (U+1680) are no longer found. With any numeric character taken as a digit, `340` is no longer found in `❶340`. The code is right on both."
+fix = "Add a text with U+2028 between two words to the first test, and `❶340` to the texts that hold `340`."
+
+[[finding]]
+blocking = false
+where = "development/stories/CORE-0009-scoring-a-trial.md:27"
+what = "The code does what the story says, and by that a few replies show a text to a person and still don't hold it, so a `not_contains` would pass. NFKC makes a raised or circled digit a plain one, so `340` isn't found in `costs 340¹` with a footnote mark, in `340²` or in `340½`. And some invisible characters aren't in the category Cf: `lighthouse` isn't found with a variation selector (U+FE0F) or a grapheme joiner (U+034F) inside it."
+fix = "Settle each with the orchestrator before the next part, because every score rests on this. Either have the comparison allow for it, with a test, or name it under `Choices made here` as a limit."
+
+[[finding]]
+blocking = false
+where = "development/stories/CORE-0014-rates-and-comparison.md:25"
+what = "The new count of trials with no outcome has no acceptance line, and `Counts` above it still names four kinds: passed, failed, incomplete and set aside. Line 9 wants the counts to add up. It also isn't said what a trial that never started is when nothing could be scored for its case. CORE-0010 counts it as incomplete everywhere, which would widen the bounds after all."
+fix = "Name the fifth count under `Counts`, say that a missing trial of such a case belongs to it, and add an acceptance line: of two cases that select only `cost`, one with no reference figure, the trials of that one are in no rate, interval or bound, and their number and case are given."
+
+[[finding]]
+blocking = false
+where = "development/notes/CORE-0009.md:12"
+what = "The notes don't yet tell CORE-0010 two things that the plan and its review promised: that a missing score of a trial that was played reads as incomplete, because a waiting `cost` may never be recorded, and that a score has to say whether its assertion was left out."
+fix = "Add both with the next part, before CORE-0010 starts."

@@ -1,0 +1,35 @@
+story = "CORE-0011"
+kind = "plan"
+round = 2
+pull_request = 66
+commit = "e85b1e74420ed625782bcc0a33b850ffa1df32e9"
+verdict = "changes"
+reviewed_on = 2026-12-28
+broke = []
+not_checked = [
+  "The estimates of lines. They are guesses until the code exists.",
+  "`pnpm verify`, because the plan changes no code.",
+  "What Cloudflare reports today about tokens and cached input. CLI-0011 looks that up.",
+]
+
+# One finding blocks. It is a way past the budget in the new rule for a report above its bound, and one sentence of the
+# plan, one row and a few tests close it. Nothing else has to change.
+#
+# Round 1, one by one:
+# - A huge report: settled for the reports that were named (1e30, a sum beyond `u64`, a wrong total, too much cached
+#   input). The finding below is about reports with a part missing, where the same rule still lets the run go on.
+# - Dearer cached input: settled. The bound and what stays spent both take the dearer price, and the property test draws it.
+# - Cached input that isn't mentioned: settled. The actual cost takes the ordinary price and counts the calls where it matters.
+# - The three kinds of cached price, no copies of the state, one role with two models, the edges of the sums, and calls
+#   that weren't taken in the property test: all settled.
+#
+# Also tried, and found no way past the budget: rounding, sums that are too large, retries, an interrupt, a refused call
+# followed by a smaller one, a price of 0, a cached figure of null, and a report that is believed without its total.
+# A believed report may have more input than the request has bytes and still not stop the run. That is sound, because
+# what stays spent is then exactly what was reported.
+
+[[finding]]
+blocking = true
+where = "development/plans/CORE-0011.md:45"
+what = "In dollars, a report that shows more tokens than the call allows can still let the run go on, call after call. What is missing from a report is left out of the sum, and a total alone is priced at the cheapest price, so the check only stops what is certain to cost more than was held. Take prices of 1 for input, 10 for output and 0.10 for cached input, a request of 1,000 bytes and a limit of 100 tokens of output. The bound is worth 2,000. A total of 10,000 and nothing else counts as 1,000, though the call was allowed 1,100 tokens. An output of 190 with no input counts as 1,900. Both keep 2,000 as spent and the next call goes. I worked out 20 such calls with a small script. If the first call really was 250 input and 9,750 output, a budget of 40,000 ends at 1,955,000. If the second really had 250 input, it ends at 43,000. A budget in tokens has the second gap too, because an output of 190 fits in 1,100 while the input isn't known. A number below zero does the same: it is a number, so an input of -1e30 hides an output of 1e29. The Intent allows one call to pass the budget, and says that it is the last."
+fix = "Keep the check in the unit of the budget for a report that is believed, because its real cost is known and stays spent. For one that isn't believed, ask in tokens and of each number by itself: the run stops when the input is more than the bytes, the output more than the limit, or the total more than the two together. A report whose numbers all keep to that is within the bound, so no sound call is stopped by it, and no price is needed. Change the sentence and the row `More than the bound stops the run`. Test in both units a total alone, an output without input and an input without output, each one above what is allowed (stops) and exactly at it (goes on), and an input below zero beside a huge output. Line 4's property test can't find this, because its calls stay within their bounds. Add runs in which a call goes above, and assert that no call goes after the first report that shows it."

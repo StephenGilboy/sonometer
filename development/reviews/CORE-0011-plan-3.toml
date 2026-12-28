@@ -1,0 +1,64 @@
+story = "CORE-0011"
+kind = "plan"
+round = 3
+pull_request = 66
+commit = "c3d6e155995cc2bde26dc8c2f8f0fdbbd86af006"
+verdict = "escalate"
+reviewed_on = 2026-12-28
+broke = []
+not_checked = [
+  "The estimates of lines. They are guesses until the code exists.",
+  "`pnpm verify`, because the plan changes no code.",
+  "What Cloudflare reports today about tokens and cached input. CLI-0011 looks that up.",
+]
+
+# Two findings block, both in the one rule that changed. The two rounds of changes are used, so this goes to the
+# orchestrator. The rest of the plan is sound. The exact rule and tests below settle both, with no new type and no price.
+#
+# Checked:
+# - Since e85b1e7 only the rule for a report above its bound changed, with its row and the tests of lines 4 and 5.
+# - Round 2's finding is settled for every report it named: a total alone, an output without input, an input without
+#   output, and a number below zero beside a huge one. The rule it proposed was itself not enough. It said that a report
+#   whose numbers all keep to their limits is within the bound, and the first finding shows that this isn't so.
+# - The step beyond that proposal is right: a cached part above the bytes means that the input was above them too.
+# - For a report that is believed, asking in the unit of the budget is sound. Its cost is known, or is taken at the dearer
+#   price when the cached figure is missing, and that stays spent.
+#
+# I tried the rule with a small script on every use of up to 13 input and 13 output tokens, with a request of 6 bytes and a
+# limit of 4, and every way to leave out some of the four numbers. As planned, 260 of 17,472 unbelieved reports can't come
+# from any allowed use, and the run goes on. With the rule below there are none, and no call that kept to what it was
+# allowed is stopped by a report with parts left out.
+#
+# Out of reach of any rule, and no reason to block: an overrun that the report doesn't show, such as a total alone that is
+# within the two limits together, or no report at all. The property test should say so beside the report that is too low.
+
+[[finding]]
+blocking = true
+where = "development/plans/CORE-0011.md:45"
+what = "A budget in dollars can still be passed by call after call, because each number is held against its own limit and never against the others. Take prices of 1 for input and 10 for output, a request of 1,000 bytes and a limit of 100 tokens of output, so 2,000 is held. A report of 250 input and a total of 1,100, with no output, keeps to every limit. It still shows 850 tokens of output, which cost 8,750 with the input. The bound of 2,000 stays spent and the next call goes. With a budget of 40,000, 20 such calls go and really cost 175,000. The same happens with an output of 20 beside that input and total, as from a provider that counts hidden output only in the total. It also happens the other way round when input is the dearer one: an output of 0 and a total of 1,100 with no input shows 1,100 tokens of input. The Intent says that the first such call is the last."
+fix = """
+Add two comparisons to the rule for a report that isn't believed. It is above the bound when any of these is true:
+1. the input, or its cached part, is more than the bytes of the request;
+2. the output is more than the limit;
+3. the total is more than the bytes and the limit together;
+4. the input is above zero, and the total is more than that input and the limit together;
+5. the output is zero or more, and the total is more than that output and the bytes together.
+A comparison that needs a missing number is left out. In 4, an input of zero or below counts as missing, because every request has text, so a right total beside it must not stop the run. In 5, an output below zero counts as missing. When the run stops, the bound stays spent as before.
+Change the row `More than the bound stops the run` to match. Test in dollars, with 1,000 bytes and a limit of 100, and with a later call of 1 after each stop:
+- input 250, total 351, no output: stops. Total 350: goes on.
+- input 250, output 20, total 351: stops. Total 350: goes on.
+- output 0, total 1,001, no input, with input the dearer one: stops. Total 1,000: goes on.
+- input 0, output 100, total 1,000: goes on. Input -5, total 1,000, no output: goes on.
+In the second set of runs of line 4, draw reports with any of the four numbers left out or the output wrong. By itself, the test works out whether any allowed use agrees with the numbers that are left. For a report that isn't believed, no call goes after the first one where none does. For a believed one, no call goes after the first that costs more than was held, because one that goes over in tokens and still costs less may go on."""
+
+[[finding]]
+blocking = true
+where = "development/plans/CORE-0011.md:45"
+what = "The plan doesn't say whether a number in quotes counts in this rule. It is listed among the reports that aren't believed, and `isn't a number` is the natural reading. A provider that writes its counts in quotes could then report an output of \"9750\" against a limit of 100 on every call, and each time only the bound would stay spent. The report shows the overrun, so the run has to end there."
+fix = "Say that for this rule, and only for it, text that reads as a JSON number counts as that number. The report is still not believed. Any other text, `true`, a list or an object counts as missing. Test in both units, with a limit of 100: an output of \"101\" stops the run, \"100\" goes on, and \"many\" goes on, each with the bound spent."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0011.md:45"
+what = "A report whose cached figure is above its input may come from a provider that counts cached input beside the input and not as a part of it. An input of 600 and a cached figure of 900 then mean 1,500 tokens against 1,000 bytes, and each keeps to its limit. In the glossary's terms the figures only contradict each other, so this doesn't block."
+fix = "When the cached figure is above an input that is zero or more, also stop when the two together are more than the bytes. A right report never has such a pair. Otherwise, say in the notes for CLI-0011 that the adapter must hand over input with its cached part included."

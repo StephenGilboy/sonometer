@@ -34,6 +34,14 @@ pub fn counted(amount: f64, decimals: usize, rounded: Rounded) -> Option<u128> {
     }
 }
 
+/// A count of the smallest parts as dollars. It reads the exact decimal, so it is
+/// the number that somebody would write for it.
+pub fn dollars(count: u128) -> Option<f64> {
+    let digits = format!("{count:0>width$}", width = DOLLAR_DECIMALS + 1);
+    let (whole, fraction) = digits.split_at_checked(digits.len() - DOLLAR_DECIMALS)?;
+    format!("{whole}.{fraction}").parse().ok()
+}
+
 /// What one token of each kind takes from a budget.
 #[derive(Clone, Copy, Debug)]
 pub struct Rates {
@@ -63,6 +71,10 @@ impl Rates {
             cached_input: rate(cached_input)?,
             output: rate(price.output_per_million)?,
         })
+    }
+
+    pub fn has_own_cached_price(&self) -> bool {
+        self.cached_input != self.input
     }
 
     /// The most that these tokens can take. When nobody said how much of the

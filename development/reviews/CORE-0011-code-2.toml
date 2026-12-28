@@ -1,0 +1,64 @@
+# The second of two parts: the actual cost, and the three findings of CORE-0011-code-1.toml.
+story = "CORE-0011"
+kind = "code"
+round = 2
+pull_request = 68
+commit = "6d03d58f351e9cb8fd4aab3f08ddce3cda3ff764"
+verdict = "approve"
+reviewed_on = 2026-12-28
+# 45 changes, each made alone in a copy, with `tests/budget.rs` and `tests/budget_cost.rs`. The unchanged copy passed. A test
+# failed for 43. The last two lines are the other two.
+broke = [
+  "9. A call without recorded tokens costing nothing or the tokens that were held, one without a price costing something, one known cost being enough, and the sum ending at the first missing one: 'a call with no recorded tokens or no price makes the cost not recorded'",
+  "9. The last call left out, the same call counted once, and every call at the price of the first one's model or provider: 'a run costs its recorded tokens at the prices of their models' and others",
+  "A call that wasn't taken making the cost not recorded, or needing a price: 'a call that was not taken costs nothing and hides nothing'",
+  "Cached input ignored, at the price of output or counted twice, and input that nobody mentioned as cached taken at the dearer price or as all cached: 'cached input has its own price and the ordinary one when nobody mentions it'",
+  "The count of calls without a cached figure always 0, at most 1, only for a cheaper or a dearer cached price, for every price, or with calls that did give a figure: the same test",
+  "That count with calls that have no price, whose bound was held, or that weren't taken: 'a call with no recorded tokens or no price makes the cost not recorded' and 'a call that was not taken costs nothing and hides nothing'",
+  "A sum that starts again from 0, and the largest number there is taken as a known cost: 'a cost too large to count is not recorded'",
+  "The sum of the rest gone when the cost isn't recorded, a cached price with a fault taken as the ordinary one, and dollars divided in floating point: a test for each",
+  "The first review's findings. Every call held at the price of the first or of the last role, a second model seen only beside the first, a number beyond `u64` believed, and a cost of input and output that starts again from 0: each is noticed now",
+  "1, 2, 3, 5, 6 and 7. A refusal that isn't final, nothing spent after a believed report, six calls instead of five, letters instead of bytes, and an overrun that doesn't stop the run: a test for each",
+  "NOT NOTICED: the count of calls without a cached figure given as 0 whenever the cost isn't recorded. See the first finding",
+  "NOT NOTICED, and changes nothing: an amount below one dollar written without its 0 before the point",
+]
+not_checked = [
+  "The builder's own 20 changes. The changes above were chosen separately.",
+  "The first part's changes to `shows_more_than` and to rounding were not made again. CORE-0011-code-1.toml has them, and that code is the same.",
+  "How the records of CORE-0010 become the calls that `actual_cost` takes. Nothing does that yet.",
+]
+
+# Checked and sound:
+# - `pnpm verify` passed here on this commit, `check` is green on it, and `main` is still at a7304b8, which the branch starts from.
+# - 30,000 runs of up to 12 calls, against a cost worked out apart in whole numbers. The calls were mixed at random: tokens with
+#   and without a cached figure, bounds, calls not taken, models without a price, and cached prices missing, equal, 0, cheaper,
+#   dearer or with a fault. The cost, the sum of the rest and the count were the same in all of them, and again after three
+#   shuffles of each. In 17,887 the cost wasn't recorded, and in 11,553 of those there was a call without a cached figure to count.
+# - A missing count or price never gives a known cost. The sum of the rest leaves it out, and `dollars` is then nothing.
+# - Every acceptance line has a test: 1 and 2 'a call that may not fit is refused and so is every later one' and 'what a call did
+#   not use is free for the next', 3 'each way a call can come back leaves its own amount spent', 4 'real use never passes the
+#   budget when each call stays within its bound', which says what is out of reach, 5 the three tests of an overrun, 6 'five calls
+#   in a row without an answer stop the run', 7 'the bound counts bytes and not letters', 8 'a budget in dollars lets no call
+#   through by rounding', and 9 'the same calls cost the same in any order' with the one on a call with no recorded tokens.
+# - The words are the glossary's. Nothing outside the story's `paths` changed but its own story file and notes. In the story, only
+#   `status` did, so no Intent. Nothing here is Stephen's to merge, and nothing private is in the diff.
+#
+# None of the findings below blocks: the code does what the story asks, and all three matter first to stories that come later.
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/budget_cost.rs:83"
+what = "No test has a call without a cached figure beside one that makes the cost not recorded. The count could become 0 in that case and all tests would pass. The notes ask CORE-0014 and CLI-0010 to look at it there too, because the calls that are known may then have cost less than the \"at least\" that is shown. The code is right."
+fix = "Add a run with a cached price of 0.1, one call that reports no cached figure and one whose bound was held. Expect no cost, the sum of the first call, and a count of 1. CORE-0014 can take it if this isn't pushed again."
+
+[[finding]]
+blocking = false
+where = "development/notes/CORE-0011.md:21"
+what = "The notes tell CORE-0014 and CLI-0010 that calls without a cached figure \"may have cost less\". Where the cached price is the dearer one they may have cost more, and the count includes them. A report that says only \"less\" would then make a cost look safely high when it may be too low. The comment in `cost.rs` does tell the two apart."
+fix = "Say \"they may have cost less, or more where the cached price is the dearer one\"."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/budget/cost.rs:36"
+what = "`actual_cost` trusts the tokens it is given. No call of the budget gives an input of 0 or more cached input than input, but a record that was damaged or edited could. With an input and an output of 0 the call costs a known 0 dollars. With 9 cached of an input of 5, and cached input free, it does too."
+fix = "Say in the notes for CORE-0010 and CORE-0014 that tokens read back from a record have to pass the same rule as a believed report before they become a `Spent::Reported`, and otherwise count as not recorded."

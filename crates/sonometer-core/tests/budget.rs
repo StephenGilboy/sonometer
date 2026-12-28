@@ -443,6 +443,8 @@ fn a_bound_that_is_too_large_to_count_never_fits() {
     is_stopped(ask(in_tokens(1e30), 1, most).unwrap_err(), Stop::Budget);
     let dear = in_dollars(1e10, price("model-a", 1.0, 1e25));
     is_stopped(ask(dear, 0, most).unwrap_err(), Stop::Budget);
+    let dear_input = in_dollars(1e10, price("model-a", 1e25, 1.0));
+    is_stopped(ask(dear_input, 100, 1).unwrap_err(), Stop::Budget);
     // This one would come to exactly nothing if it started again from 0.
     let wraps = in_dollars(1.0, price("model-a", 1.0, 1_125_899_906_842_624_000.0));
     is_stopped(ask(wraps, 0, 1 << 63).unwrap_err(), Stop::Budget);
@@ -450,9 +452,13 @@ fn a_bound_that_is_too_large_to_count_never_fits() {
 
 #[test]
 fn a_sum_that_is_too_large_to_count_is_not_believed() {
-    let most = u64::MAX;
-    for total in [Value::Null, json!(0)] {
-        let back = answered(json!(1), json!(most), total, Value::Null);
+    let most = json!(u64::MAX);
+    for (input, output, total) in [
+        (json!(1), most.clone(), Value::Null),
+        (json!(1), most, json!(0)),
+        (json!(1e30), json!(0), Value::Null),
+    ] {
+        let back = answered(input, output, total, Value::Null);
         let (budget, spent) = go(in_tokens(100.0), 1, 1, &back);
         assert_eq!(spent, Spent::Bound(2));
         is_stopped(budget, Stop::OverItsBound);
@@ -510,6 +516,8 @@ fn a_run_starts_only_with_a_price_for_every_model_when_the_budget_is_in_dollars(
     ];
     let said = "The role `target` has two models, and a run can use only one.";
     assert_eq!(problems(Limit::Tokens(1.0), &two_models, &[]), [said]);
+    let apart = [two_models[0], JUDGE, two_models[1]];
+    assert_eq!(problems(Limit::Tokens(1.0), &apart, &[]), [said]);
     start(&[a], &[TARGET, TARGET]);
 
     let said = "The budget is not an amount that a run can be held to.";
@@ -518,6 +526,26 @@ fn a_run_starts_only_with_a_price_for_every_model_when_the_budget_is_in_dollars(
         assert_eq!(problems(Limit::Dollars(amount), &[TARGET], &[row]), [said]);
     }
     assert_eq!(problems(Limit::Tokens(1e39), &[TARGET], &[]), [said]);
+}
+
+#[test]
+fn each_call_is_held_at_the_price_of_its_own_role() {
+    let known = prices(&[price("model-a", 1.0, 1.0), price("a-judge", 100.0, 100.0)]);
+    let goes = |models: [RoleModel; 2], role, most_output_tokens| {
+        let budget = started(Limit::Dollars(0.01), &models, &known);
+        let call = Request {
+            role,
+            text: "",
+            most_output_tokens,
+        };
+        budget.before(&call).is_ok()
+    };
+    for models in [[TARGET, JUDGE], [JUDGE, TARGET]] {
+        for (role, most) in [(Role::Target, 10_000), (Role::Judge, 100)] {
+            assert!(goes(models, role, most));
+            assert!(!goes(models, role, most + 1));
+        }
+    }
 }
 
 #[test]
@@ -584,19 +612,38 @@ fn real_use_never_passes_the_budget_when_each_call_stays_within_its_bound() {
             price("model-a", cents(input), cents(output)),
             json!(cents(cached)),
         );
-        let known = prices(&[row]);
+        // The judge costs three times as much in dollars.
+        let dearer = if is_in_dollars { 3 } else { 1 };
+        let judge = with_cached(
+            price("a-judge", cents(3 * input), cents(3 * output)),
+            json!(cents(3 * cached)),
+        );
+        let known = prices(&[row, judge]);
         for _ in 0..50 {
             let amount = 1 + seeded.upto(400 * (input + output));
             let mut budget = if is_in_dollars {
-                Budget::start(Limit::Dollars(amount as f64 / 1e8), &[TARGET], &known)
+                Budget::start(
+                    Limit::Dollars(amount as f64 / 1e8),
+                    &[TARGET, JUDGE],
+                    &known,
+                )
             } else {
-                Budget::start(Limit::Tokens(amount as f64), &[TARGET], &none)
+                Budget::start(Limit::Tokens(amount as f64), &[TARGET, JUDGE], &none)
             }
             .unwrap();
             let mut really = 0;
             for _ in 0..60 {
                 let (bytes, most) = (1 + seeded.upto(80), seeded.upto(60));
-                let open = match ask(budget, bytes as usize, most) {
+                let (role, times) = match seeded.upto(1) {
+                    0 => (Role::Target, 1),
+                    _ => (Role::Judge, dearer),
+                };
+                let call = Request {
+                    role,
+                    text: &"x".repeat(bytes as usize),
+                    most_output_tokens: most,
+                };
+                let open = match budget.before(&call) {
                     Ok(open) => open,
                     Err(stopped) => {
                         budget = stopped;
@@ -618,7 +665,7 @@ fn real_use_never_passes_the_budget_when_each_call_stays_within_its_bound() {
                     _ => CameBack::NotTaken,
                 };
                 if kind != 6 {
-                    really += (i - c) * input + c * cached + o * output;
+                    really += times * ((i - c) * input + c * cached + o * output);
                 }
                 budget = open.after(&back).0;
                 assert!(really <= amount, "{really} of {amount}, after {back:?}");

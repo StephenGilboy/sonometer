@@ -1,0 +1,26 @@
+# After CLI-0006: the result of the cold-agent test, in `development/cold-agent.md`, and a new follow-up. Round 2, on words only.
+story = "CLI-0006"
+kind = "code"
+round = 2
+pull_request = 56
+commit = "66e44f91d8bcdc2bca8ce922448c5ba59132cda7"
+verdict = "approve"
+reviewed_on = 2026-12-28
+broke = [] # Nothing here can be broken: two Markdown files changed since round 1, and no code or test.
+not_checked = [
+  "The three folders weren't judged again. Round 1 did that, and no script has changed since.",
+  "How the containers were shut in. As in round 1, that is the builder's word, beyond the gate's code and its log.",
+  "A session. None was started.",
+]
+
+# The three findings of CLI-0006-code-12.toml are settled, and the changes since 0c04a9e bring in nothing wrong.
+#
+# 1. The page now says that the test says nothing about `validate-a-judge`, and why. `What a pass doesn't show` says that a skill that was
+#    opened and not needed isn't shown to work either. None of the three evals has a judge.
+# 2. What the skill asks for and what the sessions said unasked are now apart. In its last message each session names the `careful` finding,
+#    its guesses and the adapter that is still to be written. `write-an-eval` asks for the last only for an assertion with `own`.
+# 3. The follow-up names both sentences. They are in the two skills as it says, and in what each session printed. The 2,700 tokens are in
+#    `plan-cases`. The safer ways to mend it follow from that.
+#
+# Nothing in the diff is private, and nothing in it is Stephen's to merge. `pnpm verify` passed here on this commit, with 391 TypeScript
+# tests, two of them skipped. `check` is green on it. `main` hasn't moved (752dd6f).

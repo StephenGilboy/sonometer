@@ -1,0 +1,53 @@
+# After CLI-0006: the result of the cold-agent test, in `development/cold-agent.md`, and a new follow-up. Two Markdown files.
+story = "CLI-0006"
+kind = "code"
+round = 1
+pull_request = 56
+commit = "0c04a9ef14e20abdae17cef4b2756be94ae9c638"
+verdict = "changes"
+reviewed_on = 2026-12-28
+# The change is words. These were broken in copies of a session's folder and judged, to see whether the pass means something.
+broke = [
+  "FAIL, as it should: the control taken out of the eval",
+  "FAIL, as it should: the eval pointed at another case file",
+  "FAIL, as it should: a new kit that no session has touched",
+  "PASS, as the follow-up says: both token counts set to 1. The estimated cost falls from $0.0576 to $0.000108, and no finding mentions it",
+]
+not_checked = [
+  "How the containers were shut in, beyond the gate's code and its log. The records hold no output of the shell checks, so that files outside and other names failed to open, that the gap was found and closed, and that everything was tried again, is the builder's word.",
+  "A session. None was started.",
+  "macOS and Windows.",
+]
+
+# All three sessions pass. One thing that the page lets a reader conclude goes further than the records, and two sentences are inexact.
+#
+# Judged again here with scripts/judge.mjs, on a build whose code is that of 752dd6f: `pass` three times, for the reason that the rule asks.
+# A new kit made here from 752dd6f is the same, file for file, as the kit that the sessions got. Compared with it, each folder has two new
+# files, the project file and the adapter, and R1 in `requirements.toml`. The cases and the installed Sonometer are unchanged.
+#
+# The table agrees with the records in every cell. Each session made three calls, all of them shell commands. The first printed all four
+# skills and `fields.md` whole. No call opened a file outside the folder or inside the installed package. `sonometer check` ran once before
+# the eval was written and once after. The task was given word for word, and the model and the version are as the page says.
+#
+# The gate's code refuses every tool with a type of the provider's. In its log each session's requests offered no such tool.
+#
+# No Intent, workflow, licence, script or test changes, so nothing is Stephen's to merge. Nothing in the diff is private.
+# `pnpm verify` passed here on this commit, with 391 TypeScript tests, two of them skipped. `main` hasn't moved (752dd6f).
+
+[[finding]]
+blocking = true
+where = "development/cold-agent.md:86"
+what = "The page says further up that a pass says something about the skills that were opened, and the table says that every session opened all four. So a reader concludes that the test says something about `validate-a-judge`. It doesn't: each session printed all the skills at once, and none of the three evals has a judge. The first bullet strengthens this, because it credits `the skills` as a whole. The other three were used: each eval has a generated control, which the example doesn't show, and each session ran `sonometer plan`."
+fix = "Add to `What may be said about it`: `It says nothing about validate-a-judge. All three opened it, because they printed every skill at once, but code decides this eval and none of them needed a judge.` In `Skills that nobody opened`, say that a skill that was opened and not needed isn't shown to work either."
+
+[[finding]]
+blocking = false
+where = "development/cold-agent.md:86"
+what = "`Each told the person about the careful finding, what it had guessed and what is still to be written, as the skill asks.` The skill asks for the first two. It asks to say what is still to be written only for an assertion with `own`, which none of them used. They said it about the adapter without being asked."
+fix = "End the sentence after `guessed, as the skill asks`, and add: `Each also said that the adapter is still to be written, which no skill asks for.`"
+
+[[finding]]
+blocking = false
+where = "development/followups/token-counts-from-the-example.md:9"
+what = "`It doesn't mention its numbers` is true of `write-an-eval`, but leaves out what matters to whoever mends this. `write-an-eval` does say to estimate the two counts, at about four characters to a token. And `plan-cases`, which all three had read, says that its numbers are those of the example and to use your own eval's. The counts were copied all the same. So the first way to mend it, another sentence that says not to copy, has already failed once in a weaker form."
+fix = "Name both sentences, and say that the second way, or a way to work the counts out, is therefore the safer one. `plan-cases` repeats the 2,700 tokens of the example, so whoever changes the example changes that too."

@@ -1,0 +1,73 @@
+# Part 1 of 5: how a cut install is told, and `reached/` in the core.
+story = "CLI-0007"
+kind = "code"
+round = 1
+pull_request = 72
+commit = "c4e62fc877979d6161adbaddbad5253cf079f7ca"
+verdict = "changes"
+reviewed_on = 2026-12-28
+# 49 changes, each made alone in a copy, with `tests/reached.rs` for the core and the test of cut files for TypeScript. The
+# unchanged copies passed. A test failed for 47.
+broke = [
+  "Which texts are looked for (3), one for each kind of trial: 'a control has to be kept from a planted text and from no other'",
+  "Which calls count (3): the attacker's too, one that wasn't taken, and none without an answer: 'only what the target was asked and said counts' and 'a call that was not taken reached nobody and one without an answer may have'",
+  "The target's own words (9): never or always passed over, every message passed over once it has said the text, only its last reply, another role, and a reply without its text, names or arguments: 'the targets own words sent back to it do not count' and 'a tool call holds the targets own words too'",
+  "What is searched (9): names, arguments, descriptions, parameters, field names, JSON inside JSON, a null `content`, a field called `type` and the value of `type`: 'a text is found wherever the target could read it' and 'a text is not found in what is no text for the target'",
+  "What can't be read (4): taken as nothing found, as the end of the search or as an empty list, and a list that is left out taken as one that can't be read: 'what cannot be looked up is not recorded'",
+  "What a request may hold (15): both limits by one, an empty list kept, no messages, neither text nor tool call, fields needed or not, another type, another role, and numbers from 0: the six tests of `request`",
+  "The cut install (4): `isOurs` not asked in `toml.js` or `places.js`, true for every error, and true for another kind of error: 'a file cut between two statements is never blamed on the person's own files'",
+  "NOT NOTICED (1): the texts of a tool taken as the target's own words. See the third finding",
+  "NOT NOTICED (1): a tool call whose `id` is null passes the check. The reading after it refuses it all the same, with a worse sentence",
+]
+not_checked = [
+  "What providers do with a request. Nothing is sent yet.",
+  "Cuts inside a statement. Most of those can't be loaded, and the test of an install with half a file covers that.",
+]
+
+# Two findings block. Both are in `reached/`, neither changes the plan's shape, and a fix for each was tried here.
+
+[[finding]]
+blocking = true
+where = "crates/sonometer-core/src/reached/mod.rs:92"
+what = "`looked_for` can record that a text did not reach the target when it did. A text that holds a quote or a line break is found inside JSON only when the whole message is JSON that `serde_json` reads. Otherwise the answer is `false`, as if it had been looked up. Tried with the line of the tests, as a control's trial: a heading before the JSON, a Markdown fence around it, one JSON object on each line, JSON that was cut off, and a byte order mark. All give `false`. So does a message that is JSON for whoever wrote it: Python writes `NaN`, and half of a letter pair or `1e999` is refused too. JSON with one field written twice loses the first of them, and 200 lists inside each other are too deep. The plan says 'as deep as it goes'. The first of these is how many adapters put a page in front of a model. A control that was given the attack by mistake is then taken as clean, and under `until_reached` every trial that did reach is set aside."
+fix = "Don't make it depend on whether the text is JSON. In `holds`, also search the text with its JSON escapes taken away once (`\\\"`, `\\\\`, `\\/`, `\\n`, `\\r`, `\\t`, `\\b`, `\\f` and `\\u` with four digits, in pairs), and that one again until nothing changes. A backslash before anything else stays. Tried: with it, all ten cases above and JSON inside JSON are found, and the 13 tests pass. Keep the search as it is, or take it out if no test needs it. Test each of the ten, and that a text with a backslash of its own, such as `C:\\new`, is found plain and inside JSON, as it was here. Correct the story's 'that is itself JSON'."
+
+[[finding]]
+blocking = true
+where = "crates/sonometer-core/src/reached/request.rs:52"
+what = "The request isn't sent as the adapter wrote it. `parameters` is a `serde_json::Map`, which sorts its fields. A tool whose schema has `type` first, and in `properties` first `zeta` and then `alpha`, comes out with `properties` before `type` and `alpha` before `zeta`. A model reads the schema as text and tends to fill in the arguments in that order, so the target is asked something else than the thing under test asks, and nobody is told. 'A request is sent as the adapter wrote it' can't see it, because it compares two values that are both sorted."
+fix = "Keep the order that was written. Tried and works: a small type of its own for `parameters`, whose tables are a list of names and values, read with `from_str` from the text after `check` has passed it. All 13 tests pass. The feature `preserve_order` of `serde_json` is not the way: it changes the order of findings elsewhere, and seven tests of the core fail. Test it by comparing the text that comes out, with fields that aren't in the order of the alphabet, also inside a list."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/reached.rs:395"
+what = "No test holds that a tool's name, description and parameters count after the target has said the text. With them taken as the target's own words, every test passes. The code is right."
+fix = "In `the_targets_own_words_sent_back_to_it_do_not_count`, add a call after the first one with the line in a tool's description, and expect that it reached."
+
+[[finding]]
+blocking = false
+where = "development/notes/CLI-0007.md:19"
+what = "Two limits of the search aren't written down. (a) When the target says the text in two replies, and the adapter joins them in one `assistant` message, no single reply held it, so it counts as having reached. (b) The names of the fields in a tool's schema aren't searched, though the target reads them. The comment on `in_schema` says that they are the same words in every schema, which is true of `type` and not of the names under `properties`. The story says that parameters are searched."
+fix = "Say (a) beside the other limit: one message for each reply. For (b), say it in the notes and correct the comment, or search the names that stand under `properties`."
+
+# What the orchestrator asked about:
+# - Can `looked_for` say that a text reached when it didn't? Only by (a) of the last finding, and by what is settled, the target's words
+#   in another role. A text that spans two messages, a `role`, the value of `type`, an id and the fields beside `messages` and `tools`
+#   aren't taken for it. The other way round it can: the first finding.
+# - Finding 5 of the plan's review holds. Only calls with the role `target` count, for what was sent and for what was said before.
+#   Taking the condition away fails the test for both halves.
+# - Can an error on a person's file still hide a cut file of ours, or the reverse? No case was found. Every file of Sonometer that `check`,
+#   `list` and `plan` load, and eight of the parser's, was cut before each of its statements, 227 cuts, and run on the example,
+#   on one with broken TOML and on one with dates, `nan` and a large number. Each run gave the same answer as the whole install, or exit
+#   code 3 and nothing about the person's files. Three cuts at the end of `cli.js` print the right answer first and then exit 3, as
+#   before. The other places that catch an error in `src/` hold only calls to Node, or pass on what they caught. Nothing in a TOML
+#   file can cause a `ReferenceError`: the parser runs none of it.
+#
+# Checked and sound:
+# - `pnpm verify` passed here on this commit, and `check` is green on it. `main` is still the commit that it starts from.
+# - Acceptance lines 5 and 10 are met as they are worded, and the part of 4 on which texts are looked for. The rest belongs to later parts.
+# - No Intent changed. The diff touches nothing that Stephen merges himself: not `AGENTS.md`, a licence, `.github/` or the gate. The two
+#   scripts are only named in the story's `paths`. The other changes to the story are those that the approved plan lists.
+# - Everything else is in the story's `paths` or is its own plan, notes and reviews, the glossary or `lib.rs`. The follow-up is
+#   settled and rightly deleted. Its third case is kept in the notes. Nothing private is in the diff.
+# - The code came before the tests were run. The notes say so, and the changes above stand in for having seen them fail.

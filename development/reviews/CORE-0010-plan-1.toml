@@ -1,0 +1,89 @@
+story = "CORE-0010"
+kind = "plan"
+round = 1
+pull_request = 67
+commit = "c2b28e1d965e4f750330fbf65418b6149b106473"
+verdict = "approve"
+reviewed_on = 2026-12-28
+broke = []
+not_checked = [
+  "`pnpm verify`. The commit adds one Markdown file to `main`.",
+  "The estimates of lines.",
+  "The packed file with `sha2` in it. The crate was built for the WebAssembly in a project of its own, and nothing was packed.",
+  "Nothing of the plan exists as code yet. What it would do was traced by reading, except where a finding or the notes below say that something was tried.",
+]
+
+# Nothing blocks. Each finding can be settled while building, without another plan review, and the code reviewer of each part
+# checks those that name it. Findings 1 to 3 matter most, because a record that lacks something can't be mended later.
+#
+# What the orchestrator asked about:
+# - What the later stories need. It is there, but for findings 1, 2 and 6. Nothing is there that only a later step needs: each
+#   field is in the story's table or in the plan's own table of changes, with a reason.
+# - What CORE-0011 reports (pull request 66, plan and code). It fits. `Spent::Reported` is `tokens`, with a cached figure that
+#   may be missing. `Spent::Bound` is `not recorded`, with `Open::bound()` in `held`, which is in tokens under a budget in
+#   dollars too. `Spent::Nothing` is told from it by `not_taken`. Role, provider and model for the actual cost come from the
+#   configuration. A refused call has no record, and needs none. Each reason to stop fits in `End`.
+# - The digest. It covers what the story lists, and leaves out the name, the requirements, the budget, the models, the
+#   providers and the token estimates. Findings 4 and 5 are about its edges.
+# - `sha2`. Needed: the core has no hash, and the reasons against one written by hand and against hashing in TypeScript hold.
+#   0.11.3 isn't withdrawn and asks for Rust 1.88. It was built for wasm32 with no default features and gives the known digest
+#   of `abc`. It and all it brings are under MIT or Apache-2.0, and each brings its texts under names that
+#   `scripts/notices.mjs` finds. `cpufeatures` isn't in the WebAssembly. The lockfile also gains `libc`, for other machines.
+# - The files outside `paths`. All are needed. Two are shared with pull request 66: finding 7.
+#
+# Tried with a small program: a record cut at every byte, inside a letter and inside `\ud83d` too, gives serde_json's error for
+# a text that ends too early, so the rule for a cut record can work.
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0010.md:34"
+what = "Part 1. The run says which cases are reference cases, and not which case is measured against which. An eval may have several (CORE-0009). Take two cases that select only `cost`, each with a reference case of its own. The second reference case gives no figure, and the budget ends before the second case has a trial. Its missing trials have no outcome (CORE-0014), but no score says that its `cost` was left out, and the records don't connect it to that reference case. They would be counted as incomplete, and widen the bounds. The definition can't be asked, because it may have changed."
+fix = "Give each `cost` in `RunCase.assertions` the id of its reference case, null for any other assertion. `read` checks that the run has that case, marked as a reference."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0010.md:49"
+what = "Part 1. Nothing in the records says how many entries the validation set had. A run whose budget ends after 3 of 8 entries, all right so far, reads the same as one with a set of 3. CORE-0015 calls `scorer_tested` fine when the judge got every entry right, so it would say fine about five that were never asked. An `entry` may also be ambiguous: two entries may share an id today, because `validation_set.rs` then names them by number and reports nothing."
+fix = "Put the entries that the run will ask into the Run record, in order, each with its id and assertion, and let `Validation` and `JudgeValidation` point to one by its number from 1. An empty list when no judge scores. Add it to the table of changes."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0010.md:72"
+what = "Part 2. The checks between records let through what would change a rate. A score 'of a case and an assertion that the run has' may be of another case than its trial's, or of an assertion that this case doesn't select. A trial that was set aside may have a score. A control may cover a case that isn't selected, for which nothing can be counted, and two cases of the run may share an id. Calls and judge validations aren't mentioned. And a lost score isn't noticed, though the paragraph says that a lost line would be: under `first_success`, losing the one that failed also makes the case lack trials."
+fix = "Refuse each of these. A score is of its trial's own case, or for a control's trial of a case that the control covers, and of an assertion that the run lists for that case. A trial that was set aside, and one of a reference case alone, has none. Each id in `cases` comes once, and `covers` holds selected cases only. A call and a judge validation name a trial or entry that can be there. For a missing score: say in the notes that it reads as incomplete, or refuse it in a run that has an End, if every score is recorded before the End."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0010.md:90"
+what = "Part 3. The story says that two definitions that mean the same have the same digest. The plan lets a usual value that is written out, such as `id = \"id\"`, count as a change. That is the safe side, and it isn't in the table of changes, so the story would go on promising something else. An entry of the validation set for an assertion that no judge scores is a similar case: `validation_set.rs` ignores it, and the plan doesn't say whether it is covered."
+fix = "Add both to the table and to the story: the digest is of what is written, whatever it would mean. Only comments, spacing, the order of keys and `4` for `4.0` don't matter."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0010.md:89"
+what = "Part 3. Three edges of the digest aren't settled. (a) A judge or an attacker is needed and `prompts` has no text for it. A part made without it would pass for a whole one. (b) An approved exception can take `scorer_tested` away, so a judged eval with no validation set can run. The plan gives a value only for no judged assertion. (c) 'A whole number written without a fraction' is easy to write as a cast to `i64`, and then 1e19 and 1e300 come out the same."
+fix = "(a) `prompts` is not known then, as with a file that is missing from `hashes`. (b) The empty list. The part `eval` changes when a set is named later. (c) Cast only where the number stays the same, and test two large numbers that must differ, and `-0.0` beside `0`."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0010.md:44"
+what = "Parts 1 and 2. A few meanings are left open, and the next stories would each have to guess. (a) `of` for a selected reference case: its trials count as the eval's, and `missing` and the rates go wrong if one is recorded as `reference`. (b) Whether a control's position starts from 0 or 1. The code of today counts from 1. (c) The form of `started` and `at`. CORE-0015 and CLI-0010 look for the newest run by it, and free text can't be compared. (d) What `status` is when the stopping rule isn't recorded, now that `read` compares it with the rule."
+fix = "(a) `reference` only for a case that isn't selected, and `read` refuses it otherwise. (b) From 1. (c) One form in UTC, such as `2026-12-28T19:02:00Z`, and anything else is damage. (d) `read` accepts whatever was recorded, because nobody can say otherwise. Test it with a trial that is set aside."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0010.md:10"
+what = "'We share no file but `lib.rs`' isn't true. Pull request 66 also changes `repository/mod.rs`, in the line that exports `Price`, and `GLOSSARY.md`, in the lines under Cost. The changes are small and in other places, so this is a matter of merging and not of design. `main` has also moved, to aa82a52, which only changes how digits are compared."
+fix = "Correct the sentence. Touch `repository/mod.rs` only in part 3, which needs it to reach an eval's table, and leave the `Price` line alone. Start each part from the newest `main`."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0010.md:54"
+what = "Part 1. Two rules of `read` don't come by themselves from serde. A field that may be null is read as null when it is left out. And `Exception` flattens `change`, which doesn't go together with refusing unknown fields: tried, every exception is refused then, and without it an extra field is let through. The plan has tests for both, so this only says where the work is."
+fix = "Read each field that may be null with a function of its own, so that leaving it out is a fault. Read an exception through a private type with all its fields, and turn that into `Exception`, so that what `check` prints stays as it is."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0010.md:138"
+what = "CLI-0009 says that a generated control's case is recorded as it was played, and the plan leaves it to add a field. But `records/` isn't in the `paths` of CLI-0009, and a field that is new would make every earlier run unreadable by the rule that a field left out is damage."
+fix = "For the orchestrator: add `crates/sonometer-core/src/records/**` to the `paths` of CLI-0009. No live run can exist before CLI-0011, so the format may still change until then without a new number. Say that in the notes."

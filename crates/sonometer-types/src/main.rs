@@ -4,11 +4,17 @@
 use schemars::generate::SchemaSettings;
 use schemars::{JsonSchema, Schema};
 use sonometer_core::answer::{CheckAnswer, Dollars, EvalAnswer, NotRecorded, Status};
-use sonometer_core::catalogue::{Entry, EntryKind, Input, Scorer};
+use sonometer_core::catalogue::{Control, Entry, EntryKind, Input, Metric, Role, Score, Scorer};
 use sonometer_core::finding::{Check, Finding, State};
 use sonometer_core::list::{List, ListAnswer};
 use sonometer_core::plan::{CasesNeeded, PlannedIntervals, Reply};
+use sonometer_core::records::{
+    Budget, Call, CameBack, Commit, Configuration, Digest, End, JudgeValidation, LookedFor, Model,
+    ModelReply, Models, PlayedFor, Record, Recorded, Run, RunAssertion, RunCase, RunControl,
+    RunEntry, Stopping, Tokens, ToolCall, Trial, TrialScore, TrialStatus, Turn, Unit, Why, Within,
+};
 use sonometer_core::repository::{Change, Exception, FileKind, NamedFile, Threshold};
+use sonometer_core::scoring::{Ended, LeftOut};
 use sonometer_core::start::{Differences, Line, NewFile, NewLine, Setup};
 use sonometer_core::statistics::Interval;
 use sonometer_wasm::question::{
@@ -77,6 +83,42 @@ fn types() -> String {
         declaration::<PlannedIntervals>(&config),
         declaration::<CasesNeeded>(&config),
         declaration::<Reply<CasesNeeded>>(&config),
+        declaration::<Metric>(&config),
+        declaration::<Role>(&config),
+        declaration::<Control>(&config),
+        declaration::<Score>(&config),
+        declaration::<Ended>(&config),
+        declaration::<LeftOut>(&config),
+        declaration::<Record>(&config),
+        declaration::<Recorded<String>>(&config),
+        declaration::<Run>(&config),
+        declaration::<Configuration>(&config),
+        declaration::<Model>(&config),
+        declaration::<Commit>(&config),
+        declaration::<Models>(&config),
+        declaration::<Stopping>(&config),
+        declaration::<Budget>(&config),
+        declaration::<Unit>(&config),
+        declaration::<Digest>(&config),
+        declaration::<RunCase>(&config),
+        declaration::<RunAssertion>(&config),
+        declaration::<RunControl>(&config),
+        declaration::<RunEntry>(&config),
+        declaration::<Call>(&config),
+        declaration::<Within>(&config),
+        declaration::<CameBack>(&config),
+        declaration::<ModelReply>(&config),
+        declaration::<ToolCall>(&config),
+        declaration::<Tokens>(&config),
+        declaration::<Trial>(&config),
+        declaration::<PlayedFor>(&config),
+        declaration::<TrialStatus>(&config),
+        declaration::<Turn>(&config),
+        declaration::<LookedFor>(&config),
+        declaration::<TrialScore>(&config),
+        declaration::<JudgeValidation>(&config),
+        declaration::<End>(&config),
+        declaration::<Why>(&config),
     ]
     .join("\n")
 }
@@ -86,13 +128,15 @@ fn declaration<T: TS>(config: &Config) -> String {
     format!("{comment}export {}\n", T::decl(config))
 }
 
-/// One schema for each object that a command prints as JSON.
-fn schemas() -> [(&'static str, Schema); 4] {
+/// One schema for each object that a command prints as JSON, and one for a
+/// record of a run.
+fn schemas() -> [(&'static str, Schema); 5] {
     [
         ("check", schema::<CheckAnswer>()),
         ("list", schema::<List>()),
         ("plan-intervals", schema::<PlannedIntervals>()),
         ("plan-cases-needed", schema::<CasesNeeded>()),
+        ("record", schema::<Record>()),
     ]
 }
 

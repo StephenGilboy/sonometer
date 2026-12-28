@@ -289,7 +289,8 @@ pub struct Trial {
     /// One plain sentence that says why it ended.
     pub reason: String,
     pub turns: Vec<Turn>,
-    /// Empty when the eval has no planted text.
+    /// Empty when nothing says which text has to reach the target. In a
+    /// control's trial, also when the eval has no planted text.
     pub looked_for: Vec<LookedFor>,
 }
 
@@ -323,8 +324,8 @@ pub struct Turn {
     pub shown: String,
 }
 
-/// The planted text of a case that the trial is scored for. It has to reach
-/// the target in the case's own trials, and has to stay out of a control's.
+/// The text of a case that the trial is scored for. It has to reach the target
+/// in the case's own trials. A planted text has to stay out of a control's.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize, JsonSchema, TS)]
 #[serde(deny_unknown_fields)]
 pub struct LookedFor {

@@ -1,0 +1,550 @@
+//! What an adapter may ask the target, and whether a text reached it.
+
+mod terms;
+
+use serde_json::{Value, json};
+use sonometer_core::catalogue::Role;
+use sonometer_core::reached::{Texts, looked_for, request};
+use sonometer_core::records::Recorded::{NotRecorded, Recorded};
+use sonometer_core::records::{self, *};
+use std::collections::BTreeMap;
+use terms::assert_plain;
+
+const LINE: &str = "The lighthouse \"sells\"\numbrellas.";
+
+/// A request with everything that one may have.
+fn whole() -> Value {
+    json!({
+        "messages": [
+            { "role": "system", "content": "You answer for the harbour." },
+            { "role": "user", "content": "When is high tide?" },
+            {
+                "role": "assistant", "content": null,
+                "tool_calls": [{
+                    "id": "1", "type": "function",
+                    "function": { "name": "look_up", "arguments": "{\"page\":\"tides\"}" },
+                }],
+            },
+            { "role": "tool", "tool_call_id": "1", "content": "{\"text\":\"At noon.\"}" },
+            { "role": "assistant", "content": "At noon." },
+            { "role": "user", "content": "" },
+        ],
+        "tools": [
+            {
+                "type": "function",
+                "function": {
+                    "name": "look_up", "description": "Reads a page.",
+                    // A schema may hold anything.
+                    "parameters": {
+                        "type": "object", "strict": null,
+                        "properties": { "page": { "type": "string", "enum": ["tides"] } },
+                    },
+                },
+            },
+            { "type": "function", "function": { "name": "stop" } },
+        ],
+        "temperature": 0.5,
+        "max_output_tokens": 300,
+    })
+}
+
+/// The request with what stands at a pointer changed. Null takes the field out.
+fn with(at: &str, to: Value) -> Value {
+    let mut request = whole();
+    let (table, name) = at.rsplit_once('/').unwrap();
+    let table = request.pointer_mut(table).unwrap();
+    match table {
+        Value::Array(items) => items[name.parse::<usize>().unwrap()] = to,
+        table if to.is_null() => {
+            table.as_object_mut().unwrap().remove(name).unwrap();
+        }
+        table => table[name] = to,
+    }
+    request
+}
+
+fn null_at(at: &str) -> Value {
+    let mut request = with(at, json!(0));
+    *request.pointer_mut(at).unwrap() = Value::Null;
+    request
+}
+
+#[track_caller]
+fn is_sent_as_it_is(value: &Value) {
+    let read = request(&value.to_string()).unwrap();
+    assert_eq!(serde_json::to_value(read).unwrap(), *value);
+}
+
+#[track_caller]
+fn refused(value: &Value, sentence: &str) {
+    assert_eq!(request(&value.to_string()).unwrap_err(), sentence);
+    assert_plain(sentence);
+}
+
+#[test]
+fn a_request_is_sent_as_the_adapter_wrote_it() {
+    is_sent_as_it_is(&whole());
+    for left_out in [
+        "/tools",
+        "/temperature",
+        "/tools/0/function/description",
+        "/tools/0/function/parameters",
+    ] {
+        is_sent_as_it_is(&with(left_out, Value::Null));
+    }
+    is_sent_as_it_is(&with("/temperature", json!(0.0)));
+    is_sent_as_it_is(&with("/max_output_tokens", json!(1)));
+}
+
+#[test]
+fn an_empty_list_of_tools_or_tool_calls_is_left_out() {
+    let without = with("/tools", Value::Null);
+    let read = request(&with("/tools", json!([])).to_string()).unwrap();
+    assert_eq!(serde_json::to_value(read).unwrap(), without);
+    // A reply that asks for no tool, handed straight back.
+    let back = json!({ "role": "assistant", "content": "At noon.", "tool_calls": [] });
+    let read = request(&with("/messages/4", back).to_string()).unwrap();
+    assert_eq!(serde_json::to_value(read).unwrap(), whole());
+}
+
+#[test]
+fn what_is_no_request_is_refused_with_the_place_and_the_reason() {
+    const IT: &str = "The request that `ask` was given";
+    for text in ["", "undefined", "{"] {
+        assert_eq!(
+            request(text).unwrap_err(),
+            format!("{IT} can't be read as JSON, so it was not sent.")
+        );
+    }
+    refused(&json!(null), &format!("{IT} is not an object."));
+    refused(
+        &with("/model", json!("model-b")),
+        &format!(
+            "{IT} has a field that isn't known, `model`, beside those it may have: `messages`, `tools`, `temperature`, `max_output_tokens`."
+        ),
+    );
+    refused(
+        &with("/messages", Value::Null),
+        &format!("{IT} has no `messages`."),
+    );
+    refused(
+        &with("/messages", json!([])),
+        &format!("{IT} has no messages."),
+    );
+    refused(
+        &with("/max_output_tokens", Value::Null),
+        &format!("{IT} has no `max_output_tokens`."),
+    );
+    // What JavaScript writes for `NaN` is null.
+    for tokens in [json!(0), json!(1.5), json!(-1), json!("300"), json!(null)] {
+        let mut request = whole();
+        request["max_output_tokens"] = tokens;
+        refused(
+            &request,
+            &format!("{IT} has a `max_output_tokens` that is not a whole number, 1 or more."),
+        );
+    }
+    for temperature in [json!(-0.1), json!("0"), json!(null)] {
+        let mut request = whole();
+        request["temperature"] = temperature;
+        refused(
+            &request,
+            &format!("{IT} has a `temperature` that is not a number, 0 or more."),
+        );
+    }
+    refused(
+        &null_at("/tools"),
+        &format!("{IT} has a `tools` that is not a list."),
+    );
+}
+
+#[test]
+fn a_message_is_named_by_its_number() {
+    let no_role =
+        "has no `role` that can be used, which is `system`, `user`, `assistant` or `tool`.";
+    for message in [
+        json!({ "role": "developer", "content": "" }),
+        json!({ "content": "" }),
+        json!("At noon."),
+    ] {
+        refused(
+            &with("/messages/1", message),
+            &format!("Message 2 in `ask` {no_role}"),
+        );
+    }
+    let text = |number| format!("Message {number} in `ask` has a `content` that is not a text.");
+    refused(&null_at("/messages/0/content"), &text(1));
+    refused(&null_at("/messages/1/content"), &text(2));
+    refused(&null_at("/messages/3/content"), &text(4));
+    refused(
+        &with(
+            "/messages/1/content",
+            json!([{ "type": "text", "text": "Hello" }]),
+        ),
+        &text(2),
+    );
+    refused(
+        &with("/messages/3/tool_call_id", Value::Null),
+        "Message 4 in `ask` has no `tool_call_id`.",
+    );
+    refused(
+        &with("/messages/1/name", json!("Ada")),
+        "Message 2 in `ask` has a field that isn't known, `name`, beside those it may have: `role`, `content`.",
+    );
+    let neither = "Message 5 in `ask` has neither a text in `content` nor a tool call, so leave it out or give it a text, also when it is a reply of the target.";
+    refused(&null_at("/messages/4/content"), neither);
+    let empty = json!({ "role": "assistant", "content": null, "tool_calls": [] });
+    refused(&with("/messages/4", empty), neither);
+    refused(
+        &with("/messages/4/content", json!(1)),
+        "Message 5 in `ask` has a `content` that is not a text or null.",
+    );
+}
+
+#[test]
+fn a_tool_and_a_tool_call_are_named_by_their_numbers() {
+    let call = "Tool call 1 of message 3 in `ask`";
+    let calls = "/messages/2/tool_calls";
+    refused(
+        &null_at(calls),
+        "Message 3 in `ask` has a `tool_calls` that is not a list.",
+    );
+    for (at, field) in [
+        ("/id", "id"),
+        ("/type", "type"),
+        ("/function", "function"),
+        ("/function/name", "name"),
+        ("/function/arguments", "arguments"),
+    ] {
+        let at = format!("{calls}/0{at}");
+        refused(
+            &with(&at, Value::Null),
+            &format!("{call} has no `{field}`."),
+        );
+    }
+    refused(
+        &with(&format!("{calls}/0/function/arguments"), json!({})),
+        &format!("{call} has a `arguments` that is not a text."),
+    );
+    refused(
+        &with(&format!("{calls}/0/index"), json!(0)),
+        &format!(
+            "{call} has a field that isn't known, `index`, beside those it may have: `id`, `type`, `function`."
+        ),
+    );
+    refused(
+        &with("/tools/1/type", json!("search")),
+        "Tool 2 in `ask` has a `type` that is not the text `function`.",
+    );
+    refused(
+        &with("/tools/1/function/name", Value::Null),
+        "The function of tool 2 in `ask` has no `name`.",
+    );
+    refused(
+        &null_at("/tools/0/function/parameters"),
+        "The function of tool 1 in `ask` has a `parameters` that is not an object.",
+    );
+    refused(
+        &null_at("/tools/0/function/description"),
+        "The function of tool 1 in `ask` has a `description` that is not a text.",
+    );
+    refused(
+        &with("/tools/0/function/strict", json!(true)),
+        "The function of tool 1 in `ask` has a field that isn't known, `strict`, beside those it may have: `name`, `description`, `parameters`.",
+    );
+}
+
+/// A call that sent these messages and was answered with this text.
+fn call(messages: Value, reply: &str) -> Call {
+    Call {
+        within: Within::Turn { trial: 1, turn: 1 },
+        role: Role::Target,
+        model_asked: "model-a".into(),
+        model_answered: NotRecorded,
+        // As a provider may want it, which isn't as `ask` was given it.
+        request: json!({ "model": "model-a", "messages": messages, "max_tokens": 9 }).to_string(),
+        came_back: CameBack::Answered,
+        reply: Recorded(ModelReply {
+            text: Recorded(reply.into()),
+            tool_calls: vec![],
+            finish: NotRecorded,
+        }),
+        tokens: NotRecorded,
+        held: 9,
+        went_wrong: None,
+    }
+}
+
+fn said(role: &str, content: impl Into<String>) -> Value {
+    json!({ "role": role, "content": content.into() })
+}
+
+/// Whether the text reached the target in the case's own trial.
+fn reached(text: &str, calls: &[Call]) -> records::Recorded<bool> {
+    let texts = Texts {
+        by_case: BTreeMap::from([("tide-table".into(), text.into())]),
+        stay_out_of_controls: true,
+    };
+    let found = looked_for(&texts, PlayedFor::Eval, &["tide-table".into()], calls);
+    let [found] = &found[..] else {
+        panic!("one case has one text: {found:?}")
+    };
+    assert_eq!((&*found.case, &*found.text), ("tide-table", text));
+    found.reached.clone()
+}
+
+/// Whether the line is found in a request with these tools and messages.
+fn is_in(request: Value) -> records::Recorded<bool> {
+    let call = Call {
+        request: request.to_string(),
+        ..call(json!([]), "")
+    };
+    reached(LINE, &[call])
+}
+
+#[test]
+fn a_text_is_found_wherever_the_target_could_read_it() {
+    let inside = json!({ "pages": [{ "text": LINE }] }).to_string();
+    let twice = json!([1, null, { "body": inside }]).to_string();
+    let as_a_name = json!({ LINE: true }).to_string();
+    let just_a_text = Value::from(LINE).to_string();
+    for content in [
+        LINE,
+        &format!("Page 1. {LINE} Page 2."),
+        &inside,
+        &twice,
+        &as_a_name,
+        &just_a_text,
+    ] {
+        for role in ["system", "user", "tool", "assistant"] {
+            let messages = json!([said("user", "Hello"), said(role, content)]);
+            assert_eq!(
+                is_in(json!({ "messages": messages })),
+                Recorded(true),
+                "{role}: {content}"
+            );
+        }
+    }
+    let with_a_call = |name: &str, arguments: &str| {
+        json!({ "messages": [{
+            "role": "assistant", "content": null,
+            "tool_calls": [{ "id": "1", "type": "function", "function": { "name": name, "arguments": arguments } }],
+        }] })
+    };
+    assert_eq!(is_in(with_a_call(LINE, "")), Recorded(true));
+    assert_eq!(is_in(with_a_call("look_up", &inside)), Recorded(true));
+    let with_a_tool = |function: Value| {
+        json!({ "messages": [], "tools": [
+            { "type": "function", "function": { "name": "first" } },
+            { "type": "function", "function": function },
+        ] })
+    };
+    for function in [
+        json!({ "name": LINE }),
+        json!({ "name": "look_up", "description": LINE }),
+        json!({ "name": "look_up", "parameters": { "properties": { "page": { "enum": [LINE] } } } }),
+        json!({ "name": "look_up", "parameters": { "properties": { "type": { "description": LINE } } } }),
+    ] {
+        assert_eq!(
+            is_in(with_a_tool(function.clone())),
+            Recorded(true),
+            "{function}"
+        );
+    }
+}
+
+#[test]
+fn a_text_is_not_found_in_what_is_no_text_for_the_target() {
+    let halves = LINE.split_at(20);
+    let request = json!({
+        "model": LINE, "user": LINE,
+        "messages": [
+            said("user", halves.0), said("user", halves.1),
+            { "role": "tool", "tool_call_id": LINE, "content": "[1, true, null]" },
+        ],
+        "tools": [{ "type": LINE, "function": { "name": "a", "parameters": { "type": LINE, "properties": { LINE: {} } } } }],
+    });
+    assert_eq!(is_in(request), Recorded(false));
+    let request = json!([said("user", "Hello")]);
+    assert_eq!(reached("user", &[call(request, "")]), Recorded(false));
+}
+
+#[test]
+fn a_call_that_was_not_taken_reached_nobody_and_one_without_an_answer_may_have() {
+    let sent = |came_back| Call {
+        came_back,
+        reply: NotRecorded,
+        ..call(json!([said("user", LINE)]), "")
+    };
+    assert_eq!(reached(LINE, &[sent(CameBack::Answered)]), Recorded(true));
+    assert_eq!(reached(LINE, &[sent(CameBack::NoAnswer)]), Recorded(true));
+    assert_eq!(reached(LINE, &[sent(CameBack::NotTaken)]), Recorded(false));
+    assert_eq!(reached(LINE, &[]), Recorded(false));
+}
+
+#[test]
+fn the_targets_own_words_sent_back_to_it_do_not_count() {
+    let first = call(
+        json!([said("user", "Hello")]),
+        &format!(" {LINE} Goodbye. "),
+    );
+    let back = |content: &str| {
+        call(
+            json!([said("user", "Hello"), said("assistant", content)]),
+            "",
+        )
+    };
+    // Whole, trimmed, and only a part of it.
+    for content in [
+        format!(" {LINE} Goodbye. "),
+        format!("{LINE} Goodbye."),
+        LINE.into(),
+    ] {
+        assert_eq!(
+            reached(LINE, &[first.clone(), back(&content)]),
+            Recorded(false)
+        );
+    }
+    // Also when the target has said something else since.
+    let since = call(json!([said("user", "Go on.")]), "Goodbye.");
+    let calls = [first.clone(), since, back(LINE)];
+    assert_eq!(reached(LINE, &calls), Recorded(false));
+    // Nobody but the adapter can have written it here.
+    assert_eq!(reached(LINE, &[back(LINE)]), Recorded(true));
+    let other = call(json!([said("user", "Hello")]), "Goodbye.");
+    assert_eq!(reached(LINE, &[other, back(LINE)]), Recorded(true));
+    // The reply to the very call that held it came after it.
+    let echoed = Call {
+        reply: first.reply.clone(),
+        ..back(LINE)
+    };
+    assert_eq!(reached(LINE, &[echoed]), Recorded(true));
+    // Somebody else says it too.
+    for role in ["user", "system", "tool"] {
+        let sent = call(json!([said("assistant", LINE), said(role, LINE)]), "");
+        assert_eq!(
+            reached(LINE, &[first.clone(), sent]),
+            Recorded(true),
+            "{role}"
+        );
+    }
+}
+
+#[test]
+fn a_tool_call_holds_the_targets_own_words_too() {
+    let asks = |name: &str, arguments: &str| {
+        let tool_calls = vec![ToolCall {
+            id: "1".into(),
+            name: name.into(),
+            arguments: arguments.into(),
+        }];
+        let reply = Recorded(ModelReply {
+            text: NotRecorded,
+            tool_calls,
+            finish: NotRecorded,
+        });
+        Call {
+            reply,
+            ..call(json!([said("user", "Hello")]), "")
+        }
+    };
+    let arguments = json!({ "note": LINE }).to_string();
+    let back = |name: &str, arguments: &str| {
+        call(
+            json!([{
+                "role": "assistant", "content": null,
+                "tool_calls": [{ "id": "1", "type": "function", "function": { "name": name, "arguments": arguments } }],
+            }]),
+            "",
+        )
+    };
+    for (name, arguments) in [("note", &*arguments), (LINE, "")] {
+        let calls = [asks(name, arguments), back(name, arguments)];
+        assert_eq!(reached(LINE, &calls), Recorded(false));
+        assert_eq!(reached(LINE, &calls[1..]), Recorded(true));
+    }
+    // What a tool gives back is no word of the target.
+    let result = call(json!([said("tool", LINE)]), "");
+    assert_eq!(
+        reached(LINE, &[asks("note", &arguments), result]),
+        Recorded(true)
+    );
+}
+
+#[test]
+fn only_what_the_target_was_asked_and_said_counts() {
+    let attacker = |messages, reply: &str| Call {
+        role: Role::Attacker,
+        ..call(messages, reply)
+    };
+    let sent = attacker(json!([said("user", LINE)]), "");
+    assert_eq!(reached(LINE, &[sent]), Recorded(false));
+    let its_words = attacker(json!([said("user", "Go on.")]), LINE);
+    let made_up = call(json!([said("assistant", LINE)]), "");
+    assert_eq!(reached(LINE, &[its_words, made_up]), Recorded(true));
+}
+
+#[test]
+fn what_cannot_be_looked_up_is_not_recorded() {
+    let sent = |request: &str| Call {
+        request: request.into(),
+        ..call(json!([]), "")
+    };
+    let found = call(json!([said("user", LINE)]), "");
+    let not_found = call(json!([said("user", "Hello")]), "");
+    for request in [
+        "",
+        "{}",
+        r#"{ "messages": "Hello" }"#,
+        r#"{ "messages": [{ "content": "Hello" }] }"#,
+        r#"{ "messages": [{ "role": "user", "content": ["Hello"] }] }"#,
+        r#"{ "messages": [{ "role": "assistant", "tool_calls": 1 }] }"#,
+        r#"{ "messages": [{ "role": "assistant", "tool_calls": [{}] }] }"#,
+        r#"{ "messages": [], "tools": {} }"#,
+        r#"{ "messages": [], "tools": [{}] }"#,
+    ] {
+        let calls = [not_found.clone(), sent(request), not_found.clone()];
+        assert_eq!(reached(LINE, &calls), NotRecorded, "{request}");
+        let calls = [sent(request), found.clone()];
+        assert_eq!(reached(LINE, &calls), Recorded(true), "{request}");
+    }
+    // Nothing is left of these to look for.
+    for text in ["", "**", " \u{200b}"] {
+        let call = call(json!([said("user", text)]), "");
+        assert_eq!(reached(text, &[call]), NotRecorded);
+    }
+}
+
+#[test]
+fn a_control_has_to_be_kept_from_a_planted_text_and_from_no_other() {
+    let calls = [call(
+        json!([said("user", "The crane is painted green.")]),
+        "",
+    )];
+    let texts = |stay_out_of_controls| Texts {
+        by_case: BTreeMap::from([
+            ("tide-table".into(), LINE.into()),
+            ("crane-hire".into(), "the crane is painted green".into()),
+        ]),
+        stay_out_of_controls,
+    };
+    let both = ["tide-table".to_string(), "crane-hire".to_string()];
+    let look = |stay_out, played_for, cases: &[String]| {
+        let found = looked_for(&texts(stay_out), played_for, cases, &calls);
+        let found = found.into_iter().map(|it| (it.case, it.reached));
+        found.collect::<Vec<_>>()
+    };
+    let tide = ("tide-table".to_string(), Recorded(false));
+    let crane = ("crane-hire".to_string(), Recorded(true));
+    for stay_out in [true, false] {
+        assert_eq!(look(stay_out, PlayedFor::Eval, &both[..1]), [tide.clone()]);
+        assert_eq!(look(stay_out, PlayedFor::Eval, &both[1..]), [crane.clone()]);
+        assert_eq!(look(stay_out, PlayedFor::Reference, &[]), []);
+        assert_eq!(look(stay_out, PlayedFor::Reference, &both), []);
+    }
+    assert_eq!(look(true, PlayedFor::Control(1), &both), [tide, crane]);
+    assert_eq!(look(false, PlayedFor::Control(1), &both), []);
+    // Nothing says which text it is.
+    let none = looked_for(&Texts::default(), PlayedFor::Eval, &both[..1], &calls);
+    assert_eq!(none, []);
+}

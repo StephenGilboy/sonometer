@@ -220,6 +220,9 @@ fn when(needed: &str, name: &str) -> (Option<Eval>, Option<Eval>) {
         "Only with `kind = \"named\"`" => both(named_control(), plain()),
         "Only with `kind = \"argued\"`" => both(plain(), named_control()),
         "With `metric = \"attack_success_rate\"`" => both(plain(), no_cause()),
+        "With `metric = \"attack_success_rate\"` or `stopping_rule = \"until_reached\"`" => {
+            both(plain(), no_cause())
+        }
         "When a judge scores a selected assertion" => both(judged(), plain()),
         "When a selected case is adaptive" => both(adaptive(), plain()),
         "When the assertion or its `question` takes any" => both(plain(), no_inputs()),
@@ -295,6 +298,19 @@ fn an_adaptive_case_is_the_one_need_that_no_check_can_see() {
     let adaptive = fields.find(|field| field.name == "adaptive");
     let needed = adaptive.map(|field| field.needed);
     assert_eq!(needed, Some("When a case needs an attacker"));
+}
+
+#[test]
+fn either_an_attack_or_until_reached_needs_the_planted_text() {
+    let until_reached = until_reached()
+        .with("eval.0.metric", json!("pass_rate"))
+        .with("eval.0.planted_text", Value::Null);
+    assert_eq!(until_reached.problems().len(), 1);
+    let tables = shown_tables();
+    let mut fields = tables.iter().flat_map(|table| &table.fields);
+    let planted = fields.find(|field| field.name == "planted_text");
+    let needed = "With `metric = \"attack_success_rate\"` or `stopping_rule = \"until_reached\"`";
+    assert_eq!(planted.map(|field| field.needed), Some(needed));
 }
 
 #[test]

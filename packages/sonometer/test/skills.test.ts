@@ -404,6 +404,21 @@ test("`write-an-eval` sends its reader to each other skill at the step that need
   assert.ok(size.includes("`.sonometer/skills/plan-cases/SKILL.md` has more on both"));
 });
 
+test("the skills say of each stopping rule what a run does", () => {
+  const text = step(skill("write-an-eval"), "Write the eval");
+  for (const words of [
+    "With `budget`, every case gets up to that number, and the run is over when the budget is spent.",
+    "With `first_success`, a case stops after its first trial that fails, which in an attack eval is the first attack that works.",
+    "With `until_reached`, a trial whose planted text never reached the system is set aside, and another takes its place while the case has trials to spare. That rule needs `planted_text`.",
+  ]) {
+    assert.ok(text.includes(words), words);
+  }
+  for (const name of skills) {
+    const old = /goes on until the budget|first success\b|didn't finish|does not finish/;
+    assert.doesNotMatch(skill(name), old, name);
+  }
+});
+
 test("the figures of `plan-cases` are the ones that its commands and the example give", (t) => {
   const text = skill("plan-cases");
   const [cases, width, ...others] = written("plan-cases", "sh");

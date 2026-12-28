@@ -28,8 +28,13 @@ const EVERY_WRONG: [Wrong; 4] = [
 
 /// One problem for each field and what is wrong with it, however many
 /// assertions and cases share it. It is on the first of those assertions, in
-/// the order they are selected.
-pub fn check<'a>(place: &Place, eval: &'a Table, file: &CaseFile<'a>) -> Vec<Finding> {
+/// the order they are selected. Only the `tested` cases are looked at.
+pub fn check<'a>(
+    place: &Place,
+    eval: &'a Table,
+    file: &CaseFile<'a>,
+    tested: &[&Case<'a>],
+) -> Vec<Finding> {
     let names = file.selection.assertions.iter().copied();
     let used = |name| {
         used_inputs(eval, name)
@@ -43,7 +48,7 @@ pub fn check<'a>(place: &Place, eval: &'a Table, file: &CaseFile<'a>) -> Vec<Fin
             sources.push(input.source);
         }
     }
-    let faults = Faults::new(eval, file);
+    let faults = Faults::new(eval, file, tested);
     let on_source = |source: &Source| {
         let users: Vec<_> = inputs
             .iter()
@@ -57,7 +62,7 @@ pub fn check<'a>(place: &Place, eval: &'a Table, file: &CaseFile<'a>) -> Vec<Fin
 
 struct Faults<'a, 'b> {
     file: &'b CaseFile<'a>,
-    selected: Vec<&'b Case<'a>>,
+    tested: &'b [&'b Case<'a>],
     /// The field for the planted text, and the places in the list of the
     /// cases that were reported for it.
     planted: Option<(&'b str, Vec<usize>)>,
@@ -65,14 +70,14 @@ struct Faults<'a, 'b> {
 }
 
 impl<'a, 'b> Faults<'a, 'b> {
-    fn new(eval: &'b Table, file: &'b CaseFile<'a>) -> Self {
+    fn new(eval: &'b Table, file: &'b CaseFile<'a>, tested: &'b [&'b Case<'a>]) -> Self {
         let planted = eval::planted_field(eval).map(|field| {
-            let cases = fit::not_planted(file, field);
+            let cases = fit::not_planted(tested, field);
             (field, cases.into_iter().map(|case| case.number).collect())
         });
         Faults {
             file,
-            selected: file.selected(),
+            tested,
             planted,
             has_faulty_id: file.has_faulty_id(),
         }
@@ -89,8 +94,8 @@ impl<'a, 'b> Faults<'a, 'b> {
             self.wrongs(name, input, case).contains(&wrong)
         };
         let mut users = users.to_vec();
-        users.retain(|user| self.selected.iter().any(|case| is_at_fault(user, case)));
-        let mut cases = self.selected.clone();
+        users.retain(|user| self.tested.iter().any(|case| is_at_fault(user, case)));
+        let mut cases = self.tested.to_vec();
         cases.retain(|case| users.iter().any(|user| is_at_fault(user, case)));
         let (name, input) = users.first()?;
         let place = place

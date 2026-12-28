@@ -422,7 +422,7 @@ fn trials_run_only_for_a_control_are_left_out_and_that_is_said() {
         (Value::Null, false),
         (json!([argued(every())]), false),
         (json!([generated(every())]), true),
-        (json!([named("lost-rope")]), false),
+        (json!([named("lost-rope")]), true),
         (
             json!([
                 argued(json!(["lost-rope"])),
@@ -489,10 +489,11 @@ fn a_control_under_a_misspelt_eval_may_belong_to_any_eval_of_the_file() {
 }
 
 #[test]
-fn a_named_control_case_counts_when_it_is_selected() {
+fn a_named_control_case_is_never_selected_so_its_trials_are_more() {
     let left_out = [("cases.select.exclude", json!(["lost-rope"]))];
     let control = || json!([named("lost-rope")]);
-    assert_eq!(with_controls(control(), &[]), (Some(EXAMPLE), false));
+    // It is selected, which is a problem.
+    assert_eq!(with_controls(control(), &[]), (Some(EXAMPLE), true));
     assert_eq!(with_controls(control(), &left_out), (Some(0.0264), true));
     let two = json!([
         { "cases": ["tide-table"], "kind": "named", "case": "crane-hire" },
@@ -500,7 +501,7 @@ fn a_named_control_case_counts_when_it_is_selected() {
     ]);
     assert_eq!(with_controls(two, &left_out), (Some(0.0264), true));
     let other = json!([named("tide-table")]);
-    assert_eq!(with_controls(other, &left_out), (Some(0.0264), false));
+    assert_eq!(with_controls(other, &left_out), (Some(0.0264), true));
 }
 
 #[test]

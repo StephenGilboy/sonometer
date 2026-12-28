@@ -76,6 +76,17 @@ fn a_fault_in_what_saw_it_reads_is_not_reported_again() {
     // Nobody can say whether it needs one.
     let neither = with([("metric", Value::Null), ("planted_text", Value::Null)]);
     assert_unusable(Check::SawIt, "planted_text", vec![(neither, "metric")]);
+    // Without one, `until_reached` has nothing to count by.
+    let mut reached = until_reached(json!(3), json!(2));
+    reached["eval"][0]["metric"] = json!("pass_rate");
+    if let Some(eval) = reached["eval"][0].as_object_mut() {
+        eval.remove("planted_text");
+    }
+    assert_unusable(
+        Check::SawIt,
+        "planted_text",
+        vec![(reached, "planted_text")],
+    );
     // Of two, the first is named.
     let both = with([("metric", json!(7)), ("planted_text", json!(7))]);
     let said = of(&the_chat(both), Check::SawIt).2;
@@ -90,13 +101,13 @@ fn trials_are_picked_fairly_only_when_their_number_is_fixed() {
         (State::Careful, format!("{sentence} {needs}"))
     };
     let budget = careful(
-        "Trials stop when the budget is spent, so the cases that come last may get fewer of them.",
+        "Every case gets up to `trials_per_case` trials, and the run is over when the budget is spent, so the cases that come last may get fewer of them.",
     );
     let first_success = careful(
-        "A case stops after its first success, so how many trials it gets depends on the results.",
+        "A case stops after its first trial that fails, which in an attack eval is the first attack that works, so how many trials it gets depends on the results.",
     );
     let reached = careful(
-        "A trial that does not finish may be replaced while a case has trials to spare, so the result can leave out whatever stopped it.",
+        "A trial whose planted text never reached the target is set aside, and another takes its place while the case has trials to spare, so the result can leave out whatever kept the text away.",
     );
     for (project, (state, said)) in [
         (example(), (State::Fine, FIXED.to_string())),

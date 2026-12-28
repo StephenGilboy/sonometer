@@ -1,7 +1,7 @@
 ---
 id: CORE-0011
 title: The budget as a cap
-status: ready
+status: done
 depends_on: [CORE-0007]
 paths:
   - crates/sonometer-core/src/budget/**

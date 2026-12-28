@@ -1,11 +1,13 @@
 //! The budget as a cap. It is asked before each call of a run and told after
 //! it, so that a run stops before it spends more than its budget.
 
+mod cost;
 mod money;
 mod tokens;
 
 use crate::catalogue::Role;
 use crate::repository::Prices;
+pub use cost::{ActualCost, Used, actual_cost};
 use money::{DOLLAR_DECIMALS, Rates, Rounded, counted};
 pub use tokens::{Reported, Tokens};
 

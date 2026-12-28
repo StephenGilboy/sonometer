@@ -93,8 +93,12 @@ impl Records {
     pub(super) fn takes_call(&self, call: &Call) -> bool {
         let has_sound_tokens = match &call.tokens {
             Recorded::Recorded(tokens) => {
+                // The budget believes no other report either, and a cost of
+                // nothing would come out of it.
                 let is_part = |cached: u64| cached <= tokens.input;
                 call.came_back != CameBack::NotTaken
+                    && tokens.input > 0
+                    && tokens.input.checked_add(tokens.output).is_some()
                     && !matches!(tokens.cached_input, Recorded::Recorded(cached) if !is_part(cached))
             }
             Recorded::NotRecorded => true,

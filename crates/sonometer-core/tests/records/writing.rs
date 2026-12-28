@@ -272,7 +272,7 @@ fn a_missing_value_is_never_a_zero_or_a_text() {
     };
     let tokens = |cached_input| {
         Recorded(Tokens {
-            input: 0,
+            input: 1,
             output: 0,
             cached_input,
         })
@@ -283,7 +283,7 @@ fn a_missing_value_is_never_a_zero_or_a_text() {
         with(tokens(Recorded(0))),
         with(Recorded(Tokens {
             input: u64::MAX,
-            output: u64::MAX,
+            output: 0,
             cached_input: Recorded(u64::MAX),
         })),
         // The words themselves, as the name of a model and as nothing.

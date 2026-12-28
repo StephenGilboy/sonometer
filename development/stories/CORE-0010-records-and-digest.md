@@ -38,7 +38,7 @@ The records as Rust types, with the generated JSON Schema and TypeScript types, 
 - **A trial's status** is `finished`, `incomplete` or `set aside`. Only `until_reached` sets trials aside.
 - **A run is one event after another,** each record written once and never changed. So whatever was written before a crash can still be read. A run with no End was cut off, and says so.
 - **Trials, turns, controls and entries are counted from 1.** A trial of a selected reference case is the eval's. Times are in UTC, such as `2026-12-28T19:02:00Z`.
-- **Text that isn't whole.** A last record that was cut while it was written is ignored, and the answer says that one was. A damaged record anywhere else makes the run one that can't be read, with the place named. A `format` that this version doesn't know does the same.
+- **Text that isn't whole.** A last record that was cut while it was written is ignored, and the answer says that one was. A damaged record anywhere else makes the run one that can't be read, with the place named. A `format` that this version doesn't know does the same, and so does a record that doesn't fit the ones before it: a trial out of number or of a case that the run doesn't have, a score that its trial doesn't get or gets twice, a score that is missing when the run has an end, or anything after the end.
 
 **When a case has had enough trials,** and what counts as missing when the run ends early:
 

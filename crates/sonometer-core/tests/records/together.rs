@@ -369,6 +369,21 @@ fn the_tokens_of_a_call_go_together() {
     fits(&with(CameBack::NoAnswer, cached(0)));
     fits(&with(CameBack::NotTaken, NotRecorded));
     does_not_fit(&with(CameBack::NotTaken, cached(0)), 2);
+
+    // What the budget wouldn't believe either.
+    let counted = |input, output| {
+        let tokens = Recorded(Tokens {
+            input,
+            output,
+            cached_input: NotRecorded,
+        });
+        with(CameBack::Answered, tokens)
+    };
+    fits(&counted(1, 0));
+    does_not_fit(&counted(0, 0), 2);
+    does_not_fit(&counted(0, 500), 2);
+    fits(&counted(u64::MAX - 1, 1));
+    does_not_fit(&counted(u64::MAX, 1), 2);
 }
 
 #[test]

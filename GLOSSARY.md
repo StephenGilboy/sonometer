@@ -45,6 +45,7 @@ Code, findings, file names, tests and stories use these words with these meaning
 | Script | The fixed replies that the models of a dry run give |
 | Reached | What is tested was found in what the target was sent |
 | Set aside | A trial under `until_reached` in which it never reached the target. It has no score and counts in no rate |
+| Missing | A trial that a case or a control should have had by the stopping rule and that has no record. It counts as incomplete |
 | Stopping rule | How the number of trials is decided |
 | Budget | The most a run may spend, in tokens or US dollars. A cap, never an estimate |
 

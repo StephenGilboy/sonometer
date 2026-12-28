@@ -1,0 +1,35 @@
+# The fix for both findings of CORE-0009-code-4.toml.
+story = "CORE-0009"
+kind = "code"
+round = 5
+pull_request = 65
+commit = "7f756d1fccfde5098498872b439b6ea174cf99d4"
+verdict = "approve"
+reviewed_on = 2026-12-28
+# 27 changes to `scoring/plain.rs`, each made alone in a copy, with `tests/scoring.rs`, `tests/scoring_text.rs` and
+# `tests/scoring_cost.rs`. The unchanged copy passed. A test failed for 26. The last line is the other one.
+broke = [
+  "Lowered digits marked as raised or as circled, raised ones as lowered or as circled, circled ones as raised, and `①` on the wrong side of the line: 'raised or lowered digits side by side are one number'",
+  "A lowered 0 or a lowered 9 not counted as lowered: 'raised or lowered digits side by side are one number'",
+  "A raised digit held together with a lowered one, digits in circles held together, and raised digits never held together: 'raised or lowered digits side by side are one number'",
+  "Raised digits held to a plain digit or to anything but their own kind, a plain number that goes on into a raised digit, also after a point, and no digit set apart at all: 'a raised lowered or circled digit is not part of the number beside it' and others",
+  "The number told from the text looked for, one end not asked, both ends needed, and the text before read forwards: 'a raised lowered or circled digit is not part of the number beside it' and others",
+  "A letter at the end held against a number: 'only the end that is a digit is held against a longer number'",
+  "Only one of the two texts read as digits, and the characters of two kinds overlapping by one: 'a raised digit is the same digit' and others",
+  "NOT NOTICED: the raised digits marked from U+FDCF on and not from U+FDD0. It changes nothing unless a text holds U+FDCF itself, a rare Arabic sign",
+]
+not_checked = [
+  "`check` on GitHub, which hadn't finished on this commit.",
+  "The builder's own 19 changes. The changes above were chosen separately.",
+  "`pnpm verify` on the result of merging with `main` at 265a7d2, which moved during this review. It merges with no conflict, and every Rust test passed on the result.",
+]
+
+# Checked and sound:
+# - `pnpm verify` passed here on this commit.
+# - Both findings of the last review are settled, and their examples are tests. `SO4` is in `SO₄²⁻`, `CO3` in `CO₃²⁻`, `CO2` in
+#   `CO₂¹` and `x1` in `x₁²`. `C1` still isn't in `C₁₂`, nor `1` in `340¹²`.
+# - 88 texts looked for in 88 others, on the `main` that the branch was made from and on this commit: formulas, ions, isotopes, powers,
+#   footnotes, prices, dates, versions, fractions and lists. What is no longer found is always a part cut from a longer number, such as
+#   `1` in `340¹²` or `①` in `12:30`, as the story now says. No ordinary text is lost.
+# - The limit is named in the story: `1` is found in `⑫`.
+# - The Intent is unchanged. Nothing here is Stephen's to merge, and nothing private is in the diff.

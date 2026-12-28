@@ -109,6 +109,48 @@ fn a_raised_lowered_or_circled_digit_is_not_part_of_the_number_beside_it() {
         not_found("340", text);
     }
     found("３４０", "**340**²");
+    found("340", "costs 340.²");
+    // Either of the two may be the raised one.
+    found("1", "340¹");
+    found("34", "5³⁴0");
+    found("³⁴⁰", "costs 340");
+    not_found("①", "costs 10");
+    not_found("①", "costs 21");
+    found("2", "x²5");
+    not_found("340²", "34025");
+}
+
+#[test]
+fn raised_or_lowered_digits_side_by_side_are_one_number() {
+    for (sought, text) in [
+        ("C1", "C₁₂"),
+        ("1", "340¹²"),
+        ("2", "340¹²"),
+        ("101", "10¹²"),
+    ] {
+        not_found(sought, text);
+    }
+    found("12", "340¹²");
+    found("C12", "C₁₂");
+    for digit in ["⁰", "¹", "⁵", "⁹"] {
+        not_found("1", &format!("340¹{digit}"));
+        not_found("1", &format!("340{digit}¹"));
+    }
+    for digit in ["₀", "₁", "₅", "₉"] {
+        not_found("C1", &format!("C₁{digit}"));
+        not_found("1", &format!("C{digit}₁"));
+    }
+    // A raised one beside a lowered one is another number.
+    found("SO4", "SO₄²⁻");
+    found("CO3", "CO₃²⁻");
+    found("CO2", "CO₂¹");
+    found("x1", "x₁²");
+    found("2", "x²₁");
+    // Two footnote marks, and two numbers in circles.
+    found("1", "340¹,²");
+    found("1", "①②");
+    found("1", "①①");
+    found("2", "①②");
 }
 
 #[test]
@@ -117,7 +159,10 @@ fn a_raised_digit_is_the_same_digit() {
         ("H2O", "h₂o"),
         ("②", "2"),
         ("⑩", "10"),
+        ("⑨", "9"),
         ("x⁰¹²³⁴⁵⁶⁷⁸⁹", "x0123456789"),
+        ("x₀₁₂₃₄₅₆₇₈₉", "x0123456789"),
+        ("⓪", "0"),
         ("½", "1\u{2044}2"),
     ] {
         found(one, other);

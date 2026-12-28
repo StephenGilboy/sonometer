@@ -1,0 +1,44 @@
+# The fix for both findings of CORE-0009-code-3.toml.
+story = "CORE-0009"
+kind = "code"
+round = 4
+pull_request = 65
+commit = "02c346998db722475cd989cb891229936bac902c"
+verdict = "changes"
+reviewed_on = 2026-12-28
+# 27 changes, each made alone in a copy, with `tests/scoring.rs`, `tests/scoring_text.rs` and `tests/scoring_cost.rs`: 24 to
+# `scoring/plain.rs` and 3 to `scoring/cost.rs`. The unchanged copy passed. A test failed for 25. The last line is the other two.
+broke = [
+  "The number told from the text looked for again, one end not asked, the text before read forwards, and before and after swapped: 'a raised lowered or circled digit is not part of the number beside it' and others",
+  "Raised digits side by side not held together, held to a plain digit instead, or held together over a comma: 'raised or lowered digits side by side are one number'",
+  "The rule for raised digits also used for plain ones, a plain number that goes on into a raised digit, also after a point: 'a raised lowered or circled digit is not part of the number beside it'",
+  "A letter at the end held against a number: 'only the end that is a digit is held against a longer number'",
+  "Circled digits taken for raised ones, raised ones for circled ones, and `①` on the wrong side of the line: 'raised or lowered digits side by side are one number'",
+  "A circled digit, or only the circled 9, not the digit that it is, and only one of the two texts read as digits: 'a raised digit is the same digit'",
+  "The most tokens, the first turn's or the last turn's taken for the reference figure: 'the reference figure is the fewest recorded tokens of a turn'",
+  "NOT NOTICED, twice: a raised 0 or a raised 9 not counted as raised. See the second finding",
+]
+not_checked = [
+  "`check` on GitHub, which hadn't finished on this commit.",
+  "The builder's own 16 changes. The changes above were chosen separately.",
+]
+
+# Checked and sound:
+# - `pnpm verify` passed here on this commit. `main` hasn't moved since the branch was made.
+# - Both findings of the last review are settled, and all its examples are tests. `1` is in `340¹` and not in `340¹²`, `C1` isn't in
+#   `C₁₂`, `①` isn't in `10`, and digits in circles are never held together. The story names `⑫` as the limit.
+# - 50 pairs of texts, run on `main` and on this commit. Those that got worse all have a raised digit beside a lowered one, which is
+#   the first finding.
+# - The Intent is unchanged. Nothing here is Stephen's to merge, and nothing private is in the diff.
+
+[[finding]]
+blocking = true
+where = "crates/sonometer-core/src/scoring/plain.rs:84"
+what = "Raised and lowered digits have the same mark, so a lowered digit with a raised one after it is read as one number. `SO4` is no longer found in `SO₄²⁻`, `CO3` in `CO₃²⁻`, `CO2` in `CO₂¹` with a footnote mark, or `x1` in `x₁²`. All of them are found on `main`. These are ordinary ways to write an ion, a footnote and a square, and a `not_contains` with `SO4` or `CO2` would now pass wrongly, which the story calls the worse mistake."
+fix = "Give lowered digits a mark of their own, as circled ones have: raised beside raised is one number, lowered beside lowered is one number, and a raised one beside a lowered one is two. The 32 characters from U+FDD0 on have room for three sets of ten. Tried in a copy: the four come out right, `C1` still isn't in `C₁₂` nor `1` in `340¹²`, and every test of the three files passes. Add the four as tests, and say in the story that the two kinds stand apart from each other."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/scoring_text.rs:124"
+what = "Two changes go unnoticed: a raised 0 or a raised 9 that doesn't count as raised, so `1` would be found in `340¹⁰` and in `340¹⁹`. The code is right on both."
+fix = "Add both to the texts that aren't found, and the same two for lowered digits once they have their own mark."

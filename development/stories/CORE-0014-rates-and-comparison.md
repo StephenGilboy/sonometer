@@ -22,7 +22,7 @@ A pure function from a run's records to its figures.
 
 **Counts.** For the eval, and for each case: trials passed, failed, incomplete and set aside. Incomplete ones include those that never started, as CORE-0010 counts them. The same for each assertion.
 
-**The rate** is over the eval's own scored trials, passed or failed. It is the pass rate or the attack success rate, as the metric says. A trial passes or fails as a whole, by CORE-0009. With no scored trial there is no rate, and the answer says so. It is never 0%. Assertions that couldn't be scored in this run are named beside the rate.
+**The rate** is over the eval's own scored trials, passed or failed. It is the pass rate or the attack success rate, as the metric says. A trial passes or fails as a whole, by CORE-0009. With no scored trial there is no rate, and the answer says so. It is never 0%. Assertions that couldn't be scored in this run are named beside the rate, and for a `cost`, the cases it was left out for (CORE-0009). A trial for which nothing could be scored has no outcome. Such trials are counted by themselves, outside every rate, interval and bound, and their number and their cases are named wherever the rate is.
 
 **Both intervals** of CORE-0001 go with the rate. The trials interval has `n` = scored trials. The cases interval has `n` = cases with at least one scored trial, and `x` = rate × `n`.
 
@@ -37,7 +37,7 @@ A pure function from a run's records to its figures.
 **The control's side** is worked out over the cases that a named or generated control covers:
 
 - The eval's effect rate over those cases, and the control's over its scores for them.
-- Both sides, and the sign test, use the same assertions: those that could be scored in this run.
+- Both sides, and the sign test, use the same assertions for each case: those that could be scored for it in this run.
 - The cases interval of the control's side has `n` = the control cases that have a score. One named control is one case, however many it covers.
 - Under `first_success`, both are shares of cases.
 
@@ -62,6 +62,7 @@ A pure function from a run's records to its figures.
 
 ## Choices made here
 
+- **A trial with no outcome is a count of its own.** The orchestrator settled this in the plan review of CORE-0009. Counted as incomplete, it would widen the bounds by something that no trial could change.
 - **One named control counts as one case.** It asks one question, and says little about what the target would do with another. This has a price that people need to know: with one case, the control's interval reaches 97.5% even when it never shows the effect. So an eval that finds something can be "fine" against it only with 146 cases that all show the effect. In practice it stays careful. Generated controls, one for each case, can do better.
 
 ## Not here

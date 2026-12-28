@@ -2,6 +2,7 @@
 
 use super::sample::{self, bare, first, text, whole};
 use sonometer_core::catalogue::{Control, Metric, Role, Score, Scorer, StoppingRule};
+use sonometer_core::finding::Check;
 use sonometer_core::records::Recorded::{NotRecorded, Recorded};
 use sonometer_core::records::*;
 use sonometer_core::scoring::{Ended, LeftOut};
@@ -29,12 +30,27 @@ fn comes_back(records: Vec<Record>) {
     assert_eq!(read_back(&records), records);
 }
 
-/// A run with one more record, or with another run in place of its first one.
+/// A run in which a trial may have any status, with one record after it.
 fn holds(record: Record) {
     comes_back(match record {
         Record::Run(_) => vec![record],
-        _ => vec![first(sample::run()), record],
+        _ => vec![first(any_status()), record],
     });
+}
+
+/// The same after a trial has ended.
+fn holds_after_a_trial(record: Record) {
+    let trial = Record::Trial(sample::trial());
+    let read = read_back(&[first(any_status()), trial, record.clone()]);
+    assert_eq!(read.len(), 3);
+    assert!(read.contains(&record), "not in {read:?}: {record:?}");
+}
+
+fn any_status() -> Run {
+    Run {
+        stopping: NotRecorded,
+        ..sample::run()
+    }
 }
 
 #[test]
@@ -74,7 +90,7 @@ fn every_choice_in_a_run_comes_back_the_same() {
         holds(first(Run {
             controls: vec![RunControl {
                 kind: *kind,
-                case: None,
+                case: (*kind == Control::Named).then(|| "no-line".into()),
                 covers: vec![],
             }],
             ..sample::run()
@@ -94,8 +110,7 @@ fn every_choice_in_a_run_comes_back_the_same() {
 #[test]
 fn every_choice_in_the_other_records_comes_back_the_same() {
     for within in [
-        Within::Turn { trial: 2, turn: 3 },
-        Within::Judging { trial: 2 },
+        Within::Turn { trial: 1, turn: 3 },
         Within::Validation { entry: 1 },
     ] {
         holds(Record::Call(Call {
@@ -103,6 +118,10 @@ fn every_choice_in_the_other_records_comes_back_the_same() {
             ..sample::call()
         }));
     }
+    holds_after_a_trial(Record::Call(Call {
+        within: Within::Judging { trial: 1 },
+        ..sample::call()
+    }));
     for (role, came_back) in
         Role::ALL
             .iter()
@@ -111,6 +130,7 @@ fn every_choice_in_the_other_records_comes_back_the_same() {
         holds(Record::Call(Call {
             role: *role,
             came_back,
+            tokens: NotRecorded,
             ..sample::call()
         }));
     }
@@ -126,19 +146,21 @@ fn every_choice_in_the_other_records_comes_back_the_same() {
             ..sample::trial()
         }));
     }
-    for (played_for, status) in [
-        (PlayedFor::Eval, TrialStatus::SetAside),
-        (PlayedFor::Control(1), TrialStatus::Incomplete),
-        (PlayedFor::Reference, TrialStatus::Finished),
+    for (case, played_for, status) in [
+        ("tide-table", PlayedFor::Eval, TrialStatus::SetAside),
+        ("no-line", PlayedFor::Control(1), TrialStatus::Incomplete),
+        ("quiet-day", PlayedFor::Reference, TrialStatus::Finished),
     ] {
         holds(Record::Trial(Trial {
+            case: case.into(),
+            looked_for: vec![],
             played_for,
             status,
             ..sample::trial()
         }));
     }
     for (score, scorer) in Score::ALL.iter().zip(Scorer::ALL) {
-        holds(Record::Score(TrialScore {
+        holds_after_a_trial(Record::Score(TrialScore {
             score: *score,
             scorer: Recorded(*scorer),
             ..sample::score()
@@ -149,7 +171,7 @@ fn every_choice_in_the_other_records_comes_back_the_same() {
         LeftOut::JudgeNotValidated,
         LeftOut::NoReferenceFigure,
     ] {
-        holds(Record::Score(TrialScore {
+        holds_after_a_trial(Record::Score(TrialScore {
             left_out: Some(left_out),
             ..sample::score()
         }));
@@ -164,15 +186,24 @@ fn every_choice_in_the_other_records_comes_back_the_same() {
 
 #[test]
 fn records_of_one_kind_keep_their_order() {
-    let mut records = vec![first(sample::run())];
+    let entry = sample::run().validation[0].clone();
+    let mut records = vec![first(Run {
+        validation: vec![entry; 3],
+        ..sample::run()
+    })];
     for number in 1..=3 {
         let request = number.to_string();
         let reason = number.to_string();
         records.push(Record::JudgeValidation(JudgeValidation {
+            entry: number,
             right: request.clone(),
             ..sample::judge_validation()
         }));
         records.push(Record::Call(Call {
+            within: Within::Turn {
+                trial: number,
+                turn: 1,
+            },
             request,
             ..sample::call()
         }));
@@ -241,7 +272,7 @@ fn a_missing_value_is_never_a_zero_or_a_text() {
     };
     let tokens = |cached_input| {
         Recorded(Tokens {
-            input: 0,
+            input: 1,
             output: 0,
             cached_input,
         })
@@ -250,7 +281,11 @@ fn a_missing_value_is_never_a_zero_or_a_text() {
         with(NotRecorded),
         with(tokens(NotRecorded)),
         with(tokens(Recorded(0))),
-        with(tokens(Recorded(u64::MAX))),
+        with(Recorded(Tokens {
+            input: u64::MAX,
+            output: 0,
+            cached_input: Recorded(u64::MAX),
+        })),
         // The words themselves, as the name of a model and as nothing.
         Call {
             model_answered: Recorded("not recorded".into()),
@@ -287,6 +322,20 @@ fn a_record_is_one_line_whatever_its_texts_hold() {
     assert_eq!(written.matches('\n').count(), 1);
     assert!(written.ends_with('\n'));
     holds(record);
+}
+
+#[test]
+fn a_number_that_is_not_finite_is_not_written() {
+    for number in [f64::INFINITY, f64::NEG_INFINITY, f64::NAN] {
+        let mut run = sample::run();
+        run.budget.amount = number;
+        assert!(line(&first(run)).is_err());
+        let run = Run {
+            exceptions: vec![sample::exception(Check::Enough, sample::threshold(number))],
+            ..sample::run()
+        };
+        assert!(line(&first(run)).is_err());
+    }
 }
 
 #[test]

@@ -80,7 +80,7 @@ fn a_run_with_no_end_was_cut_off_and_says_so() {
     let ended = read(text(&whole).as_bytes()).unwrap();
     assert_eq!(ended.remarks(), Vec::<&str>::new());
 
-    let cut_off = read(text(&whole[..5]).as_bytes()).unwrap();
+    let cut_off = read(text(&whole[..whole.len() - 1]).as_bytes()).unwrap();
     assert_eq!(cut_off.end, None);
     let no_end = "The run was cut off, because its records have no end.";
     assert_eq!(cut_off.remarks(), [no_end]);
@@ -265,7 +265,14 @@ fn each_record_has_its_place() {
     let after = [&whole[..], &whole[2..3]].concat();
     assert_eq!(
         unreadable(&text(&after)).sentence,
-        "Line 7 comes after the end of the run, so the run can't be read."
+        "Line 9 comes after the end of the run, so the run can't be read."
+    );
+    // Also when it was cut.
+    let cut = text(&whole) + "{\"tri";
+    assert_eq!(unreadable(&cut).line, 9);
+    assert_eq!(
+        unreadable(&cut).sentence,
+        unreadable(&text(&after)).sentence
     );
 }
 

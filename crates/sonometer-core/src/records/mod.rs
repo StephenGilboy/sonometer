@@ -6,11 +6,14 @@
 //! A field whose value may be missing is `Recorded`. One that may be null says
 //! in its comment what null means, and null never stands for a missing value.
 
+mod missing;
 mod read;
+mod together;
 
 use crate::catalogue::{Control, Metric, Role, Score, Scorer};
 use crate::repository::Exception;
 use crate::scoring::{Ended, LeftOut};
+pub use missing::{CaseLacks, ControlLacks, Missing, status};
 pub use read::{Records, Unreadable, line, read};
 use schemars::JsonSchema;
 use serde::{Deserialize, Deserializer, Serialize};
@@ -207,7 +210,8 @@ pub struct Call {
     pub request: String,
     pub came_back: CameBack,
     pub reply: Recorded<ModelReply>,
-    /// What the provider reported, when that can be believed.
+    /// What the provider reported, when that can be believed. A call that wasn't
+    /// taken has none.
     pub tokens: Recorded<Tokens>,
     /// The tokens that were held against the budget before the call went.
     pub held: u64,

@@ -499,7 +499,7 @@ fn pass_verdicts_fault(entry: &Table) -> Option<Fault> {
 
 /// The names of the inputs that a question uses, such as `text` in `{text}`.
 /// Any other use of braces is plain text.
-fn names_in_braces(question: &str) -> BTreeSet<&str> {
+pub fn names_in_braces(question: &str) -> BTreeSet<&str> {
     let is_name = |text: &&str| {
         !text.is_empty()
             && text

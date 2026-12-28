@@ -304,6 +304,9 @@ fn a_run_that_ended_has_no_open_trial() {
     // The run may have been cut off in it.
     open.pop();
     fits(&open);
+    // The first trial may be the open one.
+    let end = whole.pop().unwrap();
+    does_not_fit(&[first(run), turn(1), end], 3);
 }
 
 #[test]

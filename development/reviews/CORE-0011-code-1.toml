@@ -1,0 +1,73 @@
+# The first of two parts: the cap. The actual cost is the second.
+story = "CORE-0011"
+kind = "code"
+round = 1
+pull_request = 66
+commit = "ab62df33b33dcb6340e6c547702541c6a315bc0f"
+verdict = "approve"
+reviewed_on = 2026-12-28
+# 83 changes, each made alone in a copy, with `tests/budget.rs` and `tests/repository.rs` run each time. The unchanged copy
+# passed. Tests noticed 75, one of them by not compiling. The last three lines are the other eight. The lines that begin with
+# a number are for the story's acceptance lines.
+broke = [
+  "1. A bound that fits exactly refused, what is spent left out of the sum, a refusal that doesn't stop the run, and a stop that isn't looked at: 'a call that may not fit is refused and so is every later one' and others",
+  "2. The bound kept after a believed report, or nothing spent: 'what a call did not use is free for the next' and others",
+  "3. Each condition of a believed report gone or moved by one, and nothing or the whole bound spent in the wrong row: 'each way a call can come back leaves its own amount spent'",
+  "3 and 5. Each of the six comparisons gone, each limit in them moved by one or swapped, and an input or output of 0 or below counted or left out: 'a report that shows more than the call was allowed stops the run'",
+  "4. The bound at the ordinary, the cached or the cheaper price, and what stays spent too: 'real use never passes the budget when each call stays within its bound' and 'input costs its own price and the dearer one when nobody says what was cached'",
+  "5. A believed report never above its bound, or already at it: 'a believed report is held against the bound in the unit of the budget'",
+  "6. Four or six calls instead of five, a call that wasn't taken starting the count again, and an answer not doing so: 'five calls in a row without an answer stop the run'",
+  "7. Letters instead of bytes: 'the bound counts bytes and not letters'",
+  "8. A price rounded down, a budget rounded up, one decimal fewer, and input and output swapped: 'a budget in dollars lets no call through by rounding'",
+  "Starting: two models for one role accepted, a sentence said twice, and a cached price with a fault taken as none: 'a run starts only with a price for every model when the budget is in dollars' and 'a price for cached input is there or missing or has a fault'",
+  "`Budget` made `Clone`: 'a budget and an open call cannot be copied' doesn't compile",
+  "NOT NOTICED, and changes nothing: a sum of what is spent, or a bound, that starts again from 0, and text below zero read as a number",
+  "NOT NOTICED: every call held at the price of the first role, or of the last one. See the first finding",
+  "NOT NOTICED: the cost of input and output together starting again from 0, whole numbers beyond `u64` believed, and only the role just before looked at for a second model. See the second finding",
+]
+not_checked = [
+  "The actual cost, line 9 and the notes on it. They are for the second part.",
+  "The builder's own 90 changes and 11 more. The changes above were chosen separately.",
+  "What Cloudflare reports today about tokens and cached input. CLI-0011 looks that up.",
+]
+
+# Checked and sound:
+# - `pnpm verify` passed here on this commit, `check` is green on it, and `main` hasn't moved since it was merged in.
+# - `shows_more_than` is the rule of CORE-0011-plan-3.toml. My own test takes all 28,561 reports with each of the four numbers
+#   missing or from -1 to 10, for a request of 5 bytes and a limit of 3, cached input included. It trusts any part of a report,
+#   and works out whether some use agrees with it and whether an allowed one does. No report that shows an overrun this way was
+#   missed. No run was stopped without one, but by the sixth comparison. No allowed call was stopped by a true report with
+#   parts left out. Numbers in quotes gave the same.
+# - Whole runs: about 880,000 calls at prices from 0 to a million dollars, with up to 15 decimals and budgets with up to 21. Real
+#   use was summed exactly, apart from the code. Some calls went above their bounds, and reports had parts left out or in quotes.
+#   While each call kept to its limits, no run passed its budget. 607 runs did pass it, each by one call that showed more than it
+#   was allowed, and each ended there. Runs ended by an overrun that the report didn't show were left out, as the story says.
+# - Extremes: prices and budgets from 5e-324 up to 1e300, and limits up to the largest `u64`. What can't be counted is refused.
+# - `before` and `after` each take the old state, neither type can be copied or written as text, and their fields are private.
+#   There is no second use of an old one.
+# - Beyond 2^53 tokens the six comparisons can miss a single token: a limit of 2^53 and an output one above it goes on. No
+#   call comes near that. A price or budget with more than about 17 digits is read as the nearest `f64` before it is rounded.
+#   That is too little to matter.
+# - No Intent changed, and nothing here is Stephen's to merge. Outside the first `paths`, only the files that the plan names, the
+#   glossary, `lib.rs`, and one line of `repository/mod.rs`. Nothing private is in the diff.
+#
+# None of the findings below blocks: the code is right in the first two, and the third is about an adapter that doesn't exist yet.
+# The second part takes them.
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/budget.rs:570"
+what = "No test holds two roles with different prices in one budget in dollars. With every call held at the price of the role that was named first, all tests pass, and a dear judge would then be held at the price of a cheap target. That would break the Intent without a sound. The code is right: I tried three roles at three prices in three orders."
+fix = "Take a target at 1 dollar and a judge at 100 dollars a million, name them in both orders, and show for each the largest call that goes and the smallest that doesn't. Also let the property test draw a role for each call."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/budget.rs:441"
+what = "Three more changes go unnoticed, and the code is right on each. When the cost of the input is already the largest number there is, adding the output could start again from 0, and the call would go. An input of 1e30 with an output of 0 could be believed, and recorded as the largest `u64`. A role named with a second model is refused only by a test in which the two stand side by side."
+fix = "Add three cases: 100 bytes at 1e25 dollars a million with 1 token of output at 1 dollar, which is refused. An input of 1e30 with an output of 0, whose bound stays spent. And a target, a judge and then the target with another model."
+
+[[finding]]
+blocking = false
+where = "development/notes/CORE-0011.md:21"
+what = "The notes tell CLI-0011 not to add anything up, and say nothing of a provider that counts cached input beside the input. Its reports would be believed and too low: with an input of 250, 200 cached beside it and an output of 50, seven calls went in a budget of 3,000 and really used 3,500. With a total that counts all three, the fourth comparison can instead stop a run whose calls kept to their limits. The core can't tell such a report from one where the cached part is in the input."
+fix = "Say in the notes for CLI-0011 that `input` has to include its cached part. It looks up how the provider counts. If it counts them apart, the sum is a rule for the core and needs a small change here before that provider is used."

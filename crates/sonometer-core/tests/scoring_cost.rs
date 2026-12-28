@@ -187,6 +187,8 @@ fn the_reference_figure_is_the_fewest_recorded_tokens_of_a_turn() {
     assert_eq!(reference_figure(&[]), NoFigure);
     assert_eq!(reference_figure(&[done(&[])]), NoFigure);
     assert_eq!(reference_figure(&[done(&[not_recorded])]), NoFigure);
+    let between = [used(900), used(300), used(500)];
+    assert_eq!(reference_figure(&[done(&between)]), Figure(300));
     // One call of the turn isn't recorded, two are added up, and a turn that
     // never asked the target says nothing.
     let part = turn(&[(0, Some(5)), (0, None)]);

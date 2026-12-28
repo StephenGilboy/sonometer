@@ -24,15 +24,18 @@ impl Sought {
             rest.split_at_checked(self.0.len())
                 .is_some_and(|(here, after)| {
                     here.iter().map(lowered).eq(self.0.iter().map(lowered))
-                        && !self.is_cut_from_a_number(before, after)
+                        && !is_cut_from_a_number(before, here, after)
                 })
         })
     }
+}
 
-    fn is_cut_from_a_number(&self, before: &[char], after: &[char]) -> bool {
-        self.0.first().is_some_and(is_digit) && number_goes_on(before.iter().rev())
-            || self.0.last().is_some_and(is_digit) && number_goes_on(after.iter())
-    }
+/// Whether what was found is a part of a longer number. It is asked of what
+/// stands in the text and not of what was looked for, because only one of the
+/// two may be a raised digit.
+fn is_cut_from_a_number(before: &[char], here: &[char], after: &[char]) -> bool {
+    here.first().is_some_and(is_digit) && number_goes_on(before.iter().rev())
+        || here.last().is_some_and(is_digit) && number_goes_on(after.iter())
 }
 
 /// Whether what stands next to a digit belongs to the same number. A comma or

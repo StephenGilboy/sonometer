@@ -109,6 +109,17 @@ fn a_raised_lowered_or_circled_digit_is_not_part_of_the_number_beside_it() {
         not_found("340", text);
     }
     found("３４０", "**340**²");
+    found("340", "costs 340.²");
+    // Either of the two may be the raised one.
+    found("1", "340¹");
+    found("34", "5³⁴0");
+    found("³⁴⁰", "costs 340");
+    not_found("①", "costs 10");
+    not_found("①", "costs 21");
+    found("2", "x²5");
+    not_found("340²", "34025");
+    // Nothing holds two of them together.
+    found("C1", "C₁₂");
 }
 
 #[test]

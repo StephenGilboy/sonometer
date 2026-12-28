@@ -104,6 +104,13 @@ fn the_reference_of_a_cost_is_a_reference_case_of_the_run() {
 }
 
 #[test]
+fn a_case_of_the_run_is_selected_or_a_reference_case() {
+    let mut run = run();
+    run.cases[2].reference = false;
+    is_damaged(run);
+}
+
+#[test]
 fn a_control_covers_selected_cases_and_only_a_named_one_has_a_case() {
     let with = |control: RunControl| Run {
         controls: vec![control],
@@ -222,6 +229,19 @@ fn a_score_is_one_that_its_trial_gets() {
     does_not_fit(&after(trial("k", PlayedFor::Control(1)), score(1, "k")), 3);
     does_not_fit(&after(trial("k", PlayedFor::Control(1)), score(1, "b")), 3);
     does_not_fit(&after(trial("r", PlayedFor::Reference), score(1, "r")), 3);
+    // A generated control is scored for the one case that it was made from.
+    let of_both = Run {
+        controls: vec![control(Control::Generated, None, &["a", "b"])],
+        ..run()
+    };
+    let after = |case| {
+        let played = Record::Trial(trial("b", PlayedFor::Control(1)));
+        [first(of_both.clone()), played, score(1, case)]
+    };
+    fits(&after("b"));
+    does_not_fit(&after("a"), 3);
+
+    let after = |played: Trial, score: Record| [first(run()), Record::Trial(played), score];
     let other = Record::Score(TrialScore {
         case: "a".into(),
         ..sample::plain_score("stays-kind")

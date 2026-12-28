@@ -29,7 +29,10 @@ impl Run {
                 .assertions
                 .iter()
                 .filter_map(|it| it.reference.as_ref());
-            is_first && case.selected != case.assertions.is_empty() && references.all(is_reference)
+            is_first
+                && (case.selected || case.reference)
+                && case.selected != case.assertions.is_empty()
+                && references.all(is_reference)
         };
         let is_control_sound = |control: &RunControl| {
             (control.kind == Control::Named) == control.case.is_some()
@@ -47,7 +50,7 @@ impl Run {
             PlayedFor::Eval => self.selects(own).then(|| vec![own]),
             PlayedFor::Reference => {
                 let case = self.case(own)?;
-                (case.reference && !case.selected).then(Vec::new)
+                (!case.selected).then(Vec::new)
             }
             PlayedFor::Control(position) => {
                 let control = self.control(position)?;

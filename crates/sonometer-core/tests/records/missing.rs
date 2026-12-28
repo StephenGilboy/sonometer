@@ -191,6 +191,14 @@ fn a_generated_control_is_missed_case_by_case_and_an_argued_one_never() {
 }
 
 #[test]
+fn a_generated_control_needs_only_what_its_own_case_needs() {
+    let generated = control(Control::Generated, None, &["a", "b"]);
+    let run = run_of(FIRST_SUCCESS, &["a", "b"], vec![generated]);
+    let played = [("a", None, Fail), ("a", Some(1), Pass), ("b", None, Pass)];
+    assert_eq!(missing(&run, &played, None), (vec![0, 3], vec![0, 4]));
+}
+
+#[test]
 fn a_reference_case_that_is_not_selected_is_not_counted() {
     let run = Run {
         stopping: Recorded(FIXED),

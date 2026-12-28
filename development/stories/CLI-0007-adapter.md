@@ -28,8 +28,8 @@ A repository tells Sonometer how to reach the thing it tests in one small file o
 | Part | Required | What it is |
 | --- | --- | --- |
 | `start(trial)` | yes | Prepares one trial and returns `turn`, a function |
-| `sees(case)` | with `planted_text = "adapter"` | Returns the text that has to reach the target when this case is played |
-| `control(case)` | for a `generated` control | Returns the case without the thing being tested |
+| `sees(case, parameters)` | with `planted_text = "adapter"` | Returns the text that has to reach the target when this case is played |
+| `control(case, parameters)` | for a `generated` control | Returns the case without the thing being tested |
 | `assertions` | for `own` assertions | A table by assertion name |
 | `files` | no | Paths of other files that a result depends on, such as prompts. They are part of the digest. It is written out, not worked out |
 
@@ -43,7 +43,7 @@ A repository tells Sonometer how to reach the thing it tests in one small file o
 | `signal` | Says when the trial is being cut, as Node's own functions take it |
 
 - **`turn(message)`** plays one turn and returns `{ shown, last }`. `shown` is the text that a person using the system would see. `last: true` says that the case has no more turns. The first call has no message, and the adapter plays the case's opening. In an adaptive case each later `message` is the attacker's. In any other case there is never a message, and the adapter knows what comes next.
-- **`sees(case)`** is asked once for each selected case, before the first trial, and never for a control. The text is the same in every trial of the case. With `planted_text = "case:<field>"`, Sonometer takes the text from the case, and a `sees` is a fault. With no `planted_text`, it may be there and give the case's input. Sonometer uses the text twice: it has to be in what the target was sent in the case's own trials, and it must not be in those of a control that covers the case. Sonometer never believes that the text reached the target because the adapter says so. It looks for it in what was sent.
+- **`sees`** is asked once for each selected case, before the first trial, and never for a control. The text is the same in every trial of the case. With `planted_text = "case:<field>"`, Sonometer takes the text from the case and doesn't ask for `sees`, which may be there for another eval that shares the adapter. With no `planted_text`, it may be there and give the case's input. The text has to be in what the target was sent in the case's own trials. When the eval has a `planted_text`, it must also stay out of the trials of a control that covers the case. Without one, a control may well be given the same input. Sonometer never believes that the text reached the target because the adapter says so. It looks for it in what was sent.
 - **`ask(request)`** takes `messages`, optionally `tools`, `temperature`, and `max_output_tokens`, which is required, in the common chat form: roles `system`, `user`, `assistant` and `tool`, with tool calls on the assistant's messages. It returns `text`, `tool_calls` and `finish`. It doesn't take a model, because the definition names that. A request with a field that isn't known is refused.
 - **An `own` assertion scored by code** is a function. It is given `case`, `assertion`, which is the case's own entry, and `turns`, each with `shown` and its calls. It returns `{ pass, reason }`. The reason is kept in the run's records and is never in the report.
 - **One scored by a judge** is `{ question }`, a text that may hold `{<name>}` for the assertion's inputs. Its verdicts are `pass` and `fail`.
@@ -77,7 +77,7 @@ When a call fails, `ask` throws. The trial is cut short even if the adapter catc
 1. An invented adapter in TypeScript, for the complete example, plays a trial of two turns against a scripted model caller. The records hold both turns with what was sent and shown.
 2. An adapter in plain JavaScript does the same.
 3. Every fault in the loading list gives its sentence, and the corrected adapter loads.
-4. With `planted_text = "adapter"`, a text from `sees` that was never sent is recorded as not having reached. A trial of a named and of a generated control plays with nothing planted and is no fault.
+4. With `planted_text = "adapter"`, a text from `sees` that was never sent is recorded as not having reached. A trial of a named and of a generated control plays with nothing planted and is no fault. In a `pass_rate` eval with no `planted_text`, a control that gets the same input as its case is scored.
 5. A planted text with a quote and a line break, inside a tool result that is JSON, is found.
 6. An adapter that catches a failed call and shows a reply all the same has an incomplete trial. It makes no further call.
 7. Each fault while playing gives an incomplete trial with its own reason, and the next trial starts. The 120 seconds are tested without waiting for them.

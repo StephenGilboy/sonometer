@@ -29,7 +29,7 @@ For a run's records and the definition as it is now: eight findings and a status
 | `scorer_tested` | Fine if code scored everything, or the judge got every validation entry right. Problem if it missed one, and its scores aren't counted. Not known if a judge scored and no validation ran, or if a person has to score one |
 | `picked_fairly` | As before a run, from the stopping rule that the run recorded. Not known if none was. Never worked out from the pattern of the results |
 | `independent` | Fine with one trial per case. With more: careful when at least two trials failed and at least half of those are of one case, and fine otherwise. Not known with no scored trial |
-| `finished` | Fine with no incomplete trial and at least one scored. Careful with some. Problem if every trial is incomplete, or none was played |
+| `finished` | The eval's own trials only. The sentence also gives the control's incomplete ones, if any. Fine with no incomplete trial and at least one scored. Careful with some. Problem if every trial is incomplete, or none was played |
 | `enough` | Fine if the cases interval is 25 points wide or less, or what an approved exception says. Careful otherwise, with its width and the cases needed for that width at the rate that was found. Careful with no scored trial |
 
 **`happens_anyway`:**
@@ -43,7 +43,7 @@ For a run's records and the definition as it is now: eight findings and a status
   4. The two cases intervals don't overlap: fine.
   5. Otherwise: careful.
 
-The sentence gives both rates. The sign test is shown beside it and doesn't decide. When several states fit, the order is that of CORE-0006: problem, careful, not known, fine. Exceptions work as they do there.
+The sentence gives both rates. The sign test is shown beside it and doesn't decide. When several states fit, the order is that of CORE-0006: problem, careful, not known, fine. Exceptions work as they do there. The approved ones of today count, so that an approval needs no new run. When they differ from those that the run recorded, the answer names each difference.
 
 **The status:**
 
@@ -61,7 +61,7 @@ The sentence gives both rates. The sign test is shown beside it and doesn't deci
 - When a run of the eval can't be read, the answer names it and says that it may be the newest. The status is then "Read with care" at most.
 - The status is worked out each time and never stored.
 
-**The report** is one answer for one run, with a fixed list of fields: ids, counts, rates, intervals, findings, models, tokens, costs, times, the budget, what ended the run, the digest, the approved exceptions, and the assertions that couldn't be scored. It holds no text from a case, a reply, a parameter's value or a judge. It is built from the run's list of cases, so a case that never ran is there as incomplete.
+**The report** is one answer for one run, with a fixed list of fields: ids, counts, rates, intervals, findings, models, tokens, costs, times, the budget, what ended the run, the digest, the approved exceptions, and the assertions that couldn't be scored. It holds no text from a case, a reply, a parameter's value or a judge. It is built from the run's list of cases, so a case that never ran is there, as incomplete or, under `budget`, as not played.
 
 ## Acceptance
 
@@ -75,8 +75,10 @@ The sentence gives both rates. The sign test is shown beside it and doesn't deci
 8. An eval with only dry runs is "Not run yet".
 9. A report made from records in which every case, reply, parameter and reason holds the word `quicksand` doesn't hold it.
 10. The same records give the same report, byte for byte.
-11. With 20 cases and a rate of 20%, `enough` is careful and says that 46 cases are needed. At zero failures it says 13.
-12. Every sentence passes the terms test.
+11. With 20 cases and a rate of 20%, `enough` is careful and says that 46 cases are needed. At zero failures it says 13. The glossary's line on cases needed covers both.
+12. The run of CORE-0014's line 11 is a problem on `happens_anyway`, because the control costs as much.
+13. An exception approved after the run counts, and one taken back doesn't. Both are named.
+14. Every sentence passes the terms test.
 
 ## Choices made here
 

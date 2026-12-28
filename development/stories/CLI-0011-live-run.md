@@ -33,7 +33,7 @@ The Owner sees exactly what a run would do and what it could cost, says yes at t
 - continuous integration, which is `CI` set to anything but `false` or nothing
 - standard input or standard error that isn't a terminal
 
-**Then it asks.** It prints the eval, the models, the number of trials at most, the estimated cost, the budget in its own unit, with the sentence that the run stops before it is passed, that budget in US dollars at the dearest price when it is in tokens and every price is known, and the date of the oldest price. Then: "Type yes to spend up to <budget>". Anything but `yes` ends it with nothing sent and exit code 2. No flag, variable or file answers for the person.
+**Then it asks.** It prints the eval, the models, the number of trials at most, the estimated cost, the budget in its own unit, with the sentence that the run stops before it is passed, unless a single last call uses more than its text allows, that budget in US dollars at the dearest price when it is in tokens and every price is known, and the date of the oldest price. Then: "Type yes to spend up to <budget>". Anything but `yes` ends it with nothing sent and exit code 2. No flag, variable or file answers for the person.
 
 **Signing in.** The account and the token come from the two environment variables, which are Cloudflare's own names for them. The safer token is one made only for this, with the permissions for Workers AI and no others. `wrangler auth token` gives one that works too, from Wrangler's own sign-in. That one can usually do much more in the account than call models, and the help text says so.
 

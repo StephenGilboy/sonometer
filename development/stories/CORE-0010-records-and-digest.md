@@ -23,7 +23,7 @@ The records as Rust types, with the generated JSON Schema and TypeScript types, 
 
 | Record | Holds |
 | --- | --- |
-| Run | `format` (1), its id, the eval's full id, the configuration, the script or `live`, when it started, the metric, the stopping rule and its numbers, the budget, the digest, the paths that the adapter lists, the approved exceptions of the eval, and the ids of the cases and the controls that the run is about |
+| Run | `format` (1), its id, the eval's full id, the configuration, the script or `live`, when it started, the metric, the stopping rule and its numbers, the budget, the digest, the paths that the adapter lists, the approved exceptions of the eval, and what the run is about. For each case: its id, whether it is selected, a reference case or both, and its selected assertions with their scorers. For each control: its kind, its case if it is named, and the cases it covers |
 | Trial | Its number, its case, whether it is the eval's, a control's or a reference case's, its status and what ended it, its turns, the text that had to reach the target, and whether it did |
 | Call | Its trial or validation entry, its role, the model asked, the model that answered, the request, the reply, the tokens reported, the tokens held against the budget, and what went wrong |
 | Score | Its trial, the case it was scored for, its assertion, pass, fail or incomplete, its scorer and the reason |
@@ -45,8 +45,9 @@ The records as Rust types, with the generated JSON Schema and TypeScript types, 
 | `until_reached` | After `reached_trials` trials that reached the target, or `reached_trials` plus `spare_trials` in all | The counted trials it still lacks are missing |
 
 - After any other end than `done` and `budget`, and in a run with no End, what a case lacks is missing under every rule.
-- Under `until_reached`, a trial in which the text never reached the target is set aside, whatever ended it, one with no call included. It has no score. One that reached and was then cut short is counted, as incomplete. A case that uses up its spare trials is missing the counted ones it still lacks.
-- A control needs as many trials as the case it covers that needs most, where a case needs those it had and those it is missing, without the ones set aside.
+- Under `until_reached`, one of the eval's own trials in which the text never reached the target is set aside, whatever ended it, one with no call included. It has no score. A control's trial is never set aside. One that reached and was then cut short is counted, as incomplete. A case that uses up its spare trials is missing the counted ones it still lacks.
+- A control needs as many trials as the case it covers that needs most, where a case needs those it had and those it is missing, without the ones set aside. Under `budget`, a spent budget leaves a control with nothing missing either.
+- A case that never had a trial under `budget` is shown as not played. It has no incomplete trial.
 - **A missing trial has no record and counts as incomplete everywhere.** One function here gives, from the records alone, how many each case and each control is missing. CORE-0012 and CORE-0014 use it, and nothing else counts them.
 
 **The digest** says what a result was made from. It has one SHA-256 for each part, so that the answer can name what changed:
@@ -75,7 +76,7 @@ Given a run and the definition as it is now, a function says that they are the s
 6. Changing a case that the run isn't about changes nothing.
 7. The digest of the complete example is written into a test as a literal, so that a change to how it is made can't go unnoticed.
 8. After a run, one byte changed in a file that the adapter listed changes the `adapter` part, with the adapter never loaded. A listed file that is gone makes that part not known.
-9. For each rule and each way to end, and for a run with no End, a test gives the missing trials of a case and of its control. Under `until_reached` with 3 to reach and 2 spare, a case that reached once in five trials has four set aside and two missing.
+9. For each rule and each way to end, and for a run with no End, a test gives the missing trials of a case and of its control. Under `until_reached` with 3 to reach and 2 spare, a case that reached once in five trials has four set aside and two missing. With a named control that covers two cases, and a run that ended before the second case was played, the control's missing trials and both cases' come out right after the project file has changed.
 10. No record has a field for an account, an address, a token or a path outside the repository.
 
 ## Notes

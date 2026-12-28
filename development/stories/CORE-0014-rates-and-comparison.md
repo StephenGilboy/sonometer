@@ -37,6 +37,7 @@ A pure function from a run's records to its figures.
 **The control's side** is worked out over the cases that a named or generated control covers:
 
 - The eval's effect rate over those cases, and the control's over its scores for them.
+- Both sides, and the sign test, use the same assertions: those that could be scored in this run.
 - The cases interval of the control's side has `n` = the control cases that have a score. One named control is one case, however many it covers.
 - Under `first_success`, both are shares of cases.
 
@@ -57,6 +58,7 @@ A pure function from a run's records to its figures.
 9. Counts of cases, trials and assertions add up for any records: property test.
 
 10. A `fixed` run of 6 cases and 4 trials that was cut after 10 passed trials has 14 incomplete ones, when the budget ended it and when it has no End.
+11. In 20 cases that select `not_contains` and `cost`, every trial of the eval and of its generated controls breaks only the cost limit. Both effect rates are 100%.
 
 ## Choices made here
 

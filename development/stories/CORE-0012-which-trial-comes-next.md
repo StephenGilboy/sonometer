@@ -27,8 +27,8 @@ What a run does is settled by its definition and by what has happened so far, no
 
 **The order:**
 
-1. The judge's validation set, when a judge scores a selected assertion. The whole set is always finished. If the judge missed an entry of an assertion, that assertion isn't put to the judge in any trial. If that leaves no assertion to score, the run ends there, before any trial.
-2. The reference cases of `cost`, with all their trials, so that the reference figure is known before anything is compared with it. A selected one has its trials here and none in the rounds, and each is followed by the trial of its control that the rounds would have given it.
+1. The judge's validation set, when a judge scores a selected assertion. The whole set is always finished. If the judge missed an entry of an assertion, that assertion isn't put to the judge in any trial. If that leaves no assertion to score, the run ends there as `stopped`, with the judge as the reason, before any trial.
+2. The reference cases of `cost`, with all their trials, so that the reference figure is known before anything is compared with it. A selected one has its trials here and none in the rounds, and each is followed by the trial of its control that the rounds would have given it. Those count towards what the control needs, so one that other cases share never has more trials than its own number.
 3. Rounds. Round 1 has the first trial of every other selected case, in the order of the case file. After each case comes the first trial of its control, unless that has had one this round. Round 2 has the second trials, and so on.
 
 When a run is cut, every case has then had nearly the same number of trials, and so has its control.
@@ -39,8 +39,8 @@ When a run is cut, every case has then had nearly the same number of trials, and
 
 - A named control's case is played once each round however many cases it covers. A generated one is played for each case it covers. An argued one is never played.
 - A control gets a trial in each round in which a case it covers gets one. Under `until_reached`, it gets at most `reached_trials`.
-- A control trial is scored once for each case it covers, with that case's assertions and inputs. `cost` isn't scored on it. Two questions to a judge that come out the same, about the same reply, are asked once.
-- The texts that must not reach a control are known before the first trial: they come from the cases, or from the adapter's `sees` (CLI-0007).
+- A control trial is scored once for each case it covers, with that case's assertions and inputs. This includes `cost`, against the same reference figure. Two questions to a judge that come out the same, about the same reply, are asked once.
+- When the eval has a `planted_text`, the text of a covered case must not reach its control. The texts are known before the first trial: they come from the cases, or from the adapter's `sees` (CLI-0007).
 - A control trial in which the covered case's planted text did reach the target shows nothing about its absence. Its score for that case is incomplete, and the reason says so.
 
 **A reference case** that isn't selected gets `trials_per_case` trials, or `reached_trials` under `until_reached`. It isn't scored.
@@ -57,8 +57,8 @@ When a run is cut, every case has then had nearly the same number of trials, and
 6. The same records give the same next step, and replaying a finished run from its records gives the same steps.
 7. A control trial that was sent the planted text of one of its two covered cases is incomplete for that one and scored for the other.
 8. The complete example still costs 0.03168. With a generated control in place of the argued one it costs 0.06336. With a named one that covers all six it costs 0.03696. Each is worked out by hand in the test.
-9. With a judge and a validation set of 4 entries, the estimate goes up by the judge's share of each trial and 4 calls more.
-10. A reference case has all its trials before any other case has one. A selected one with a generated control has as many control trials as under the rounds, and `trials_per_case` of its own at most.
+9. With a judge and a validation set of 4 entries, the estimate goes up by the judge's share of each trial and 4 calls more. The glossary's line on estimated cost says what it covers now.
+10. A reference case has all its trials before any other case has one. A selected one with a generated control has as many control trials as under the rounds, and `trials_per_case` of its own at most. With 4 trials and a named control that all cases share, the control has 4 in all.
 11. With an attacker at 0.001 a trial and a generated control for each of two adaptive cases with 3 trials, the attacker's share is 0.012. With a named control that isn't adaptive, it is 0.006.
 12. For every stopping rule, a run by the rules never makes more trials than the estimate counted.
 13. A judge that misses its first entry is still asked about the rest of the set.

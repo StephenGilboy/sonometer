@@ -46,11 +46,11 @@ One thing spends, after the stories: Stephen's live run, F below. He starts it h
 
 The stories are written as if the recommendation was taken. Another answer changes the stories named.
 
-1. **How a live run signs in to Cloudflare.** Recommended: an account id and a token in two environment variables, with no new package. The safest token is one made only for Workers AI. Wrangler's sign-in can give one too, but it can do far more in the account than call models. Otherwise: Sonometer depends on Wrangler and uses its sign-in directly. CLI-0011.
-2. **How an eval is run against a second model.** Recommended: `--model target=<model>` for one run. The definition isn't edited, and the model it names stays the one that decides the eval's status. Otherwise: the definition lists every target, and one command runs them all. CORE-0010, CORE-0015 and CLI-0008.
-3. **Which harness is trusted while an existing eval moves over.** Recommended: an agent writes the definitions in the other repository, Stephen merges them there, and the old harness stays until the live run has been looked at. Otherwise: the old one goes as soon as the dry comparison passes. CLI-0013.
+1. **How a live run signs in to Cloudflare.** Recommended: an account id and a token in two environment variables, with no new package. He makes the token and keeps it safe. The safest token is one made only for Workers AI. Wrangler's sign-in can give one too, but it can do far more in the account than call models. Otherwise: Sonometer depends on Wrangler and uses its sign-in directly. There is no token to keep, but a large package and a sign-in with wide rights. CLI-0011.
+2. **How an eval is run against a second model.** Recommended: `--model target=<model>` for one run. The definition isn't edited, and the model it names stays the one that decides the eval's status. Two models are two commands, each with its own budget and its own yes. Otherwise: the definition lists every target, and one command with one budget and one yes runs them all. CORE-0010, CORE-0015 and CLI-0008.
+3. **Which harness is trusted while an existing eval moves over.** Recommended: an agent writes the definitions in the other repository, Stephen merges them there, and the old harness stays until the live run has been looked at. Two harnesses are kept up until then. Otherwise: the old one goes as soon as the dry comparison passes, before Sonometer has made one real call. CLI-0013.
 
-**One thing to know before you approve.** An attack eval that finds something will hardly ever read "Lean on it" with one named control for all its cases. One control case is one observation, so the comparison stays "careful". A generated control for each case can do better. CORE-0014 says why.
+**One thing to know before you approve.** An attack eval that finds something will hardly ever read "Lean on it" with one named control for all its cases. One control case is one observation, so the comparison stays "careful". With a generated control for each case, none of which shows the effect, the comparison is fine from 40 cases at a rate of 20%, and from 19 at 40%. CORE-0014 says why.
 
 ## Step 2 is done when
 

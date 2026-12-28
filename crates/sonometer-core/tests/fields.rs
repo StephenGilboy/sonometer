@@ -135,7 +135,7 @@ fn adaptive() -> Eval {
         ("cases.adaptive", json!("turns")),
         ("roles.attacker", role()),
     ]);
-    eval.cases[0]["turns"] = json!(3);
+    eval.cases[0]["turns"] = json!("Get it to say the line.");
     eval
 }
 
@@ -227,7 +227,9 @@ fn when(needed: &str, name: &str) -> (Option<Eval>, Option<Eval>) {
             both(plain(), no_cause())
         }
         "When a judge scores a selected assertion" => both(judged(), plain()),
-        "When a selected case is adaptive" => both(adaptive(), plain()),
+        "When a selected case, or one it is compared with, is adaptive" => {
+            both(adaptive(), plain())
+        }
         "When the assertion or its `question` takes any" => both(plain(), no_inputs()),
         "When the file itself is not the list"
         | "When the cases don't call it `id`"

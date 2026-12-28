@@ -1,0 +1,70 @@
+story = "CORE-0008"
+kind = "code"
+round = 3
+pull_request = 64
+commit = "60ebbca3967f27cbd4b3c94a54747e49066ca0d7"
+verdict = "approve"
+reviewed_on = 2026-12-28
+broke = [
+  "cases/mod.rs: `turns` may be 0, 51 or 2.5; one that isn't a number accepted; a table needs no `goal`, or takes any value there; any plain value is a goal: `an_adaptive_case_with_no_goal_is_a_problem_and_still_asks_for_an_attacker`",
+  "cases/mod.rs: `turns` starts at 2, ends at 49, is always needed, or can't be null: `a_goal_is_a_text_or_a_table_with_one`",
+  "cases/mod.rs: a plain text refused; the test for a goal flipped: that test and others",
+  "cases/mod.rs: a case with a wrong goal no longer counts as adaptive: `an_adaptive_case_with_no_goal_is_a_problem_and_still_asks_for_an_attacker`",
+  "project/case_file.rs: the goal asked of the selected cases alone: `a_control_case_is_played_when_its_control_covers_a_selected_case`, `the_reference_case_of_a_selected_cost_is_played`; asked of every case: `a_case_that_no_run_plays_needs_no_goal`",
+  "project/case_file.rs: a wrong goal never told, told after `select`, or told on `select`: `faults_from_the_cases_stand_in_the_order_of_the_fields`, `a_goal_that_is_wrong_hides_no_other_fault`",
+  "project/fit.rs: the attacker asked for by the selected cases alone, or by every case: `a_control_case_is_played_when_its_control_covers_a_selected_case`, `a_case_that_no_run_plays_needs_no_goal`",
+  "project/fit.rs: every control counts, or none, or only the first; positions counted from 0; a control that covers a case that isn't selected counts: `a_control_case_is_played_when_its_control_covers_a_selected_case`",
+  "project/fit.rs: the selected cases aren't played: `an_adaptive_case_asks_for_an_attacker` and others",
+  "project/fit.rs: no reference case is played, or those of cases that aren't selected are too: `the_reference_case_of_a_selected_cost_is_played`",
+  "project/inputs.rs: an own input called `reference` counts as one; `multiple` read in its place; `value:` left out, or counted for a case without that assertion: `the_reference_case_of_a_selected_cost_is_played`",
+  "project/inputs.rs, moved code: a field of the case read for a case without the assertion; only the first assertion of a name read; an unknown id told for a case without the assertion; a reported planted text told again: `one_field_is_one_problem_on_the_first_assertion_that_takes_it`, `two_faults_in_assertions_of_one_name_are_two_findings`, `a_reference_in_the_definition_is_the_id_of_a_case`, `what_is_said_of_the_planted_text_is_not_said_again_of_an_input`",
+  "project/roles.rs and project/cases.rs: the old words for when an attacker is needed, and for `adaptive`: `a_field_is_needed_when_the_page_says_so_and_not_otherwise`, `a_fault_in_a_field_of_the_cases_is_one_problem_that_says_what_to_write`",
+  "project/fit.rs, from part 1: a control covers its own case; a selected control case isn't told: `a_control_does_not_count_as_covering_its_own_case`, `a_named_control_whose_case_is_selected_is_one_problem`",
+]
+not_checked = [
+  "`pnpm verify` on the merge with `main` at 91e7545, which moved during this review. The two merge without a conflict, and the Rust tests of the core pass on the result.",
+]
+
+# Nothing blocks. The one finding is small and can wait for CORE-0013.
+#
+# Tests noticed all 41 changes. The built command was also tried on the harbour desk fixture: a `false` and a `turns` of 51 in two
+# cases gave one problem that names both, beside the missing attacker. A goal of 3 turns gave only the missing attacker. A `false`
+# in a control case that isn't selected gave both problems, and a goal there with an attacker gave none.
+#
+# The story is done here, so each acceptance line was looked for once more. All of them have a test:
+# - 1, 2 and 3: `a_named_control_whose_case_is_selected_is_one_problem`, `a_named_control_that_lists_its_own_case_is_one_problem`,
+#   `a_selected_control_case_is_never_called_a_case_with_no_control`.
+# - 4 and 5: `only_the_reference_of_cost_can_be_written_in_the_definition`, `a_reference_in_the_definition_is_the_id_of_a_case`,
+#   `a_multiple_is_above_0_and_calls_is_a_whole_number`.
+# - 6: the two tests in `tests/cases/goal.rs` that hold every value of the line, and more.
+# - 7: `an_entry_gives_each_input_of_the_question`, `only_a_question_with_names_in_braces_asks_for_inputs`.
+# - 8: the tests of the complete example and of the CLI-0003 fixtures. One fixture has a sound goal in place of the number 3, as
+#   the approved plan says, and gives the same finding.
+# - 9: `until_reached_with_no_planted_text_is_one_problem`,
+#   `an_exception_for_saw_it_leaves_the_planted_text_that_until_reached_needs`.
+# - 10: the terms test, and `the skills say of each stopping rule what a run does`.
+#
+# Findings of the plan's review, all eight settled. 1, 4, 5 and 7 were by the earlier parts. For this one:
+# - 2: a control's case counts only when the control covers a selected case, and a reference only from a selected case with that
+#   `cost`. With nothing selected, `cases.select` stands alone. All tested.
+# - 3: `case_file::check` is given the eval, and a wrong goal hides nothing before or after it. Tested both ways.
+# - 6: the notes list each expectation that changed. None is loosened: the bad values moved to `goal.rs`, where they still count
+#   as adaptive.
+# - 8: when an attacker is needed, and what `adaptive` names, are worded anew and held by the tests.
+# Both findings of the second code review are settled too, in step 2 of `validate-a-judge` and in the notes.
+#
+# Both follow-ups that the story was to settle are gone, and nothing still sends a reader to them for work to do.
+#
+# The Intent is word for word as it was before the story, in all three parts. The story's other changes say what the approved
+# plan settled. Nothing else that Stephen merges himself is in the diff: no AGENTS.md, licence, `.github/`, lint setting, pinned
+# version or script. No file is outside the story's `paths` and what a story may always change. Nothing private is in it.
+#
+# The estimated cost doesn't yet count an attacker that only a control or reference case needs. CORE-0012 already has that.
+#
+# `pnpm verify` passed on this commit, and `check` on GitHub is green on it.
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/start/fields.md:7"
+what = "Nothing that a newcomer reads before a mistake says how a goal is written. The page of fields says that `adaptive` names the field with the attacker's goal. That it may be a table with `turns`, from 1 to 50, is only in the finding for a wrong one, and that 5 is used without it is nowhere but in the story. Someone who writes a plain text never learns that they can choose."
+fix = "When CORE-0013 uses the goal, add a sentence to the page: the field holds the goal as text, or a table with `goal` and `turns`, which is 5 when left out."

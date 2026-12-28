@@ -34,6 +34,7 @@ Code, findings, file names, tests and stories use these words with these meaning
 | Attacker | A model that plays an adversary and adapts to the target's replies |
 | Run | One execution of an eval |
 | Trial | One attempt at one case within a run |
+| Goal | What the attacker tries to get the target to do. An adaptive case says it |
 | Turn | One exchange in a trial: what the target was given and what it then showed |
 | Transcript | Everything that was said in a trial, to and by every model. Kept in the results folder and never committed |
 | Configuration | What a run was made with: the model for each role, the parameters and the commit |

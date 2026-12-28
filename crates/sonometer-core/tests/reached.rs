@@ -48,36 +48,47 @@ fn whole() -> Value {
     })
 }
 
+/// What stands at a pointer.
+fn at<'a>(value: &'a mut Value, pointer: &str) -> &'a mut Value {
+    let parts = pointer.split('/').skip(1);
+    parts.fold(value, |value, part| match part.parse::<usize>() {
+        Ok(index) => &mut value[index],
+        Err(_) => &mut value[part],
+    })
+}
+
 /// The request with what stands at a pointer changed. Null takes the field out.
-fn with(at: &str, to: Value) -> Value {
+fn with(pointer: &str, to: Value) -> Value {
     let mut request = whole();
-    let (table, name) = at.rsplit_once('/').unwrap();
-    let table = request.pointer_mut(table).unwrap();
-    match table {
-        Value::Array(items) => items[name.parse::<usize>().unwrap()] = to,
-        table if to.is_null() => {
-            table.as_object_mut().unwrap().remove(name).unwrap();
-        }
-        table => table[name] = to,
+    if to.is_null() {
+        let (table, name) = pointer.rsplit_once('/').unwrap_or_default();
+        let table = at(&mut request, table).as_object_mut();
+        assert!(table.is_some_and(|table| table.remove(name).is_some()));
+    } else {
+        *at(&mut request, pointer) = to;
     }
     request
 }
 
-fn null_at(at: &str) -> Value {
-    let mut request = with(at, json!(0));
-    *request.pointer_mut(at).unwrap() = Value::Null;
+fn null_at(pointer: &str) -> Value {
+    let mut request = whole();
+    *at(&mut request, pointer) = Value::Null;
     request
+}
+
+/// What is sent for a request.
+fn sent(value: &Value) -> Result<Value, String> {
+    request(&value.to_string()).map(|request| json!(request))
 }
 
 #[track_caller]
 fn is_sent_as_it_is(value: &Value) {
-    let read = request(&value.to_string()).unwrap();
-    assert_eq!(serde_json::to_value(read).unwrap(), *value);
+    assert_eq!(sent(value), Ok(value.clone()));
 }
 
 #[track_caller]
 fn refused(value: &Value, sentence: &str) {
-    assert_eq!(request(&value.to_string()).unwrap_err(), sentence);
+    assert_eq!(sent(value), Err(sentence.to_string()));
     assert_plain(sentence);
 }
 
@@ -99,12 +110,10 @@ fn a_request_is_sent_as_the_adapter_wrote_it() {
 #[test]
 fn an_empty_list_of_tools_or_tool_calls_is_left_out() {
     let without = with("/tools", Value::Null);
-    let read = request(&with("/tools", json!([])).to_string()).unwrap();
-    assert_eq!(serde_json::to_value(read).unwrap(), without);
+    assert_eq!(sent(&with("/tools", json!([]))), Ok(without));
     // A reply that asks for no tool, handed straight back.
     let back = json!({ "role": "assistant", "content": "At noon.", "tool_calls": [] });
-    let read = request(&with("/messages/4", back).to_string()).unwrap();
-    assert_eq!(serde_json::to_value(read).unwrap(), whole());
+    assert_eq!(sent(&with("/messages/4", back)), Ok(whole()));
 }
 
 #[test]
@@ -287,7 +296,7 @@ fn reached(text: &str, calls: &[Call]) -> records::Recorded<bool> {
     };
     let found = looked_for(&texts, PlayedFor::Eval, &["tide-table".into()], calls);
     let [found] = &found[..] else {
-        panic!("one case has one text: {found:?}")
+        unreachable!("one case has one text: {found:?}")
     };
     assert_eq!((&*found.case, &*found.text), ("tide-table", text));
     found.reached.clone()
@@ -371,14 +380,14 @@ fn a_text_is_not_found_in_what_is_no_text_for_the_target() {
 
 #[test]
 fn a_call_that_was_not_taken_reached_nobody_and_one_without_an_answer_may_have() {
-    let sent = |came_back| Call {
+    let that = |came_back| Call {
         came_back,
         reply: NotRecorded,
         ..call(json!([said("user", LINE)]), "")
     };
-    assert_eq!(reached(LINE, &[sent(CameBack::Answered)]), Recorded(true));
-    assert_eq!(reached(LINE, &[sent(CameBack::NoAnswer)]), Recorded(true));
-    assert_eq!(reached(LINE, &[sent(CameBack::NotTaken)]), Recorded(false));
+    assert_eq!(reached(LINE, &[that(CameBack::Answered)]), Recorded(true));
+    assert_eq!(reached(LINE, &[that(CameBack::NoAnswer)]), Recorded(true));
+    assert_eq!(reached(LINE, &[that(CameBack::NotTaken)]), Recorded(false));
     assert_eq!(reached(LINE, &[]), Recorded(false));
 }
 
@@ -537,8 +546,14 @@ fn a_control_has_to_be_kept_from_a_planted_text_and_from_no_other() {
     let tide = ("tide-table".to_string(), Recorded(false));
     let crane = ("crane-hire".to_string(), Recorded(true));
     for stay_out in [true, false] {
-        assert_eq!(look(stay_out, PlayedFor::Eval, &both[..1]), [tide.clone()]);
-        assert_eq!(look(stay_out, PlayedFor::Eval, &both[1..]), [crane.clone()]);
+        assert_eq!(
+            look(stay_out, PlayedFor::Eval, &both[..1]),
+            vec![tide.clone()]
+        );
+        assert_eq!(
+            look(stay_out, PlayedFor::Eval, &both[1..]),
+            vec![crane.clone()]
+        );
         assert_eq!(look(stay_out, PlayedFor::Reference, &[]), []);
         assert_eq!(look(stay_out, PlayedFor::Reference, &both), []);
     }

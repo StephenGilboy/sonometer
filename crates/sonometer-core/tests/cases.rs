@@ -4,6 +4,8 @@
 mod fit;
 #[path = "cases/fitting.rs"]
 mod fitting;
+#[path = "cases/goal.rs"]
+mod goal;
 #[path = "cases/inputs.rs"]
 mod inputs;
 #[path = "cases/selecting.rs"]

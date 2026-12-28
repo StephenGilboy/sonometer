@@ -155,7 +155,7 @@ pub fn check(place: &Place, eval: &Table, is_repeat: bool, known: &Known) -> Vec
         check_fields(place, eval, AFTER_BUDGET, after_budget_rule),
         check_table(place, eval, &PARAMETERS, check_parameters),
         check_table(place, eval, &cases::CASES, |place, table| {
-            cases::check(place, table, known)
+            cases::check(place, eval, table, known)
         }),
         check_table(place, eval, &assertions::ASSERTIONS, |place, table| {
             assertions::check(place, table, selected.as_deref())

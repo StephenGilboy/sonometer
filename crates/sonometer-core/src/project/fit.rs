@@ -8,6 +8,7 @@ use crate::catalogue::Role;
 use crate::fields::{Fault, Kind, Place, Table, item_places, items};
 use crate::finding::Finding;
 use serde_json::Value;
+use std::collections::BTreeSet;
 
 /// Which cases each control covers, beside its own control case, which it
 /// never covers. A control whose `cases` has a fault covers none.
@@ -76,17 +77,39 @@ fn planted_text(place: &Place, eval: &Table, tested: &[&Case]) -> Option<Finding
     })
 }
 
+/// The cases that a run plays: the selected ones, the control case of each
+/// control that covers one of them, and the reference cases of their costs.
+pub fn played<'a, 'b>(eval: &'a Table, file: &'b CaseFile<'a>) -> Vec<&'b Case<'a>> {
+    let selected = file.selected();
+    let coverage = Coverage::of(eval);
+    let covering: BTreeSet<usize> = selected
+        .iter()
+        .flat_map(|case| coverage.controls(file, case))
+        .collect();
+    let controls = items(eval, CONTROLS.name).unwrap_or_default();
+    let control_cases = (1..)
+        .zip(controls)
+        .filter(|(position, _)| covering.contains(position))
+        .filter_map(|(_, control)| control::control_case(control));
+    let others: BTreeSet<&str> = control_cases
+        .chain(inputs::reference_cases(eval, file, &selected))
+        .collect();
+    let is_played =
+        |case: &&Case| file.selects(case) || case.id.is_some_and(|id| others.contains(id));
+    file.cases.iter().filter(is_played).collect()
+}
+
 fn attacker(place: &Place, eval: &Table, file: &CaseFile) -> Option<Finding> {
     let field = file
         .shape
         .adaptive
         .filter(|_| roles::lacks_attacker(eval))?;
-    let mut cases = file.selected();
+    let mut cases = played(eval, file);
     cases.retain(|case| file.shape.is_adaptive(case));
     let place = place.inside(roles::ROLES.name);
     about(&place, Role::Attacker.name(), cases, |cases| Fault {
         sentence: format!(
-            "`attacker` is missing, and the field `{field}` marks the selected {cases} as adaptive, because it is there and not null."
+            "`attacker` is missing, and the field `{field}` marks the {cases} as adaptive, because it is there and not null."
         ),
         needs: roles::ATTACKER_NEEDED.into(),
     })

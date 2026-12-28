@@ -1,0 +1,93 @@
+story = "CLI-0007"
+kind = "plan"
+round = 1
+pull_request = 72
+commit = "7d35cc33f0315c2c9a77fc8b8dd94f026c1c9f45"
+verdict = "changes"
+reviewed_on = 2026-12-28
+broke = []
+not_checked = [
+  "`pnpm verify`. The commit adds one Markdown file to `main`.",
+  "The estimates of lines.",
+  "The two cut files of the follow-up. Its text, `readToml`, `find` and `stopped.ts` were read, and the plan fits them.",
+  "What Node says about `enum` and a thrown `null`. The rest that is said to be tried here was tried with Node 26.14 in small programs, not in Sonometer, because none of the plan exists as code yet.",
+]
+
+# Three findings block. Each takes a few lines in the plan, and none changes its shape. The others can be settled while building.
+#
+# What the orchestrator asked about:
+# - Can anything reach a model outside `ask`? Not through what Sonometer hands over. An adapter's own call can't be stopped, as
+#   the story says. No turn is claimed without a call that Sonometer made, but for a later turn in which the target isn't asked.
+#   The story allows that one, and CORE-0009 scores it.
+# - Can it spend past the budget? One call at a time fits CORE-0011, and an `ask` after the end sends nothing. What is left open
+#   is a cut while calls are open or waiting: finding 3. An uncaught error is finding 2.
+# - The time limit on loading. Needed: `import()` of a file that waits for ever ended the process with exit code 0 here too. It
+#   is no choice for Stephen. It is the same 120 seconds as for a turn, costs nothing and can be changed at any time.
+# - The target's own words. No choice for Stephen either. It follows from the Intent and from CORE-0012: a control in which the
+#   target says the line by itself is the very thing a control is there to show. Because it changes which trials count, the
+#   orchestrator should settle it and tell him. Finding 5 makes the rule simpler.
+# - Rules in the core. Yes: what an eval needs, what is wrong with an adapter, what a request may hold, what ended a trial and
+#   both limits are there. TypeScript only describes, waits and counts time.
+# - Names in a question. `names_in_braces` is the function that CORE-0013 (pull request 71) uses for `check` and for filling in,
+#   so there is one rule. Take "gives a value" from `validation_set.rs` in the same way: null is no value.
+# - `pack.mjs` and `pack.test.mjs`. No change to the gate. `pnpm verify` runs the same steps, and CLI-0006-plan-1 settled that
+#   what a test covers isn't the gate. The list of what stands at the top of the packed file has to gain `types` and stay exact.
+#   The test for sources and fixtures passes over `.d.ts` already, so it needs no change. If it seems to need one, that is
+#   loosening, and Stephen's.
+#
+# Every acceptance line has a test in the plan, and line 8 has its tests on `main`, for `check` and for `list`. Nothing is there
+# that only a later step needs.
+
+[[finding]]
+blocking = true
+where = "development/plans/CLI-0007.md:39"
+what = "The contract itself isn't written down. The plan names `Message` and `Tool` and says nothing of their fields, and it doesn't show what `ask` returns. That is what other repositories write against, so it has to be seen before it is built. Four things would have to be guessed. (a) `ModelReply.text` and `finish` may be not recorded. A reply that only asks for tools has no text, and the plan doesn't say whether the adapter then gets null, a blank text or an error. A blank one would say that the model answered nothing. (b) Such a reply handed straight back is an assistant message with no text, so `content` has to allow null there, and only there. (c) An unknown field is refused 'at any depth', but the `parameters` of a tool are a JSON Schema, which may hold any field. (d) `JSON.stringify` writes `NaN` as null and leaves out what is undefined. Tried: `temperature: NaN` becomes `null`, which `Option<f64>` reads as no temperature, so a mistake in the adapter would silently change how the target is asked."
+fix = "Put the whole of `adapter.d.ts` in the plan: request, each kind of message with its fields, tool, reply, trial, and the functions. Say which may be null and what that means. I suggest `text: string | null` and `finish: string | null`, null when the provider gave none; `content` null only beside `tool_calls`; `tool_call_id` required on a `tool` message; `content` as one text and not a list of parts; `parameters` free, and everything around it strict; and a `temperature` of null refused. Test a reply with only tool calls handed back unchanged, a tool whose schema has fields of its own, and `NaN` for both numbers."
+
+[[finding]]
+blocking = true
+where = "development/plans/CLI-0007.md:103"
+what = "An error that nobody catches is put on the trial that happens to be open, or ends the run when none is. That breaks the Intent as the plan words it, that an adapter spoils its own trial and no other, and the plan's own rules make it likely. A timer left over from trial 1 that calls `ask` gets the promised refusal. With no `catch` around it, that is an unhandled rejection. Tried: between two trials it ends the process with exit code 1. During trial 2 it would cut trial 2, which did nothing wrong. A listener on `signal` that throws comes up the same way, at the moment of the cut. Leaving this to CLI-0008 doesn't help with the second case, because its loop can't tell whose error it is. Loading, `sees`, `control` and `scoreOwn` aren't covered either, and `scoreOwn` also runs outside a trial."
+fix = "Node can tell whose it is. Run everything of one trial inside an `AsyncLocalStorage` with that trial in it, and read the store in the handlers of `uncaughtException` and `unhandledRejection`. Tried with Node 26.14: for an error in a timer, a microtask, a callback of `fs`, a stream and an unhandled rejection of trial 1, raised while another trial was open or none was, the store is trial 1. The listener on `signal` is the exception, because it runs in the context of whoever aborts, so abort inside the trial's own context. An error of the open trial cuts it. One of a trial that is over changes no other trial, and is told on standard error or in the notes for CLI-0008. One with no store isn't the adapter's: let it end as Sonometer's own mistake does. Do the same for loading, `sees`, `control` and an own assertion, with their own faults. The handlers have to stay from loading until the run has ended, so give CLI-0008 one function for that instead of a sentence in the notes. Test a late `ask` and a late timer of trial 1, between trials and during trial 2, and that trial 2 finishes."
+
+[[finding]]
+blocking = true
+where = "development/plans/CLI-0007.md:100"
+what = "A cut while calls are open or waiting isn't settled, and it touches the budget. (a) 'Every later `ask` throws' doesn't cover one that was asked before the cut and waits for its turn. With two calls at once, the first one fails and the second is then sent, against line 6. (b) A turn that returns waits for its open calls. Nothing says so for a turn that throws, returns something wrong or is cut by an uncaught error. If `playTrial` then answers at once, a call is still open. CORE-0011 has one budget, and the open call holds it, so the next trial can't ask. The call's record would also come after its trial's, and `takes_call` refuses such a run when it is read back. So money would be spent in a run that nobody can read."
+fix = "Two sentences: after a cut nothing that waits is sent, and each waiting `ask` throws. And `playTrial` never answers while a call is open, whatever ended the trial: it waits until `callModel` has come back, and that call counts. Test both with a scripted caller that is held open: two calls at once whose first fails, and an adapter that throws beside an `ask` that it didn't wait for. In each, count the calls and check that the trial's answer comes after the last one."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0007.md:98"
+what = "What goes wrong in Sonometer itself would be blamed on the adapter. `callModel` writes the record of the call. When that throws, for example because the disk is full, or when the core throws inside `ask`, the error passes through the adapter, which may catch it or throw it on. By 'an error thrown is `error`' the trial is then incomplete with the adapter as the reason, and the next trial goes on spending with a call that has no record."
+fix = "Keep such an error apart: `ask` still throws and nothing more is sent, and `playTrial` itself rejects with it, so that the run stops. The same for `nextMessage` and the clock. Test a `callModel` that throws, with an adapter that catches it."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0007.md:43"
+what = "The rule about the target's own words is right and harder to hold than it has to be. 'A later request repeats that reply' asks when two messages are the same, and an adapter may trim a reply or leave out a part. It also has a limit that the plan doesn't say: an adapter that puts the talk so far into one `user` or `system` message sends the target's words where this rule can't see them. Then the text counts as having reached, in the case's own trials as well."
+fix = "Go through the calls in order. An `assistant` message counts only when no earlier reply of the trial held the text, in its text or in a tool call. Nothing has to be compared with a reply, and once the text was sent in any other way the answer is there already. Say the limit in the notes and in the type's comment: hand the target's replies back as `assistant` messages. Test a trimmed reply, and the text in a tool result after the target had said it."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0007.md:44"
+what = "`looked_for` reads `Call.request`, which is the text as it was sent. That won't be the text that `ask` was given: CLI-0008 and CLI-0011 add at least the model, and may have to name the output limit as the provider does. If the strict `request` reads it, every trial of a live run comes out as not recorded. The plan says 'one with messages', which may mean a second and looser reading, but it doesn't say so."
+fix = "Say that `looked_for` takes only `messages` and `tools` from the text and passes over everything else. Test it with a `model` and another name for the output limit."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0007.md:93"
+what = "Nothing from outside can cut a trial. A `Cut` comes only from `callModel` or `nextMessage`, so a Ctrl-C while the adapter does its own work has no effect until it next asks, which may take 120 seconds. The story's `signal` is there for this. And 'an endless loop without a pause is ended with Ctrl-C' stops being true with CLI-0008, which has to listen for it. Tried: with a listener, a program in such a loop goes on after two of them, because the listener never runs. Nor does the clock, so a turn that blocks for 130 seconds and then returns would pass."
+fix = "Give `playTrial` a way to be cut, such as an `AbortSignal` whose reason is a `Cut`. Ask the clock once more when a turn returns, and hold it to the same limit. Take the sentence on Ctrl-C out, and tell CLI-0008 in the notes that such a loop needs another way out."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0007.md:20"
+what = "At 550, 780 and 800 lines, the second and third pull requests are about twice what AGENTS.md aims for. The third holds two things that have nothing to do with each other, playing a trial and what the package ships. The part where calls, limits and cuts meet deserves a review of its own."
+fix = "Make the types, `package.json`, `pack.mjs` and `pack.test.mjs` a pull request of their own. Consider the same for own assertions scored by code."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0007.md:82"
+what = "Small things. (a) `files` in `package.json` lists what is packed and has no `types`, so copying the file and naming it in `exports` isn't enough. (b) A path in the adapter's `files` needs the rule that a path in a definition has (`Kind::Path`), or `/etc/hosts` is looked for inside the repository and called not found. (c) `sees` and `control` should get copies too, or a `sees` that changes its case changes every trial. (d) A file name with `#` or `%` in it has to become an address before it is imported. (e) What an adapter threw goes into the trial's reason, often with a path of the machine in it. The records stay on the machine, but the notes should tell CLI-0010 that this reason never goes into a report."
+fix = "Settle each in the part that it belongs to, (a) to (d) with a test."

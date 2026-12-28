@@ -1,0 +1,114 @@
+story = "STEP-2"
+kind = "plan"
+round = 2
+pull_request = 58
+commit = "87f578a6c65fb6e6d27784706a42a3f544580e4e"
+verdict = "changes"
+reviewed_on = 2026-12-28
+broke = []
+not_checked = [
+  "The existing harness that CLI-0013 moves over, and Cloudflare's documentation. Neither was opened in this round.",
+  "pnpm verify was not run. Only Markdown changed, and the check on the commit was still running.",
+  "The rules were traced by hand. No code exists to run them.",
+]
+
+# Round 1: all 26 findings were followed into the text. 23 are settled as they were asked for.
+# - The first is settled for a person and for a judge, but the same fault is left in two other places. See the third finding below.
+# - The one on the estimate and the bound is settled in CORE-0011, but one sentence of CLI-0011 still promises too much.
+# - The one on the control of a selected reference case is settled for a generated control, and not for a shared named one.
+#
+# Worked out again, with separate code:
+# - Cases needed for 25 points: 13 at a rate of 0%, 46 at 20% (24.7 points, and 25.02 with 45) and 58 at 30%. For each rate tried, no larger number up to 400 is too wide again.
+# - One control case that never shows the effect has an interval of 0% to 97.5%. The lower bound at 100% is 97.488% for 145 cases and 97.505% for 146. So 146 is right.
+# - CORE-0014: 2 of 5, with bounds of 2 of 6 and 3 of 6. 14 incomplete trials. 0.03125, 0.21875 and 1 for the sign test.
+# - CORE-0010, line 9: four set aside and two missing. CORE-0012, lines 2, 4, 8 and 11.
+# - CORE-0009's comparison: for every single character of Unicode 15.1, upper case changes only the dotless i.
+#
+# Also sound: the order of the stories and their depends_on, no live call in any story, and nothing private in the diff.
+#
+# The four blocking findings have to be settled before anything is built. Each takes a sentence or two and one acceptance line, and none changes the order or number of stories.
+# The others can wait for the plan of the story they name. The last one is the exception: it should be settled before Stephen is asked to merge.
+
+[[finding]]
+blocking = true
+where = "development/stories/CORE-0010-records-and-digest.md:26"
+what = "The missing trials are to be counted 'from the records alone', and the records don't hold enough. The Run record has only the ids of the cases and the controls. It doesn't say which cases a control covers or of what kind it is, so nobody can tell how many trials a control lacks when it was never played for a case. It doesn't say which selected assertions each case has either, so CORE-0014 can't count a missing trial 'for each assertion'. The definition may have changed since, so it can't fill the gap. CORE-0014 may not change the records, so the hole would show only two rows later."
+fix = "Have the Run record hold, for each case, whether it is selected, a reference case or both, and its selected assertions with their scorers. For each control, have it hold the kind and the cases it covers. Add to line 9 a named control that covers two cases, in a run that ended before the second one was played."
+
+[[finding]]
+blocking = true
+where = "development/stories/CORE-0015-checks-after-a-run.md:42"
+what = "The eval is compared with its control on different assertions. `cost` counts in the eval's trials and is never scored on a control trial. Take 20 cases that select `not_contains` and `cost`, each with a generated control. Every trial breaks only the cost limit, and would without the attack too. The eval's effect rate is 100%, the control's is 0%, the intervals don't overlap, and `happens_anyway` is fine. With the other checks fine, the status is 'Lean on it', though nothing about cost was compared. With `cost` alone, the control has no score at all."
+fix = "In CORE-0014, work out both sides of the comparison, and the sign test, only from assertions that are scored on both. In CORE-0015, say what an eval with `cost` gets: for example, never better than careful, with a sentence that cost wasn't compared, and not known when `cost` is the only assertion. Add the example as an acceptance line."
+
+[[finding]]
+blocking = true
+where = "development/stories/CORE-0009-scoring-a-trial.md:60"
+what = "In two more places only one outcome can be counted, which is the fault of round 1's first finding. First, when the reference case gives no figure, because no trial of it finished or no tokens were reported, `cost` can only fail or be incomplete in the whole run. If 1 of 20 trials asks for too many calls and the other 19 are sound, the rate is 1 of 1. Second, a `contains_any` with one text that is empty once plain can only pass or be incomplete. If the other text appears in 10 of 20 trials, the pass rate is 10 of 10."
+fix = "Make a `cost` with no reference figure the third kind that can't be scored in this run, left out and named like the other two. Let `contains_any` pass over a text with nothing left and be decided by the others, so that it fails when none of them appears, and is incomplete only when no text is left. Change line 3, and add the first example to line 10."
+
+[[finding]]
+blocking = true
+where = "development/stories/CLI-0007-adapter.md:46"
+what = "With no `planted_text`, `sees` may give the case's input, and 'Sonometer uses the text twice': it must not be in the control's trials. CORE-0012's line 43 says the same. But a control may well ask the same thing with only one part taken out. For a `pass_rate` eval with a control and such a `sees`, every control score is then incomplete, and `happens_anyway` can never be more than not known. An adapter's writer would do better to leave `sees` out, and would then lose `saw_it`."
+fix = "Say that the text must stay out of a control's trials only when the eval has a `planted_text`. Correct CORE-0012's line 43, and add an acceptance line with a `pass_rate` eval whose control gets the same input and is scored."
+
+[[finding]]
+blocking = false
+where = "development/stories/CORE-0012-which-trial-comes-next.md:31"
+what = "The control of a selected reference case is clear when it is generated, and not when it is a named one that other cases share. Read one way, the control has its trials in step 2 and then again in the rounds: 8 for a case with 4 trials, where the estimate counts 4 and line 12 allows 4. Nothing says either what the reference case's own `cost` comes to when the run ends before all its trials have."
+fix = "Say that trials of a shared control in step 2 count towards its rounds, so that it never has more than its own number. Say that the reference case's `cost` is incomplete when the run ended first. Add the shared control to line 10."
+
+[[finding]]
+blocking = false
+where = "development/stories/CORE-0010-records-and-digest.md:48"
+what = "Four small guesses are left about what counts. (1) Under `until_reached`, 'a trial in which the text never reached the target is set aside' also fits every control trial, and those must be scored. (2) Under `budget` nothing is missing, but the rule for controls gives one missing when the budget ends in a case's second trial, before the control's second. (3) Under `budget`, a case that never ran has no missing trial here, and CORE-0015's line 64 lists it as incomplete. (4) CORE-0015's `finished` doesn't say whether a control's incomplete trials count."
+fix = "Say that only the eval's own trials are set aside, that under `budget` a control lacks nothing either, and that a case which never ran is shown there as not played. Say in `finished` whose trials it counts, as `saw_it` now does."
+
+[[finding]]
+blocking = false
+where = "development/stories/CORE-0012-which-trial-comes-next.md:30"
+what = "When the judge leaves no assertion to score, 'the run ends there', with no reason named. As `done` it would exit 0, and as `stopped` 1. CORE-0010 says nothing about trials that are missing after `done` either."
+fix = "Name the reason. `stopped`, with a sentence about the judge, fits the exit codes of CLI-0008 and counts every trial as incomplete."
+
+[[finding]]
+blocking = false
+where = "development/stories/CLI-0007-adapter.md:46"
+what = "`sees` now belongs to the whole module and no longer to one trial. Two evals can use the same adapter file. If one has `planted_text = \"adapter\"` and the other `case:<field>`, the first needs `sees` and for the second it is a fault. That fault isn't in the loading list either. `sees` and `control` also don't get the eval's parameters, which `start` does, so a planted text that depends on one can't be given."
+fix = "Don't ask for `sees` when the text comes from the case, and don't call it a fault. Give `sees` and `control` the parameters."
+
+[[finding]]
+blocking = false
+where = "development/stories/CORE-0008-definitions-a-run-can-use.md:46"
+what = "In an attack eval, the missing planted text under `until_reached` is left to `saw_it`. An approved exception can take `saw_it` away, and then nothing reports it. The definition is accepted, and a run can't tell which trials to set aside."
+fix = "Report it on `planted_text` when an exception has removed `saw_it`. Add that to line 9."
+
+[[finding]]
+blocking = false
+where = "development/stories/CORE-0015-checks-after-a-run.md:64"
+what = "The Run record now holds the approved exceptions, and the status is worked out from the records and the definition as it is now. Nothing says which exceptions count when one was approved, changed or taken back after the run. The digest doesn't cover them, so nothing would show it."
+fix = "Say which. Using those of today, and naming any that differ from the run's, lets an approval take effect without a new run and hides nothing."
+
+[[finding]]
+blocking = false
+where = "development/stories/CLI-0011-live-run.md:36"
+what = "The text that asks for a yes says 'that the run stops before it is passed'. CORE-0011 now says that a single call can pass the budget, when it uses more than its text allows."
+fix = "Add that one exception to the sentence that the Owner reads."
+
+[[finding]]
+blocking = false
+where = "GLOSSARY.md:65"
+what = "'Cases needed' is defined for when nothing fails, and `enough` now gives the number at the rate that was found. 'Estimated cost' on line 92 says that trials for a control aren't in it, which is untrue once CORE-0012 is built."
+fix = "Name both words in the stories that change them, CORE-0015 and CORE-0012, so that each corrects its line when it is built."
+
+[[finding]]
+blocking = false
+where = "development/stories/CORE-0009-scoring-a-trial.md:76"
+what = "The property doesn't hold for one more letter form. A Greek iota below a letter (U+0345), written before an accent, becomes a letter of its own in upper case and takes the accent with it. A test with random texts could then fail by chance."
+fix = "Leave U+0345 out of the test's texts as well, or make the texts NFKC before they are put in upper case."
+
+[[finding]]
+blocking = false
+where = "development/backlog.md:49"
+what = "Stephen's choices are named, but not with what each leads to. The pull request gives three recommendations and no alternative. The backlog gives the alternatives, and for the second model and the old harness not what they would cost him. The note on one shared control is plain and its number is right, but it leaves open how much a control for each case helps."
+fix = "In both places, give each choice its other answer and one consequence of each. Sign-in: he makes and keeps a token, or Sonometer takes on a large package and a sign-in with wide rights. Second model: two commands, each with its own budget and yes, and only the named model sets the status, or one command and one yes for all. Old harness: two are kept up until the live run, or the old one goes before Sonometer has made a real call. For controls, add that with one for each case, none of which shows the effect, the comparison is fine from 40 cases at a rate of 20%, and from 19 at 40%."

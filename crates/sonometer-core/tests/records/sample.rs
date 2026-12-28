@@ -9,13 +9,18 @@ use sonometer_core::scoring::{Ended, LeftOut};
 use std::collections::BTreeMap;
 
 pub fn text(records: &[Record]) -> String {
-    records.iter().map(|it| line(it).unwrap()).collect()
+    records.iter().flat_map(line).collect()
+}
+
+/// The record that a run starts with.
+pub fn first(run: Run) -> Record {
+    Record::Run(Box::new(run))
 }
 
 /// One of each record, in an order that a run could have.
 pub fn whole() -> Vec<Record> {
     vec![
-        Record::Run(run()),
+        first(run()),
         Record::JudgeValidation(judge_validation()),
         Record::Call(call()),
         Record::Trial(trial()),
@@ -66,7 +71,7 @@ pub fn bare() -> Vec<Record> {
         ..score()
     };
     vec![
-        Record::Run(run),
+        first(run),
         Record::JudgeValidation(JudgeValidation::new(1, "yes".into(), NotRecorded)),
         Record::Call(call),
         Record::Trial(trial),

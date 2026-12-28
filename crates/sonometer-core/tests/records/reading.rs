@@ -1,12 +1,14 @@
 //! A run that was cut or damaged.
 
-use super::sample::{self, bare, text, whole};
+use super::sample::{self, bare, first, text, whole};
 use super::terms::assert_plain;
 use serde_json::{Value, json};
 use sonometer_core::records::*;
 
 fn unreadable(text: &str) -> Unreadable {
-    let why = read(text.as_bytes()).unwrap_err();
+    let Err(why) = read(text.as_bytes()) else {
+        unreachable!("this was read: {text}")
+    };
     assert_plain(&why.sentence);
     let named = format!("Line {}", why.line);
     assert!(why.sentence.starts_with(&named), "in: {}", why.sentence);
@@ -25,8 +27,8 @@ fn lines(values: &[Value]) -> String {
 }
 
 fn values(records: &[Record]) -> Vec<Value> {
-    let value = |it| serde_json::to_value(it).unwrap();
-    records.iter().map(value).collect()
+    let value = |it| serde_json::to_value(it);
+    records.iter().flat_map(value).collect()
 }
 
 /// How many records there are, but for the run.
@@ -42,10 +44,10 @@ fn count(records: &Records) -> usize {
 fn a_run_cut_at_any_byte_gives_each_record_before_the_cut() {
     let whole = whole();
     let bytes = text(&whole).into_bytes();
-    let first = line(&whole[0]).unwrap().len();
+    let start = line(&whole[0]).unwrap().len();
     let mut cuts = [0, 0];
     // The record is whole when only its line break is missing.
-    for cut in first - 1..=bytes.len() {
+    for cut in start - 1..=bytes.len() {
         let read = read(&bytes[..cut]).unwrap();
         let breaks = bytes[..cut].iter().filter(|it| **it == b'\n').count();
         let ends_a_line = bytes[cut - 1] == b'\n';
@@ -270,7 +272,7 @@ fn each_record_has_its_place() {
 #[test]
 fn an_adapters_file_outside_the_repository_is_damage() {
     let with = |path: &str| {
-        text(&[Record::Run(Run {
+        text(&[first(Run {
             adapter_files: vec!["prompts/a.md".into(), path.into()],
             ..sample::run()
         })])
@@ -284,7 +286,7 @@ fn an_adapters_file_outside_the_repository_is_damage() {
 #[test]
 fn a_time_has_one_form() {
     let started = |at: &str| {
-        text(&[Record::Run(Run {
+        text(&[first(Run {
             started: at.into(),
             ..sample::run()
         })])
@@ -294,7 +296,7 @@ fn a_time_has_one_form() {
             at: at.into(),
             why: Why::Done,
         };
-        text(&[Record::Run(sample::run()), Record::End(end)])
+        text(&[first(sample::run()), Record::End(end)])
     };
     for at in ["2028-02-29T00:00:00Z", "2026-12-31T23:59:59Z"] {
         assert!(read(started(at).as_bytes()).is_ok(), "{at}");

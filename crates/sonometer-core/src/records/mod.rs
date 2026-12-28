@@ -24,7 +24,7 @@ pub const FORMAT: u32 = 1;
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize, JsonSchema, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum Record {
-    Run(Run),
+    Run(Box<Run>),
     Call(Call),
     Trial(Trial),
     Score(TrialScore),

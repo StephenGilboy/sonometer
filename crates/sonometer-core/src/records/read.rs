@@ -82,7 +82,7 @@ fn add(records: Option<Records>, record: Record, line: usize) -> Result<Records,
     let Some(mut records) = records else {
         return match record {
             Record::Run(run) if is_sound(&run) => Ok(Records {
-                run,
+                run: *run,
                 calls: Vec::new(),
                 trials: Vec::new(),
                 scores: Vec::new(),

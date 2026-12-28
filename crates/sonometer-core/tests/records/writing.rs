@@ -1,6 +1,6 @@
 //! Each record written and read back is the same.
 
-use super::sample::{self, bare, text, whole};
+use super::sample::{self, bare, first, text, whole};
 use sonometer_core::catalogue::{Control, Metric, Role, Score, Scorer, StoppingRule};
 use sonometer_core::records::Recorded::{NotRecorded, Recorded};
 use sonometer_core::records::*;
@@ -8,9 +8,11 @@ use sonometer_core::scoring::{Ended, LeftOut};
 
 /// The records that come back, in the order of `whole`.
 fn read_back(records: &[Record]) -> Vec<Record> {
-    let read = read(text(records).as_bytes()).unwrap();
+    let Ok(read) = read(text(records).as_bytes()) else {
+        unreachable!("this wasn't read: {records:?}")
+    };
     assert!(!read.last_was_cut);
-    let run = [Record::Run(read.run)].into_iter();
+    let run = [first(read.run)].into_iter();
     run.chain(
         read.judge_validations
             .into_iter()
@@ -31,7 +33,7 @@ fn comes_back(records: Vec<Record>) {
 fn holds(record: Record) {
     comes_back(match record {
         Record::Run(_) => vec![record],
-        _ => vec![Record::Run(sample::run()), record],
+        _ => vec![first(sample::run()), record],
     });
 }
 
@@ -57,19 +59,19 @@ fn every_choice_in_a_run_comes_back_the_same() {
             spare_trials: 0,
         },
     ] {
-        holds(Record::Run(Run {
+        holds(first(Run {
             stopping: Recorded(stopping),
             ..sample::run()
         }));
     }
     for metric in Metric::ALL {
-        holds(Record::Run(Run {
+        holds(first(Run {
             metric: *metric,
             ..sample::run()
         }));
     }
     for kind in Control::ALL {
-        holds(Record::Run(Run {
+        holds(first(Run {
             controls: vec![RunControl {
                 kind: *kind,
                 case: None,
@@ -79,7 +81,7 @@ fn every_choice_in_a_run_comes_back_the_same() {
         }));
     }
     for unit in [Unit::Tokens, Unit::Usd] {
-        holds(Record::Run(Run {
+        holds(first(Run {
             budget: Budget {
                 amount: 90000.0,
                 unit,
@@ -162,7 +164,7 @@ fn every_choice_in_the_other_records_comes_back_the_same() {
 
 #[test]
 fn records_of_one_kind_keep_their_order() {
-    let mut records = vec![Record::Run(sample::run())];
+    let mut records = vec![first(sample::run())];
     for number in 1..=3 {
         let request = number.to_string();
         let reason = number.to_string();
@@ -264,7 +266,7 @@ fn a_missing_value_is_never_a_zero_or_a_text() {
         },
     ];
     let records = calls.clone().map(Record::Call);
-    let records = [vec![Record::Run(sample::run())], records.to_vec()].concat();
+    let records = [vec![first(sample::run())], records.to_vec()].concat();
     let read = read(text(&records).as_bytes()).unwrap();
     assert_eq!(read.calls, calls);
     let written = text(&[Record::Call(with(NotRecorded))]);

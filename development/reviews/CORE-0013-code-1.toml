@@ -1,0 +1,52 @@
+# Part 1 of 2: the two prompts, the requests, the goal, and three findings that earlier reviews left. It covers acceptance
+# lines 1, 3 and 8. The others come with part 2.
+story = "CORE-0013"
+kind = "code"
+round = 1
+pull_request = 71
+commit = "4e2cba0dc7075bd9a921ec50f8995258b07e91ea"
+verdict = "approve"
+reviewed_on = 2026-12-28
+# 46 changes, each made alone in a copy, with the tests `prompts`, `cases`, `project` and `records_digest`, or `records` for
+# the open trial. The unchanged copy passed. A test failed for 45.
+broke = [
+  "prompts/mod.rs, `question` (7): a null input filled in, a wrong name filled in, a text put in as JSON, a brace that is no name lost, the last `}` taken for the first, `_` not allowed in a name: `a_question_is_filled_in_with_its_inputs`, `a_question_names_every_input_that_is_missing_or_null`",
+  "NOT NOTICED, one of those seven: a question with exactly one missing input is let through. See the finding",
+  "prompts/mod.rs, the writing of a message (5): each of the three signs left as it is, all three, and the signs replaced before the text is made JSON: `what_a_judge_has_to_judge_stays_inside_its_text`, `what_an_attacker_reads_stays_inside_its_text`",
+  "prompts/mod.rs, what each role is given (12): the prompts swapped in the digest or in either request, the question and `shown` swapped, only the first verdict sent, `said` and `shown` swapped, an empty text for a `said` of null, the turns in the other order or without the opening, the goal trimmed, one line break between two turns, and the attacker's words shown to the judge: the two tests above, `one_letter_of_either_prompt_changes_the_digest`, `a_blank_line_stands_between_what_two_turns_showed`, `a_judge_is_told_no_goal_and_no_planted_text_that_was_not_shown`",
+  "prompts/mod.rs, the numbers (7): each temperature and output limit swapped with the other role's, a request with no turn left in two ways, `turns_left` one too low: the tests on temperature and tokens, `an_attacker_is_asked_until_no_turn_is_left`",
+  "cases/mod.rs, `Goal::of` (9): 6 turns when left out, 49 at most, 0 or a fraction allowed, null refused, wrong turns read as 5, `turns` never read, a plain text refused, the check turned round: `a_goal_has_five_turns_unless_it_says_how_many`, `a_goal_is_a_text_or_a_table_with_one`, `an_adaptive_case_with_no_goal_is_a_problem_and_still_asks_for_an_attacker`",
+  "start/fields.md (1): 6 turns when left out: `a_goal_has_five_turns_unless_it_says_how_many`",
+  "The three findings (5): another name for a role, another null and another way to write a large whole number in the digest, the path of the adapter not checked, an open first trial ignored at the end: the tests `records_digest` and `a_run_that_ended_has_no_open_trial`",
+]
+not_checked = [
+  "How a model takes the two prompts. No model was called.",
+  "Tokenizers. The review of the plan tried them with this way of writing the three signs. Here only the messages were looked at: no text in one holds any of the three.",
+  "That CLI-0009 sends the message as it is, which the notes ask for. Nothing calls these functions yet.",
+]
+
+# Nothing blocks. The finding is a missing test, the code is right, and it can go with part 2.
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/prompts/requests.rs:229"
+what = "The only test of a missing input has two of them. With `if missing.len() > 1` in `question`, a question with one missing input goes to the judge with `{line}` still in it, and every test passes. One missing input is the usual case, and a judge would then answer a question that was never filled in."
+fix = "Add `assert_eq!(question(\"{line}\", &given), Err(texts(&[\"line\"])));` to that test. Tried: it passes, and it fails with that change."
+
+# Checked and sound:
+# - `pnpm verify` passed here on this commit, and `check` is green on it. `main` is still e5120a6, where the branch starts.
+# - `question`, beside a second way to fill it in, written for this review. 400,000 invented questions, made of odd braces, names,
+#   signs and values that hold names themselves, came out the same, the missing names included.
+# - The messages. 120,000 were made from invented texts with the three signs, control words, quotes, backslashes, ready-made
+#   escapes, zero characters, line breaks and fences, in the question, `shown`, both verdicts, the goal, `said` and `shown` of a
+#   turn. Read with Python's JSON, each one held the same values, no field twice, and no sign inside a text.
+# - The two prompts are, byte for byte, those of the approved plan. Neither names a verdict or says which is hoped for, and the
+#   message gives the verdicts without saying which ones pass. In doubt, the judge goes by what `shown` supports best.
+# - The judge's request has no place for a goal, for the planted text or for what the attacker said.
+# - The five literal digests, worked out again with a Python script of this review's own. All are the same.
+# - `Goal::of` accepts and refuses what `is_goal` did, and the check and the run now share it, as they share the rule for a name.
+# - The three findings that earlier reviews left are settled: the page of fields, the literal digests, and the two guards.
+# - Acceptance lines 1, 3 and 8 have tests. For each thing refused there is a test of what is accepted.
+# - The Intent is unchanged. Nothing that Stephen merges himself is in the diff, no dependency is new, every file is in the
+#   story's `paths` or is one that a story may always change, and nothing private is in it. The story rightly stays `ready`.
+# - The tests came after the code. The notes say so, and the changes above stand in for having seen them fail.

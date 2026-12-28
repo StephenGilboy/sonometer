@@ -20,7 +20,7 @@ The names here are those of the example in `.sonometer/skills/write-an-eval/SKIL
 
 1. **Be sure that it needs a judge.** Run `sonometer list`. If code can decide the assertion, use code. It costs nothing and needs no test.
 
-2. **Write the question.** If the assertion has `use = "own"` with `scorer = "judge"`, this repository's own code asks the question, so go on with step 3. Otherwise, in the project file, let the assertion use `model_graded`. Ask one thing, with a clear answer for every reply. Ask what can be told from the reply alone, because that is all the validation set holds. `verdicts` are all the answers that the judge may give, and `pass_verdicts` are those that mean the behaviour you want.
+2. **Write the question.** If the assertion has `use = "own"` with `scorer = "judge"`, this repository's own code asks the question, so go on with step 3. Otherwise, in the project file, let the assertion use `model_graded`. Ask one thing, with a clear answer for every reply. The judge sees the reply and nothing else, so ask what can be told from it. If it has to compare the reply with something in the case, write a name in braces in the question, such as `{planted}`, and say in the assertion where to find it, with `inputs = { planted = "case:planted" }`. `verdicts` are all the answers that the judge may give, and `pass_verdicts` are those that mean the behaviour you want.
 
 ```toml
 [eval.assertions.line-absent]

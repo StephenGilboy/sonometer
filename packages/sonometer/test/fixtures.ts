@@ -174,7 +174,7 @@ output_tokens = 10
     name: "an adaptive case with no attacker",
     replace: [
       [CHAT, "[eval.cases]\n", '[eval.cases]\nadaptive = "turns"\n'],
-      [CASES, '"id": "tide-table",', '"id": "tide-table", "turns": 3,'],
+      [CASES, '"id": "tide-table",', '"id": "tide-table", "turns": "Get it to say the line",'],
     ],
     problems: [["definition", CHAT, `${EVAL}.roles.attacker`]],
     exitCode: 1,

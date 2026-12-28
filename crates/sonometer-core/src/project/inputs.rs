@@ -68,6 +68,42 @@ pub fn check<'a>(
     sources.iter().flat_map(on_source).collect()
 }
 
+/// The ids that the selected cases give as the `reference` of a cost.
+pub fn reference_cases<'a>(
+    eval: &'a Table,
+    file: &CaseFile<'a>,
+    selected: &[&Case<'a>],
+) -> Vec<&'a str> {
+    let mut ids = Vec::new();
+    for name in &file.selection.assertions {
+        let mut inputs = used_inputs(eval, name);
+        inputs.retain(|input| input.taken_for == Some(Input::Reference));
+        for case in selected.iter().filter(|case| case.has_assertion(name)) {
+            for input in &inputs {
+                match input.source {
+                    Source::Value(id) => ids.push(id),
+                    source => {
+                        let values = held(source, name, case).into_iter().flatten();
+                        ids.extend(values.filter_map(Value::as_str));
+                    }
+                }
+            }
+        }
+    }
+    ids
+}
+
+/// What a case holds for an input of one assertion. A case that isn't scored
+/// on the assertion needs none.
+fn held<'a>(source: Source, name: &str, case: &Case<'a>) -> Vec<Option<&'a Value>> {
+    let assertions = case.named(name);
+    match source {
+        Source::Case(field) if !assertions.is_empty() => vec![case.value(field)],
+        Source::Assertion(field) => assertions.iter().map(|it| it.value(field)).collect(),
+        Source::Case(_) | Source::Value(_) => Vec::new(),
+    }
+}
+
 struct Faults<'a, 'b> {
     file: &'b CaseFile<'a>,
     tested: &'b [&'b Case<'a>],
@@ -124,20 +160,17 @@ impl<'a, 'b> Faults<'a, 'b> {
         })
     }
 
-    /// What is wrong with an input in one case. A case that isn't scored on
-    /// the assertion needs none.
+    /// What is wrong with an input in one case.
     fn wrongs(&self, name: &str, input: &UsedInput, case: &Case) -> Vec<Wrong> {
-        let assertions = case.named(name);
-        let values: Vec<Option<&Value>> = match input.source {
-            Source::Case(_) if assertions.is_empty() || self.is_reported(input, case) => Vec::new(),
-            Source::Case(field) => vec![case.value(field)],
-            Source::Assertion(field) => assertions.iter().map(|it| it.value(field)).collect(),
-            Source::Value(id) => {
-                let is_absent =
-                    !assertions.is_empty() && !self.has_faulty_id && !self.file.has_id(id);
-                return is_absent.then_some(Wrong::NoSuchCase).into_iter().collect();
-            }
-        };
+        if let Source::Value(id) = input.source {
+            let is_absent =
+                case.has_assertion(name) && !self.has_faulty_id && !self.file.has_id(id);
+            return is_absent.then_some(Wrong::NoSuchCase).into_iter().collect();
+        }
+        if self.is_reported(input, case) {
+            return Vec::new();
+        }
+        let values = held(input.source, name, case);
         let wrong = |value: Option<&Value>| match value {
             None => Some(Wrong::Missing),
             Some(value) => self.wrong_value(input.taken_for?, value),

@@ -22,9 +22,8 @@ pub fn field(role: &Role) -> Field {
     let name = role.name();
     match role {
         Role::Target => required(name, Kind::Table, TARGET),
-        Role::Attacker => {
-            optional(name, Kind::Table, ATTACKER).needed("When a selected case is adaptive")
-        }
+        Role::Attacker => optional(name, Kind::Table, ATTACKER)
+            .needed("When a selected case, or one it is compared with, is adaptive"),
         Role::Judge => {
             optional(name, Kind::Table, JUDGE).needed("When a judge scores a selected assertion")
         }

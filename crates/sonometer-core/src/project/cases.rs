@@ -60,7 +60,7 @@ const FIELDS: &[Field] = &[
     optional(
         "adaptive",
         Kind::Text,
-        "Write the name of the field that marks a case as adaptive.",
+        "Write the name of the field that holds the attacker's goal in an adaptive case.",
     )
     .needed("When a case needs an attacker"),
 ];
@@ -94,10 +94,10 @@ pub fn fields() -> Vec<Field> {
     [FIELDS, &[SELECT]].concat()
 }
 
-pub fn check(place: &Place, cases: &Table, known: &Known) -> Vec<Finding> {
+pub fn check(place: &Place, eval: &Table, cases: &Table, known: &Known) -> Vec<Finding> {
     let findings = check_table_alone(place, cases, known);
     if findings.is_empty() {
-        case_file::check(place, cases, known)
+        case_file::check(place, eval, cases, known)
     } else {
         findings
     }

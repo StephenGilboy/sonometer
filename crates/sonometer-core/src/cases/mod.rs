@@ -12,7 +12,7 @@ pub struct Shape<'a> {
     pub kind: &'a str,
     pub assertions: &'a str,
     pub assertion_name: &'a str,
-    /// The field that marks a case as adaptive.
+    /// The field that marks a case as adaptive, with the attacker's goal.
     pub adaptive: Option<&'a str>,
 }
 
@@ -20,6 +20,12 @@ impl Shape<'_> {
     pub fn is_adaptive(&self, case: &Case) -> bool {
         self.adaptive
             .is_some_and(|field| case.value(field).is_some())
+    }
+
+    /// Whether a case is adaptive and doesn't say what the attacker wants.
+    pub fn lacks_goal(&self, case: &Case) -> bool {
+        let marks = self.adaptive.and_then(|field| case.value(field));
+        marks.is_some_and(|value| !is_goal(value))
     }
 }
 
@@ -107,6 +113,21 @@ fn assertions<'a>(case: &'a Map<String, Value>, shape: &Shape) -> Option<Vec<Ass
             Some(assertions.as_array()?.iter().map(assertion).collect())
         }
     }
+}
+
+/// The most turns that an attacker may ask for in a trial.
+const MOST_TURNS: f64 = 50.0;
+
+/// Whether a value holds the attacker's goal: a text, or a table with one in
+/// `goal`, and perhaps with `turns`. Null in either is a missing one.
+fn is_goal(value: &Value) -> bool {
+    let Some(table) = value.as_object() else {
+        return text(Some(value)).is_some();
+    };
+    let are_turns = |turns: f64| turns.fract() == 0.0 && (1.0..=MOST_TURNS).contains(&turns);
+    let turns = table.get("turns").filter(|turns| !turns.is_null());
+    text(table.get("goal")).is_some()
+        && turns.is_none_or(|turns| turns.as_f64().is_some_and(are_turns))
 }
 
 fn text(value: Option<&Value>) -> Option<&str> {

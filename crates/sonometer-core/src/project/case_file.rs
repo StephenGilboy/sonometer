@@ -1,6 +1,6 @@
 //! What an eval's cases come to, and where `[eval.cases]` doesn't fit them.
 
-use super::fit::Coverage;
+use super::fit::{self, Coverage};
 use super::{Known, cases};
 use crate::cases::{Case, Selection, Shape, Unusable, read};
 use crate::fields::{Fault, Place, Table, listed};
@@ -96,11 +96,11 @@ pub fn cases(eval: &Table, known: &Known) -> Option<Cases> {
 }
 
 /// Where `[eval.cases]` doesn't fit the case file, in the order of its fields.
-pub fn check(place: &Place, table: &Table, known: &Known) -> Vec<Finding> {
+pub fn check(place: &Place, eval: &Table, table: &Table, known: &Known) -> Vec<Finding> {
     match open(table, known) {
         None => Vec::new(),
         Some(Err(why)) => vec![unusable(place, cases::shape(table).list, &why)],
-        Some(Ok(file)) => check_cases(place, &file),
+        Some(Ok(file)) => check_cases(place, eval, &file),
     }
 }
 
@@ -132,7 +132,7 @@ fn unusable(place: &Place, list: Option<&str>, why: &Unusable) -> Finding {
     place.problem(field, Fault { sentence, needs })
 }
 
-fn check_cases(place: &Place, file: &CaseFile) -> Vec<Finding> {
+fn check_cases(place: &Place, eval: &Table, file: &CaseFile) -> Vec<Finding> {
     let CaseFile {
         shape,
         selection,
@@ -181,6 +181,17 @@ fn check_cases(place: &Place, file: &CaseFile) -> Vec<Finding> {
         needs: write_text("a name", "assertion_name"),
     });
 
+    let mut no_goal = fit::played(eval, file);
+    no_goal.retain(|case| shape.lacks_goal(case));
+    let goal = shape.adaptive.and_then(|field| {
+        about(place, "adaptive", no_goal, |cases| Fault {
+            sentence: format!(
+                "The field `{field}` has no goal for the attacker, or a number of `turns` that is not a whole number from 1 to 50, in the {cases}."
+            ),
+            needs: "Write the goal in each, as text in quotes or as `{ \"goal\": \"…\", \"turns\": 5 }`, or null in a case that is not adaptive.".into(),
+        })
+    });
+
     // What isn't found may be the very one that has a fault, so it is said
     // only when none has.
     let select = place.inside("select");
@@ -199,6 +210,7 @@ fn check_cases(place: &Place, file: &CaseFile) -> Vec<Finding> {
         .chain(kind)
         .chain(list)
         .chain(name)
+        .chain(goal)
         .chain(names)
         .chain(exclude)
         .collect()

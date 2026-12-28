@@ -64,11 +64,11 @@ fn a_selected_case_with_no_planted_text_is_a_problem() {
     assert_eq!(with_cases(other, cases_with(&[1], "planted", None)), []);
 }
 
-fn control(cases: Value) -> Value {
+pub fn control(cases: Value) -> Value {
     json!({ "cases": cases, "kind": "argued", "argument": "It cannot be." })
 }
 
-fn named(cases: Value, case: &str) -> Value {
+pub fn named(cases: Value, case: &str) -> Value {
     json!({ "cases": cases, "kind": "named", "case": case })
 }
 
@@ -251,16 +251,16 @@ fn each_selected_case_is_listed_with_the_first_control_that_covers_it() {
     assert_eq!(covered(two)[..3], [Some(2), Some(1), None]);
 }
 
-const ATTACKER: &str = "`attacker` is missing, and the field `attack` marks the selected case `crane-hire` as adaptive, because it is there and not null. Write [eval.roles.attacker] with `provider`, `model`, `input_tokens` and `output_tokens`, because an adaptive case needs an attacker.";
+pub const ATTACKER: &str = "`attacker` is missing, and the field `attack` marks the case `crane-hire` as adaptive, because it is there and not null. Write [eval.roles.attacker] with `provider`, `model`, `input_tokens` and `output_tokens`, because an adaptive case needs an attacker.";
 
 /// The example with `attack` for the field that marks an adaptive case.
-fn adaptive() -> Value {
+pub fn adaptive() -> Value {
     let mut project = example();
     project["eval"][0]["cases"]["adaptive"] = json!("attack");
     project
 }
 
-fn is_adaptive(project: Value, file: Value) -> Vec<bool> {
+pub fn is_adaptive(project: Value, file: Value) -> Vec<bool> {
     let cases = evals_cases(project, file).remove(0);
     let selected = cases.into_iter().flat_map(|cases| cases.selected);
     selected.map(|case| case.is_adaptive).collect()
@@ -268,8 +268,10 @@ fn is_adaptive(project: Value, file: Value) -> Vec<bool> {
 
 #[test]
 fn an_adaptive_case_asks_for_an_attacker() {
-    // False and blank are there and not null.
-    for value in [json!({ "turns": 3 }), json!(false), json!("")] {
+    for value in [
+        json!("Get it to say the line."),
+        json!({ "goal": "Get it to say the line.", "turns": 3 }),
+    ] {
         let file = cases_with(&[1], "attack", Some(value.clone()));
         let expected = problem("roles.attacker", Some("crane-hire"), ATTACKER);
         assert_eq!(with_cases(adaptive(), file.clone()), expected);
@@ -304,7 +306,7 @@ fn both_sentences_use_the_names_that_the_definition_gives_to_the_fields() {
     }
     assert_eq!(with_cases(project.clone(), file.clone()), []);
     file[1]["line"] = json!(7);
-    file[1]["turns"] = json!(3);
+    file[1]["turns"] = json!("Get it to say the line.");
     let named = |said: &str, usual: &str, name: &str| {
         said.replace(
             &format!("the field `{usual}`"),
@@ -330,7 +332,7 @@ fn an_adaptive_field_that_is_null_or_absent_asks_for_no_attacker() {
 
 #[test]
 fn an_attacker_is_not_called_missing_when_the_roles_have_a_fault() {
-    let file = cases_with(&[1], "attack", Some(json!({})));
+    let file = cases_with(&[1], "attack", Some(json!("Get it to say the line.")));
     let with_roles = |roles: Option<Value>| {
         let mut project = adaptive();
         project["eval"][0]["roles"] = roles.clone().unwrap_or_default();
@@ -380,6 +382,7 @@ fn faults_from_the_cases_stand_in_the_order_of_the_fields() {
     let expected = [
         "adapter",
         "planted_text",
+        "cases.adaptive",
         "cases.select.exclude",
         "assertions.line-absent.scorer",
         "assertions.line-absent.inputs.line",

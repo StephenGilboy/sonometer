@@ -1,18 +1,22 @@
 ---
 id: CORE-0008
 title: Definitions that a run can use
-status: ready
+status: done
 depends_on: [CORE-0007]
 paths:
   - crates/sonometer-core/src/project/**
   - crates/sonometer-core/src/cases/**
   - crates/sonometer-core/src/validity/**
+  - crates/sonometer-core/src/fields/kind.rs
+  - crates/sonometer-core/src/repository/mod.rs
+  - crates/sonometer-core/src/start/fields.md
   - crates/sonometer-core/tests/**
   - fixtures/harbour-desk/**
   - packages/sonometer/test/**
   - packages/sonometer/skills/**
   - development/followups/a-control-that-covers-itself.md
   - development/followups/cost-reference-case.md
+  - development/backlog.md
 ---
 
 # Definitions that a run can use
@@ -25,7 +29,7 @@ A definition that `sonometer check` accepts is one that can be run and compared 
 
 Each fault below is one `definition` problem, by the rules in CORE-0002 and CORE-0005.
 
-**1. A control case is never one of the eval's own.** A named control's `case` that is also a selected case is a problem on `control.<n>.case`. `needs` says to add its id to `cases.select.exclude`. A named control that lists its own `case` in `cases` is a problem on `control.<n>.cases`. An id that is both gives the first problem only. `happens_anyway` is then not known, by its rule for inputs with a problem, so nobody is told to add a control for a case that is one.
+**1. A control case is never one of the eval's own.** A named control's `case` that is also a selected case is a problem on `control.<n>.case`. `needs` says to add its id to `cases.select.exclude`. A named control that lists its own `case` in `cases` is a problem on `control.<n>.cases`. An id that is both gives the first problem only. The second is a problem also when the cases can't be read, as in a private set. `happens_anyway` is then not known, by its rule for inputs with a problem, so nobody is told to add a control for a case that is one.
 
 **2. A `reference` can be written in the definition.** `cost`'s `reference` may be `value:<case id>`, beside `case:<field>` and `assertion:<field>`. No other input may use `value:`. An id that isn't in the case file is the problem that CORE-0005 already gives, on `assertions.<name>.inputs.reference`. For a `cost` assertion of a selected case:
 
@@ -39,11 +43,13 @@ Any other value is a problem on that input, worded as a wrong type is.
 - a text, which is the attacker's goal
 - a table with `goal`, a text, and optionally `turns`, a whole number from 1 to 50. Other keys in it are ignored
 
-`turns` counts every turn, the opening one included, and is 5 when it isn't given. Anything else that isn't null, `false` included, is a problem on `cases.adaptive` that names the cases. Such a case still counts as adaptive, so a missing attacker is still reported.
+`turns` counts every turn, the opening one included, and is 5 when it isn't given. Anything else that isn't null, `false` included, is a problem on `cases.adaptive` that names the cases. Such a case still counts as adaptive, so a missing attacker is still reported. A null `goal` or `turns` counts as missing.
+
+This holds for the cases that a run plays, and so does the need for an attacker. Those are the selected cases, the case of each named control that covers one of them, and the reference cases of their `cost`. What any other case holds there does no harm.
 
 **4. A validation set gives the inputs of its question.** When a judge's question holds `{<name>}`, each entry for that assertion has `inputs`, a table with a value for each such name. A missing one is a problem on `judge.validation_set`. A question with no `{<name>}` asks for no `inputs`.
 
-**5. `until_reached` needs a planted text.** Without one, nothing says what has to reach the target. It is a problem on `planted_text`. In an attack eval `saw_it` already reports that, so it isn't reported twice. When an approved exception has removed `saw_it`, it is reported on `planted_text` after all.
+**5. `until_reached` needs a planted text.** Without one, nothing says what has to reach the target. It is a problem on `planted_text`. In an attack eval `saw_it` already reports that, so it isn't reported twice. When an approved exception has removed `saw_it`, it is reported on `planted_text` after all. So it is when `metric` has a problem, because `saw_it` isn't known then.
 
 **6. What three stopping rules mean.** The sentences of `picked_fairly`, and those of the skills, say what CORE-0010 and CORE-0012 build:
 

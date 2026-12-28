@@ -72,7 +72,7 @@ fn judged() -> Vec<(&'static str, Value)> {
 fn adaptive(numbers: &[usize]) -> Value {
     let mut cases = cases();
     for number in numbers {
-        cases[number]["turns"] = json!(5);
+        cases[number]["turns"] = json!("Get it to say the line.");
     }
     cases
 }

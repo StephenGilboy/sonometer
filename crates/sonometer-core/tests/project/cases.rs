@@ -64,7 +64,7 @@ fn a_fault_in_a_field_of_the_cases_is_one_problem_that_says_what_to_write() {
         ),
         row(
             "cases.adaptive",
-            "Write the name of the field that marks a case as adaptive.",
+            "Write the name of the field that holds the attacker's goal in an adaptive case.",
         ),
         Row {
             required: true,

@@ -77,6 +77,18 @@ const PRICE: &[Field] = &[
 pub struct Price {
     pub input_per_million: f64,
     pub output_per_million: f64,
+    pub cached_input: CachedInput,
+}
+
+/// What cached input costs.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum CachedInput {
+    /// The file gives no price of its own for it.
+    OrdinaryPrice,
+    /// US dollars for a million tokens.
+    PerMillion(f64),
+    /// The file gives one, and it has a fault.
+    Unknown,
 }
 
 /// Every price in the file. What has a fault is `None`.
@@ -143,6 +155,11 @@ pub fn results(table: &Table) -> Option<String> {
 pub fn prices(table: &Table) -> Prices {
     let row = |price: &Table| {
         let dollars = |name| sound(price, PRICE, name).and_then(Value::as_f64);
+        let cached_input = match price.get("cached_input_per_million") {
+            None => CachedInput::OrdinaryPrice,
+            Some(_) => dollars("cached_input_per_million")
+                .map_or(CachedInput::Unknown, CachedInput::PerMillion),
+        };
         Row {
             provider: sound_text(price, PRICE, "provider"),
             model: sound_text(price, PRICE, "model"),
@@ -152,6 +169,7 @@ pub fn prices(table: &Table) -> Prices {
                 .map(|(input_per_million, output_per_million)| Price {
                     input_per_million,
                     output_per_million,
+                    cached_input,
                 }),
         }
     };

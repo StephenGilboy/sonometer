@@ -1,0 +1,85 @@
+//! Which reports of tokens can be believed.
+
+use serde_json::Value;
+
+/// The tokens that one call used, as its provider reported them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Tokens {
+    pub input: u64,
+    pub output: u64,
+    /// The part of `input` that was cached. Nothing when the provider didn't say.
+    pub cached_input: Option<u64>,
+}
+
+/// What a provider said of the tokens of one call, just as its JSON had it. What
+/// it didn't say is null.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Reported {
+    pub input: Value,
+    pub output: Value,
+    pub total: Value,
+    pub cached_input: Value,
+}
+
+impl Reported {
+    pub(super) fn believed(&self) -> Option<Tokens> {
+        let input = whole(&self.input).filter(|input| *input > 0)?;
+        let output = whole(&self.output)?;
+        let sum = input.checked_add(output)?;
+        if !self.total.is_null() && whole(&self.total) != Some(sum) {
+            return None;
+        }
+        let cached_input = match &self.cached_input {
+            Value::Null => None,
+            cached => Some(whole(cached).filter(|cached| *cached <= input)?),
+        };
+        Some(Tokens {
+            input,
+            output,
+            cached_input,
+        })
+    }
+
+    /// Whether a report that isn't believed still shows that the call used more
+    /// than it was allowed. A comparison that needs a number nobody gave is left
+    /// out.
+    pub(super) fn shows_more_than(&self, bytes: u64, most_output: u64) -> bool {
+        let (bytes, most_output) = (bytes as f64, most_output as f64);
+        let input = size(&self.input);
+        let output = size(&self.output);
+        let total = size(&self.total);
+        let cached = size(&self.cached_input);
+        let is_over = |number: Option<f64>, most: f64| number.is_some_and(|it| it > most);
+
+        is_over(input, bytes)
+            || is_over(cached, bytes)
+            || is_over(output, most_output)
+            || is_over(total, bytes + most_output)
+            // Every request has text, so an input of 0 is as good as none.
+            || input.is_some_and(|input| input > 0.0 && is_over(total, input + most_output))
+            || output.is_some_and(|output| output >= 0.0 && is_over(total, output + bytes))
+            // Some providers count cached input beside the input and not in it.
+            || input.zip(cached).is_some_and(|(input, cached)| {
+                cached > input && input + cached > bytes
+            })
+    }
+}
+
+fn whole(value: &Value) -> Option<u64> {
+    let is_whole = |number: &f64| number.fract() == 0.0 && (0.0..u64::MAX as f64).contains(number);
+    value
+        .as_u64()
+        .or_else(|| value.as_f64().filter(is_whole).map(|number| number as u64))
+}
+
+/// A number of any size, in quotes too. One too large for an `f64` is infinite.
+fn size(value: &Value) -> Option<f64> {
+    let Value::String(text) = value else {
+        return value.as_f64();
+    };
+    let text = text.trim();
+    // `parse` also reads `inf` and `+1`, which JSON doesn't have. One below zero
+    // is as good as none.
+    let is_number = text.starts_with(|first: char| first.is_ascii_digit());
+    text.parse().ok().filter(|_| is_number)
+}

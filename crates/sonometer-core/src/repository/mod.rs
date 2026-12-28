@@ -15,7 +15,7 @@ pub use crate::project::{Cases, Eval, FileKind, NamedFile, SelectedCase};
 use crate::validity;
 pub use exceptions::{Change, Exception, Threshold};
 pub use input::{Blocked, DataFile, Definitions, Folder, SourceFile};
-pub use sonometer::{Price, Prices};
+pub use sonometer::{CachedInput, Price, Prices};
 use std::collections::{BTreeMap, BTreeSet};
 
 const ROOT: &str = ".sonometer";

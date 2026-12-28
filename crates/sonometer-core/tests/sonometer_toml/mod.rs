@@ -3,7 +3,7 @@
 use super::{UNKNOWN, check, parsed, places, unreadable, valid as valid_files};
 use serde_json::{Value, json};
 use sonometer_core::DEFINITION_FORMAT;
-use sonometer_core::repository::{Definitions, Folder, Price, Repository};
+use sonometer_core::repository::{CachedInput, Definitions, Folder, Price, Repository};
 
 const SONOMETER: &str = ".sonometer/sonometer.toml";
 
@@ -423,6 +423,7 @@ fn a_price_is_found_by_its_provider_and_model() {
         Some(Price {
             input_per_million,
             output_per_million: 2.0,
+            cached_input: CachedInput::OrdinaryPrice,
         })
     };
     assert_eq!(found("example", "model-a"), price(0.3));
@@ -430,6 +431,21 @@ fn a_price_is_found_by_its_provider_and_model() {
     assert_eq!(found("other", "model-a"), price(7.0));
     assert_eq!(found("other", "model-b"), None);
     assert_eq!(chosen(&[]), None);
+}
+
+#[test]
+fn a_price_for_cached_input_is_there_or_missing_or_has_a_fault() {
+    let cached = |value: Value| {
+        let price = with(price(), json!({ "cached_input_per_million": value }));
+        let found = repository(with_prices(&[price])).prices;
+        found.price_for("example", "model-a").unwrap().cached_input
+    };
+    assert_eq!(cached(Value::Null), CachedInput::OrdinaryPrice);
+    assert_eq!(cached(json!(0.03)), CachedInput::PerMillion(0.03));
+    assert_eq!(cached(json!(0)), CachedInput::PerMillion(0.0));
+    for faulty in [json!(-1), json!("0.03"), json!([])] {
+        assert_eq!(cached(faulty), CachedInput::Unknown);
+    }
 }
 
 #[test]

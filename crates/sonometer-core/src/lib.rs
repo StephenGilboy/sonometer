@@ -2,6 +2,7 @@
 //! network, the clock or the environment.
 
 pub mod answer;
+pub mod budget;
 mod cases;
 pub mod catalogue;
 mod cost;

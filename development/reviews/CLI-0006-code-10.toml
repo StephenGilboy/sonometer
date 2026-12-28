@@ -1,0 +1,46 @@
+# After CLI-0006: what code reviews 8 and 9 left, in `development/cold-agent.md` and a new follow-up. Two Markdown files.
+story = "CLI-0006"
+kind = "code"
+round = 1
+pull_request = 55
+commit = "870674ebfa5fcdd4ad3187b2efec548c26fffdc6"
+verdict = "changes"
+reviewed_on = 2026-12-28
+# The change is words. These were broken in copies, to see whether what the follow-up says is true.
+broke = [
+  "NO TEST FAILED: the line in verify.mjs that replaces the toolchain's folder taken out, without `rust-src`, and the test of the build run",
+  "NO TEST FAILED: the line in kit.mjs that names a machine's file for npm taken out, and kit.test.mjs run. With a `PREFIX` that has `package-lock=false` in `etc/npmrc`, the kit then has no lockfile. With the line, it has one",
+  "NOT NOTICED: a failing test in fault.ts that imports node:test with backticks. The step \"tests\" passes. An import with a comment before the name is let through too",
+  "NOT NOTICED: `unwrap()` in code that only a debug build for WebAssembly has. The lints pass, and clippy on the debug build refuses it",
+]
+not_checked = [
+  "macOS and Windows.",
+  "A real session, or a container that shuts one in. None was started.",
+  "`pnpm verify` as a whole with `CARGO_HOME` empty. Only kit.test.mjs was run so.",
+]
+
+# One sentence is wrong, and one piece of advice is incomplete. The rest is true.
+#
+# Complete: reviews 8 and 9 have seven findings. One is settled on the page, and the other six are in the follow-up.
+#
+# Also seen here: a helper that only takes a type is refused, as an import and as a comment. A link that leads nowhere stops the step with
+# a stack trace. A kit's folder that is a link to an empty folder is accepted, and ends in `Cannot overwrite non-directory`.
+#
+# The page: its new sentences are those that review 8 asked for. They agree with the rest of the page, which forbids a session as a trial.
+# The task and the pass rule are unchanged, and the test that compares them with the story passes. The page is right to follow.
+#
+# No Intent, workflow, licence, script or test changes, so nothing is Stephen's to merge. Nothing in the diff is private.
+# `pnpm verify` passed here on this commit, with 391 TypeScript tests, two of them skipped for root. `check` on GitHub is green on it.
+# `main` hasn't moved (4304126).
+
+[[finding]]
+blocking = true
+where = "development/followups/small-findings-on-the-gate-and-the-kit.md:5"
+what = "`None lets a broken change pass today` isn't true. Four of the six do, as `broke` above shows: a failing test that imports node:test with backticks never runs, the line for the toolchain's folder and the one for npm's machine settings can each be lost with every test green, and the lints miss `unwrap()` in code for a debug build. Review 9 says it of the toolchain's line, and says `never let something pass` only of the first and last part of its helper finding. What is true is that nothing on `main` is known to be broken by them. The sentence tells the next builder, and Stephen, that the gate has no hole here."
+fix = "Say in its place: `Nothing on main is known to be broken by them. But the second, third, fourth and fifth can each let a broken change pass.` The description of the pull request has the same sentence, so change it there too."
+
+[[finding]]
+blocking = false
+where = "development/followups/small-findings-on-the-gate-and-the-kit.md:7"
+what = "`scripts/kit.test.mjs:148` has the same `??`, and the list of files leaves it out, as review 9 did. With the three files changed as advised and `CARGO_HOME` empty, `the person's npm settings and a project above don't change the kit` still fails, because cargo then looks in the test's own home folder. With the fourth changed too, all of kit.test.mjs passes."
+fix = "Add `kit.test.mjs` to the list."

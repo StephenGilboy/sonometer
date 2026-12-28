@@ -18,7 +18,7 @@ It shows whether step 1 works for a newcomer. Three agents who know nothing abou
 
    If it says that there are changes that aren't committed, the kit isn't that commit. Commit them or take them away, and make the kit again.
 
-2. **Start a new session in each of the three folders.** It has the folder and nothing else: no memory, no instructions or skills of the person who starts it, and no other repository. It can't open anything outside the folder but the programs that it runs, for example because it runs in a container that has only this folder. It has no web either, because the installed licence names the public place of this repository, where the answers are. No command here checks any of this. You set it up, so try it first: from the folder, a file outside it and a web page must both fail to open. The session may run commands. Keep a record of everything that it opens and runs.
+2. **Start a new session in each of the three folders.** It has the folder and nothing else: no memory, no instructions or skills of the person who starts it, and no other repository. It can't open anything outside the folder but the programs that it runs, for example because it runs in a container that has only this folder. It has no web either, because the installed licence names the public place of this repository, where the answers are. No command here checks any of this. You set it up, so try it first: from the folder, a file outside it and a web page must both fail to open. Try this with a shell, not with a session. Then look at the tools that the session gets: none may reach the web, wherever it runs. The session may run commands. Keep a record of everything that it opens and runs.
 
 3. **Give it the task, word for word,** and nothing more:
 

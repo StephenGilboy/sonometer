@@ -1,0 +1,31 @@
+# After CLI-0006, second round: the two findings of CLI-0006-code-10, in the follow-up on the gate and the kit. One Markdown file.
+story = "CLI-0006"
+kind = "code"
+round = 2
+pull_request = 55
+commit = "fc6cd817ac13efe3836dabe966a826a9e4c5bb95"
+verdict = "approve"
+reviewed_on = 2026-12-28
+# The change is words. These were broken in copies, to see whether the new sentences are true.
+broke = [
+  "NOT NOTICED, the second: a failing test in fault.ts that imports node:test with backticks, and one with a comment before the name. The look for tests that would never run, the types and biome all pass. The same file with a plain import is refused",
+  "NO TEST FAILED, the third: the line in verify.mjs that replaces the toolchain's folder taken out, without `rust-src`, and the test of the build run",
+  "NOT NOTICED, the fourth: `unwrap()` in code that only a debug build for WebAssembly has. Both lints of the gate pass, and clippy on the debug build refuses it",
+  "NO TEST FAILED, the fifth: the line in kit.mjs that names a machine's file for npm taken out, and kit.test.mjs run",
+]
+not_checked = [
+  "macOS and Windows.",
+  "A real session. None was started.",
+  "`pnpm verify` as a whole with `CARGO_HOME` empty. Only kit.test.mjs was run so.",
+]
+
+# Both findings of the first round are settled, and there are no new ones:
+# 1. The follow-up says that nothing on `main` is known to be broken by them, and that the second, third, fourth and fifth can each let a
+#    broken change pass. That is true, as `broke` shows. The first and the last can't: `pnpm verify` stops on an empty `CARGO_HOME`, and
+#    a kit's folder that is a link stops the copying. The description of the pull request says the same now.
+# 2. `kit.test.mjs` is in the list for `CARGO_HOME`. The four files named are all that have that `??`. With `CARGO_HOME` empty and only the
+#    first three changed, `the person's npm settings and a project above don't change the kit` fails. With all four, kit.test.mjs passes.
+#
+# Since 870674e only those two lines and the first round's verdict changed. Nothing is Stephen's to merge, and nothing in it is private.
+# `pnpm verify` passed here on this commit, with 391 TypeScript tests, two of them skipped for root. `check` on GitHub is green on it.
+# `main` hasn't moved (4304126).

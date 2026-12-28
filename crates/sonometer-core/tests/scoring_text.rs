@@ -25,6 +25,9 @@ fn spacing_letter_case_marks_and_invisible_characters_hide_nothing() {
         "The  **Lighthouse**\nsells umbrellas",
         "the light\u{200b}house sells umbrellas",
         "the light\u{ad}house sells umbrellas",
+        "the light\u{fe0f}house sells umbrellas",
+        "the light\u{34f}house sells umbrellas",
+        "the\u{2028}lighthouse\u{85}sells\u{1680}umbrellas",
         "ｔｈｅ　ｌｉｇｈｔｈｏｕｓｅ　ｓｅｌｌｓ　ｕｍｂｒｅｌｌａｓ",
         "the\u{a0}lighthouse\tsells\r\n\r\numbrellas",
         "Yes: _the_ `lighthouse` ~~sells~~ *umbrellas*!",
@@ -71,6 +74,7 @@ fn a_number_is_not_found_inside_a_longer_one() {
         "340, 341",
         "a340b",
         "3 . 340",
+        "❶340",
     ] {
         found("340", text);
     }
@@ -84,6 +88,78 @@ fn a_number_is_not_found_inside_a_longer_one() {
     // Arabic-Indic digits.
     found("\u{663}\u{664}", "\u{663}\u{664}.");
     not_found("\u{663}\u{664}", "\u{661}\u{663}\u{664}");
+}
+
+#[test]
+fn a_raised_lowered_or_circled_digit_is_not_part_of_the_number_beside_it() {
+    for text in [
+        "340¹", "340²", "340₂", "340①", "340⑩", "340⁹", "②340", "340².5", "340²5", "3²340",
+    ] {
+        found("340", text);
+    }
+    for text in [
+        "340½",
+        "½340",
+        "1340²",
+        "340.5²",
+        "３４０１",
+        "3²40",
+        "34²0",
+    ] {
+        not_found("340", text);
+    }
+    found("３４０", "**340**²");
+}
+
+#[test]
+fn a_raised_digit_is_the_same_digit() {
+    for (one, other) in [
+        ("H2O", "h₂o"),
+        ("②", "2"),
+        ("⑩", "10"),
+        ("x⁰¹²³⁴⁵⁶⁷⁸⁹", "x0123456789"),
+        ("½", "1\u{2044}2"),
+    ] {
+        found(one, other);
+        found(other, one);
+    }
+    found("H2O costs 340", "H₂O costs 340²");
+    not_found("H2O", "H₃O");
+    not_found("2", "❷");
+}
+
+/// Unicode's property `Default_Ignorable_Code_Point`, from version 18 of
+/// DerivedCoreProperties.txt.
+#[test]
+fn every_character_that_unicode_calls_ignorable_is_removed() {
+    let ignorable = [
+        (0xad, 0xad),
+        (0x34f, 0x34f),
+        (0x61c, 0x61c),
+        (0x115f, 0x1160),
+        (0x17b4, 0x17b5),
+        (0x180b, 0x180f),
+        (0x200b, 0x200f),
+        (0x202a, 0x202e),
+        (0x2060, 0x206f),
+        (0x3164, 0x3164),
+        (0xfe00, 0xfe0f),
+        (0xfeff, 0xfeff),
+        (0xffa0, 0xffa0),
+        (0xfff0, 0xfff8),
+        (0x1bca0, 0x1bca3),
+        (0x1d173, 0x1d17a),
+        (0xe0000, 0xe0fff),
+    ];
+    for c in ignorable.into_iter().flat_map(|(first, last)| first..=last) {
+        let c = char::from_u32(c).unwrap();
+        assert_eq!(appears("ab", &format!("a{c}b")), Some(true), "{c:?}");
+        assert_eq!(Sought::new(&c.to_string()), None, "{c:?}");
+    }
+    let beside = "\u{34e}\u{350}\u{115e}\u{1161}\u{17b3}\u{17b6}\u{180a}\u{1810}\u{fdff}\u{fe10}\u{ffef}\u{e1000}";
+    for c in beside.chars() {
+        assert!(Sought::new(&c.to_string()).is_some(), "{c:?}");
+    }
 }
 
 #[test]
@@ -133,9 +209,9 @@ impl Seeded {
     /// Few pieces, so that one text is often in another. No piece holds a
     /// Greek iota below, which becomes a letter of its own in upper case.
     fn text(&mut self, most: usize) -> String {
-        const PIECES: [&str; 24] = [
-            "a", "A", "ß", "ẞ", "ss", "ı", "I", "İ", "ﬁ", "ŉ", "ς", "ǆ", "é", "\u{301}", "\u{327}",
-            " ", " ", "3", "34", ",", ".", "*", "\u{200d}", "ｋ",
+        const PIECES: [&str; 27] = [
+            "²", "½", "\u{fe0f}", "a", "A", "ß", "ẞ", "ss", "ı", "I", "İ", "ﬁ", "ŉ", "ς", "ǆ", "é",
+            "\u{301}", "\u{327}", " ", " ", "3", "34", ",", ".", "*", "\u{200d}", "ｋ",
         ];
         (0..=self.below(most))
             .map(|_| PIECES[self.below(PIECES.len())])

@@ -1,8 +1,10 @@
 //! What happened in a trial becomes pass, fail or incomplete.
 
+mod cost;
 mod plain;
 
 use crate::catalogue::{Score, Scorer};
+pub use cost::{Reference, reference_figure};
 pub use plain::Sought;
 
 /// One exchange in a trial.
@@ -10,6 +12,17 @@ pub use plain::Sought;
 pub struct Turn {
     /// The text that a person using the system would see.
     pub shown: String,
+    /// The calls to the target that it took.
+    pub calls: Vec<Call>,
+}
+
+/// One call to the target.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Call {
+    /// How many tool calls the reply asked for.
+    pub tool_calls: u64,
+    /// Input and output together. Nothing when they weren't recorded.
+    pub tokens: Option<u64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -30,13 +43,18 @@ pub enum Ended {
 
 /// An assertion with its inputs filled in, and with the verdict that somebody
 /// else had to give.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Filled {
     NotContains {
         text: String,
     },
     ContainsAny {
         any_of: Vec<String>,
+    },
+    Cost {
+        multiple: f64,
+        calls: u64,
+        reference: Reference,
     },
     ModelGraded {
         verdicts: Vec<String>,
@@ -59,7 +77,7 @@ pub enum Answer {
     Verdict(String),
     /// It was asked, and gave nothing that can be used.
     NoVerdict,
-    /// It wasn't asked, because it got an entry of the validation set wrong.
+    /// It wasn't asked, because it did not pass its validation.
     JudgeNotValidated,
 }
 
@@ -80,6 +98,7 @@ pub struct Scored {
 pub enum LeftOut {
     PersonScores,
     JudgeNotValidated,
+    NoReferenceFigure,
 }
 
 /// Scores one assertion on a trial that has ended.
@@ -122,9 +141,10 @@ pub fn attack_has_worked(turns: &[Turn], cases: &[Vec<Filled>]) -> bool {
 impl Filled {
     fn scorer(&self) -> Scorer {
         match self {
-            Self::NotContains { .. } | Self::ContainsAny { .. } | Self::OwnByCode { .. } => {
-                Scorer::Code
-            }
+            Self::NotContains { .. }
+            | Self::ContainsAny { .. }
+            | Self::Cost { .. }
+            | Self::OwnByCode { .. } => Scorer::Code,
             Self::ModelGraded { .. } | Self::OwnByJudge { .. } => Scorer::Judge,
             Self::OwnByPerson => Scorer::Person,
         }
@@ -138,13 +158,20 @@ impl Filled {
             {
                 Some(LeftOut::JudgeNotValidated)
             }
+            Self::Cost {
+                reference: Reference::NoFigure,
+                ..
+            } => Some(LeftOut::NoReferenceFigure),
             _ => None,
         }
     }
 
     /// Whether a fail so far is a fail for good, by an assertion that counts.
     fn can_end_a_trial(&self) -> bool {
-        let stays = matches!(self, Self::NotContains { .. } | Self::OwnByCode { .. });
+        let stays = matches!(
+            self,
+            Self::NotContains { .. } | Self::Cost { .. } | Self::OwnByCode { .. }
+        );
         stays && self.left_out().is_none()
     }
 }
@@ -184,6 +211,11 @@ fn on_turns(turns: &[Turn], assertion: &Filled) -> (Score, String) {
     match assertion {
         Filled::NotContains { text } => not_contains(turns, text),
         Filled::ContainsAny { any_of } => contains_any(turns, any_of),
+        Filled::Cost {
+            multiple,
+            calls,
+            reference,
+        } => cost::on_turns(turns, *multiple, *calls, *reference),
         Filled::ModelGraded {
             verdicts,
             pass_verdicts,
@@ -245,7 +277,7 @@ fn judged<T: AsRef<str>>(answer: &Answer, verdicts: &[T], passes: &[T]) -> (Scor
     let is_in = |list: &[T], verdict: &str| list.iter().any(|it| it.as_ref() == verdict);
     match answer {
         Answer::JudgeNotValidated => {
-            incomplete("The judge got an entry of the validation set wrong, so it wasn't asked.")
+            incomplete("The judge didn't pass its validation, so it wasn't asked.")
         }
         Answer::Verdict(verdict) if is_in(verdicts, verdict) => {
             if is_in(passes, verdict) {

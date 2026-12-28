@@ -1,0 +1,71 @@
+story = "CLI-0007"
+kind = "plan"
+round = 2
+pull_request = 72
+commit = "f6a678d7493257e225e557a67c1cb0cc46405869"
+verdict = "approve"
+reviewed_on = 2026-12-28
+broke = []
+not_checked = [
+  "`pnpm verify`. The branch adds only Markdown and the last verdict to `main`.",
+  "The estimates of lines.",
+  "Whether Node says what the plan quotes for `enum`.",
+  "Everything said below to be tried was tried with Node 26.14 and TypeScript 7.0.2 in small programs, because none of the plan exists as code yet.",
+]
+
+# Approved. The three blocking findings of round 1 are settled, and so are the six others. Nothing below changes the shape of the
+# plan or needs a decision. Each `fix` is the exact change, and binds the part that it names: the code reviewer of that part
+# checks it. The first three matter most, because they touch the budget and the records.
+#
+# Round 1:
+# - The contract is written out. An adapter for a chat with tools was written from it alone and passes `tsc` in strict mode, also
+#   with `exactOptionalPropertyTypes`. What was left to guess is finding 6.
+# - Whose error it is. Tried: a timer and a rejection at the top level of an imported file, of a file that it imports, after an
+#   `await` at the top and in a CommonJS file all have the store of the loading. So `import()` carries it, as the plan needs.
+# - A cut with calls open or waiting is settled for the target's calls. The attacker's are finding 1.
+# - Sonometer's own errors, the target's own words, `looked_for`, the cut from outside, the split and the small things: as asked.
+#   Part 2 is still about 780 lines. Loading holds together, so that is accepted.
+#
+# The three things that the orchestrator settled were taken as settled. For the packing scripts, the plan keeps the list of packed files exact.
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0007.md, part 4, 'A cut while calls are open or waiting'"
+what = "The rule says that `playTrial` waits until `callModel` has come back. An attacker's call is made inside `nextMessage`, holds the same budget and is recorded in a turn of the same trial. If a cut from outside or a late timer of the adapter ends the trial while `nextMessage` is open, and `playTrial` answers at once, the attacker's call is recorded after its trial. `takes_call` then refuses the run, and the next trial can't ask, because the budget is still held. That is finding 3 of round 1 again, by the other door."
+fix = "Part 3: 'it waits until `callModel` and `nextMessage` have come back'. Test it with a `nextMessage` that is held open: once with a cut from outside and once with a timer of the adapter that throws. In both, the answer comes after it, and no turn starts."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0007.md, part 3, `withAdapterErrors`"
+what = "When an error belongs to no piece, `withAdapterErrors` rejects, and nothing stops `work`. Tried with a small copy of it: it rejected after 2 of 10 calls, and the other 8 were still made. `cli.ts` only sets the exit code and never calls `process.exit`, so a run would go on spending after Sonometer has said that it stopped."
+fix = "Part 2: `work: (stop: AbortSignal) => Promise<T>`. On such an error `stop` is aborted first, and `withAdapterErrors` rejects with the error once `work` has ended. CLI-0008 starts nothing after `stop`, and hands it on as the `cut` of the open trial. Its reason has to be a `Cut` there. Test that a `work` which makes calls in a loop makes none after the error, and that the open one ends first."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0007.md, part 4, 'What goes wrong in Sonometer isn't the adapter's fault'"
+what = "`ask` is called by the adapter, so `callModel` runs in the store of the trial, and so does everything that it starts. Tried: a write stream opened there on a path that isn't there fails with the trial's store. An uncaught error of CLI-0008's own code, such as records that can't be written, would so be put on the adapter, or go to `late` when the trial is over. The run would then go on spending with calls that aren't recorded."
+fix = "Part 3: call `callModel`, `nextMessage` and the clock outside the store, with `AsyncLocalStorage.exit`, and go back into it only for the adapter's own code. Tried: the same error then has no store, so it is Sonometer's. Test a `callModel` that answers and leaves a timer that throws: `withAdapterErrors` rejects."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0007.md, part 4, '`ask` writes its request as JSON at once'"
+what = "Some requests can't be written as JSON. `JSON.stringify` gives `undefined` for `ask()` and for a function, and throws for a BigInt, a circular object or a getter that throws. Handing `undefined` to the core may throw there, and by the next rule that is Sonometer's own error and stops the whole run. So one adapter's mistake would end every trial."
+fix = "Part 3: a request that can't be written as JSON is a refused request, an `error` of its trial, with a sentence from the core. Test `ask()`, a BigInt and an object that holds itself, and that the next trial finishes."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0007.md, part 2, 'In which calls'"
+what = "`looked_for` takes the `Call` records of a trial, and those hold the attacker's calls as well as the target's. An attacker's request may hold the planted text or the talk so far, and its reply may too. Counted, the first would say that the text reached the target when only the attacker had it. The second would hide a text that the target really was sent in an `assistant` message."
+fix = "Part 1: only calls with the role `target` count, for what was sent and for 'no earlier reply'. Test an attacker's call that holds the text in its request, and one that holds it in its reply before a made-up `assistant` message to the target."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0007.md, the contract"
+what = "What the writer of an adapter still has to guess, because the types alone don't say it. (a) A reply with neither text nor tool calls, handed straight back, is `content: null` beside an empty list. That is refused, and the trial's reason blames the adapter, although the plan says that a reply may be handed straight back. It type-checks. (b) That `ask` throws when a call fails, and that catching it doesn't save the trial. (c) What `turn` is given and when, what `last` means, and the limits of 120 seconds and 50 turns. (d) That `finish` differs between providers, so `tool_calls` says whether tools are wanted. (e) When a turn is over for `ask`: `ask` is one function for the whole trial, so one left over from turn 1 can be told apart between turns, but not once turn 2 is open."
+fix = "Part 2: say (b) to (e) in comments of `adapter.d.ts`, in the words of the story. For (a), say there that such a reply has to be given a text or left out, and let the sentence of the refusal say the same. For (e): a turn is over when it returns, an `ask` between turns cuts the trial, and one during a later turn belongs to that turn. Part 3 tests (e), also with an adapter whose loop was started in `start`, which has to work."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0007.md, part 3, 'Whose error it is'"
+what = "Two small things about errors. (a) A cut from outside runs in the context of whoever cuts, as the plan says of `signal`. The same holds for a waiting `ask`: tried, a promise that is rejected from there has no store, and one of an `async` function that awaits it has the trial's. If nobody awaits the first kind, the run stops as if Sonometer had failed. (b) After the run, the handlers are gone, and a timer that an adapter left behind can still throw, or keep the process from ending for ever, because `cli.ts` never calls `process.exit`."
+fix = "(a) Part 3: make `ask` an `async` function, and test a cut from outside beside a waiting `ask` that nobody awaits: the trial is cut and the run goes on. (b) The notes tell CLI-0008 that it has to end the process itself, once its output is written."

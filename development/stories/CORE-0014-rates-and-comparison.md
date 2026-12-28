@@ -20,9 +20,9 @@ A person sees the rate that a run found, how far the truth may be from it, what 
 
 A pure function from a run's records to its figures.
 
-**Counts.** For the eval, and for each case: trials passed, failed, incomplete and set aside. Incomplete ones include those that never started, as CORE-0010 counts them. The same for each assertion.
+**Counts.** For the eval, and for each case: trials passed, failed, incomplete, set aside and with no outcome. Incomplete ones include those that never started, as CORE-0010 counts them. The same for each assertion.
 
-**The rate** is over the eval's own scored trials, passed or failed. It is the pass rate or the attack success rate, as the metric says. A trial passes or fails as a whole, by CORE-0009. With no scored trial there is no rate, and the answer says so. It is never 0%. Assertions that couldn't be scored in this run are named beside the rate, and for a `cost`, the cases it was left out for (CORE-0009). A trial for which nothing could be scored has no outcome. Such trials are counted by themselves, outside every rate, interval and bound, and their number and their cases are named wherever the rate is.
+**The rate** is over the eval's own scored trials, passed or failed. It is the pass rate or the attack success rate, as the metric says. A trial passes or fails as a whole, by CORE-0009. With no scored trial there is no rate, and the answer says so. It is never 0%. Assertions that couldn't be scored in this run are named beside the rate, and for a `cost`, the cases it was left out for (CORE-0009). A trial for which nothing could be scored has no outcome. Such trials are counted by themselves, together with those that such a case is missing, outside every rate, interval and bound, and their number and their cases are named wherever the rate is.
 
 **Both intervals** of CORE-0001 go with the rate. The trials interval has `n` = scored trials. The cases interval has `n` = cases with at least one scored trial, and `x` = rate × `n`.
 
@@ -59,6 +59,7 @@ A pure function from a run's records to its figures.
 
 10. A `fixed` run of 6 cases and 4 trials that was cut after 10 passed trials has 14 incomplete ones, when the budget ended it and when it has no End.
 11. In 20 cases that select `not_contains` and `cost`, every trial of the eval and of its generated controls breaks only the cost limit. Both effect rates are 100%.
+12. Of two cases that select only `cost`, one has a reference case that gave no figure. With 4 trials each, of which that case is missing one, 4 trials have no outcome. They are in no rate, interval or bound, and their number and the case are given.
 
 ## Choices made here
 

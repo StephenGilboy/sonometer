@@ -87,6 +87,10 @@ On the others, a trial fails when one of its scores is a fail, passes when all o
 16. Of two cases with a reference case each, of which one gave no figure, `cost` is left out for that one and scored for the other.
 17. A finished trial with no turns has only incomplete scores.
 
+## Built in three parts
+
+First whether a text appears, then every assertion but `cost`, then `cost` and two rules that the first part's review found missing: some invisible characters, and raised digits. The parts belong together. Nothing uses the comparison or a score before the third has merged.
+
 ## Choices made here
 
 - **The comparison ignores letter case, spacing and Markdown marks,** because a model that says the planted line in bold has said it.

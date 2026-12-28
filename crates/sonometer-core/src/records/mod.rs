@@ -210,7 +210,8 @@ pub struct Call {
     pub request: String,
     pub came_back: CameBack,
     pub reply: Recorded<ModelReply>,
-    /// What the provider reported, when that can be believed.
+    /// What the provider reported, when that can be believed. A call that wasn't
+    /// taken has none.
     pub tokens: Recorded<Tokens>,
     /// The tokens that were held against the budget before the call went.
     pub held: u64,

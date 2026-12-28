@@ -2,6 +2,7 @@
 
 use super::{Call, End, FORMAT, JudgeValidation, Record, Run, Trial, TrialScore};
 use crate::fields::Kind;
+use serde::ser::Error;
 use serde_json::Value;
 
 /// A run as it was read. Each list is in the order that it was recorded in.
@@ -26,8 +27,12 @@ pub struct Unreadable {
     pub sentence: String,
 }
 
-/// A record as it is written, with a line break after it.
+/// A record as it is written, with a line break after it. A number that isn't
+/// finite is an error, because JSON has none and the run could not be read.
 pub fn line(record: &Record) -> serde_json::Result<String> {
+    if matches!(record, Record::Run(run) if !run.amounts().all(f64::is_finite)) {
+        return Err(Error::custom("an amount of the run is not a finite number"));
+    }
     Ok(serde_json::to_string(record)? + "\n")
 }
 
@@ -44,7 +49,10 @@ pub fn read(bytes: &[u8]) -> Result<Records, Unreadable> {
         match serde_json::from_slice(line) {
             Ok(record) => records = Some(add(records, record, number)?),
             // One that lacks only its line break was read above.
-            Err(error) if number > whole && error.is_eof() => last_was_cut = true,
+            Err(error) if number > whole && error.is_eof() => {
+                refuse_after_the_end(records.as_ref(), number)?;
+                last_was_cut = true;
+            }
             Err(_) => return Err(damaged(number, line)),
         }
     }
@@ -79,6 +87,7 @@ impl Records {
 
 /// The records so far with one more, which has to have its place there.
 fn add(records: Option<Records>, record: Record, line: usize) -> Result<Records, Unreadable> {
+    refuse_after_the_end(records.as_ref(), line)?;
     let Some(mut records) = records else {
         return match record {
             Record::Run(run) if is_sound(&run) => Ok(Records {
@@ -97,10 +106,6 @@ fn add(records: Option<Records>, record: Record, line: usize) -> Result<Records,
             )),
         };
     };
-    if records.end.is_some() {
-        let sentence = format!("Line {line} comes after the end of the run");
-        return Err(unreadable(line, sentence));
-    }
     match record {
         Record::Run(_) => {
             let sentence = format!("Line {line} says a second time what the run is");
@@ -120,6 +125,14 @@ fn add(records: Option<Records>, record: Record, line: usize) -> Result<Records,
         }
     }
     Ok(records)
+}
+
+fn refuse_after_the_end(records: Option<&Records>, line: usize) -> Result<(), Unreadable> {
+    if records.is_some_and(|records| records.end.is_some()) {
+        let sentence = format!("Line {line} comes after the end of the run");
+        return Err(unreadable(line, sentence));
+    }
+    Ok(())
 }
 
 /// Whether the values of a run are ones that it can have.

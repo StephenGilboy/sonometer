@@ -2,6 +2,7 @@
 
 use super::sample::{self, bare, first, text, whole};
 use sonometer_core::catalogue::{Control, Metric, Role, Score, Scorer, StoppingRule};
+use sonometer_core::finding::Check;
 use sonometer_core::records::Recorded::{NotRecorded, Recorded};
 use sonometer_core::records::*;
 use sonometer_core::scoring::{Ended, LeftOut};
@@ -129,6 +130,7 @@ fn every_choice_in_the_other_records_comes_back_the_same() {
         holds(Record::Call(Call {
             role: *role,
             came_back,
+            tokens: NotRecorded,
             ..sample::call()
         }));
     }
@@ -279,7 +281,11 @@ fn a_missing_value_is_never_a_zero_or_a_text() {
         with(NotRecorded),
         with(tokens(NotRecorded)),
         with(tokens(Recorded(0))),
-        with(tokens(Recorded(u64::MAX))),
+        with(Recorded(Tokens {
+            input: u64::MAX,
+            output: u64::MAX,
+            cached_input: Recorded(u64::MAX),
+        })),
         // The words themselves, as the name of a model and as nothing.
         Call {
             model_answered: Recorded("not recorded".into()),
@@ -316,6 +322,20 @@ fn a_record_is_one_line_whatever_its_texts_hold() {
     assert_eq!(written.matches('\n').count(), 1);
     assert!(written.ends_with('\n'));
     holds(record);
+}
+
+#[test]
+fn a_number_that_is_not_finite_is_not_written() {
+    for number in [f64::INFINITY, f64::NEG_INFINITY, f64::NAN] {
+        let mut run = sample::run();
+        run.budget.amount = number;
+        assert!(line(&first(run)).is_err());
+        let run = Run {
+            exceptions: vec![sample::exception(Check::Enough, sample::threshold(number))],
+            ..sample::run()
+        };
+        assert!(line(&first(run)).is_err());
+    }
 }
 
 #[test]

@@ -267,6 +267,13 @@ fn each_record_has_its_place() {
         unreadable(&text(&after)).sentence,
         "Line 9 comes after the end of the run, so the run can't be read."
     );
+    // Also when it was cut.
+    let cut = text(&whole) + "{\"tri";
+    assert_eq!(unreadable(&cut).line, 9);
+    assert_eq!(
+        unreadable(&cut).sentence,
+        unreadable(&text(&after)).sentence
+    );
 }
 
 #[test]

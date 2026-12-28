@@ -2,12 +2,23 @@
 //! otherwise change a rate without a word.
 
 use super::{
-    Call, JudgeValidation, PlayedFor, Recorded, Records, Run, RunCase, RunControl, Trial,
-    TrialScore, TrialStatus, Within, status,
+    Call, CameBack, JudgeValidation, PlayedFor, Recorded, Records, Run, RunCase, RunControl,
+    Stopping, Trial, TrialScore, TrialStatus, Within, status,
 };
 use crate::catalogue::Control;
+use crate::repository::{Change, Exception};
 
 impl Run {
+    /// Every number of a run that may have a fraction.
+    pub(super) fn amounts(&self) -> impl Iterator<Item = f64> {
+        let width = |exception: &Exception| match exception.change {
+            Change::Threshold { value, .. } => Some(value),
+            Change::DoesNotApply => None,
+        };
+        let widths = self.exceptions.iter().filter_map(width);
+        widths.chain([self.budget.amount])
+    }
+
     pub(super) fn case(&self, id: &str) -> Option<&RunCase> {
         self.cases.iter().find(|case| case.id == id)
     }
@@ -20,7 +31,8 @@ impl Run {
         self.case(id).is_some_and(|case| case.selected)
     }
 
-    /// Whether what the run says of its cases fits together.
+    /// Whether the budget and the stopping rule let a trial start, and what the
+    /// run says of its cases fits together.
     pub(super) fn is_consistent(&self) -> bool {
         let is_reference = |id: &String| self.case(id).is_some_and(|case| case.reference);
         let is_case_sound = |(index, case): (usize, &RunCase)| {
@@ -38,7 +50,18 @@ impl Run {
             (control.kind == Control::Named) == control.case.is_some()
                 && control.covers.iter().all(|id| self.selects(id))
         };
-        self.cases.iter().enumerate().all(is_case_sound)
+        let needs_a_trial = match self.stopping {
+            Recorded::Recorded(
+                Stopping::Fixed { trials_per_case }
+                | Stopping::Budget { trials_per_case }
+                | Stopping::FirstSuccess { trials_per_case },
+            ) => trials_per_case > 0,
+            Recorded::Recorded(Stopping::UntilReached { reached_trials, .. }) => reached_trials > 0,
+            Recorded::NotRecorded => true,
+        };
+        needs_a_trial
+            && self.budget.amount > 0.0
+            && self.cases.iter().enumerate().all(is_case_sound)
             && self.controls.iter().all(is_control_sound)
     }
 
@@ -68,12 +91,21 @@ impl Run {
 
 impl Records {
     pub(super) fn takes_call(&self, call: &Call) -> bool {
-        match call.within {
+        let has_sound_tokens = match &call.tokens {
+            Recorded::Recorded(tokens) => {
+                let is_part = |cached: u64| cached <= tokens.input;
+                call.came_back != CameBack::NotTaken
+                    && !matches!(tokens.cached_input, Recorded::Recorded(cached) if !is_part(cached))
+            }
+            Recorded::NotRecorded => true,
+        };
+        let is_for_something = match call.within {
             // The trial that is open. Its own record comes after its calls.
             Within::Turn { trial, turn } => index(trial) == Some(self.trials.len()) && turn > 0,
             Within::Judging { trial } => self.trial(trial).is_some(),
             Within::Validation { entry } => self.has_entry(entry),
-        }
+        };
+        has_sound_tokens && is_for_something
     }
 
     pub(super) fn takes_trial(&self, trial: &Trial) -> bool {

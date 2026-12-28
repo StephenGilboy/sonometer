@@ -315,6 +315,63 @@ fn a_call_is_for_a_trial_or_an_entry_that_can_be_there() {
 }
 
 #[test]
+fn a_run_has_a_budget_and_a_rule_that_let_a_trial_start() {
+    let with = |stopping| Run {
+        stopping: Recorded(stopping),
+        ..run()
+    };
+    for trials_per_case in [0, 1] {
+        let reached_trials = trials_per_case;
+        for stopping in [
+            Stopping::Fixed { trials_per_case },
+            Stopping::Budget { trials_per_case },
+            Stopping::FirstSuccess { trials_per_case },
+            Stopping::UntilReached {
+                reached_trials,
+                spare_trials: 0,
+            },
+        ] {
+            match trials_per_case {
+                0 => is_damaged(with(stopping)),
+                _ => fits(&[first(with(stopping))]),
+            }
+        }
+    }
+    for (amount, is_sound) in [(-1.0, false), (0.0, false), (0.5, true)] {
+        let mut run = run();
+        run.budget.amount = amount;
+        match is_sound {
+            true => fits(&[first(run)]),
+            false => is_damaged(run),
+        }
+    }
+}
+
+#[test]
+fn the_tokens_of_a_call_go_together() {
+    let with = |came_back, tokens| {
+        let call = Call {
+            came_back,
+            tokens,
+            ..sample::call()
+        };
+        [whole()[0].clone(), Record::Call(call)]
+    };
+    let cached = |cached_input| {
+        Recorded(Tokens {
+            input: 100,
+            output: 500,
+            cached_input: Recorded(cached_input),
+        })
+    };
+    fits(&with(CameBack::Answered, cached(100)));
+    does_not_fit(&with(CameBack::Answered, cached(101)), 2);
+    fits(&with(CameBack::NoAnswer, cached(0)));
+    fits(&with(CameBack::NotTaken, NotRecorded));
+    does_not_fit(&with(CameBack::NotTaken, cached(0)), 2);
+}
+
+#[test]
 fn a_judge_validation_is_of_an_entry_once_and_agrees_when_it_should() {
     let start = whole()[0].clone();
     let of = |entry| {

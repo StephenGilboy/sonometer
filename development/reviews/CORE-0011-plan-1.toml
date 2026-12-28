@@ -1,0 +1,81 @@
+story = "CORE-0011"
+kind = "plan"
+round = 1
+pull_request = 66
+commit = "1f7f0e101898e7ed65ad84e9f99fb08847dbf25f"
+verdict = "changes"
+reviewed_on = 2026-12-28
+broke = []
+not_checked = [
+  "The estimates of lines. They are guesses until the code exists.",
+  "`pnpm verify`, because the plan changes no code.",
+  "The sums in the acceptance lines and the tests. They were read and not run.",
+  "What Cloudflare reports today about tokens and cached input. CLI-0011 looks that up.",
+]
+
+# Two findings block. Both are ways past the budget that the plan leaves open, and each is a line or two to close. The
+# shape of the plan is right and can stay as it is.
+#
+# Checked and sound:
+# - Calls at the same time: `before` takes the budget and only `after` gives it back, so there is no second call to hold.
+# - Retries: a call that wasn't taken gives its bound back, and the next try has to ask again, so it is held again.
+# - A call that never answers, or is interrupted, keeps its whole bound. Five in a row stop the run.
+# - A report that is missing, zero, negative, a fraction, in quotes or with a wrong total keeps the whole bound.
+# - Rounding: prices go up and the budget goes down. Rust prints the shortest decimal of an `f64` without an exponent, so
+#   the text of a price is what the plan needs. 0.1 three times is more than 0.3 in `f64` and equal to it in the plan's units.
+#   A price for a million tokens in units of 10^-12 dollars is the price of one token in units of 10^-18, so nothing is divided.
+# - The orchestrator has confirmed the question under "Risks and questions": input is priced as ordinary when the report
+#   doesn't mention cached input, the cached figure is not recorded, and whatever carries the cost can say so.
+#   The second finding is about what stays spent, not about that figure.
+# - `repository/sonometer.rs` is needed. `Prices` keeps its rows to itself, `Price` has no cached price, and nothing else
+#   reads one. `tests/sonometer_toml/mod.rs` builds a `Price` by its fields, so it has to change too. No story that is being
+#   built has either file in its `paths`.
+# - Every rule is in the core, and nothing is there that only a later step needs.
+
+[[finding]]
+blocking = true
+where = "development/plans/CORE-0011.md:86"
+what = "A huge report lets the run go on. Sums beyond `u64` are not believed, so a report of 1e30 tokens keeps only the bound and the next call goes. The same happens to a report whose input alone is above the bound and whose total or cached figure is wrong. The last row of the story's table says that more than the bound stops the run, and the Intent says that such a call is the last. As planned, the larger the overrun, the less it does."
+fix = "Say that whether a report is above the bound is asked first, and of every report. When the input, the output, the two together or the total is a whole number that puts the call above its bound, in the unit of the budget, the run stops with `OverItsBound`, also when the report can't be believed or the number is too large to count. What stays spent and is recorded can follow the table: the reported tokens when they are believed, and otherwise the bound. Test 1e30 tokens of input, two numbers whose sum is beyond `u64`, and a report above the bound with a wrong total, with one cached figure too large. In each, a later call of 1 is refused."
+
+[[finding]]
+blocking = true
+where = "development/plans/CORE-0011.md:58"
+what = "When the cached price is the dearer one, a report that doesn't mention cached input still lets real use pass a budget in dollars. The bound is held at the dearer price, as the plan says, but after the report the input stays spent at the ordinary price. If some of it was cached, the call cost more than that, and the difference is let out again for later calls. The Intent covers what a provider fails to report, and acceptance line 4 says `whatever was reported as missing`."
+fix = "Keep two figures apart. For the budget, input stays spent at the dearer of the two prices when the report doesn't mention cached input, and otherwise the cached part at its own price and the rest at the ordinary one. For the actual cost, it is priced as ordinary, as settled. Let the property test of line 4 draw cached prices below and above the ordinary one, real cached input, and reports that leave it out."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0011.md:37"
+what = "`ActualCost` can't say that cached input wasn't mentioned, so a rule for it would end up in TypeScript. It also makes `at_least` untrue: where a cached price is lower and some input was cached without a word, the sum of the rest can be more than what those calls cost."
+fix = "Let `ActualCost` also carry the number of calls whose cached input is not recorded and whose model has a cached price that differs from the ordinary one. Whoever prints the cost can then say that it takes all their input as ordinary. Say in the notes for CLI-0010 that `at least` isn't used without that."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0011.md:60"
+what = "A cached price with a fault leaves no usable price here, and leaves the estimated cost as it is. A `None` for the cached price can't tell a fault from a price that isn't there. The test `a_fault_that_cannot_change_the_price_leaves_it_as_it_is` already holds that `price_for` still answers with such a fault."
+fix = "Say how `Price` tells the three apart: no cached price, one, and one with a fault. Leave that test as it is, and add one for each of the three."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0011.md:40"
+what = "That nobody can make a second call before the first is told holds only while `Budget` and `Open` can't be copied. The plan doesn't say so, and `Clone` is derived on most types of the core. The state also has to be kept for TypeScript from CLI-0008 on, and if it is handed over as text, an old one can be used again."
+fix = "Say that neither type is `Clone` or can be written as text, with the reason beside them, and put a sentence in the notes for CLI-0008: the state stays in the core and TypeScript only holds on to it."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0011.md:23"
+what = "`start` takes a list of roles with their models, and nothing says what happens when a role is there twice with two models. The calls of one could then be held at the price of the other."
+fix = "Refuse it at the start with a sentence, or hold that role at the dearer price. Test it."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0011.md:43"
+what = "Some edges of the conversion and the sums aren't named. A price of `-0.0` is accepted by `sonometer check` and prints as `-0`. The bytes and the output limit together can go beyond `u64`, and `bound` answers in `u64`. A sum of the actual cost can be too large for `u128` when the budget is in tokens, because then no price was looked at before."
+fix = "Say that `-0.0` is 0, that a bound beyond `u64` is refused as one that doesn't fit, and that an actual cost too large to count is not recorded. Test each, with `u64::MAX` as the output limit for the second."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0011.md:76"
+what = "The property test leaves out calls that the provider didn't take, though they are the only ones that give a whole bound back."
+fix = "Draw them too, with a real use of 0."

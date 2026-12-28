@@ -280,6 +280,46 @@ fn a_run_that_ended_has_every_score() {
 }
 
 #[test]
+fn a_run_that_ended_has_no_open_trial() {
+    let run = Run {
+        stopping: Recorded(Stopping::Budget { trials_per_case: 4 }),
+        ..run()
+    };
+    let turn = |trial| {
+        let within = Within::Turn { trial, turn: 1 };
+        Record::Call(Call {
+            within,
+            ..sample::call()
+        })
+    };
+    // Its end would hide the open trial, because a spent budget leaves none
+    // missing.
+    let ended = records_of(&run, &[("a", None, Pass)], Some(Why::Budget));
+    let mut whole = ended.clone();
+    whole.insert(1, turn(1));
+    fits(&whole);
+    let mut open = ended;
+    open.insert(3, turn(2));
+    does_not_fit(&open, 5);
+    // The run may have been cut off in it.
+    open.pop();
+    fits(&open);
+}
+
+#[test]
+fn a_control_covers_a_case_once() {
+    for (kind, case) in [(Control::Named, Some("k")), (Control::Generated, None)] {
+        let with = |covers: &[&str]| Run {
+            controls: vec![control(kind, case, covers)],
+            ..run()
+        };
+        fits(&[first(with(&["a", "b"]))]);
+        is_damaged(with(&["a", "a"]));
+        is_damaged(with(&["a", "b", "a"]));
+    }
+}
+
+#[test]
 fn a_call_is_for_a_trial_or_an_entry_that_can_be_there() {
     let whole = whole();
     let run = &whole[0];

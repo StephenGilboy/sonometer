@@ -165,6 +165,22 @@ fn a_run_that_ended_before_its_second_case_misses_all_of_it() {
 }
 
 #[test]
+fn the_neediest_case_of_a_named_control_may_be_its_first() {
+    let named = control(Control::Named, Some("k"), &["a", "b"]);
+    let run = run_of(FIRST_SUCCESS, &["a", "b"], vec![named]);
+    let played = [("a", None, Pass), ("b", None, Fail)];
+    assert_eq!(missing(&run, &played, None), (vec![3, 0], vec![4]));
+}
+
+#[test]
+fn a_trial_counts_for_one_of_two_controls_with_the_same_case() {
+    let named = |covers| control(Control::Named, Some("k"), covers);
+    let run = run_of(FIXED, &["a", "b"], vec![named(&["a"]), named(&["b"])]);
+    let played = [("k", Some(1), Pass)];
+    assert_eq!(missing(&run, &played, None), (vec![4, 4], vec![3, 4]));
+}
+
+#[test]
 fn a_generated_control_is_missed_case_by_case_and_an_argued_one_never() {
     let controls = vec![
         control(Control::Argued, None, &["c"]),

@@ -118,7 +118,9 @@ fn add(records: Option<Records>, record: Record, line: usize) -> Result<Records,
         Record::JudgeValidation(it) if records.takes_judge_validation(&it) => {
             records.judge_validations.push(it);
         }
-        Record::End(end) if records.has_every_score() => records.end = Some(end),
+        Record::End(end) if records.has_no_open_trial() && records.has_every_score() => {
+            records.end = Some(end);
+        }
         _ => {
             let sentence = format!("Line {line} of the records doesn't fit the lines before it");
             return Err(unreadable(line, sentence));

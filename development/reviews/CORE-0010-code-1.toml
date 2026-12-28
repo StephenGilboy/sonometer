@@ -1,0 +1,69 @@
+# Part 1 of 3: the records as types, writing one and reading a run back. It covers acceptance lines 1 to 4 and 10.
+story = "CORE-0010"
+kind = "code"
+round = 1
+pull_request = 67
+commit = "fd6ec3027960706977f558ac9f8e8cf78fbfaad4"
+verdict = "approve"
+reviewed_on = 2026-12-28
+# 79 changes, each made alone in a copy, with `tests/records.rs`. The unchanged copy passed. A test failed for every change.
+broke = [
+  "Reading (14): the line break not written, the cut record told in the middle, for any fault, one line early or not at all, an empty rest read as a record, the two sentences for a first record swapped, the check of the run or of each of its values left out, and a record let through after the end: 'a damaged line anywhere makes the run one that is not read', 'a run cut at any byte gives each record before the cut', 'each record has its place' and others",
+  "The sentences for a run and for a record that was cut (2): 'a run with no end was cut off and says so'",
+  "Records lost or put in another order, for calls, trials, scores and judge validations (5): 'records of one kind keep their order' and others",
+  "The format told on any line, told when it isn't a number, told when it is 1, and written as 2 (4): 'a format that is not known is named whatever else the line holds' and others",
+  "Each part of the form of a time, and the check of the end's time (9): 'a time has one form'",
+  "Each of the five fields that may be null read as null when left out (5): 'a field that was left out is damage'",
+  "A field left out read as 0, blank, empty, false or not recorded: `held`, `shown`, `validation`, `looked_for`, `covers`, `agrees`, `tokens`, `cached_input`, `reached` and `stopping` (10): 'a field that was left out is damage'",
+  "Unknown fields let through, for each of the 22 types that refuse them (22): 'a field that nobody knows is damage'",
+  "An exception with fields that don't fit or aren't known, and its reason swapped with who approved it (5): 'an exception whose fields do not fit is damage' and others",
+  "A judge that agrees when it is wrong, and how `not recorded` and `set aside` are written (3): 'a judge agrees only when its verdict is the right one' and others",
+]
+not_checked = [
+  "`pnpm verify` on the result of merging with `main` at a7304b8, which has CORE-0011. It merges with no conflict, and every Rust test passed on the result.",
+  "The builder's own 63 changes. The changes above were chosen separately.",
+  "What a real disk leaves behind after a loss of power. Finding 4 was tried with bytes made up for it.",
+]
+
+# Nothing blocks. Findings 1 and 2 belong to part 2, which adds the checks on values that don't go together, and its reviewer
+# should look for them. Findings 3 and 4 are small and can go with it.
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/records/read.rs:112"
+what = "For part 2. `agrees` is stored beside the two verdicts that it follows from, and `read` doesn't hold them together. Tried: a judge validation with the right verdict `yes`, the judge's `no` and `agrees` true is read with no remark. CORE-0015 takes from this whether the judge got every entry right, so a judge that missed one could be called fine. The plan's list of checks between records doesn't have it."
+fix = "Refuse a judge validation whose `agrees` isn't what `JudgeValidation::new` gives for its two verdicts, with a test beside one that is right. Two tests of part 1 use invented verdicts and may need theirs changed."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/records/read.rs:120"
+what = "For part 2. These were read with no remark too: a stopping rule with 0 trials for each case, by which nothing would ever be missing; a turn, a trial or an entry with the number 0; a call that wasn't taken and yet has tokens; more cached input than input, which would spoil the actual cost; and a budget below 0. The plan covers trials and entries by 'can be there'. It doesn't name the others."
+fix = "Refuse them, or say in the notes which are left and why. Keep the call that had no answer and has a part of a reply, which the notes allow."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/records/read.rs:47"
+what = "A whole record after the end is refused, and one that was cut there isn't. Tried: a whole run with `{\"tri` after it is read as a run that ended, with the remark that its last record was cut. Something was written after the end either way, and the end no longer says how the run finished."
+fix = "Refuse a cut record after the end with the same sentence, or say in the notes why it is let through."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/records/read.rs:30"
+what = "Two edges of writing. (a) `line` gives no error for a budget or a width that is infinite or not a number. It writes null, and the run can then never be read. A definition can hardly hold one, because JSON has none, so this is about a mistake in later code. (b) A loss of power can leave zero bytes at the end of a file. Tried: four of them after the last line break make the whole run unreadable, though every record before them is whole."
+fix = "(a) Let `line` return an error when a number isn't finite, or say in the notes that the caller has to hold to it. (b) CLI-0008 writes the file, so tell its builder to flush each record to the disk, or decide there whether such a tail counts as cut."
+
+# Checked and sound:
+# - `pnpm verify` passed here on this commit, and `check` is green on it.
+# - Beyond the tests: the first record cut at every byte is never read. A call with letters of up to four bytes, an escaped
+#   surrogate and a control character, cut at every byte, is always told as cut. Amounts from 5e-324 to the largest come back
+#   to the last bit, and so does the largest whole number of tokens.
+# - The generated `record.schema.json` accepts each of the twelve records of the tests, whole and with everything missing.
+# - CORE-0011 as it was merged fits. `Spent::Reported` goes into `tokens`, with a cached figure that may be missing.
+#   `Spent::Bound` is `not recorded` with the same figure in `held`, both in tokens. `Spent::Nothing` is `not_taken`. The
+#   three ways to come back have the same names, and each reason to stop has a place in `End`.
+# - The findings of CORE-0010-plan-1.toml that belong to part 1 are settled in the code: 1 (the reference case of a `cost`),
+#   2 (the entries of the validation set, by number), 6a to 6c as far as the types go, 7, 8 and 9. What `read` has to refuse
+#   for 1, 3 and 6 is planned for part 2, and 4 and 5 for part 3.
+# - No Intent changed. The one line in CLI-0009's story adds a path. Nothing here is Stephen's to merge, and nothing private
+#   is in the diff.
+# - The tests were written after the code. The notes say so, and the changes above stand in for having seen them fail.

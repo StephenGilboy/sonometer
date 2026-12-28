@@ -1,7 +1,7 @@
 ---
 id: CORE-0010
 title: The records of a run and their digest
-status: ready
+status: done
 depends_on: [CORE-0008, CORE-0009]
 paths:
   - crates/sonometer-core/src/records/**
@@ -65,7 +65,7 @@ The records as Rust types, with the generated JSON Schema and TypeScript types, 
 | `adapter` | The adapter's file and each file it lists (CLI-0007), by path and content |
 | `prompts` | Sonometer's own prompts for the roles that are used (CORE-0013) |
 
-Two definitions that mean the same have the same digest: comments, spacing, the order of keys and `4` for `4.0` don't matter. The order of cases does, because trials follow it. Every part is taken when the run starts, from the same bytes that the run uses.
+The digest is of what is written. Comments, spacing, the order of keys and `4` for `4.0` don't matter. The order of cases does, because trials follow it. A field that is left out and one written with its usual value are different, because the usual value may change with a version. Every part is taken when the run starts, from the same bytes that the run uses.
 
 Given a run and the definition as it is now, a function says that they are the same, or names the parts that differ. A part that can't be read now is not known, not the same.
 

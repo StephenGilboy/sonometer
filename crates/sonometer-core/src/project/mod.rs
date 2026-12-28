@@ -5,6 +5,7 @@ mod case_file;
 mod cases;
 mod control;
 mod definition;
+mod digested;
 mod eval;
 mod files;
 mod fit;
@@ -23,6 +24,7 @@ use crate::repository::{DataFile, Exception};
 pub use assertions::{own_assertions, use_advice};
 pub use case_file::{Cases, SelectedCase};
 pub use definition::{Definition, Scoring, Unusable};
+pub use digested::{Digested, digested};
 pub use files::{FileKind, NamedFile, named_files};
 use serde_json::Value;
 pub use shown::{ShownField, ShownTable, shown_tables};
@@ -139,6 +141,16 @@ pub fn evals_with_cases<'a>(
 pub fn full_ids(file_name: &str, table: &Table) -> Option<Vec<String>> {
     let evals = all_evals(table)?.into_iter();
     evals.map(|eval| full_id(file_name, eval)).collect()
+}
+
+/// The eval with this full id, when exactly one has it.
+pub fn eval_of<'a>(file_name: &str, table: &'a Table, id: &str) -> Option<&'a Table> {
+    let mut evals = items(table, EVALS.name)?;
+    evals.retain(|eval| full_id(file_name, eval).as_deref() == Some(id));
+    match evals[..] {
+        [eval] => Some(eval),
+        _ => None,
+    }
 }
 
 /// The requirements that the evals name, or `None` when they may name more

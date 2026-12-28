@@ -189,6 +189,27 @@ fn evals_with_cases<'a>(
     files.iter().filter_map(in_file).flatten().collect()
 }
 
+/// An answer about the eval with this full id, or `None` when no such eval can
+/// be read. `found` is as in `check_repository`.
+pub(crate) fn about_eval<T>(
+    root: &Folder<Definitions>,
+    found: &BTreeMap<String, DataFile>,
+    id: &str,
+    answer: impl Fn(&Table, &Known) -> T,
+) -> Option<T> {
+    let Folder::Open(definitions) = root else {
+        return None;
+    };
+    let Folder::Open(files) = &definitions.projects else {
+        return None;
+    };
+    let (project, _) = id.split_once('/')?;
+    let name = format!("{project}.toml");
+    let table = files.get(&name)?.table(&name).ok()?;
+    let eval = project::eval_of(&name, table, id)?;
+    Some(answer(eval, &known(definitions, found, &[])))
+}
+
 /// What the project files are compared with.
 fn known<'a>(
     definitions: &'a Definitions,

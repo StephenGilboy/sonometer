@@ -13,6 +13,7 @@ schemars = "=1.2.3"
 serde = { version = "=1.0.230", features = ["derive"] }
 # Without float_roundtrip, the last digit of a long decimal can change.
 serde_json = { version = "=1.0.157", features = ["float_roundtrip"] }
+sha2 = { version = "=0.11.3", default-features = false }
 sonometer-core = { path = "crates/sonometer-core" }
 sonometer-wasm = { path = "crates/sonometer-wasm" }
 statrs = { version = "=0.19.1", default-features = false }

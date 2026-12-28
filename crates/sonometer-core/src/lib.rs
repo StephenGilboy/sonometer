@@ -11,6 +11,7 @@ pub mod list;
 pub mod plan;
 mod project;
 pub mod repository;
+pub mod scoring;
 pub mod start;
 pub mod statistics;
 mod validity;

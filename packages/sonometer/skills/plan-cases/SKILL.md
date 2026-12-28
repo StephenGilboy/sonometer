@@ -52,4 +52,4 @@ budget = { amount = 90000, unit = "tokens" }
 ## Done when
 
 - The eval states its trials and its budget, and `sonometer check` has no `problem` with them.
-- You have told the Owner how many cases the eval has, how many it takes to be fine, what a run could cost and that nothing has been spent.
+- You have told the Owner how many cases the eval has, how many it takes to be fine, what a run could cost, which numbers of tokens behind that are guesses, and that nothing has been spent.

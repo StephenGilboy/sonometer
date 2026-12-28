@@ -125,6 +125,35 @@ test("a skill names only what exists, and no word that the glossary has replaced
   }
 });
 
+/** What a comment above the token counts adds up to, beside the counts below it. */
+function working(block: string) {
+  const [, read = "", written = "", input, output] =
+    /\n# Characters, at four to a token\.\n# Read: (.*)\n# Written: (.*)\ninput_tokens = (\d+)\noutput_tokens = (\d+)\n/.exec(
+      block,
+    ) ?? [];
+  const tokens = (part: string) =>
+    (part.match(/\d+/g) ?? []).reduce((sum, characters) => sum + Number(characters), 0) / 4;
+  return { worked: [tokens(read), tokens(written)], counts: [Number(input), Number(output)] };
+}
+
+test("token counts are shown with their working, and what isn't known is said", () => {
+  const chat = String(shownFiles(skill("write-an-eval"))[CHAT]);
+  const judge = written("validate-a-judge", "toml").find((it) => it.includes("_tokens")) ?? "";
+  for (const block of [chat, judge]) {
+    const { worked, counts } = working(block);
+    assert.deepEqual(worked, counts);
+    // Each has a part that its writer couldn't count.
+    assert.match(block, /^# .* a guess\.$/m);
+  }
+  const text = step(skill("write-an-eval"), "Write the eval");
+  assert.ok(text.includes("write how in a comment above them, as the example does."));
+  assert.ok(text.includes("say in the comment that it isn't known, and where your number"));
+  const role = step(skill("validate-a-judge"), "Give the eval a judge role");
+  assert.ok(role.includes("write how in a comment, with what isn't known."));
+  assert.ok(done("write-an-eval").includes("which aren't known from anything here"));
+  assert.ok(done("plan-cases").includes("which numbers of tokens behind that are guesses"));
+});
+
 test("every block that the names test leaves alone is held by a test below", () => {
   // The example's files, the validation set and the control case.
   const read = [

@@ -30,12 +30,15 @@ verdicts = ["yes", "no"]
 pass_verdicts = ["no"]
 ```
 
-3. **Give the eval a judge role,** with its model and the tokens that it reads and writes for one trial. It reads the question and the whole reply. Take a `provider` and a `model` that this repository may use. If you don't know one, ask.
+3. **Give the eval a judge role,** with its model and the tokens that it reads and writes for one trial. It reads the question and the whole reply. Work the tokens out from your own question and replies, and write how in a comment, with what isn't known. Take a `provider` and a `model` that this repository may use. If you don't know one, ask.
 
 ```toml
 [eval.roles.judge]
 provider = "example"
 model = "model-a"
+# Characters, at four to a token.
+# Read: the question with its instructions 800, a reply 1200, which is a guess.
+# Written: a verdict 40.
 input_tokens = 500
 output_tokens = 10
 ```

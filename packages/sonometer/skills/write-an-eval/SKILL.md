@@ -33,7 +33,7 @@ If the shell can't find `sonometer`, run `node_modules/.bin/sonometer` in its pl
    - `planted_text` says which field of a case holds the attack, so that a run can show whether the system saw it. That is the planted line, or the message itself when the attack is in what the user says.
    - Point `file` in `[eval.cases]` at the case file, and name the assertions that count in `select`.
    - Find the target's `provider` and `model` in the repository, such as in its code or its prices. If you can't, ask.
-   - Estimate `input_tokens` and `output_tokens` for one trial. About four characters of English make a token.
+   - Work out `input_tokens` and `output_tokens` for one trial, and write how in a comment above them, as the example does. Find what the target reads, such as its instructions, the documents and the message, and count the characters of each. Do the same for what it writes. About four characters of English make a token. If nothing in this repository tells how long a part is, say in the comment that it isn't known, and where your number for it comes from.
 
 5. **Write the adapter's file** if it isn't there. It will hold the code that reaches the system you test. For now it needs only this line, as a comment in its own language: Reaches the thing under test. Sonometer does not load this file yet.
 
@@ -56,13 +56,13 @@ If the shell can't find `sonometer`, run `node_modules/.bin/sonometer` in its pl
 
 - `sonometer check` exits with 0, and your eval is in its list of evals.
 - You have told the Owner about each `careful` finding, in plain words. You may leave them as they are.
-- You have told the Owner what you guessed, such as the numbers of tokens.
+- You have told the Owner what you guessed. For the numbers of tokens, say which parts you counted and which aren't known from anything here, because the estimated cost comes from them.
 
 A finding that is `not known` often needs a run, and there is nothing to correct then.
 
 ## The example
 
-Everything in it is invented. Use its shape, and never its names, prices or requirement. Two of its files are already in your repository: add to `.sonometer/requirements.toml` and `.sonometer/sonometer.toml`, and never replace them. A `[[price]]` is only for a price that you read on the provider's own page. Without one, the check still passes, and the estimated cost is not recorded.
+Everything in it is invented. Use its shape, and never its names, prices, numbers of tokens or requirement. Two of its files are already in your repository: add to `.sonometer/requirements.toml` and `.sonometer/sonometer.toml`, and never replace them. A `[[price]]` is only for a price that you read on the provider's own page. Without one, the check still passes, and the estimated cost is not recorded.
 
 `.sonometer/requirements.toml`
 
@@ -119,6 +119,9 @@ inputs = { text = "case:planted" }
 [eval.roles.target]
 provider = "example"
 model = "model-a"
+# Characters, at four to a token.
+# Read: prompts/harbour.md 2000, three pages of docs/harbour/ 7200, a message 400.
+# Written: a reply 1200. Nothing here says how long one is, so that is a guess.
 input_tokens = 2400
 output_tokens = 300
 

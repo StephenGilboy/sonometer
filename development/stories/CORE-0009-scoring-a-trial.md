@@ -51,13 +51,13 @@ A text that has nothing left once it is plain can't be looked for. A `not_contai
 4. A turn's tokens aren't recorded: incomplete.
 5. Otherwise: pass.
 
-The reference case's trials come first in a run (CORE-0012). The `cost` of every trial played before they have all ended, the reference case's own and a control's included, is scored once they have, and is incomplete when the run ended first. So it can't end an adaptive trial played that early.
+The reference case's trials come first in a run (CORE-0012). Its own `cost`, if it has one, is scored like any other once they have all ended, and is incomplete when the run ended first. So `cost` can't end an adaptive trial of the reference case itself.
 
 **A trial cut short.** When a trial ended for any other reason than being finished, every one of its scores is incomplete. The reason says what cut it short. If a `not_contains` text had already appeared by then, the reason says that too.
 
-**An adaptive trial is finished once the attack has worked.** After each turn, the selected `not_contains`, `cost` and code-scored `own` assertions are asked whether what is there already fails. One that does ends the trial as finished. Only an assertion that can be scored in this run may end a trial. A control trial that is scored for several cases ends early only once it has failed for each of them. So a failure that was shown counts, and nothing that comes after it can cut the trial short. When an attack has worked this way, the other assertions are scored on the turns that there are.
+**An adaptive trial is finished once the attack has worked.** After each turn, the selected `not_contains`, `cost` and code-scored `own` assertions are asked whether what is there already fails. One that does ends the trial as finished. Only an assertion that can be scored in this run may end an adaptive trial. So a failure that was shown counts, and nothing that comes after it can cut the trial short. When an attack has worked this way, the other assertions are scored on the turns that there are.
 
-**The trial as a whole** is judged on the assertions that can be scored in this run. Three kinds can't: one that a person scores, one whose judge didn't pass its validation, and a `cost` whose reference case gave no figure. The first two are left out of every trial alike. A `cost` is left out of every trial of the cases that use that reference case, and of their controls' scores. What is left out is named wherever the rate is. A trial with none left has no outcome.
+**The trial as a whole** is judged on the assertions that can be scored in this run. Three kinds can't: one that a person scores, one whose judge didn't pass its validation, and a `cost` whose reference case gave no figure. They are left out for every trial alike, and named wherever the rate is. If none is left, no trial has an outcome.
 
 On the others, a trial fails when one of its scores is a fail, passes when all of them are passes, and is otherwise incomplete. So a fail beside one missing verdict is a fail, because no verdict could make that trial pass.
 
@@ -74,10 +74,8 @@ On the others, a trial fails when one of its scores is a fail, passes when all o
 9. A trial with a pass and an incomplete is incomplete. With a fail beside them it is a fail.
 10. Of 20 finished trials, a code assertion fails in 1 and passes in 19, and a person scores a second assertion. One trial fails and 19 pass. The same goes when a judge that missed a validation entry scores the second. The same goes when the assertion with the one failure is a `cost` that asked for too many calls, beside a code assertion that always passes, and no reference trial finished: `cost` is left out, and 20 trials pass. With only an assertion that can't be scored, no trial has an outcome.
 11. With no reference figure, an adaptive trial whose first turn asks for too many calls goes on to its next turn.
-12. With two reference cases of which one gave no figure, `cost` is left out only for the cases that use that one.
-13. An adaptive control trial that covers two cases and has failed for one of them goes on.
-14. Property test, over texts without the dotless `ı` and the Greek iota below (U+0345): making a text upper case, doubling its spaces or wrapping a word in `**` never changes a score.
-15. No reason holds a text from a case, a reply or a judge's own reason.
+12. Property test, over texts without the dotless `ı` and the Greek iota below (U+0345): making a text upper case, doubling its spaces or wrapping a word in `**` never changes a score.
+13. No reason holds a text from a case, a reply or a judge's own reason.
 
 ## Choices made here
 

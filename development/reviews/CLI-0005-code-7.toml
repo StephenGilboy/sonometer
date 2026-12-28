@@ -1,0 +1,68 @@
+# After the story: the follow-up `token-counts-from-the-example.md`, which the cold-agent test left.
+# This is round 1 for this change. The number follows on from the last review of the story.
+story = "CLI-0005"
+kind = "code"
+round = 7
+pull_request = 57
+commit = "e85718f5f426999428c5665ff9e8bb1746ef5945"
+verdict = "approve"
+reviewed_on = 2026-12-28
+# 27 changes, each made alone in a copy and run against skills.test.ts only. The unchanged copy passed. The test failed for 23.
+broke = [
+  "The example, in the skill and the fixture together: each count changed, the two counts swapped, 7,200 and 1,200 characters changed, `Read` turned into `Written`, five characters to a token, the guess left out, the whole comment left out: 'token counts are shown with their working, and what isn't known is said'",
+  "The example's comment changed in the skill alone, and in the fixture alone: 'the example is the complete example, and passes in a new repository'",
+  "write-an-eval: the words on the comment, on a part that isn't known, on where its number comes from, and on what to tell the Owner, each taken out: the first test above",
+  "validate-a-judge: each count changed, 800 characters changed, the guess, the comment and the sentence in step 3 each taken out: the first test above",
+  "plan-cases: the guesses taken out of 'done when': the first test above. 2,700 changed: 'the figures of `plan-cases` are the ones that its commands and the example give'",
+  "NO TEST FAILED for 4: in write-an-eval, the two sentences on finding and counting the parts, 'four characters' turned into 'ten' in step 4, and 'numbers of tokens' in what never to copy from the example; in validate-a-judge, 'from your own question and replies'. See the third finding",
+]
+not_checked = [
+  "Whether an agent now does it. No session was started, because that needs Stephen's approval.",
+  "The builder's 16 changes, one by one. Mine were chosen without them.",
+  "macOS and Windows.",
+]
+
+# Nothing blocks.
+#
+# Would it stop a newcomer from copying the counts and calling them an estimate? It makes that much harder, and I can't say more
+# without a session. To copy the counts, a reader now has to copy a comment that names files their repository doesn't have, or leave
+# out a comment that the step asks for. `sonometer check` sees neither, but a person who reads the file does. The step also says how to
+# work the counts out, which the old one didn't, and the example says never to use its numbers of tokens.
+#
+# I went through the step by hand with the repository of the cold-agent test. It holds no instructions for the assistant, none of the
+# documents, no message and no reply, so not one part can be counted. That is the case the follow-up is about. The skill has an answer:
+# say that each part isn't known, and where the number comes from, in the comment and to the Owner. The example shows this less well
+# than the step says it, which is the first finding.
+#
+# Beyond the follow-up, all of it belongs here:
+# - `validate-a-judge` shows two counts of its own, which could be copied in the same way. 800 and 1,200 characters make its 500, and 40
+#   make its 10. Its reply is as long as the one that the example's target writes.
+# - `plan-cases` sends the reader to the Owner with a cost, so that is where the guesses behind it have to be said. Its 2,700 is still
+#   right, because no count changed.
+# - The story CLI-0003 holds a copy of the fixture's project file. It is the same as the fixture again, to the letter. Only that block
+#   changed.
+# - `cold-agent.md` no longer links to the deleted follow-up, and says that no session has tried the new text. Only an old review still names it.
+#
+# Nothing here is Stephen's to merge under AGENTS.md: no Intent, no AGENTS.md, no licence, nothing in .github/, and nothing of the gate.
+# No script, lint setting, pinned tool, dependency or lockfile changes. The files outside the story's `paths` each have a reason above.
+# Nothing in the diff is private, and the two paths in the comment are invented.
+#
+# `pnpm verify` passed here on this commit, and `check` on GitHub is green on it. `main` hasn't moved (b2bc3db).
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/skills/write-an-eval/SKILL.md:124"
+what = "The step asks where the number for an unknown part comes from. The example only says that it is a guess, and the example is what gets copied. A reader who can count nothing could take over all four numbers and call each a guess, which is close to what the three sessions did."
+fix = "Let the example say where its 1,200 comes from, such as from the length of a few sentences. In step 4, add what to do when no part can be counted: say that the whole count isn't known from anything here. Change the fixture and the copy in CLI-0003 with it."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/skills/validate-a-judge/SKILL.md:77"
+what = "Step 3 has the reader write what isn't known about the judge's tokens, but 'Done when' doesn't have them tell the Owner. Somebody who adds a judge to an eval that is already there may open only this skill, and the estimated cost changes with the judge."
+fix = "Add to 'Done when' that the Owner has been told which of the judge's numbers of tokens are guesses, and hold it in the same test as the other two."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/test/skills.test.ts:139"
+what = "Four parts of the new teaching can go without a test noticing: how to find and count the parts, four characters to a token in step 4, 'numbers of tokens' among what never to copy, and that the judge's counts come from the reader's own question and replies. The text is right today."
+fix = "Ask for these words in the same test when the skill is next changed."

@@ -146,11 +146,24 @@ test("token counts are shown with their working, and what isn't known is said", 
     assert.match(block, /^# .* a guess\.$/m);
   }
   const text = step(skill("write-an-eval"), "Write the eval");
-  assert.ok(text.includes("write how in a comment above them, as the example does."));
-  assert.ok(text.includes("say in the comment that it isn't known, and where your number"));
+  for (const words of [
+    "write how in a comment above them, as the example does.",
+    "Find what the target reads, such as its instructions, the documents and the message, and count the characters of each. Do the same for what it writes.",
+    "About four characters of English make a token.",
+    "say in the comment that it isn't known, and where your number for it comes from",
+    "If you can count no part at all, say that the whole number isn't known from anything here.",
+  ]) {
+    assert.ok(text.includes(words), words);
+  }
+  assert.match(chat, /No reply is here to count\. Ten sentences is a guess\./);
+  assert.ok(skill("write-an-eval").includes("never its names, prices, numbers of tokens or"));
   const role = step(skill("validate-a-judge"), "Give the eval a judge role");
+  assert.ok(role.includes("Work the tokens out from your own question and replies"));
   assert.ok(role.includes("write how in a comment, with what isn't known."));
   assert.ok(done("write-an-eval").includes("which aren't known from anything here"));
+  assert.ok(
+    done("validate-a-judge").includes("which of the judge's numbers of tokens are guesses"),
+  );
   assert.ok(done("plan-cases").includes("which numbers of tokens behind that are guesses"));
 });
 

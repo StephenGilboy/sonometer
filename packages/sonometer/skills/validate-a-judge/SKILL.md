@@ -72,3 +72,4 @@ validation_set = "evals/line-absent-validation.json"
 - `sonometer check` exits with 0.
 - `scorer_tested` is `not known`, because the judge hasn't been run on the set yet. That is right for now, and there is nothing to correct.
 - You have told the Owner that the judge isn't tested until that run, and that the run costs money.
+- You have told the Owner which of the judge's numbers of tokens are guesses, because the estimated cost comes from them too.

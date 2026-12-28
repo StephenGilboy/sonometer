@@ -1,7 +1,7 @@
 ---
 id: CLI-0006
 title: The packed file and the cold-agent kit
-status: ready
+status: done
 depends_on: [CLI-0005]
 paths:
   - packages/sonometer/**

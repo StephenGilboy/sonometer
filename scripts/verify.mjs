@@ -1,7 +1,8 @@
 // `pnpm verify`: one command that says whether everything works. This file must
 // start on an old Node, so that its first step can say Node is old.
 import { spawnSync } from "node:child_process";
-import { readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { findTools, readPins, toolProblems } from "./tools.mjs";
@@ -66,6 +67,34 @@ const removeOldOutput = ({ root }) => {
 };
 
 /**
+ * Builds the core for WebAssembly. Rust keeps the path of each source file for
+ * its error messages, and those of this machine have no place in the package.
+ * @type {Action}
+ */
+const buildWasm = (context) => {
+  const { root, env } = context;
+  /** @param {string[]} args */
+  const rustc = (...args) =>
+    spawnSync("rustc", args, { cwd: root, env, encoding: "utf8" }).stdout ?? "";
+  const commit = /^commit-hash: (\w+)$/m.exec(rustc("-vV"))?.[1];
+  const sysroot = rustc("--print", "sysroot").trim();
+  if (commit === undefined || sysroot === "") return "rustc didn't say where it is installed.";
+  const flags = [
+    [env.CARGO_HOME ?? join(homedir(), ".cargo"), "/cargo"],
+    [root, "/sonometer"],
+    // Only with rustup's `rust-src`. Without it, the compiler writes this itself.
+    [join(sysroot, "lib/rustlib/src/rust"), `/rustc/${commit}`],
+  ].map(([from, to]) => `--remap-path-prefix=${from}=${to}`);
+  const build = command(
+    ...["cargo", "build", "--locked", "--release", "--package", "sonometer-wasm"],
+    // Without this, a person's own cargo settings decide where the output goes.
+    ...["--target", "wasm32-unknown-unknown", "--target-dir", "target"],
+  );
+  // The one variable that comes before all others, and allows a space in a path.
+  return build({ ...context, env: { ...env, CARGO_ENCODED_RUSTFLAGS: flags.join("\x1f") } });
+};
+
+/**
  * wasm-bindgen writes CommonJS for Node, inside a package of ES modules.
  * @type {Action}
  */
@@ -93,9 +122,16 @@ function filesIn(root, folder = "") {
 const LOOKS_LIKE_A_TEST = /(^|[/._-])(tests?|specs?)\.[cm]?[jt]sx?$/i;
 const RUNS = /^[^[\]{}()*?!\\]+\.test\.[cm]?[jt]s$/;
 
+const CODE = /\.[cm]?[jt]sx?$/;
+const USES_NODE_TEST = /\b(from|import|require)[\s(]*["']node:test["']/;
+
 /** @type {Action} */
 const refuseTestsThatWouldNotRun = ({ root }) => {
-  const wrong = filesIn(root).filter((file) => LOOKS_LIKE_A_TEST.test(file) && !RUNS.test(file));
+  /** @param {string} file */
+  const isTest = (file) =>
+    LOOKS_LIKE_A_TEST.test(file) ||
+    (CODE.test(file) && USES_NODE_TEST.test(readFileSync(join(root, file), "utf8")));
+  const wrong = filesIn(root).filter((file) => !RUNS.test(file) && isTest(file));
   if (wrong.length === 0) return undefined;
   return `These look like tests but would never run:\n${wrong.join("\n")}\nEnd each name in .test.ts or .test.mjs, and keep brackets, braces and * ? ! \\ out of its path.`;
 };
@@ -133,7 +169,8 @@ export const STEPS = [
     actions: [
       command("cargo", "fmt", "--all", "--check"),
       clippy("--all-targets"),
-      clippy("--target", "wasm32-unknown-unknown"),
+      // As it is packaged, because some code is only there in one of the two.
+      clippy("--release", "--target", "wasm32-unknown-unknown"),
       runInstalled("biome", "ci", "--error-on-warnings"),
     ],
   },
@@ -141,11 +178,7 @@ export const STEPS = [
     name: "build",
     actions: [
       removeOldOutput,
-      command(
-        ...["cargo", "build", "--locked", "--release", "--package", "sonometer-wasm"],
-        // Without this, a person's own cargo settings decide where the output goes.
-        ...["--target", "wasm32-unknown-unknown", "--target-dir", "target"],
-      ),
+      buildWasm,
       command("wasm-bindgen", "--target", "nodejs", "--out-dir", join(PACKAGE, "wasm"), WASM),
       markWasmAsCommonJs,
       command(
@@ -166,7 +199,7 @@ export const STEPS = [
     name: "tests",
     actions: [
       refuseTestsThatWouldNotRun,
-      command("cargo", "test", "--locked", "--workspace"),
+      without(/^CARGO_TARGET_.*_RUNNER$/, command("cargo", "test", "--locked", "--workspace")),
       without(/^NODE_(OPTIONS|TEST_CONTEXT)$/, testTypeScript),
     ],
   },

@@ -34,6 +34,14 @@ Code, findings, file names, tests and stories use these words with these meaning
 | Attacker | A model that plays an adversary and adapts to the target's replies |
 | Run | One execution of an eval |
 | Trial | One attempt at one case within a run |
+| Turn | One exchange in a trial: what the target was given and what it then showed |
+| Transcript | Everything that was said in a trial, to and by every model. Kept in the results folder and never committed |
+| Configuration | What a run was made with: the model for each role, the parameters and the commit |
+| Dry run | A run with scripted models. It spends nothing and says nothing about a model |
+| Live run | A run that calls real models. The Owner says yes to each one |
+| Script | The fixed replies that the models of a dry run give |
+| Reached | What is tested was found in what the target was sent |
+| Set aside | A trial under `until_reached` in which it never reached the target. It has no score and counts in no rate |
 | Stopping rule | How the number of trials is decided |
 | Budget | The most a run may spend, in tokens or US dollars. A cap, never an estimate |
 
@@ -55,6 +63,9 @@ Code, findings, file names, tests and stories use these words with these meaning
 | Trials interval | The confidence interval that treats every trial as independent |
 | Cases interval | The confidence interval that counts each case once |
 | Cases needed | The fewest cases that make the cases interval as narrow as a chosen width when nothing fails |
+| Effect rate | The attack success rate for an attack eval, and otherwise the pass rate. An eval is compared with its control by it |
+| Sign test | A test over the cases that have a control of their own: how often each did worse or better than it |
+| Reference case | The case that a `cost` assertion measures others against |
 
 ## Trust
 
@@ -64,9 +75,14 @@ Code, findings, file names, tests and stories use these words with these meaning
 | Finding | One answer: a state, one plain sentence, and the file and field it is about |
 | State | Fine, careful, problem or not known |
 | Validation set | Cases whose right verdict is known, used to test a judge |
+| Judge validation | Putting the validation set to the judge, before any of its scores count |
+| Constant judge | A judge that always gives the same verdict. A real one is shown beside the best that this could score |
 | Exception | A change to a validity check for one eval, with a reason. It counts only once the Owner approves it |
 | Owner | The person who answers for the repository |
 | Not recorded | A value that is missing. Never read as zero or as a pass |
+| Status | What a result can bear: not run yet, can't conclude, read with care or lean on it. Worked out each time, never stored |
+| Report | A run's ids, counts, rates and findings, with no transcript |
+| Digest | A short code made from a definition, its cases, prompts and scorers. It shows whether they have changed since a run |
 
 ## Cost
 
@@ -74,6 +90,8 @@ Code, findings, file names, tests and stories use these words with these meaning
 | --- | --- |
 | Price | What a model costs per million tokens, as read on a given date |
 | Estimated cost | The most that the trials of an eval's selected cases could cost if its token estimates are right. Trials run only for a control are not in it |
+| Actual cost | What a run did cost, from the tokens it recorded and the prices |
+| Bound | The most that one call could use. It is held against the budget before the call goes |
 
 ## Words not to use
 

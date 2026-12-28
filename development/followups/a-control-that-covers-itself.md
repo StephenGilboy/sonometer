@@ -1,6 +1,6 @@
 # A named control that covers itself
 
-**For:** step 2, before results are compared with their control.
+**For:** CORE-0008.
 
 A named control with `cases = ["*"]` covers every selected case, and the control case may be one of them. It may also have its own id in `cases`. Either way it is then its own control. Step 1 accepts this, because no rule refuses it. Once results exist, the comparison must leave the control case out of the eval's side, or the check must refuse the definition.
 

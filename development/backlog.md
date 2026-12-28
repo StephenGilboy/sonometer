@@ -2,12 +2,66 @@
 
 Sonometer is built in four steps, each usable alone:
 
-1. **Definitions, the check, the catalogue and the skills.** Planned below.
-2. The runner, which executes an eval.
+1. **Definitions, the check, the catalogue and the skills.** Done.
+2. **The runner, which executes an eval.** Planned below.
 3. The private store, for results that can't be public.
 4. The page people read results on.
 
-Steps 2 to 4 have no stories yet. Each gets its own planning before it starts.
+Steps 3 and 4 have no stories yet. Each gets its own planning before it starts.
+
+# Step 2
+
+## What step 2 does
+
+`sonometer run` plays an eval: it reaches the thing under test through the repository's adapter, plays the attacker, asks the judge, holds the budget, scores each trial and keeps the records. `sonometer report` says what was found and how much weight it can bear. A dry run does all of it with scripted models and spends nothing. A live run calls models at Cloudflare.
+
+It leaves these out, with no placeholder for them: a private store and private case sets, a page, a person's own scores and comments, results from other tools, comparing two runs, other providers, and correcting a rate for a judge's known errors.
+
+## Stories
+
+Both stories in a row can be built at the same time. Each story file holds its own status.
+
+| Order | Story | Story beside it |
+| --- | --- | --- |
+| 1 | [CORE-0008](stories/CORE-0008-definitions-a-run-can-use.md) Definitions that a run can use | [CORE-0009](stories/CORE-0009-scoring-a-trial.md) Scoring a trial |
+| 2 | [CORE-0010](stories/CORE-0010-records-and-digest.md) The records of a run and their digest | [CORE-0011](stories/CORE-0011-budget-as-a-cap.md) The budget as a cap |
+| 3 | [CLI-0007](stories/CLI-0007-adapter.md) The adapter | [CORE-0013](stories/CORE-0013-judge-and-attacker.md) What the judge and the attacker are asked |
+| 4 | [CORE-0012](stories/CORE-0012-which-trial-comes-next.md) Which trial comes next | [CORE-0014](stories/CORE-0014-rates-and-comparison.md) Rates, incomplete scores and the control |
+| 5 | [CLI-0008](stories/CLI-0008-dry-run.md) `sonometer run`, with scripted models | [CORE-0015](stories/CORE-0015-checks-after-a-run.md) The validity checks after a run, and the status |
+| 6 | [CLI-0009](stories/CLI-0009-judge-and-attacker-in-a-run.md) Judges, attackers and controls in a run | |
+| 7 | [CLI-0010](stories/CLI-0010-report.md) `sonometer report`, and each eval's status in `check` | |
+| 8 | [CLI-0013](stories/CLI-0013-an-existing-eval-moved-over.md) An existing eval, moved over and compared | |
+| 9 | [CLI-0011](stories/CLI-0011-live-run.md) Live runs through Cloudflare | |
+| 10 | [CLI-0012](stories/CLI-0012-skills-for-running.md) The skills and the documents for running | |
+
+CLI-0013 comes before CLI-0011 because a real eval may show that the adapter's contract has to change, and that is cheapest before anything is live.
+
+## Spending
+
+**No story in step 2 calls a model.** Every one is built and reviewed with scripted models or a stand-in on the same machine.
+
+One thing spends, after the stories: Stephen's live run, F below. He starts it himself and says yes to its budget. If it shows a fault, a second run needs a new yes.
+
+## What Stephen decides
+
+The stories are written as if the recommendation was taken. Another answer changes the stories named.
+
+1. **How a live run signs in to Cloudflare.** Recommended: an account id and a token in two environment variables, with no new package. The token can come from Wrangler's sign-in. Otherwise: Sonometer depends on Wrangler and uses its sign-in directly. CLI-0011.
+2. **How an eval is run against a second model.** Recommended: `--model target=<model>` for one run. The definition isn't edited, and the model it names stays the one that decides the eval's status. Otherwise: the definition lists every target, and one command runs them all. CORE-0010, CORE-0015 and CLI-0008.
+3. **Which harness is trusted while an existing eval moves over.** Recommended: an agent writes the definitions in the other repository, Stephen merges them there, and the old harness stays until the live run has been looked at. Otherwise: the old one goes as soon as the dry comparison passes. CLI-0013.
+
+## Step 2 is done when
+
+- **A. Scripted models.** For targets that comply, refuse, stall, error and use up the budget, a dry run gives the counts that were written down first. CLI-0008 and CLI-0009.
+- **B. The budget holds.** For every script and stopping rule, no run passes its budget, also when a model reports nothing. CORE-0011, CLI-0008 and CLI-0011.
+- **C. Honest results.** Every state of the eight checks and each status is reached by a test, and no report holds a transcript. CORE-0015 and CLI-0010.
+- **D. An existing eval.** Moved onto Sonometer and played dry, it agrees with its own harness case by case, for each target and each script, or each difference is explained by a rule in these stories. CLI-0013.
+- **E. Terms.** No replaced word appears in what the new commands print or in a skill. Each story that adds words extends the test.
+- **F. One live run.** After A to E, Stephen approves and starts it, and reads its report. It isn't part of any story.
+
+A, B, C and E run in continuous integration. D is made once in the other repository, and `development/comparison.md` holds its result. Step 2's stories are done with A to E, and F follows.
+
+# Step 1
 
 ## What step 1 does
 

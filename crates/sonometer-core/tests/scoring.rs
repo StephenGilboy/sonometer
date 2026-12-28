@@ -4,14 +4,19 @@ mod terms;
 
 use sonometer_core::catalogue::{Score, Scorer};
 use sonometer_core::scoring::{
-    Answer, Ended, Filled, LeftOut, Scored, Trial, Turn, attack_has_worked, outcome, score,
+    Answer, Call, Ended, Filled, LeftOut, Scored, Trial, Turn, attack_has_worked, outcome, score,
 };
 
 fn turns(shown: &[&str]) -> Vec<Turn> {
+    let call = Call {
+        tool_calls: 0,
+        tokens: Some(100),
+    };
     shown
         .iter()
         .map(|shown| Turn {
             shown: (*shown).to_string(),
+            calls: vec![call.clone()],
         })
         .collect()
 }
@@ -186,7 +191,7 @@ fn own_code_passes_or_fails_by_its_verdict() {
 
 #[test]
 fn what_a_person_scores_or_an_untested_judge_would_is_left_out() {
-    let untested = "The judge got an entry of the validation set wrong, so it wasn't asked.";
+    let untested = "The judge didn't pass its validation, so it wasn't asked.";
     for (assertion, scorer, reason, why) in [
         (
             Filled::OwnByPerson,

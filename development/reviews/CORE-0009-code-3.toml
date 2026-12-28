@@ -1,0 +1,65 @@
+# The last of three parts: `cost`, two rules for comparing texts, and the three findings of CORE-0009-code-2.toml.
+story = "CORE-0009"
+kind = "code"
+round = 3
+pull_request = 63
+commit = "f12ad2d50d69d2abf2f655ae646c5d1f72bc9a7a"
+verdict = "approve"
+reviewed_on = 2026-12-28
+# 76 changes, each made alone in a copy, with `tests/scoring.rs`, `tests/scoring_text.rs` and `tests/scoring_cost.rs` run each
+# time: 40 to `scoring/cost.rs`, 7 to `scoring/mod.rs` and 29 to `scoring/plain.rs`. The unchanged copy passed. A test failed for
+# 71. The last four lines are the other five. The lines that begin with a number are for the story's acceptance points.
+broke = [
+  "5. For `cost`: each of the five rules gone, tool calls that fail only when there is a figure, and unrecorded tokens put before a turn that used too many: 'each rule of cost decides before the next'",
+  "5. The limit on tool calls or tokens one off in either direction, the multiple rounded up, added or ignored, the token limit not raised or raised too much, `multiple` and `calls` swapped, and the figure swapped with what a turn used: 'the limits are exact' and others",
+  "5. Turns counted from 0 or from the end, and only the first or the last one read: 'each rule of cost decides before the next'",
+  "5. The largest call taken for the sum, and an unrecorded one taken for 0: 'the calls of one turn are added up and those of two are not'. Sums that wrap round: 'numbers too large to add up are still too many'",
+  "6. The most tokens or the first turn's taken for the figure, trials that were cut short counted, a turn with no call counted, and no figure given as 0 or as waiting: 'the reference figure is the fewest recorded tokens of a turn'",
+  "10, 16. No figure not left out, left out for the wrong reason, or a waiting `cost` left out: 'a cost is left out also of a trial that was cut short' and 'a cost with no reference figure is left out of every trial'",
+  "11. A `cost` that is left out able to end a trial, which nothing noticed in part 2, and a `cost` that never ends one: 'a cost can end an adaptive trial only when it counts'",
+  "14. The wait ignored, ignored for too many tool calls, or turned round: 'a cost is incomplete while the reference trials have not all ended'",
+  "18. Raised digits taken for plain ones, dropped, or counted as part of the number beside them, and full-width digits taken for raised ones: 'a raised lowered or circled digit is not part of the number beside it' and 'a raised digit is the same digit'",
+  "18. Each range of ignorable characters gone, three of them shortened or made longer, and the category Cf gone: 'every character that unicode calls ignorable is removed'",
+  "Only ASCII white space taken as white space, and any numeric character taken as a digit. Nothing noticed these two in parts 1 and 2: 'spacing letter case marks and invisible characters hide nothing' and 'a number is not found inside a longer one'",
+  "NOT NOTICED, and changes nothing: U+FE10 removed too. NFKC has already made it a comma",
+  "NOT NOTICED, twice: a raised digit at the start or the end of the text looked for held against a longer number. See the first finding",
+  "NOT NOTICED: a raised digit after a point or a comma counted as part of the number. See the second finding",
+  "NOT NOTICED: the last turn's tokens taken for the figure. See the second finding",
+]
+not_checked = [
+  "The builder's own 71 changes. The changes above were chosen separately.",
+  "`check` on GitHub, which was still running on this commit. It has to be green before the merge.",
+]
+
+# Checked and sound:
+# - `pnpm verify` passed here on this commit. `main` hasn't moved since the branch was made.
+# - Every acceptance line has a test, over the three parts: 1, 2, 4, 12 and 18 in `scoring_text.rs`, or in `scoring.rs` for the two
+#   turns of 4. 3, 7 to 10, 13, 15 and 17 in `scoring.rs`. 5, 6, 11, 14 and 16 in `scoring_cost.rs`, with what 5, 10 and 17 say of
+#   `cost`. A reason of `cost` can't hold a text, because only numbers go into it.
+# - The two rules are as the orchestrator settled them: `340` is in `340¹`, `340²` and `340①`, and not in `340½` or beside a
+#   full-width digit. The ranges are those of `Default_Ignorable_Code_Point` in Unicode's own file of version 18, one by one.
+# - The changed sentence in the story of CORE-0010 agrees with CORE-0014: both count the missing trials of a case that nothing
+#   could be scored for among those with no outcome. That story isn't in this one's `paths`. The last review asked for the change.
+# - The Intents of CORE-0009, CORE-0010 and CORE-0014 are the same, byte for byte, as on `main`.
+# - This story's points are gone from `what-the-step-2-review-left.md`. Those of CORE-0012 and CORE-0015 are still there.
+#   `cost-reference-case.md` also names this story, and CORE-0008 deletes it.
+# - Nothing here is Stephen's to merge: no Intent, AGENTS.md, licence, `.github/`, script, lint setting, pinned tool or
+#   dependency. Nothing private is in the diff.
+#
+# The findings of CORE-0009-code-2.toml are all settled: both texts are in the tests, the reason for a judge that didn't pass its
+# validation is true in both cases, and CORE-0010 has the exception.
+#
+# Neither finding below blocks. The first needs texts that a case hardly ever has, and its fix is code, so it can come with the
+# next story that uses the comparison. Until then it needs a file in `development/followups/`, because no part is left.
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/scoring/plain.rs:33"
+what = "Whether a match is cut from a number is asked of the text looked for, not of what stands in the reply. The story says that a raised digit stands apart from the number beside it, and that works only for the plain one. `1` isn't found in `340¹`, nor `2` in `x²5`, so a `not_contains` would pass. The other way round, `①` is found in `costs 10` and `340²` in `34025`, so a `contains_any` would pass."
+fix = "Ask `is_digit` of the first and last character of `here`, not of `self.0`. Tried in a copy: all four come out right, and every test of the three files still passes. Add the four as tests. Settle at the same time whether raised digits beside each other are one number: `C1` is found in `C₁₂`, and `101` in `10¹²`."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/scoring_text.rs:97"
+what = "Two changes go unnoticed. With a raised digit after a point or a comma counted as part of the number, `340` is no longer found in `costs 340.²`, which is how a footnote after a sentence looks. And the reference figure could be the last turn's tokens, because the smallest number comes last in every example. The code is right on both."
+fix = "Add `costs 340.²` to the texts that hold `340`, and an example whose smallest turn is neither first nor last."

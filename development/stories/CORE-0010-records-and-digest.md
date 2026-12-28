@@ -48,7 +48,7 @@ The records as Rust types, with the generated JSON Schema and TypeScript types, 
 - Under `until_reached`, one of the eval's own trials in which the text never reached the target is set aside, whatever ended it, one with no call included. It has no score. A control's trial is never set aside. One that reached and was then cut short is counted, as incomplete. A case that uses up its spare trials is missing the counted ones it still lacks.
 - A control needs as many trials as the case it covers that needs most, where a case needs those it had and those it is missing, without the ones set aside. Under `budget`, a spent budget leaves a control with nothing missing either.
 - A case that never had a trial under `budget` is shown as not played. It has no incomplete trial.
-- **A missing trial has no record and counts as incomplete everywhere.** One function here gives, from the records alone, how many each case and each control is missing. CORE-0012 and CORE-0014 use it, and nothing else counts them.
+- **A missing trial has no record and counts as incomplete everywhere,** but for a case for which nothing could be scored: CORE-0014 counts it there among the trials with no outcome. One function here gives, from the records alone, how many each case and each control is missing. CORE-0012 and CORE-0014 use it, and nothing else counts them.
 
 **The digest** says what a result was made from. It has one SHA-256 for each part, so that the answer can name what changed:
 

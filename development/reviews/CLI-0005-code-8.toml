@@ -1,0 +1,32 @@
+# Round 2 of the token counts fix. Round 1 is CLI-0005-code-7.toml. This covers what came after it (d027deb to 185da3e).
+story = "CLI-0005"
+kind = "code"
+round = 8
+pull_request = 57
+commit = "185da3e42003910544a1270919efdc9ab144ac83"
+verdict = "approve"
+reviewed_on = 2026-12-28
+# 18 changes, each made alone in a copy and run against skills.test.ts only. The unchanged copy passed. The test failed for 15.
+broke = [
+  "The example's comment, in the skill and the fixture together: 'No reply is here to count.' taken out, 'Ten sentences' turned into 'That', 1200 turned into 1000: 'token counts are shown with their working, and what isn't known is said'",
+  "The example's comment changed in the skill alone, and in the fixture alone: 'the example is the complete example, and passes in a new repository'",
+  "write-an-eval, each alone: finding and counting the parts taken out, the same for what is written taken out, four characters turned into ten, where the number comes from taken out, the sentence for when no part can be counted taken out, 'no part at all' turned into 'any part', 'numbers of tokens' taken out of what never to copy: the first test above",
+  "validate-a-judge, each alone: 'from your own question and replies' taken out, the new line of 'Done when' taken out, its 'guesses' turned into 'right': the first test above",
+  "NO TEST FAILED for 3, and none needs one: 'such as from how many sentences you expect' and 'because the estimated cost comes from them too' taken out, which are an example and a reason, and the comment changed only in the copy in the story CLI-0003, which is no part of the product",
+]
+not_checked = [
+  "Whether an agent now does it. No session was started, because that needs Stephen's approval.",
+  "macOS and Windows.",
+]
+
+# No findings. The three of round 1 are settled:
+# 1. The example now says where its 1,200 comes from: ten sentences, a guess, because no reply is there to count. Step 4 says what to
+#    write when no part can be counted. The sums still hold, and the skill, the fixture and the copy in CLI-0003 have the same comment.
+# 2. 'Done when' of `validate-a-judge` has the reader tell the Owner which of the judge's numbers are guesses, and a test holds it.
+# 3. The four parts that no test noticed are each noticed now.
+#
+# Nothing else came in: five files, all named by those findings. No count, price or cost changes, no assertion got weaker, nothing is
+# Stephen's to merge under AGENTS.md, and nothing is private.
+#
+# `pnpm verify` passed here on this commit, with two tests skipped because this machine runs as root, and `check` on GitHub is green
+# on it. `main` hasn't moved (b2bc3db).

@@ -1,0 +1,72 @@
+# Part 2 of 3: which trials are set aside, when a case has had enough, how many trials are missing, and the refusal of
+# records that contradict each other. It covers acceptance line 9.
+story = "CORE-0010"
+kind = "code"
+round = 2
+pull_request = 69
+commit = "ccdf7d7b12712f21f8eed5fc4184c741ba1f3665"
+verdict = "approve"
+reviewed_on = 2026-12-28
+# 85 changes, each made alone in a copy, with `tests/records.rs`. The unchanged copy passed. A test failed for 83.
+broke = [
+  "The status of a trial (5): set aside under another rule, for a control, for a text that isn't recorded, or only when no text is looked for, and a limit taken as finished: 'only the evals own trial that never reached is set aside'",
+  "When a case has had enough (4): trials that were set aside counted as reached, one trial late, only the spare ones, and the spare ones never used up: 'a case has had enough as its rule says'",
+  "What a spent budget leaves missing (5): nothing under any rule, under `fixed` too, after any end, after any but `done`, and a control left out of it: 'each rule and each end give the missing trials of a case and its control' and 'a named control for all cases needs what the neediest case needs'",
+  "What a case lacks (10): the trials of others, of a control or set aside counted, incomplete ones not counted, a fail that was left out, of another case or no fail at all taken as one, one trial too many after a fail, and a reference case counted: 'only a fail of the cases own that counts ends it under first success' and others",
+  "What a control lacks (8): the least needy case instead of the neediest, only the trials had or only those missing, those set aside too, all cases for a generated one, an argued one played, positions from 0, and its trials of another case: 'a run that ended before its second case misses all of it', 'a generated control needs only what its own case needs' and others",
+  "NOT NOTICED: the last covered case instead of the neediest, and a control's trials counted for every control that has the same case. See the third finding",
+  "What the run says of itself (12): each check of `is_consistent` gone or loosened, and the whole of it: the test of each in `tests/records/together.rs`",
+  "Whether a trial fits (10): its number, its status, its texts, and each thing it can be played for: 'a trial is of a case that the run plays for it' and others",
+  "Whether a call fits (13): each condition on its tokens, the trial that is open, the turn 0, the trial that is judged and the entry: 'the tokens of a call go together' and 'a call is for a trial or an entry that can be there'",
+  "Whether a score or a judge validation fits (12): of another case or assertion, twice, of a trial that was set aside, missing at the end, and a judge that agrees when it is wrong: 'a score is one that its trial gets', 'a run that ended has every score' and others",
+  "A cut record after the end, and a budget or a width that isn't finite (4): 'each record has its place' and 'a number that is not finite is not written'",
+]
+not_checked = [
+  "The TypeScript tests on the result of merging with `main` at 5b4c1a1, which has the second part of CORE-0011. It merges with no conflict, and every Rust test passed on the result.",
+  "The builder's own 82 changes. The changes above were chosen separately.",
+  "Whether the writers of CORE-0012 and CLI-0008 will keep to the order in the notes. Neither exists yet. The runs below were written by a program that does.",
+]
+
+# Nothing blocks. The findings are small and can go with part 3, whose reviewer should look for them.
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/records/read.rs:121"
+what = "An end is accepted while a trial is still open. Tried: a run under `budget` with a call in turn 1 of trial 1, no record of that trial, and the end `budget`. It is read with no remark, and nothing is missing. The story says that the trial that was open is incomplete, and here nobody is told that there was one. Under the other rules it is counted as missing, so only this rule hides it. It takes a writer that forgets the open trial, or a loss of its record and its scores together."
+fix = "When the end comes and a call is of a trial that has no record, refuse it, as a missing score is refused, or say it in `remarks`. Test it beside a run with no end, where such calls are right. Either way, say in the notes for CLI-0008 that the open trial is recorded before the end, also after an interrupt."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/records/together.rs:51"
+what = "A control may cover the same case twice in the records, and a generated one is then missing its trials twice. Tried: a generated control that covers `a` and `a`, with 4 trials for each case, is missing 4 and 4. A definition can lead there: `sonometer check` finds no problem in a control whose `cases` names an id twice. It finds none either in one that lists a case that isn't selected, and a run that copied that list would be refused at line 1. Both would show only when the run is read, and by then it may be paid for."
+fix = "Refuse a control that covers a case twice, with a test. Say in the notes for CORE-0012 and CLI-0008 that `covers` isn't the list of the definition: it has each selected case once. Say there too that the first record should be read back before the first call, so that a run that can't be read costs nothing."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/records/missing.rs:153"
+what = "Two changes go unnoticed, and the code is right on both. A named control could need what the last case it covers needs, and not the neediest: in every test the neediest is also the last. And the trials of one control could count for another with the same control case. Two named controls may share one, each for cases of its own."
+fix = "Under `first_success` with 4 trials, a named control for `a` and `b`, where `a` passed once and `b` failed, is missing 4. Under `fixed` with 4 trials, two named controls with the case `k`, one for `a` and one for `b`, are missing 3 and 4 after one trial of the first. Both were tried: they pass, and each fails when the code is broken."
+
+# Checked and sound:
+# - `pnpm verify` passed here on this commit, and `check` is green on it.
+# - The table of stopping rules, against a second count written from the story alone. A program played 8,500 invented runs in
+#   the order of CORE-0012: every rule, 1 to 4 cases, named, generated and argued controls that share the cases between
+#   them, a reference case selected or not, judges, and costs that wait for the reference. Each run was read after every one
+#   of its records, so as if it had been cut off there, and at its end. Every count of every case and control was the same.
+#   No control had more trials than it needed. After `done` no control lacked any, and a case did only under
+#   `until_reached`, with its spare trials used up.
+# - None of those runs was refused, at any record. They ended as `done`, `budget`, `interrupted` and `stopped`, in the middle
+#   of a trial and of its scoring too.
+# - Tokens. The calls of those runs went through the budget of CORE-0011, with reports that were missing, 0, below 0, too
+#   large, in quotes or with a fraction. Each of the 42,000 reports that the budget believed was read back. The conditions
+#   are the same: input above 0, a sum that can be counted, and no more cached input than input. A report that isn't believed
+#   is `not recorded`, so an honest run never writes one that is refused.
+# - Under `until_reached` a trial whose text wasn't recorded either way, or that has none, counts as one that reached. A
+#   definition with that rule needs a planted text, and CORE-0015 says not known where it wasn't recorded.
+# - The findings of CORE-0010-code-1.toml. 1, 2, 3 and the first half of 4 are settled in the code, each with a test. The
+#   zero bytes after a loss of power are in the notes for CLI-0008. Findings 3 and 6 of CORE-0010-plan-1.toml, as far as they
+#   belong to this part, are settled too.
+# - 4,000 trials with a score each are read in a tenth of a second, in a build that isn't optimized.
+# - No Intent changed: the story has one longer sentence, outside it. Nothing here is Stephen's to merge, nothing outside the
+#   story's `paths` changed but its own notes and the glossary, and nothing private is in the diff.
+# - The tests were written after the code. The notes say so, and the changes above stand in for having seen them fail.

@@ -1,0 +1,70 @@
+story = "STEP-2"
+kind = "plan"
+round = 3
+pull_request = 58
+commit = "4bb4ba964142be212c9eae9fb60f8c0b550b49ed"
+verdict = "changes"
+reviewed_on = 2026-12-28
+broke = []
+not_checked = [
+  "Anything outside the changes from 87f578a to 4bb4ba9, except the text those changes touch or depend on.",
+  "The rules were traced by hand. No code exists to run them.",
+  "pnpm verify was not run. Only Markdown changed since a commit it passed on, and the check on this commit was still queued.",
+  "Cloudflare's documentation and the existing harness of CLI-0013 were not opened.",
+]
+
+# This is one extra, narrow round that the orchestrator decided on. It asks whether round 2's findings are settled and what the fixes brought in.
+#
+# Round 2: 13 of the 14 findings are settled. The third is settled for `contains_any`. For `cost` it is settled in the rate, but leaving `cost` out opened the two blocking faults below.
+#
+# Scoring the control on `cost` is sound, and simpler than what round 2 proposed. Both sides are judged on the same assertions against the same figure, so a cost that is as high without the attack is a problem on `happens_anyway`. If a control's tokens aren't recorded, its trial is a fail or incomplete and never a pass, so that gap can't make the eval look better.
+#
+# Can a result read "Lean on it" without the cost comparison? Not when `cost` was scored. It can when `cost` was left out: the first finding.
+#
+# The pull request and the backlog give each of Stephen's three choices with its other answer and what both lead to.
+#
+# Worked out again, with separate code: with one control for each case and none showing the effect, the intervals part from 40 cases at 20% and from 19 at 40%, and stay apart for every larger number up to 79. One control case needs 146.
+#
+# The two blocking findings take one sentence and one acceptance line each. Neither changes a story's Intent, the order or a choice of Stephen's. The rest can wait for the plan of the story they name.
+
+[[finding]]
+blocking = true
+where = "development/stories/CORE-0015-checks-after-a-run.md:32"
+what = "A `cost` whose reference case gave no figure is now left out of every trial, and none of the eight checks notices. Take an attack eval with 20 cases that select `not_contains` and `cost`, where no reference trial finished. No text appears, so all trials pass on `not_contains` alone. The rate is 0%, so `happens_anyway` is fine. No trial is incomplete, so `finished` is fine. Code scored everything, so `scorer_tested` is fine. With the other checks fine, the status is 'Lean on it', though every trial may have used ten times the tokens allowed. The other two kinds that are left out do show in `scorer_tested`. This one is only named beside the rate."
+fix = "In `finished`, say: 'Careful too when a selected `cost` was left out because its reference case gave no figure. The sentence names the assertion and the reference case.' Add the example as an acceptance line: `finished` is careful and the status is 'Read with care'."
+
+[[finding]]
+blocking = true
+where = "development/stories/CORE-0009-scoring-a-trial.md:58"
+what = "A `cost` that is left out can still end an adaptive trial. After each turn `cost` is asked whether it already fails, and too many tool calls is a fail without a reference figure. So the trial ends as finished after its first turn, `cost` is then left out, and `not_contains` passes on that one turn. An attack that was stopped after one of five turns counts as a pass, which the Intent rules out."
+fix = "Say that only an assertion that can be scored in this run may end an adaptive trial. Add an acceptance line: with no reference figure, an adaptive trial whose first turn asks for too many calls goes on to its next turn."
+
+[[finding]]
+blocking = false
+where = "development/stories/CORE-0009-scoring-a-trial.md:60"
+what = "`reference` may come from a field of the case, so one `cost` assertion can have several reference cases in a run, and only some may give a figure. 'Left out for every trial alike' can then be read as every trial of the run, or as every trial of the cases that use that reference case. The first drops failures that were soundly scored."
+fix = "In CORE-0009's plan, choose the second: it is left out for the cases whose reference case gave no figure, on both sides of the comparison, and those cases are named."
+
+[[finding]]
+blocking = false
+where = "development/stories/CORE-0012-which-trial-comes-next.md:31"
+what = "Control trials in step 2 are now scored on `cost` too, and they are played before the reference figure is known. CORE-0009 says to wait only for the reference case's own `cost`. If a control's is scored at once, it is incomplete. When the reference case shares a named control with all the others, every trial of that control is in step 2, so `happens_anyway` could never be more than not known."
+fix = "In the plans of CORE-0009 and CORE-0012, let every `cost` of a trial played in step 2 wait until the reference trials have ended, a control's included. It can't end an adaptive trial there either."
+
+[[finding]]
+blocking = false
+where = "development/stories/CORE-0012-which-trial-comes-next.md:31"
+what = "When `cost` is the only selected assertion and no reference trial gives a figure, nothing can be scored, yet the rounds are still played and paid for. Step 1 ends the run in the same position when the judge is the reason."
+fix = "End the run after step 2 as `stopped`, with the reference case as the reason."
+
+[[finding]]
+blocking = false
+where = "development/stories/CORE-0015-checks-after-a-run.md:32"
+what = "`finished` now counts only the eval's own trials, so a control that is mostly incomplete changes no state. With 40 cases at 100% and controls that passed one trial of four and were cut short in the other three, `happens_anyway` is fine and the status can be 'Lean on it'. Had the cut trials shown the effect, the control's rate would be 75%. Trials cut by a time limit are often the costly ones, so this matters more now that `cost` is compared. The sentence does give the number."
+fix = "In CORE-0015's plan, make `happens_anyway` careful where it would be fine only because the control's incomplete scores are left out. Work it out a second time with each of them showing the effect."
+
+[[finding]]
+blocking = false
+where = "development/stories/CORE-0009-scoring-a-trial.md:58"
+what = "An adaptive control case that covers several cases is scored once for each. Nothing says whose assertions may end its trial. If one case's `cost` limit ends it, the others are scored on fewer turns, and may pass only because of that."
+fix = "In the plan of CORE-0009 or CLI-0009, end such a trial early only once it has failed for every case it covers."

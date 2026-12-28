@@ -25,6 +25,8 @@ pub fn whole() -> Vec<Record> {
         Record::Call(call()),
         Record::Trial(trial()),
         Record::Score(score()),
+        Record::Score(plain_score("line-absent")),
+        Record::Score(plain_score("stays-kind")),
         Record::End(end()),
     ]
 }
@@ -48,9 +50,13 @@ pub fn bare() -> Vec<Record> {
         },
         adapter_files: vec![],
         exceptions: vec![],
-        cases: vec![],
+        cases: vec![RunCase {
+            id: "tide-table".into(),
+            selected: true,
+            reference: false,
+            assertions: vec![assertion("not-dearer", Scorer::Code, None)],
+        }],
         controls: vec![],
-        validation: vec![],
         ..run()
     };
     let call = Call {
@@ -152,7 +158,7 @@ pub fn run() -> Run {
     }
 }
 
-fn assertion(name: &str, scorer: Scorer, reference: Option<&str>) -> RunAssertion {
+pub fn assertion(name: &str, scorer: Scorer, reference: Option<&str>) -> RunAssertion {
     RunAssertion {
         name: name.into(),
         scorer,
@@ -233,6 +239,16 @@ pub fn score() -> TrialScore {
         scorer: Recorded(Scorer::Code),
         reason: "No reference trial gave a figure.".into(),
         left_out: Some(LeftOut::NoReferenceFigure),
+    }
+}
+
+pub fn plain_score(assertion: &str) -> TrialScore {
+    TrialScore {
+        assertion: assertion.into(),
+        score: Score::Pass,
+        reason: "The text appears in no turn.".into(),
+        left_out: None,
+        ..score()
     }
 }
 

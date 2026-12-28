@@ -1,0 +1,147 @@
+//! Whether records belong together. A line that was lost or changed would
+//! otherwise change a rate without a word.
+
+use super::{
+    Call, JudgeValidation, PlayedFor, Recorded, Records, Run, RunCase, RunControl, Trial,
+    TrialScore, TrialStatus, Within, status,
+};
+use crate::catalogue::Control;
+
+impl Run {
+    pub(super) fn case(&self, id: &str) -> Option<&RunCase> {
+        self.cases.iter().find(|case| case.id == id)
+    }
+
+    fn control(&self, position: u64) -> Option<&RunControl> {
+        self.controls.get(index(position)?)
+    }
+
+    fn selects(&self, id: &str) -> bool {
+        self.case(id).is_some_and(|case| case.selected)
+    }
+
+    /// Whether what the run says of its cases fits together.
+    pub(super) fn is_consistent(&self) -> bool {
+        let is_reference = |id: &String| self.case(id).is_some_and(|case| case.reference);
+        let is_case_sound = |(index, case): (usize, &RunCase)| {
+            let is_first = self.cases[..index].iter().all(|it| it.id != case.id);
+            let mut references = case
+                .assertions
+                .iter()
+                .filter_map(|it| it.reference.as_ref());
+            is_first && case.selected != case.assertions.is_empty() && references.all(is_reference)
+        };
+        let is_control_sound = |control: &RunControl| {
+            (control.kind == Control::Named) == control.case.is_some()
+                && control.covers.iter().all(|id| self.selects(id))
+        };
+        self.cases.iter().enumerate().all(is_case_sound)
+            && self.controls.iter().all(is_control_sound)
+    }
+
+    /// The cases that a trial is scored for, or `None` when the run has no such
+    /// trial.
+    fn scored_for<'a>(&'a self, trial: &'a Trial) -> Option<Vec<&'a str>> {
+        let own = trial.case.as_str();
+        match trial.played_for {
+            PlayedFor::Eval => self.selects(own).then(|| vec![own]),
+            PlayedFor::Reference => {
+                let case = self.case(own)?;
+                (case.reference && !case.selected).then(Vec::new)
+            }
+            PlayedFor::Control(position) => {
+                let control = self.control(position)?;
+                let covers: Vec<&str> = control.covers.iter().map(String::as_str).collect();
+                match control.kind {
+                    Control::Named => (control.case.as_deref() == Some(own)).then_some(covers),
+                    Control::Generated => covers.contains(&own).then(|| vec![own]),
+                    // Nothing is played for it.
+                    Control::Argued => None,
+                }
+            }
+        }
+    }
+}
+
+impl Records {
+    pub(super) fn takes_call(&self, call: &Call) -> bool {
+        match call.within {
+            // The trial that is open. Its own record comes after its calls.
+            Within::Turn { trial, turn } => index(trial) == Some(self.trials.len()) && turn > 0,
+            Within::Judging { trial } => self.trial(trial).is_some(),
+            Within::Validation { entry } => self.has_entry(entry),
+        }
+    }
+
+    pub(super) fn takes_trial(&self, trial: &Trial) -> bool {
+        let has_its_status = match self.run.stopping {
+            Recorded::Recorded(stopping) => {
+                let (played_for, ended) = (trial.played_for, trial.ended);
+                trial.status == status(stopping, played_for, ended, &trial.looked_for)
+            }
+            Recorded::NotRecorded => true,
+        };
+        let looks_for_its_own = |cases: Vec<&str>| {
+            let mut looked_for = trial.looked_for.iter();
+            looked_for.all(|it| cases.contains(&it.case.as_str()))
+        };
+        index(trial.number) == Some(self.trials.len())
+            && has_its_status
+            && self.run.scored_for(trial).is_some_and(looks_for_its_own)
+    }
+
+    pub(super) fn takes_score(&self, score: &TrialScore) -> bool {
+        let due = self.trial(score.trial).map(|trial| self.due(trial));
+        due.is_some_and(|due| due.contains(&(&score.case, &score.assertion)))
+            && !self.has_score(score.trial, &score.case, &score.assertion)
+    }
+
+    pub(super) fn takes_judge_validation(&self, validation: &JudgeValidation) -> bool {
+        let is_first = |it: &JudgeValidation| it.entry != validation.entry;
+        let (right, verdict) = (validation.right.clone(), validation.verdict.clone());
+        self.has_entry(validation.entry)
+            && self.judge_validations.iter().all(is_first)
+            && *validation == JudgeValidation::new(validation.entry, right, verdict)
+    }
+
+    /// Whether every trial has all its scores. A run that has ended does.
+    pub(super) fn has_every_score(&self) -> bool {
+        self.trials.iter().all(|trial| {
+            let mut due = self.due(trial).into_iter();
+            due.all(|(case, assertion)| self.has_score(trial.number, case, assertion))
+        })
+    }
+
+    fn trial(&self, number: u64) -> Option<&Trial> {
+        self.trials.get(index(number)?)
+    }
+
+    fn has_entry(&self, number: u64) -> bool {
+        index(number).is_some_and(|index| index < self.run.validation.len())
+    }
+
+    /// Each score that a trial gets, by its case and assertion.
+    fn due<'a>(&'a self, trial: &'a Trial) -> Vec<(&'a str, &'a str)> {
+        if trial.status == TrialStatus::SetAside {
+            return Vec::new();
+        }
+        let cases = self.run.scored_for(trial).unwrap_or_default().into_iter();
+        let of_case = |id| {
+            let assertions = self.run.case(id).map(|case| &case.assertions);
+            let names = assertions.into_iter().flatten().map(|it| it.name.as_str());
+            names.map(move |name| (id, name))
+        };
+        cases.flat_map(of_case).collect()
+    }
+
+    fn has_score(&self, trial: u64, case: &str, assertion: &str) -> bool {
+        let is_it =
+            |it: &TrialScore| it.trial == trial && it.case == case && it.assertion == assertion;
+        self.scores.iter().any(is_it)
+    }
+}
+
+/// The place in a list of what is counted from 1.
+fn index(number: u64) -> Option<usize> {
+    usize::try_from(number).ok()?.checked_sub(1)
+}

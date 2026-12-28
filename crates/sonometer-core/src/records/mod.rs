@@ -6,11 +6,14 @@
 //! A field whose value may be missing is `Recorded`. One that may be null says
 //! in its comment what null means, and null never stands for a missing value.
 
+mod missing;
 mod read;
+mod together;
 
 use crate::catalogue::{Control, Metric, Role, Score, Scorer};
 use crate::repository::Exception;
 use crate::scoring::{Ended, LeftOut};
+pub use missing::{CaseLacks, ControlLacks, Missing, status};
 pub use read::{Records, Unreadable, line, read};
 use schemars::JsonSchema;
 use serde::{Deserialize, Deserializer, Serialize};

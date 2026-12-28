@@ -106,12 +106,18 @@ fn add(records: Option<Records>, record: Record, line: usize) -> Result<Records,
             let sentence = format!("Line {line} says a second time what the run is");
             return Err(unreadable(line, sentence));
         }
-        Record::Call(call) => records.calls.push(call),
-        Record::Trial(trial) => records.trials.push(trial),
-        Record::Score(score) => records.scores.push(score),
-        Record::JudgeValidation(validation) => records.judge_validations.push(validation),
-        Record::End(end) if is_moment(&end.at) => records.end = Some(end),
-        Record::End(_) => return Err(unreadable(line, damage(line))),
+        Record::End(end) if !is_moment(&end.at) => return Err(unreadable(line, damage(line))),
+        Record::Call(call) if records.takes_call(&call) => records.calls.push(call),
+        Record::Trial(trial) if records.takes_trial(&trial) => records.trials.push(trial),
+        Record::Score(score) if records.takes_score(&score) => records.scores.push(score),
+        Record::JudgeValidation(it) if records.takes_judge_validation(&it) => {
+            records.judge_validations.push(it);
+        }
+        Record::End(end) if records.has_every_score() => records.end = Some(end),
+        _ => {
+            let sentence = format!("Line {line} of the records doesn't fit the lines before it");
+            return Err(unreadable(line, sentence));
+        }
     }
     Ok(records)
 }
@@ -120,7 +126,10 @@ fn add(records: Option<Records>, record: Record, line: usize) -> Result<Records,
 fn is_sound(run: &Run) -> bool {
     // Somebody goes and reads each of these files.
     let is_inside = |path: &String| Kind::Path.fault(&Value::from(path.as_str())).is_none();
-    run.format == FORMAT && is_moment(&run.started) && run.adapter_files.iter().all(is_inside)
+    run.format == FORMAT
+        && is_moment(&run.started)
+        && run.adapter_files.iter().all(is_inside)
+        && run.is_consistent()
 }
 
 fn damaged_run(run: &Run, line: usize) -> Unreadable {

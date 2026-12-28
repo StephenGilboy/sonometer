@@ -1,0 +1,70 @@
+# Part 3 of 3: the digest, its comparison with the definition as it is now, and the three findings of the second part's
+# review. It covers acceptance lines 5 to 8. As the last review of the story, it goes through all ten lines.
+story = "CORE-0010"
+kind = "code"
+round = 3
+pull_request = 70
+commit = "ee9f8f2edd8fc9bcfa9459bc08e6813bcb011b0d"
+verdict = "approve"
+reviewed_on = 2026-12-28
+# 66 changes, each made alone in a copy, with `tests/records_digest.rs` and `tests/records.rs`. The unchanged copy passed.
+# A test failed for 58.
+broke = [
+  "What the part `eval` covers (13): each field that is left out covered again, and `question`, `control`, `planted_text`, `stopping_rule`, `judge`, `roles` or `adapter` left out too: 'what makes no older definition leaves the digest alone', 'anything else in the evals table is a change to it' and the literal digest",
+  "Which cases, entries and roles count (12): only the selected cases, every case of the file, an attacker for selected cases only or always, a judge always, entries when no judge scores, and an unreadable set taken as an empty one: 'a case that the run plays is a change and no other is', 'a file that cannot be read makes its part not known' and others",
+  "The adapter and the prompts (8): the listed files or the adapter's own left out, a missing one skipped or taken as empty, hashes without their paths, and prompts without their roles: 'a file of the adapter that is gone makes it not known' and 'one byte of the adapters files is a change to the adapter'",
+  "The comparison (8): the run compared with itself, a part known on one side only, the condition turned round, and two unknown parts taken as the same: 'a part that the run did not record is not known' and others",
+  "The text that is hashed (10): names and texts without quotes, a number that is too large, 0 and -0, a fraction with one more digit, whole numbers through a decimal, a byte in one letter, cases put in order, and unknown cases as none: 'two values that are not the same never look alike', 'how a value is written does not matter' and others",
+  "Which eval it is (3): the first of two with one id, the first of the file, and the first project file: 'an eval that cannot be found has no part that is known'",
+  "The findings of the second part (4): an end with an open trial, an end with a missing score, a control that covers a case twice, side by side or not: 'a run that ended has no open trial' and 'a control covers a case once'",
+  "NOT NOTICED (5): how the hashed text is made, where the complete example has nothing of the kind. See the first finding",
+  "NOT NOTICED (2): see the second finding",
+  "NOT NOTICED (1), and it changes nothing: fields in the order of the map, because that map is sorted today",
+]
+not_checked = [
+  "The way from TypeScript. Nothing calls these functions yet, so CLI-0007 and CLI-0008 have to show that the bytes that are hashed are those that the run uses.",
+  "The builder's own 41 changes. Those above were chosen separately.",
+  "A build on another kind of processor, where `sha2` also takes `libc`. The packed file is built for WebAssembly, which doesn't.",
+]
+
+# Nothing blocks. Both findings are missing tests, and the code is right on both. They can go with the next change to
+# `records/`, and the first has to be settled before CLI-0011, because from then on there are runs to compare with.
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/records_digest.rs:163"
+what = "The literal digests hold only what the complete example has: texts in plain letters, one whole number, no judge and no attacker. So the parts `validation set` and `prompts` are those of an empty list and an empty table. Five changes to how the hashed text is made go unnoticed: another name for a role in `prompts`, the entries in another order, `null` written otherwise, letters such as `ü` escaped, and a whole number above 2^63 written with an exponent. The other tests compare two digests made by the same code, so they can't see it. An update of `serde_json` that writes a fraction otherwise wouldn't be noticed either. Every earlier run with such a value would then read as one of a changed definition."
+fix = "Beside the example, write literals for `made()`, with a `note` in its first case that holds `[\"ü\\n\\\"\", null, 0.5, 1e-7, 1e19, 1e300]`. Worked out in Python, `validation set` is 8d6788ef755684fabcadfae58d2def272cafce2ce6d6b25730ad06548f66549b and `prompts` is fef0ffb01fea69fc306fd662d2d47631da1b9512cbe029d4f2fce35053325686. Such a test was tried: it passes, and it fails for each of the five."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/records_digest.rs:485"
+what = "Two guards aren't held by a test. An adapter outside the repository, `../outside.ts`, is not known in the test only because its hash isn't handed over. With the check of the path taken away, every test still passes. And the open trial at the end is always the second one, so an end that ignores an open first trial goes unnoticed."
+fix = "Hand over a hash for `../outside.ts` in that test. In `a_run_that_ended_has_no_open_trial`, add a run with one call in trial 1, no trial, and an end."
+
+# Checked and sound:
+# - `pnpm verify` passed here on this commit, and `check` is green on it. `main` is still the commit that it starts from.
+# - A real change that leaves the digest the same, or a layout that alters it. 30,000 invented values, each written in two
+#   ways (order of fields, spaces, escapes, `4`, `4.0` and `4e0`, long decimals), came to 6,617 different ones by a separate
+#   count in Python. Two had the same digest exactly when they were the same value.
+# - The definition of the complete example, written in seven other ways and read by Sonometer's own TOML reader: a comment,
+#   Windows line breaks, `4.0`, `0x4`, other quotes, other tables and another order. Nothing changed. One more space in the
+#   question, or one other letter in the control's argument, changed `eval` alone.
+# - The five literal digests, worked out here from the files in `fixtures/` with a script of its own. All are the same.
+# - A part that can't be read never passes for the same. A case file or validation set that is gone, isn't valid JSON, is null
+#   or is only a text is not known, with `prompts` too where the cases say whether there is an attacker. A part that is
+#   unknown on both sides is not known either.
+# - What `sha2` brings. The packed file was built and opened: its notices name `sha2`, `digest`, `block-buffer`,
+#   `crypto-common`, `hybrid-array` and `typenum`, each with its licence texts, all MIT or Apache-2.0. `cfg-if` was there
+#   before. `cpufeatures` and `libc` aren't built into WebAssembly and rightly aren't named.
+# - The three findings of CORE-0010-code-2.toml are settled, each with a test, and the story says the new rule. The notes tell
+#   CORE-0012 and CLI-0008 to read the first record back before the first call, to record the open trial before the end, and
+#   that `covers` isn't the list of the definition.
+# - The ten acceptance lines. 1 and 2: `writing.rs`. 3 and 4: `reading.rs`, with a cut at every byte. 5, 6 and 8:
+#   `records_digest.rs`, and for comments and spacing the seven ways above, because the core never sees them. 7: the literals.
+#   9: `missing.rs`, with both worked examples. The control and the cases come from the records alone, so the project file has
+#   no part in it. 10: `fields.rs` holds the list of every field, and `reading.rs` refuses a path outside the repository.
+# - No Intent changed. The story now says that the digest is of what is written, which the approved plan had. Nothing here is
+#   Stephen's to merge, everything is in the story's `paths` or is its own notes, lockfile and story, and nothing private is in
+#   the diff.
+# - The tests came after the code. The notes say so, and the changes above stand in for having seen them fail.

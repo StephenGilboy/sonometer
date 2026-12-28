@@ -48,7 +48,9 @@ impl Run {
         };
         let is_control_sound = |control: &RunControl| {
             (control.kind == Control::Named) == control.case.is_some()
-                && control.covers.iter().all(|id| self.selects(id))
+                && (1..)
+                    .zip(&control.covers)
+                    .all(|(next, id)| self.selects(id) && !control.covers[next..].contains(id))
         };
         let needs_a_trial = match self.stopping {
             Recorded::Recorded(
@@ -141,6 +143,15 @@ impl Records {
         self.has_entry(validation.entry)
             && self.judge_validations.iter().all(is_first)
             && *validation == JudgeValidation::new(validation.entry, right, verdict)
+    }
+
+    /// Whether each trial that had a call was recorded. A run that has ended says
+    /// how its last one ended.
+    pub(super) fn has_no_open_trial(&self) -> bool {
+        self.calls.iter().all(|call| match call.within {
+            Within::Turn { trial, .. } => self.trial(trial).is_some(),
+            Within::Judging { .. } | Within::Validation { .. } => true,
+        })
     }
 
     /// Whether every trial has all its scores. A run that has ended does.

@@ -140,6 +140,11 @@ impl<'a> Case<'a> {
         self.id.filter(|_| !self.shares_id)
     }
 
+    /// The case as its file has it.
+    pub fn whole(&self) -> &'a Map<String, Value> {
+        self.fields
+    }
+
     /// What a field holds. Null is a missing one.
     pub fn value(&self, field: &str) -> Option<&'a Value> {
         self.fields.get(field).filter(|value| !value.is_null())

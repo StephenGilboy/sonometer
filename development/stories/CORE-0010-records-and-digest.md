@@ -1,7 +1,7 @@
 ---
 id: CORE-0010
 title: The records of a run and their digest
-status: ready
+status: done
 depends_on: [CORE-0008, CORE-0009]
 paths:
   - crates/sonometer-core/src/records/**
@@ -38,7 +38,7 @@ The records as Rust types, with the generated JSON Schema and TypeScript types, 
 - **A trial's status** is `finished`, `incomplete` or `set aside`. Only `until_reached` sets trials aside.
 - **A run is one event after another,** each record written once and never changed. So whatever was written before a crash can still be read. A run with no End was cut off, and says so.
 - **Trials, turns, controls and entries are counted from 1.** A trial of a selected reference case is the eval's. Times are in UTC, such as `2026-12-28T19:02:00Z`.
-- **Text that isn't whole.** A last record that was cut while it was written is ignored, and the answer says that one was. A damaged record anywhere else makes the run one that can't be read, with the place named. A `format` that this version doesn't know does the same, and so does a record that doesn't fit the ones before it: a trial out of number or of a case that the run doesn't have, a score that its trial doesn't get or gets twice, a score that is missing when the run has an end, or anything after the end.
+- **Text that isn't whole.** A last record that was cut while it was written is ignored, and the answer says that one was. A damaged record anywhere else makes the run one that can't be read, with the place named. A `format` that this version doesn't know does the same, and so does a record that doesn't fit the ones before it: a trial out of number or of a case that the run doesn't have, a score that its trial doesn't get or gets twice, a score or an open trial that is missing when the run has an end, or anything after the end.
 
 **When a case has had enough trials,** and what counts as missing when the run ends early:
 
@@ -65,7 +65,7 @@ The records as Rust types, with the generated JSON Schema and TypeScript types, 
 | `adapter` | The adapter's file and each file it lists (CLI-0007), by path and content |
 | `prompts` | Sonometer's own prompts for the roles that are used (CORE-0013) |
 
-Two definitions that mean the same have the same digest: comments, spacing, the order of keys and `4` for `4.0` don't matter. The order of cases does, because trials follow it. Every part is taken when the run starts, from the same bytes that the run uses.
+The digest is of what is written. Comments, spacing, the order of keys and `4` for `4.0` don't matter. The order of cases does, because trials follow it. A field that is left out and one written with its usual value are different, because the usual value may change with a version. Every part is taken when the run starts, from the same bytes that the run uses.
 
 Given a run and the definition as it is now, a function says that they are the same, or names the parts that differ. A part that can't be read now is not known, not the same.
 

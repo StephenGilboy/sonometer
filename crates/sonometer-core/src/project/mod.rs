@@ -19,7 +19,7 @@ use crate::fields::{
     is_short_name, item_places, items, may_miss_items, names, optional, required, sound,
 };
 use crate::finding::Finding;
-use crate::repository::DataFile;
+use crate::repository::{DataFile, Exception};
 pub use assertions::{own_assertions, use_advice};
 pub use case_file::{Cases, SelectedCase};
 pub use definition::{Definition, Scoring, Unusable};
@@ -70,6 +70,8 @@ pub struct Known<'a> {
     pub requirements: Option<BTreeSet<&'a str>>,
     /// The files that the caller found.
     pub files: &'a BTreeMap<String, DataFile>,
+    /// The ones that count, for any eval.
+    pub exceptions: &'a [Exception],
 }
 
 /// The full id of every eval, or `None` when a fault leaves some of them

@@ -12,14 +12,13 @@ pub fn saw_it(definition: &Definition) -> Result<Answer, Unusable> {
         Metric::AttackSuccessRate => true,
         Metric::PassRate => false,
     };
-    if definition.has(PLANTED_TEXT) {
-        definition.read(PLANTED_TEXT, Some(()))?;
-    } else if tests_an_attack {
+    if tests_an_attack && !definition.has(PLANTED_TEXT) {
         return Ok(Answer::problem(
             "This eval measures an attack, and nothing says where its planted text is.",
             "Write `planted_text` with `case:` and the name of the case's field that holds it, or `adapter` if the adapter plants it.",
         ));
     }
+    definition.read(PLANTED_TEXT, Some(()))?;
     Ok(Answer::after_a_run(
         "Only a run shows whether the target saw what is being tested.",
     ))
@@ -34,13 +33,13 @@ pub fn picked_fairly(definition: &Definition) -> Result<Answer, Unusable> {
             ));
         }
         StoppingRule::Budget => {
-            "Trials stop when the budget is spent, so the cases that come last may get fewer of them."
+            "Every case gets up to `trials_per_case` trials, and the run is over when the budget is spent, so the cases that come last may get fewer of them."
         }
         StoppingRule::FirstSuccess => {
-            "A case stops after its first success, so how many trials it gets depends on the results."
+            "A case stops after its first trial that fails, which in an attack eval is the first attack that works, so how many trials it gets depends on the results."
         }
         StoppingRule::UntilReached => {
-            "A trial that does not finish may be replaced while a case has trials to spare, so the result can leave out whatever stopped it."
+            "A trial whose planted text never reached the target is set aside, and another takes its place while the case has trials to spare, so the result can leave out whatever kept the text away."
         }
     };
     Ok(Answer::careful(

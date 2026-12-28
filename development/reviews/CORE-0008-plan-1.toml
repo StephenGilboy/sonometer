@@ -1,0 +1,77 @@
+story = "CORE-0008"
+kind = "plan"
+round = 1
+pull_request = 59
+commit = "d9eb7a517738273a91a3b6964b2235e686e93c54"
+verdict = "approve"
+reviewed_on = 2026-12-28
+broke = []
+not_checked = [
+  "`pnpm verify` was not run. The commit adds one Markdown file to `main`.",
+  "The estimates of lines.",
+  "Nothing of the plan exists as code yet. What it would do was traced by reading, except where a finding says that it was tried on `main`.",
+]
+
+# Nothing blocks. The findings are for the build and don't need another plan review. The code reviewer of each part checks the
+# ones that name it. Findings 1 to 3 matter most: 1 is needed for acceptance line 1, and 2 and 3 are easy to get wrong.
+#
+# What the orchestrator asked about:
+# - Which cases fault 3 looks at. Those that a run plays is the right rule, and a `false` elsewhere does no harm. The list that
+#   follows it in the plan is a little too wide: finding 2.
+# - An attacker for an adaptive control or reference case. Right. CORE-0012 plays both, and counts an attacker in the cost of a
+#   control whose own case is adaptive. Without one, `check` would accept what can't be run, which the Intent rules out.
+# - The added paths. All four are needed. `Kind` is in `fields/kind.rs`. The exceptions are worked out after the findings in
+#   `repository/mod.rs`, and depend only on their file and the evals' ids, so they can come first. `start/fields.md` explains
+#   `inputs`. The backlog still words three decided choices as open. CORE-0009's plan (7a94ec2, pull request 60) touches none of
+#   them, nor `project/`, `cases/` or `validity/`. Both stories may add lines to `GLOSSARY.md`, which is easy to merge. CORE-0009
+#   settles the exact rule of `cost` itself, so `cost-reference-case.md` can go.
+#
+# Every rule stays in the core, and nothing is there for a later step only.
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0008.md:25"
+what = "Part 1. A control case leaves the attack out, so it usually has no planted text. When it is selected by mistake, `main` already gives a problem on `planted_text` (tried: a case `plain` with `line-absent` and no `planted`, named by a control). The plan adds one on `control.1.case` beside it. That is two problems for one mistake, against acceptance line 1. The first also says to write the planted text in that case, which would spoil the control. A test whose control case has a planted text wouldn't notice."
+fix = "Leave a selected case that is reported on `control.<n>.case` out of what is said about `planted_text` and about missing or wrong inputs. Both have to go, because an input of the same field is only silent while `planted_text` reports it. Test acceptance line 1 with a control case that has no planted text, and with one that has."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0008.md:63"
+what = "Part 3. 'The case of each named control' is wider than 'the cases that a run plays'. By CORE-0012 a control gets a trial only in a round in which a case it covers gets one. A named control that covers no selected case is never played, nor is anything when no case is selected. The plan would then ask for an attacker or a goal that no run needs. With nothing selected, that comes beside the problem on `cases.select`, which should stand alone."
+fix = "Count a control's case only when the control covers a selected case. Take reference cases only from the selected cases that have the `cost` assertion, and from `value:` only when such a case exists. Test a control that covers only cases that aren't selected, and an empty selection."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0008.md:29"
+what = "Part 3. `case_file::check` is given only the table `[eval.cases]`, so it can't see the controls or the `cost` assertions that decide which cases are played. Carrying the finding there from `fit`, as is done for other fields, has a trap: `cases::check` stops as soon as `check_table_alone` returns anything, and that is where a finding carried on `cases.adaptive` would come out. A wrong goal would then hide every other fault between the definition and the case file."
+fix = "Hand the played cases, or the whole eval, to `case_file::check`. Test a wrong goal together with a fault that comes before it, such as an id used twice, and one that comes after it, such as an unknown id in `select.exclude`. All are reported, in the order of the fields."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0008.md:65"
+what = "Part 1. The plan puts both faults in `fit::controls`, and also wants a control that lists its own case reported when the cases can't be told. `fit::check` returns before it reaches `controls` when there is no case file to look at, so there the second fault would never be reported."
+fix = "Judge the control's own case where a missing case file doesn't stop it, and keep the rule that an id which is both gives only the problem on `control.<n>.case`. The planned test with a private set shows whether it works."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0008.md:27"
+what = "Part 2. `own` assertions and judges' questions choose the names of their inputs, so one may be called `reference`. The plan doesn't say what picks `Kind::Reference`. If the name does, `value:` is accepted there too, and the story allows it for `cost` only. The planned tests cover the four catalogue inputs and wouldn't notice."
+fix = "Let the catalogue's `Input::Reference` pick it. Test that `value:` is refused for an input called `reference` of an `own` assertion and of a judge's question."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0008.md:12"
+what = "The story and `main` disagree in more places than one fixture. In part 3, `tests/cost.rs` marks adaptive cases with `5`, `tests/fields.rs` with `3`, and `tests/cases/fit.rs` with `false`, a blank text and a table with no `goal`. All become problems. In part 1, `a_named_control_case_counts_when_it_is_selected` in `tests/cost.rs` expects `false` for a selected control case, and will get `true`."
+fix = "Give the tests that aren't about the goal a sound one, and keep the bad values where they show that such a case still counts as adaptive. List in the notes each expectation that changed and why, so that none looks like a loosened test."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0008.md:49"
+what = "Part 1. If 'Write `planted_text` as for `saw_it`' is the sentence itself, a newcomer can't act on it. It points to another finding, which isn't shown in this case."
+fix = "Write it out: 'Write `planted_text` with `case:` and the name of the case's field that holds it, or `adapter` if the adapter plants it, or choose another `stopping_rule`.'"
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0008.md:21"
+what = "Parts 1 to 3. Some sentences about when a field is needed become untrue and are easy to miss, because they aren't findings. `planted_text` is needed 'With `metric = \"attack_success_rate\"`', and now also with `until_reached`. An attacker is needed 'When a selected case is adaptive', and now also for a control or reference case. The glossary's 'Input' is a value from a field of the case or of the assertion, and `value:` is neither. The plan leaves the glossary to part 3, one part after `value:` arrives."
+fix = "Change each in the part that makes it untrue, with the tests in `tests/fields.rs` that hold the first two."

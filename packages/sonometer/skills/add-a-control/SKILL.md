@@ -25,7 +25,7 @@ The names here are those of the example in `.sonometer/skills/write-an-eval/SKIL
    - `generated`: the adapter can run each case again without the attack.
    - `argued`: neither is possible, and there is a good reason why the result can't happen without the attack. No run tests a reason, so the finding becomes `careful`.
 
-3. **Write it in the eval,** in the project file. `cases` holds the ids of the cases that it covers, or `*` alone for every selected case. Each case belongs to one control.
+3. **Write it in the eval,** in the project file. `cases` holds the ids of the cases that it covers, or `*` alone for every selected case. Each case belongs to one control, and a control never covers its own case.
 
    For a named control:
 

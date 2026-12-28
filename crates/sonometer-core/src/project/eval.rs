@@ -6,7 +6,7 @@ use crate::fields::{
     Fault, Field, Kind, Place, Table, check_fields, check_table, check_unknown, listed,
     may_be_misspelt, may_miss_items, names, only_with, optional, required, sound, sound_name,
 };
-use crate::finding::Finding;
+use crate::finding::{Check, Finding};
 use serde_json::Value;
 use std::collections::BTreeSet;
 
@@ -41,13 +41,13 @@ const AFTER_BUDGET: &[Field] = &[
         Kind::Path,
         "Write the path of the adapter's file, starting from the repository's root.",
     ),
-    // An attack eval with none belongs to the check `saw_it`.
+    // `no_planted_text` says who reports that there is none.
     optional(
         "planted_text",
         Kind::PlantedText,
         "Write `case:` and the name of the case's field that holds the planted text, or `adapter` if the adapter plants it.",
     )
-    .needed("With `metric = \"attack_success_rate\"`"),
+    .needed("With `metric = \"attack_success_rate\"` or `stopping_rule = \"until_reached\"`"),
 ];
 
 const PARAMETERS: Field = optional(
@@ -137,6 +137,7 @@ pub fn check(place: &Place, eval: &Table, is_repeat: bool, known: &Known) -> Vec
     let before = before_budget(eval);
     let after_budget_rule = |name: &str| match name {
         "adapter" => files::fault(name, adapter(eval)?, known),
+        "planted_text" => no_planted_text(place, eval, known),
         _ => None,
     };
     let selected = cases::selected_assertions(eval);
@@ -167,6 +168,24 @@ pub fn check(place: &Place, eval: &Table, is_repeat: bool, known: &Known) -> Vec
         check_unknown(place, eval, &names(&fields())),
     ]
     .concat()
+}
+
+/// A stopping rule that needs a planted text, with none. In an attack eval the
+/// check `saw_it` says so, unless an exception takes that check away.
+fn no_planted_text(place: &Place, eval: &Table, known: &Known) -> Option<Fault> {
+    let is_needed = match stopping_rule(eval)? {
+        StoppingRule::UntilReached => !eval.contains_key("planted_text"),
+        StoppingRule::Fixed | StoppingRule::Budget | StoppingRule::FirstSuccess => false,
+    };
+    let does_not_apply = known
+        .exceptions
+        .iter()
+        .any(|it| it.check == Check::SawIt && Some(&it.eval) == place.eval.as_ref());
+    let saw_it_says_so = metric(eval) == Some(Metric::AttackSuccessRate) && !does_not_apply;
+    (is_needed && !saw_it_says_so).then(|| Fault {
+        sentence: "Nothing says where the planted text is, and `until_reached` counts only the trials in which it reached the target.".into(),
+        needs: "Write `planted_text` with `case:` and the name of the case's field that holds it, or `adapter` if the adapter plants it, or choose another `stopping_rule`.".into(),
+    })
 }
 
 /// The adapter's path, when it has no fault of its own.

@@ -1,0 +1,57 @@
+story = "CORE-0008"
+kind = "code"
+round = 1
+pull_request = 59
+commit = "ebe3ec259bb58e37bc3ce084fa8ed78449208f09"
+verdict = "approve"
+reviewed_on = 2026-12-28
+broke = [
+  "project/fit.rs: a control counts as covering its own case; `is_own` true for any named control; `is_own` true for a case with no id: `a_control_does_not_count_as_covering_its_own_case`, `a_control_that_covers_every_case_leaves_no_problem`, `a_case_covered_by_two_controls_is_a_problem_on_the_second`",
+  "project/fit.rs: the selected control case is asked for a planted text again, for inputs again, or for both: `only_the_control_case_is_let_off_its_planted_text` and, for the planted text, `a_named_control_whose_case_is_selected_is_one_problem`",
+  "project/fit.rs: every case is let off as soon as there is a control case: `only_the_control_case_is_let_off_its_planted_text`",
+  "project/fit.rs: a control's own case is not judged when there is no case file: `a_control_that_lists_its_own_case_is_a_problem_when_no_case_can_be_read_too`",
+  "project/fit.rs: any case in the file counts as selected; the comparison of ids flipped; an id used twice counts as the control's own: `a_control_that_covers_every_case_leaves_no_problem` for the first two, `a_control_case_whose_id_is_used_twice_is_told_of_that_alone` for the third",
+  "project/fit.rs: an id that is both selected and listed is told of the second alone or not kept to the first; an id that the file lacks is told twice; the test for a listed id flipped; the finding put on `cases` in place of `case`: `a_named_control_that_lists_its_own_case_is_one_problem`, `an_id_is_not_called_absent_while_the_id_of_a_case_is_a_problem`, `a_selected_control_case_is_never_called_a_case_with_no_control`",
+  "project/eval.rs: the test for a missing `planted_text` flipped; `fixed`, `budget` or `first_success` needs one too, one at a time: `until_reached_with_no_planted_text_is_one_problem`",
+  "project/eval.rs: an exception for any eval counts, or for any check, or none does: `an_exception_for_saw_it_leaves_the_planted_text_that_until_reached_needs`",
+  "project/eval.rs: the metrics swapped; a faulty metric keeps the problem back: `until_reached_with_no_planted_text_is_one_problem`",
+  "project/eval.rs: the page of fields says that only an attack eval needs `planted_text`: `either_an_attack_or_until_reached_needs_the_planted_text`",
+  "project/definition.rs: a generated or a named control adds no trials; every control must add some; faulty controls add none: `trials_run_only_for_a_control_are_left_out_and_that_is_said`, `a_named_control_case_is_never_selected_so_its_trials_are_more`, `a_list_of_controls_with_its_name_misspelt_may_need_more`",
+  "validity/run.rs: `saw_it` doesn't read `planted_text`; it reports a `pass_rate` eval too; its test for a missing one flipped: `a_fault_in_what_saw_it_reads_is_not_reported_again` and others",
+  "repository/mod.rs: the exceptions aren't given to the findings: `an_exception_for_saw_it_leaves_the_planted_text_that_until_reached_needs`",
+  "write-an-eval/SKILL.md: `first_success` described as it was: `the skills say of each stopping rule what a run does`",
+]
+not_checked = [
+  "Faults 2, 3 and 4 of the story, which are for the next two parts.",
+]
+
+# Nothing blocks, and there are no findings.
+#
+# Of 34 changes, tests noticed all but two, and those two change no answer:
+# - `evals_with_cases` in repository/mod.rs given no exceptions. Only a rule on `planted_text` reads them, and nothing there
+#   asks it.
+# - The planted cases in project/inputs.rs taken from every selected case. They are only looked up for the tested ones.
+#
+# Findings of the plan's review that belong to this part:
+# - 1, settled. A selected control case with no planted text gives the one problem on `control.1.case`. It is let off its inputs
+#   too, and other cases are not. Tested with a planted text, without one and with a wrong one.
+# - 4, settled. `own_cases` runs before `fit::check` gives up for want of a case file. An id that is both gives only the first.
+# - 7, settled. The sentence says what to write and doesn't point to `saw_it`.
+# - 8, settled for this part. The page of fields says that `until_reached` needs `planted_text` too. The attacker and the
+#   glossary's "Input" are for the parts that make them untrue.
+# - 6, for this part: the notes list each expectation that changed. None is loosened. `cost.rs` now says `true` for a selected
+#   control case, which is a problem of its own.
+#
+# Acceptance lines 1, 2, 3 and 9 hold, with a sound partner for each refusal. Line 10 holds for the sentences of this part, and
+# no fixture changed, for line 8.
+#
+# The backlog: Stephen took the recommended answer to all three on 2026-12-28, as the orchestrator relayed it. Each "Decided"
+# is what was recommended, each "Not chosen" is the other answer, and the stories named are the same. What a step must do hasn't
+# changed.
+#
+# Nothing that Stephen merges himself is in the diff: no `## Intent`, AGENTS.md, licence, `.github/`, lint setting, pinned version
+# or script. The files outside the story's `paths` are `repository/mod.rs` and the backlog, both named and explained in the plan.
+# Nothing private is in it.
+#
+# `pnpm verify` passed on this commit: 393 TypeScript tests, two of them skipped, and all the Rust ones. `check` on GitHub is
+# green on it, and `main` was still at a323662, which the branch starts from.

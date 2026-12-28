@@ -87,6 +87,17 @@ pub fn check_repository(
         _ => None,
     };
     let evals = evals.as_ref();
+    let (sonometer, exceptions) = match root {
+        Folder::Open(definitions) => (
+            definitions.sonometer.table(SONOMETER).ok(),
+            definitions.exceptions.table(EXCEPTIONS).ok(),
+        ),
+        _ => (None, None),
+    };
+    // They come first, because one may change what is a problem.
+    let exceptions = exceptions
+        .map(|table| exceptions::approved(table, evals))
+        .unwrap_or_default();
     let findings = match root {
         Folder::Missing => vec![file_problem(
             ROOT,
@@ -99,7 +110,7 @@ pub fn check_repository(
         Folder::Open(definitions) => [
             check_file(SONOMETER, &definitions.sonometer, sonometer::check),
             check_file(REQUIREMENTS, &definitions.requirements, requirements::check),
-            check_projects(definitions, found),
+            check_projects(definitions, found, &exceptions),
             check_data_files(root, found),
             match definitions.exceptions {
                 SourceFile::Missing => Vec::new(),
@@ -110,18 +121,8 @@ pub fn check_repository(
         ]
         .concat(),
     };
-    let (sonometer, exceptions) = match root {
-        Folder::Open(definitions) => (
-            definitions.sonometer.table(SONOMETER).ok(),
-            definitions.exceptions.table(EXCEPTIONS).ok(),
-        ),
-        _ => (None, None),
-    };
-    let exceptions = exceptions
-        .map(|table| exceptions::approved(table, evals))
-        .unwrap_or_default();
     let evals_with_tables = match root {
-        Folder::Open(definitions) => evals_with_cases(definitions, found),
+        Folder::Open(definitions) => evals_with_cases(definitions, found, &exceptions),
         _ => Vec::new(),
     };
     let prices = sonometer.map(sonometer::prices).unwrap_or_default();
@@ -174,11 +175,12 @@ fn has_unread(root: &Folder<Definitions>, found: &BTreeMap<String, DataFile>) ->
 fn evals_with_cases<'a>(
     definitions: &'a Definitions,
     found: &BTreeMap<String, DataFile>,
+    exceptions: &[Exception],
 ) -> Vec<(Eval, &'a Table)> {
     let Folder::Open(files) = &definitions.projects else {
         return Vec::new();
     };
-    let known = known(definitions, found);
+    let known = known(definitions, found, exceptions);
     let in_file = |(name, file): (&String, &'a SourceFile)| {
         let table = file.table(name).ok()?;
         let path = format!("{PROJECTS}/{name}");
@@ -188,13 +190,18 @@ fn evals_with_cases<'a>(
 }
 
 /// What the project files are compared with.
-fn known<'a>(definitions: &'a Definitions, found: &'a BTreeMap<String, DataFile>) -> Known<'a> {
+fn known<'a>(
+    definitions: &'a Definitions,
+    found: &'a BTreeMap<String, DataFile>,
+    exceptions: &'a [Exception],
+) -> Known<'a> {
     let requirements = definitions.requirements.table(REQUIREMENTS).ok();
     Known {
         requirements: requirements
             .and_then(requirements::ids)
             .map(BTreeSet::from_iter),
         files: found,
+        exceptions,
     }
 }
 
@@ -240,8 +247,12 @@ fn evals(projects: &Folder<BTreeMap<String, SourceFile>>) -> Option<BTreeSet<Str
     }
 }
 
-fn check_projects(definitions: &Definitions, found: &BTreeMap<String, DataFile>) -> Vec<Finding> {
-    let known = known(definitions, found);
+fn check_projects(
+    definitions: &Definitions,
+    found: &BTreeMap<String, DataFile>,
+    exceptions: &[Exception],
+) -> Vec<Finding> {
+    let known = known(definitions, found, exceptions);
     match &definitions.projects {
         Folder::Missing => Vec::new(),
         Folder::Blocked(why) => vec![file_problem(PROJECTS, why.fault(PROJECTS, "folder"))],

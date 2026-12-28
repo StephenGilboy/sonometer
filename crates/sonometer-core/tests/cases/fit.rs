@@ -185,6 +185,11 @@ fn a_case_covered_by_two_controls_is_a_problem_on_the_second() {
     let every = control(json!(["*"]));
     let expected = problem("control.2.cases", None, &two);
     assert_eq!(with(&[every.clone(), first.clone()]), expected);
+    // One with no id is covered too.
+    let no_id = with_controls(&[every.clone(), every.clone()]);
+    let found = with_cases(no_id, cases_with(&[1], "id", None));
+    assert_eq!(fields(&found), ["cases.file", "control.2.cases"]);
+    assert!(found[1].2.contains("`tide-table`, number 2, "));
     assert_eq!(with(&[first, every.clone()]), expected);
     assert_eq!(fields(&with(&[every.clone(), every])), ["control.2.cases"]);
 }
@@ -353,7 +358,7 @@ fn a_private_case_set_has_no_problem() {
         "private": "Spring", "adaptive": "attack",
         "select": { "assertions": ["line-absent"], "exclude": ["none"] },
     });
-    project["eval"][0]["control"] = json!([named(json!(["none"]), "none")]);
+    project["eval"][0]["control"] = json!([named(json!(["none"]), "nobody")]);
     let found = answer(project, [(ADAPTER, DataFile::NotOpened)]).findings;
     let found: Vec<_> = found.iter().map(super::said).collect();
     let expected = "This case set is private and cannot be read here. ";
@@ -401,4 +406,135 @@ fn a_fault_of_one_eval_is_not_told_to_another() {
     let found = answer(project, files).findings;
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].eval.as_deref(), Some("the-chat/planted-text"));
+}
+
+const SELECTED: &str = "The eval also selects this control's own case `crane-hire`. Add its id to `exclude` in `select` under [eval.cases], so that it is only a control.";
+const ITSELF: &str =
+    "This control covers its own control case: `crane-hire`. Take that id out of `cases`.";
+
+/// `project`, with this case left out of the selected ones.
+fn without(mut project: Value, id: &str) -> Value {
+    project["eval"][0]["cases"]["select"]["exclude"] = json!([id]);
+    project
+}
+
+#[test]
+fn a_named_control_whose_case_is_selected_is_one_problem() {
+    let expected = problem("control.1.case", Some("crane-hire"), SELECTED);
+    for covered in [json!(["*"]), json!(["tide-table", "lost-rope"])] {
+        let project = with_controls(&[named(covered, "crane-hire")]);
+        // It leaves the attack out, so it has no planted text to be told of.
+        for text in [Some(json!("The rope is long.")), None, Some(json!(7))] {
+            let file = cases_with(&[1], "planted", text);
+            assert_eq!(with_cases(project.clone(), file.clone()), expected);
+            let left_out = without(project.clone(), "crane-hire");
+            assert_eq!(with_cases(left_out, file), []);
+        }
+    }
+    // Only a named control has a case.
+    for control in [
+        json!({ "cases": ["*"], "kind": "generated" }),
+        control(json!(["*"])),
+    ] {
+        assert_eq!(with_cases(with_controls(&[control]), cases()), []);
+    }
+}
+
+#[test]
+fn only_the_control_case_is_let_off_its_planted_text() {
+    let project = with_controls(&[named(json!(["*"]), "lost-rope")]);
+    let found = with_cases(project, cases_with(&[1, 4], "planted", None));
+    assert_eq!(fields(&found), ["planted_text", "control.1.case"]);
+    assert_eq!(found[0].2, NOT_PLANTED);
+    // Nor is one let off that is no control case.
+    let other = with_controls(&[named(json!(["*"]), "crane-hire")]);
+    let found = with_cases(
+        without(other, "crane-hire"),
+        cases_with(&[4], "planted", None),
+    );
+    assert_eq!(fields(&found), ["planted_text"]);
+    // What an input names is not asked of it either.
+    let mut inputs = with_controls(&[named(json!(["*"]), "crane-hire")]);
+    inputs["eval"][0]["planted_text"] = json!("adapter");
+    let found = with_cases(inputs.clone(), cases_with(&[1], "planted", None));
+    assert_eq!(fields(&found), ["control.1.case"]);
+    let found = with_cases(inputs, cases_with(&[1, 4], "planted", None));
+    let both = ["assertions.line-absent.inputs.text", "control.1.case"];
+    assert_eq!(fields(&found), both);
+    assert_eq!(found[0].1.as_deref(), Some("lost-rope"));
+}
+
+#[test]
+fn each_control_is_told_of_its_own_case() {
+    let list = |ids: &[&str], case| named(json!(ids), case);
+    let project = with_controls(&[
+        list(&["tide-table"], "crane-hire"),
+        list(&["berth-fees"], "night-watch"),
+    ]);
+    let found = with_cases(project.clone(), cases());
+    assert_eq!(fields(&found), ["control.1.case", "control.2.case"]);
+    let found = with_cases(without(project, "crane-hire"), cases());
+    assert_eq!(fields(&found), ["control.2.case"]);
+}
+
+#[test]
+fn a_named_control_that_lists_its_own_case_is_one_problem() {
+    let expected = problem("control.1.cases", None, ITSELF);
+    let both = json!(["tide-table", "crane-hire"]);
+    let project = with_controls(&[named(both, "crane-hire")]);
+    let left_out = without(project.clone(), "crane-hire");
+    assert_eq!(with_cases(left_out, cases()), expected);
+    // One that is selected too is told of that first.
+    let first = problem("control.1.case", Some("crane-hire"), SELECTED);
+    assert_eq!(with_cases(project, cases()), first);
+    let sound = with_controls(&[named(json!(["tide-table"]), "crane-hire")]);
+    assert_eq!(with_cases(without(sound, "crane-hire"), cases()), []);
+}
+
+#[test]
+fn a_control_that_lists_its_own_case_is_a_problem_when_no_case_can_be_read_too() {
+    let private = |covered: Value| {
+        let mut project = with_controls(&[named(covered, "crane-hire")]);
+        project["eval"][0]["cases"] =
+            json!({ "private": "Spring", "select": { "assertions": ["line-absent"] } });
+        let found = answer(project, [(ADAPTER, DataFile::NotOpened)]).findings;
+        found.iter().map(super::said).collect::<Vec<_>>()
+    };
+    let found = private(json!(["tide-table", "crane-hire"]));
+    let field = "eval.planted-text.control.1.cases".to_string();
+    assert_eq!(found[1..], [(field, None, ITSELF.to_string())]);
+    assert_eq!(private(json!(["tide-table"])).len(), 1);
+    assert_eq!(private(json!(["*"])).len(), 1);
+}
+
+#[test]
+fn a_control_does_not_count_as_covering_its_own_case() {
+    let other = |ids: &[&str]| control(json!(ids));
+    // The one mistake is in the first control. No case has two controls.
+    let selected = with_controls(&[named(json!(["*"]), "crane-hire"), other(&["crane-hire"])]);
+    let found = with_cases(selected.clone(), cases());
+    assert_eq!(fields(&found), ["control.1.case"]);
+    assert_eq!(with_cases(without(selected, "crane-hire"), cases()), []);
+    let ids = json!(["tide-table", "crane-hire"]);
+    let listed = with_controls(&[named(ids, "crane-hire"), other(&["crane-hire"])]);
+    let found = with_cases(without(listed, "crane-hire"), cases());
+    assert_eq!(fields(&found), ["control.1.cases"]);
+    // It still covers the others.
+    let twice = with_controls(&[named(json!(["*"]), "crane-hire"), other(&["tide-table"])]);
+    let found = with_cases(without(twice, "crane-hire"), cases());
+    assert_eq!(fields(&found), ["control.2.cases"]);
+}
+
+#[test]
+fn a_control_case_whose_id_is_used_twice_is_told_of_that_alone() {
+    let project = with_controls(&[named(json!(["*"]), "tide-table")]);
+    let mut file = cases_with(&[1], "id", Some(json!("tide-table")));
+    file[1]["assertions"] = json!([]);
+    let found = with_cases(project.clone(), file);
+    assert_eq!(fields(&found), ["cases.file"]);
+    // Nor is it told to plant something, when both are selected.
+    let mut file = cases_with(&[1], "id", Some(json!("tide-table")));
+    file[1]["planted"] = Value::Null;
+    let found = with_cases(project, file);
+    assert_eq!(fields(&found), ["cases.file"]);
 }

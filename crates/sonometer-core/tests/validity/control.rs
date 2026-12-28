@@ -346,3 +346,20 @@ fn a_private_case_set_keeps_only_what_is_in_it_from_being_known() {
     };
     assert_eq!(others(&answer), others(&sound));
 }
+
+#[test]
+fn a_selected_control_case_is_never_called_a_case_with_no_control() {
+    let ids = [&FIVE[..4], &["ferry-times"]].concat();
+    for covered in [&["*"][..], &ids[..]] {
+        let control = json!({ "cases": covered, "kind": "named", "case": "lost-rope" });
+        let mut project = attack(json!([control]));
+        let answer = answer_to(project.clone());
+        let unknown = on(State::NotKnown, because_of("control.1.case"));
+        assert_eq!(happens_anyway(&answer), (unknown, None));
+        assert_eq!(problems(&answer), ["control.1.case"]);
+        project["eval"][0]["cases"]["select"]["exclude"] = json!(["lost-rope"]);
+        let answer = answer_to(project);
+        assert_eq!(happens_anyway(&answer), (not_known(ALL), None));
+        assert_eq!(problems(&answer), [""; 0]);
+    }
+}

@@ -31,6 +31,20 @@ fn changed(mut exception: Value, field: &str, value: Value) -> Value {
     exception
 }
 
+/// The example with no planted text, under this rule and with this metric.
+fn no_text(rule: &str, metric: Value) -> Value {
+    let mut project = with([
+        ("stopping_rule", json!(rule)),
+        ("planted_text", Value::Null),
+        ("metric", metric),
+    ]);
+    if rule == "until_reached" {
+        project["eval"][0]["reached_trials"] = json!(3);
+        project["eval"][0]["spare_trials"] = json!(2);
+    }
+    project
+}
+
 /// The example and a second eval in one file, and the first one's slug again
 /// in another file. The second one's id begins with the first one's.
 fn three_evals() -> [(&'static str, Value); 2] {
@@ -160,4 +174,79 @@ fn a_check_that_was_removed_leaves_what_another_check_says_true() {
     assert_eq!(of(&accepted, Check::ScorerTested).2, said);
     let before = of(&the_chat(with(unknown())), Check::ScorerTested);
     assert_eq!(of(&accepted, Check::ScorerTested), before);
+}
+
+/// Each problem's check and field, and what is said about the planted text.
+fn told(project: Value, exceptions: &[Value], gone: &[(&str, Check)]) -> Vec<(Check, String)> {
+    let answer = answer_with(&[("the-chat.toml", project)], &files(), exceptions, gone);
+    let all = answer.findings.iter().chain(&answer.validity_checks);
+    let problems = all.filter(|it| it.state == State::Problem);
+    let mut told = Vec::new();
+    for finding in problems {
+        let field = finding.field.clone().unwrap_or_default();
+        if field.ends_with(".planted_text") && finding.check == Check::Definition {
+            let needs = finding.needs.as_deref().unwrap_or_default();
+            assert_eq!(format!("{} {needs}", finding.sentence), NO_TEXT);
+        }
+        told.push((finding.check, field));
+    }
+    told
+}
+
+const NO_TEXT: &str = "Nothing says where the planted text is, and `until_reached` counts only the trials in which it reached the target. Write `planted_text` with `case:` and the name of the case's field that holds it, or `adapter` if the adapter plants it, or choose another `stopping_rule`.";
+const PLANTED: &str = "eval.planted-text.planted_text";
+
+#[test]
+fn until_reached_with_no_planted_text_is_one_problem() {
+    let on = |check| vec![(check, PLANTED.to_string())];
+    let passes = || json!("pass_rate");
+    let attack = || json!("attack_success_rate");
+    let none = told(no_text("until_reached", passes()), &[], &[]);
+    assert_eq!(none, on(Check::Definition));
+    // The check `saw_it` says it of an attack.
+    let none = told(no_text("until_reached", attack()), &[], &[]);
+    assert_eq!(none, on(Check::SawIt));
+    // Unless nobody can tell that it is one.
+    let none = told(no_text("until_reached", Value::Null), &[], &[]);
+    let metric = (Check::Definition, "eval.planted-text.metric".to_string());
+    assert_eq!(none, [vec![metric], on(Check::Definition)].concat());
+    for rule in ["fixed", "budget", "first_success"] {
+        assert_eq!(told(no_text(rule, passes()), &[], &[]), []);
+    }
+    for place in ["case:planted", "adapter"] {
+        for metric in [passes(), attack()] {
+            let mut project = no_text("until_reached", metric);
+            project["eval"][0]["planted_text"] = json!(place);
+            assert_eq!(told(project, &[], &[]), []);
+        }
+    }
+}
+
+#[test]
+fn an_exception_for_saw_it_leaves_the_planted_text_that_until_reached_needs() {
+    let attack = || no_text("until_reached", json!("attack_success_rate"));
+    let gone = [(EVAL, Check::SawIt)];
+    let removes = || does_not_apply(EVAL, Check::SawIt);
+    let expected = [(Check::Definition, PLANTED.to_string())];
+    assert_eq!(told(attack(), &[removes()], &gone), expected);
+    let fixed = no_text("fixed", json!("attack_success_rate"));
+    assert_eq!(told(fixed, &[removes()], &gone), []);
+    // One that doesn't count, or is for another check or eval, changes nothing.
+    let said = |exception: Value, gone: &[(&str, Check)]| {
+        let mut told = told(attack(), &[exception], gone);
+        told.retain(|(_, field)| field == PLANTED);
+        told
+    };
+    let expected = [(Check::SawIt, PLANTED.to_string())];
+    let waiting = changed(removes(), "approved_by", Value::Null);
+    assert_eq!(said(waiting, &[]), expected);
+    let finished = does_not_apply(EVAL, Check::Finished);
+    assert_eq!(said(finished, &[(EVAL, Check::Finished)]), expected);
+    let mut two = attack();
+    two["eval"] = json!([two["eval"][0], example()["eval"][0]]);
+    two["eval"][1]["slug"] = json!("other");
+    let other = "the-chat/other";
+    let exception = does_not_apply(other, Check::SawIt);
+    let told = told(two, &[exception], &[(other, Check::SawIt)]);
+    assert_eq!(told, expected);
 }

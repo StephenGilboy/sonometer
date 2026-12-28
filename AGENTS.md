@@ -8,7 +8,7 @@ Sonometer is built by coding agents. Stephen owns the repository: he decides wha
 
 1. **This repository is public.** No secrets, email addresses, private links or private results. Nobody is asked for private results. Every fixture, demo and document uses invented data, and nothing in Sonometer's code names a repository that uses it.
 2. **Rules live in the core.** `crates/sonometer-core` (Rust) judges every field and holds every rule, statistic and cost. It takes data and returns data: no files, network, clock, randomness or environment. TypeScript reads files, calls the core and prints. If you write an `if` about evals in TypeScript, it belongs in the core.
-3. **No command in step 1 calls a model or the network.** No live run ever happens in continuous integration.
+3. **Only `sonometer run --live` calls a model or the network.** The Owner starts each live run at their own keyboard and says yes to its budget. An agent never starts one, and none ever happens in a test or in continuous integration.
 4. **One command.** `pnpm verify` installs, builds and tests from a clean clone. Continuous integration runs the same command and nothing else that can fail a change.
 5. **Never say fine about something that wasn't read.** A check that couldn't look returns "not known" and says why. A missing value is never zero and never a pass.
 6. **Plain words.** Every finding and message is one plain sentence that a person who has not read the code can act on.
@@ -70,7 +70,7 @@ Starts builders and reviewers, keeps the backlog, settles engineering questions 
 
 **Stephen merges** a change to any of these himself, whatever the reviews say:
 
-- a story's `## Intent`, or what step 1 must do
+- a story's `## Intent`, or what a step must do
 - this file, `LICENSE` and `LICENSE-CONTENT`
 - `.github/`
 - the gate: what `pnpm verify` runs, the lint settings and the pinned tool versions

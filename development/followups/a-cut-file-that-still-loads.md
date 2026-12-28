@@ -1,6 +1,6 @@
 # A cut file that still loads
 
-**For:** the next change to how `sonometer` reads files, such as in step 2.
+**For:** CLI-0007.
 
 Code review 2 of CLI-0006 found this. An install can leave a file of Sonometer's own cut short between two functions, for example when the disk is full. Such a file still loads, and what is missing is only noticed when it is needed.
 

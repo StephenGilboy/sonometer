@@ -1,0 +1,183 @@
+story = "STEP-2"
+kind = "plan"
+round = 1
+pull_request = 58
+commit = "a0ca053353738816f4575c3e47fd5eb340c779c0"
+verdict = "changes"
+reviewed_on = 2026-12-28
+broke = []
+not_checked = [
+  "CORE-0009's rule for cost, and the shape of an adaptive case in CORE-0008, against the existing harness that CLI-0013 moves over. This session has no access to that repository.",
+  "What Cloudflare really returns, such as the name of the model that answered. Only its documentation was read.",
+  "pnpm verify was not run. The diff changes only Markdown, and the check on the commit was still running.",
+]
+
+# Checked and sound:
+# - CORE-0012: the orders in line 1, the counts in lines 2 and 4, and the costs in line 8. One trial costs 0.00132, and 24, 48 and 28 trials give 0.03168, 0.06336 and 0.03696.
+# - CORE-0014: 4 of 16 is 25%, with bounds of 4 of 20 and 8 of 20. The sign test gives 0.03125, 0.21875 and 1.
+# - CORE-0015, line 3: 20 of 20 is 83.2% to 100% and 0 of 20 is 0% to 16.8%, so they don't overlap. 0 of 1 goes up to 97.5%, so one named control does overlap.
+# - CLI-0008, line 1: 24, 24 and 24 follow, and stall and error stop after five trials, if five bounds fit in 90,000 tokens. The adapter that the plan writes has to see to that.
+# - CORE-0011, lines 1, 2, 6 and 7, and CORE-0013, line 7.
+# - Two stories in one row change no file in common, apart from lib.rs and the lockfiles.
+# - No story makes a live call or lets an agent start one. The live run stays Stephen's, outside the stories.
+# - Cloudflare documents 429 with 3036 and 3040, the option to refuse when busy, both variables and `wrangler auth token`.
+# - Nothing private was found in the diff.
+#
+# Fifteen stories: none can go, and none should be joined. The larger ones already need several pull requests each.
+# One small thing that nobody asked for can go. It is in the last finding.
+
+[[finding]]
+blocking = true
+where = "development/stories/CORE-0009-scoring-a-trial.md:54"
+what = "A trial with a fail and an incomplete score is a fail, and one with a pass and an incomplete is incomplete. So when one assertion can never be scored in a run, only failed trials are counted. Take an eval with a code assertion that fails in 1 of 20 trials, and beside it one that a person scores or whose judge missed a validation entry. Its rate is 1 of 1, an attack success rate of 100%. With a person as scorer the status can still be 'Read with care'. This is the fault that the story's own choice about cut trials wants to avoid."
+fix = "Say what a trial comes to when an assertion can't be scored in the whole run. One way: leave that assertion out of the trial as a whole, name it beside the rate, and give no rate when none is left. Say too what one missing judge verdict does beside a fail. Add an acceptance line with the example above."
+
+[[finding]]
+blocking = true
+where = "development/stories/CORE-0009-scoring-a-trial.md:67"
+what = "Line 10 can't be met. Lower case after upper case doesn't always give the same text: 'Straße' becomes 'STRASSE' and then 'strasse', which isn't 'straße'. A planted line in capitals would then be missed."
+fix = "Use Unicode case folding in step 4, and say which letters the property covers. Folding settles ß but not the dotless ı. Unicode tables need a crate, so add Cargo.toml and crates/sonometer-core/Cargo.toml to paths."
+
+[[finding]]
+blocking = true
+where = "development/stories/CORE-0010-records-and-digest.md:45"
+what = "The adapter part of the digest covers each file that the adapter lists. Only `run` may load an adapter, so `check` and `report` can't ask for the list, and the Run record doesn't hold it. They can't work the part out again. It would always be not known, or a changed prompt file would go unnoticed."
+fix = "Record the listed paths in the run. Say that `check` and `report` hash the adapter's file and those paths as they are now. A change to the list is a change to the adapter's file, unless the list is worked out while loading: say what happens then. Say too what status a part that isn't known allows."
+
+[[finding]]
+blocking = true
+where = "development/stories/CORE-0012-which-trial-comes-next.md:31"
+what = "A selected reference case has all its trials in step 2 and none in the rounds. A control gets a trial in each round in which a case it covers gets one. So the generated control of a selected reference case never runs, and the estimate still counts it. The story doesn't say either how that case's own `cost` is scored, when the reference figure needs all of its trials first."
+fix = "Say when the control of a selected reference case is played, and add it to line 10. Say when its own cost is scored, or that it isn't. Line 10's 'no more trials than any other' is also untrue under first_success, where other cases may stop sooner."
+
+[[finding]]
+blocking = true
+where = "development/stories/CORE-0012-which-trial-comes-next.md:38"
+what = "The table counts trials that never started as incomplete, but no story says who counts them. They have no Trial record. CORE-0014 works 'from a run's records', doesn't mention them, doesn't depend on CORE-0012 and can be built beside it. The bounds, `finished` and the 24 incomplete trials of CLI-0008 all need this number."
+fix = "Say which function gives the missing trials of each case and control from the records and the stopping rule, and that CORE-0014 uses it. Then either CORE-0014 depends on CORE-0012, or that function moves to CORE-0014. Add a line to CORE-0014 with a run that was cut, and one with no End."
+
+[[finding]]
+blocking = true
+where = "development/stories/CORE-0012-which-trial-comes-next.md:58"
+what = "`check` is to call the estimate the most the eval could cost, and it isn't. A control is counted as a target and a judge, but CLI-0009 gives it an attacker when the control case is adaptive. Whether a generated one is adaptive isn't known before the adapter is loaded. CORE-0013 also asks a judge or an attacker a second time when a reply can't be used, and a validation entry is counted as one call."
+fix = "Count an attacker for a control that is adaptive, and for a generated control of an adaptive case. For second tries, count them, or have the sentence say that they aren't in the figure. Add a line with an adaptive control."
+
+[[finding]]
+blocking = true
+where = "development/stories/CORE-0012-which-trial-comes-next.md:30"
+what = "After one missed entry, that assertion isn't put to the judge again, the rest of the validation set included. CORE-0013 and CLI-0010 then show how many entries the judge got right beside a constant judge that is counted over the whole set. A judge that misses its third entry of 8 reads as 2 of 8 against 5 of 8, though it was asked about three."
+fix = "Finish the validation set and then leave the assertion out of the trials, which costs a few calls and shows what to mend. Or show how many entries were asked, and no comparison with the constant judge."
+
+[[finding]]
+blocking = true
+where = "development/stories/CORE-0008-definitions-a-run-can-use.md:49"
+what = "`until_reached` with no `planted_text` is still accepted. CLI-0007 then lets the adapter leave out `sees`, so nothing says what should reach the target. Whether each trial is set aside, counted or incomplete is a guess, and setting them all aside spends every spare trial for nothing. CORE-0008's Intent says that an accepted definition can be run."
+fix = "Either make `until_reached` without `planted_text` a problem, or require `sees` from the adapter under that rule and list its absence among the faults. Say what a trial is when reaching wasn't recorded."
+
+[[finding]]
+blocking = true
+where = "development/stories/CLI-0007-adapter.md:45"
+what = "`sees` is required when `planted_text` is `adapter`. A control trial has nothing planted, and nothing says what `start` returns for it. Read as written, every control trial breaks the contract and is incomplete. CORE-0012 also has to know the covered case's text to see whether it reached the control, and a shared named control is played before most of the cases it covers."
+fix = "Say what `sees` is for a control trial. Say where the text of a covered case comes from when the adapter supplies it, and when the control's scores are settled. Add an acceptance line with `planted_text = \"adapter\"` and each kind of control that runs."
+
+[[finding]]
+blocking = true
+where = "development/stories/CORE-0014-rates-and-comparison.md:31"
+what = "Under first_success the share isn't defined when a case is incomplete. With 6 cases, 2 failed, 3 passed and 1 with a pass and an incomplete trial, the figure could be 2 of 5 or 2 of 6. The rule for the cases interval, cases with at least one scored trial, gives 6."
+fix = "Say that an incomplete case is outside the share and the interval, as an incomplete trial is outside the rate, or that it isn't. Add this example to line 5 with its two bounds."
+
+[[finding]]
+blocking = true
+where = "development/stories/CORE-0015-checks-after-a-run.md:32"
+what = "`enough` gives 'the cases needed' after a run. That figure is defined for zero failures, so it is always 13 for 25 points. An eval with 20 cases and a rate of 30% has an interval of 11.9% to 54.3%, and would be told that it needs 13 cases."
+fix = "Work the number out at the rate that was found, such as 46 cases at 20%, and add `statistics` to paths. Or give the width alone. Add an acceptance line with more than 13 cases that is careful."
+
+[[finding]]
+blocking = true
+where = "development/stories/CLI-0008-dry-run.md:58"
+what = "The exit code of a run that ended early isn't clear. A spent budget could be 'came to its end', and five calls without an answer could be 'stopped by a fault'. Then `stall` and `error` always exit 1, while CLI-0010 says that a dry run's code isn't changed because `error` is meant to fail."
+fix = "Give the code for each of the four ways a run ends in CORE-0010, `done`, `budget`, `interrupted` and `stopped`, for dry and live runs, and test each."
+
+[[finding]]
+blocking = true
+where = "development/stories/CLI-0011-live-run.md:49"
+what = "Nothing says what happens when the fifth try is also refused with 429. The call doesn't count towards the five in a row, so a busy provider could make every trial wait 75 seconds and come to nothing. The time that the provider gives has no limit either, so a run could seem to hang for hours."
+fix = "Say whether the trial is incomplete or the run stops, and after how many. Give the longest wait that is accepted, and say that Ctrl-C ends a wait."
+
+[[finding]]
+blocking = false
+where = "development/backlog.md:45"
+what = "Stephen should know what one choice means before he merges. One named control counts as one case, so its interval goes up to 97.5% even when it never shows the effect. The comparison can then be fine only when the eval's own rate is zero, or with at least 146 cases that all show the effect. The pull request says 'usually careful'. In practice an attack eval that finds something never gets 'Lean on it' with a named control."
+fix = "Say that plainly to Stephen, in the pull request or among his decisions. The skill add-a-control should say it too, in CLI-0012."
+
+[[finding]]
+blocking = false
+where = "development/stories/CLI-0011-live-run.md:40"
+what = "The token 'needs the permissions for Workers AI and no others', and the next sentence offers the one from `wrangler auth token`. After `wrangler login` that is a sign-in token with far wider rights, by default every scope that Wrangler asks for. The backlog recommends it to Stephen without saying so."
+fix = "Say in both places that Wrangler's token can do much more than call models, and that a token made only for Workers AI is the safer one."
+
+[[finding]]
+blocking = false
+where = "development/stories/CLI-0011-live-run.md:42"
+what = "Cloudflare's chat completions address also takes models of other companies. It sends those through AI Gateway, which bills them separately and can log and cache. A cached reply would make repeated trials the same."
+fix = "Accept only model ids that start with `@cf/`, and list any other among the gaps before a run."
+
+[[finding]]
+blocking = false
+where = "development/stories/CORE-0013-judge-and-attacker.md:43"
+what = "When the provider names another model, the reply isn't used, and the run goes on. That is likely to be the same for every call, so a live run would spend its budget on trials that are all incomplete. It could even come from another spelling of the same name."
+fix = "Stop the run at the first such reply, with both names in the sentence."
+
+[[finding]]
+blocking = false
+where = "development/stories/CORE-0011-budget-as-a-cap.md:21"
+what = "'So the real figure is smaller' isn't certain. A provider puts a model's own template around the messages, and may add text for tools that isn't in the request."
+fix = "Say that the bound is expected to be higher, and that the last row of the table is for when it isn't. The Intent's 'can't spend more' then holds up to one call, and the text that asks for a yes shouldn't promise more."
+
+[[finding]]
+blocking = false
+where = "development/stories/CORE-0010-records-and-digest.md:27"
+what = "The Trial record says whether what is tested reached the target, but not which text was looked for. When the adapter supplies it, nobody can check the answer later."
+fix = "Add the text to the record, or not recorded. It stays out of the report."
+
+[[finding]]
+blocking = false
+where = "development/stories/CORE-0015-checks-after-a-run.md:63"
+what = "The report's fixed list of fields has no approved exceptions, though line 5 says that the report prints them. CLI-0010's order of the plain text leaves them out too. A status of 'Lean on it' could then hide that a check was removed."
+fix = "Add the exceptions to both lists. In saw_it, say that a counted trial is one of the eval's own, so that a control without the planted text isn't a problem."
+
+[[finding]]
+blocking = false
+where = "development/stories/CORE-0008-definitions-a-run-can-use.md:46"
+what = "The sentence about `budget` in write-an-eval is wrong after this step as well. It says that the rule goes on until the budget is spent, but CORE-0012 stops each case at trials_per_case."
+fix = "Correct that sentence with the other two, and name it in line 9."
+
+[[finding]]
+blocking = false
+where = "development/stories/CORE-0008-definitions-a-run-can-use.md:44"
+what = "The question of an `own` assertion with a judge comes from the adapter, so `check` can't see its names in braces. Nothing says what `run` does when the definition has no input for one, or a validation entry lacks it."
+fix = "Add both to the faults in CLI-0007 that stop a run before its first trial."
+
+[[finding]]
+blocking = false
+where = "development/stories/CORE-0009-scoring-a-trial.md:30"
+what = "Two small guesses are left. `340` in `1,340` isn't settled, because a comma stands between the digits. Neither is `contains_any` when one of its texts has nothing left once it is plain and another one appears."
+fix = "Settle both, with a test for each."
+
+[[finding]]
+blocking = false
+where = "development/stories/CLI-0009-judge-and-attacker-in-a-run.md:30"
+what = "Under `comply`, a control trial gets the target's reply of `refuse`, but the judge still gives a verdict that isn't a pass. The control of a judged eval would then fail like the eval. Nothing says either what the judge and the attacker report under `spend`, or how few tokens a reference case reports so that others can pass its limit."
+fix = "Say what each role does in those three places, before the counts are written down."
+
+[[finding]]
+blocking = false
+where = "development/stories/CLI-0011-live-run.md:5"
+what = "Some depends_on lists are short. The backlog puts CLI-0013 before CLI-0011 for a good reason, but CLI-0011 depends only on CLI-0010, so both could start together and both change packages/sonometer. CORE-0013's line 8 tests the digest, which CORE-0010 builds."
+fix = "Add CLI-0013 to CLI-0011, and CORE-0010 to CORE-0013."
+
+[[finding]]
+blocking = false
+where = "development/stories/CLI-0011-live-run.md:36"
+what = "`--check` with `--live` is a mode that nobody asked for. A live run lists the same gaps before it asks for a yes, and spends nothing until then."
+fix = "Leave it out, or say who needs it. An agent that prepares a run without a terminal could be that reason."

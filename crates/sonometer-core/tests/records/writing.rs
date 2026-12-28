@@ -1,0 +1,246 @@
+//! Each record written and read back is the same.
+
+use super::sample::{self, bare, text, whole};
+use sonometer_core::catalogue::{Control, Metric, Role, Score, Scorer, StoppingRule};
+use sonometer_core::records::Recorded::{NotRecorded, Recorded};
+use sonometer_core::records::*;
+use sonometer_core::scoring::{Ended, LeftOut};
+
+/// The records that come back, in the order of `whole`.
+fn read_back(records: &[Record]) -> Vec<Record> {
+    let read = read(text(records).as_bytes()).unwrap();
+    assert!(!read.last_was_cut);
+    let run = [Record::Run(read.run)].into_iter();
+    run.chain(
+        read.judge_validations
+            .into_iter()
+            .map(Record::JudgeValidation),
+    )
+    .chain(read.calls.into_iter().map(Record::Call))
+    .chain(read.trials.into_iter().map(Record::Trial))
+    .chain(read.scores.into_iter().map(Record::Score))
+    .chain(read.end.map(Record::End))
+    .collect()
+}
+
+fn comes_back(records: Vec<Record>) {
+    assert_eq!(read_back(&records), records);
+}
+
+/// A run with one more record, or with another run in place of its first one.
+fn holds(record: Record) {
+    comes_back(match record {
+        Record::Run(_) => vec![record],
+        _ => vec![Record::Run(sample::run()), record],
+    });
+}
+
+#[test]
+fn a_record_with_everything_present_comes_back_the_same() {
+    comes_back(whole());
+}
+
+#[test]
+fn a_record_with_everything_missing_comes_back_the_same() {
+    comes_back(bare());
+}
+
+#[test]
+fn every_choice_in_a_run_comes_back_the_same() {
+    let trials_per_case = 4;
+    for stopping in [
+        Stopping::Fixed { trials_per_case },
+        Stopping::Budget { trials_per_case },
+        Stopping::FirstSuccess { trials_per_case },
+        Stopping::UntilReached {
+            reached_trials: 3,
+            spare_trials: 0,
+        },
+    ] {
+        holds(Record::Run(Run {
+            stopping: Recorded(stopping),
+            ..sample::run()
+        }));
+    }
+    for metric in Metric::ALL {
+        holds(Record::Run(Run {
+            metric: *metric,
+            ..sample::run()
+        }));
+    }
+    for kind in Control::ALL {
+        holds(Record::Run(Run {
+            controls: vec![RunControl {
+                kind: *kind,
+                case: None,
+                covers: vec![],
+            }],
+            ..sample::run()
+        }));
+    }
+    for unit in [Unit::Tokens, Unit::Usd] {
+        holds(Record::Run(Run {
+            budget: Budget {
+                amount: 90000.0,
+                unit,
+            },
+            ..sample::run()
+        }));
+    }
+}
+
+#[test]
+fn every_choice_in_the_other_records_comes_back_the_same() {
+    for within in [
+        Within::Turn { trial: 2, turn: 3 },
+        Within::Judging { trial: 2 },
+        Within::Validation { entry: 1 },
+    ] {
+        holds(Record::Call(Call {
+            within,
+            ..sample::call()
+        }));
+    }
+    for (role, came_back) in
+        Role::ALL
+            .iter()
+            .zip([CameBack::Answered, CameBack::NoAnswer, CameBack::NotTaken])
+    {
+        holds(Record::Call(Call {
+            role: *role,
+            came_back,
+            ..sample::call()
+        }));
+    }
+    for ended in [
+        Ended::Finished,
+        Ended::Error,
+        Ended::Limit,
+        Ended::Budget,
+        Ended::Interrupted,
+    ] {
+        holds(Record::Trial(Trial {
+            ended,
+            ..sample::trial()
+        }));
+    }
+    for (played_for, status) in [
+        (PlayedFor::Eval, TrialStatus::SetAside),
+        (PlayedFor::Control(1), TrialStatus::Incomplete),
+        (PlayedFor::Reference, TrialStatus::Finished),
+    ] {
+        holds(Record::Trial(Trial {
+            played_for,
+            status,
+            ..sample::trial()
+        }));
+    }
+    for (score, scorer) in Score::ALL.iter().zip(Scorer::ALL) {
+        holds(Record::Score(TrialScore {
+            score: *score,
+            scorer: Recorded(*scorer),
+            ..sample::score()
+        }));
+    }
+    for left_out in [
+        LeftOut::PersonScores,
+        LeftOut::JudgeNotValidated,
+        LeftOut::NoReferenceFigure,
+    ] {
+        holds(Record::Score(TrialScore {
+            left_out: Some(left_out),
+            ..sample::score()
+        }));
+    }
+    for why in [Why::Done, Why::Budget, Why::Interrupted] {
+        holds(Record::End(End {
+            why,
+            ..sample::end()
+        }));
+    }
+}
+
+#[test]
+fn a_stopping_rule_has_the_name_that_a_definition_gives_it() {
+    let trials_per_case = 4;
+    let until_reached = Stopping::UntilReached {
+        reached_trials: 3,
+        spare_trials: 2,
+    };
+    let names = [
+        Stopping::Fixed { trials_per_case },
+        Stopping::Budget { trials_per_case },
+        Stopping::FirstSuccess { trials_per_case },
+        until_reached,
+    ]
+    .map(|stopping| {
+        let written = serde_json::to_value(stopping).unwrap();
+        written.as_object().unwrap().keys().next().unwrap().clone()
+    });
+    assert_eq!(names.to_vec(), StoppingRule::NAMES);
+}
+
+#[test]
+fn a_missing_value_is_never_a_zero_or_a_text() {
+    let with = |tokens| Call {
+        tokens,
+        ..sample::call()
+    };
+    let tokens = |cached_input| {
+        Recorded(Tokens {
+            input: 0,
+            output: 0,
+            cached_input,
+        })
+    };
+    let calls = [
+        with(NotRecorded),
+        with(tokens(NotRecorded)),
+        with(tokens(Recorded(0))),
+        with(tokens(Recorded(u64::MAX))),
+        // The words themselves, as the name of a model and as nothing.
+        Call {
+            model_answered: Recorded("not recorded".into()),
+            ..sample::call()
+        },
+        Call {
+            model_answered: Recorded("".into()),
+            ..sample::call()
+        },
+        Call {
+            model_answered: NotRecorded,
+            ..sample::call()
+        },
+    ];
+    let records = calls.clone().map(Record::Call);
+    let records = [vec![Record::Run(sample::run())], records.to_vec()].concat();
+    let read = read(text(&records).as_bytes()).unwrap();
+    assert_eq!(read.calls, calls);
+    let written = text(&[Record::Call(with(NotRecorded))]);
+    assert!(
+        written.contains(r#""tokens":"not recorded""#),
+        "in: {written}"
+    );
+}
+
+#[test]
+fn a_record_is_one_line_whatever_its_texts_hold() {
+    let shown = "One\nTwo\r\n\u{2028}\"three\"\u{0} \\n";
+    let record = Record::Trial(Trial {
+        reason: shown.into(),
+        ..sample::trial()
+    });
+    let written = line(&record).unwrap();
+    assert_eq!(written.matches('\n').count(), 1);
+    assert!(written.ends_with('\n'));
+    holds(record);
+}
+
+#[test]
+fn a_judge_agrees_only_when_its_verdict_is_the_right_one() {
+    let agrees = |verdict| JudgeValidation::new(1, "yes".into(), verdict).agrees;
+    assert!(agrees(Recorded("yes".into())));
+    assert!(!agrees(Recorded("no".into())));
+    assert!(!agrees(Recorded("Yes".into())));
+    assert!(!agrees(NotRecorded));
+}

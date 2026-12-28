@@ -6,6 +6,9 @@ mod plain;
 use crate::catalogue::{Score, Scorer};
 pub use cost::{Reference, reference_figure};
 pub use plain::Sought;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
 
 /// One exchange in a trial.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -32,7 +35,8 @@ pub struct Trial {
 }
 
 /// How a trial ended. Any other way than finished cut it short.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize, JsonSchema, TS)]
+#[serde(rename_all = "snake_case")]
 pub enum Ended {
     Finished,
     Error,
@@ -94,7 +98,8 @@ pub struct Scored {
 
 /// Why an assertion can't be scored in a run. It follows from the assertion
 /// alone, so it is the same for every trial that the assertion is scored in.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize, JsonSchema, TS)]
+#[serde(rename_all = "snake_case")]
 pub enum LeftOut {
     PersonScores,
     JudgeNotValidated,

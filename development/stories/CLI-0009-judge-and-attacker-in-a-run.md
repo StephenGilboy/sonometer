@@ -7,6 +7,7 @@ paths:
   - packages/sonometer/src/**
   - packages/sonometer/test/**
   - crates/sonometer-core/src/scripts/**
+  - crates/sonometer-core/src/records/**
   - crates/sonometer-core/tests/**
   - crates/sonometer-types/**
   - crates/sonometer-wasm/**

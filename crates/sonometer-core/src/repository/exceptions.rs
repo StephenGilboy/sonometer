@@ -6,7 +6,8 @@ use crate::fields::{
 };
 use crate::finding::{Check, Finding};
 use schemars::JsonSchema;
-use serde::Serialize;
+use serde::de::Error;
+use serde::{Deserialize, Deserializer, Serialize};
 use std::collections::BTreeSet;
 use ts_rs::TS;
 
@@ -33,7 +34,7 @@ pub enum Change {
     Threshold { threshold: Threshold, value: f64 },
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema, TS)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize, JsonSchema, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum Threshold {
     /// How wide, in points, the interval of `enough` may be and still be fine.
@@ -47,6 +48,38 @@ const FINE_WIDTH: &str = "fine_width";
 /// The one check that has a width.
 const ENOUGH_ONLY: &str = "belongs to the check `enough` only";
 const USE_ENOUGH: &str = "Write `check = \"enough\"`, or remove this exception.";
+
+/// An exception as it stands in JSON. Reading it through `change` would let a
+/// field pass that nobody knows.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Written {
+    eval: String,
+    check: Check,
+    change: String,
+    threshold: Option<Threshold>,
+    value: Option<f64>,
+    reason: String,
+    approved_by: String,
+}
+
+impl<'de> Deserialize<'de> for Exception {
+    fn deserialize<D: Deserializer<'de>>(from: D) -> Result<Self, D::Error> {
+        let it = Written::deserialize(from)?;
+        let change = match (it.change.as_str(), it.threshold, it.value) {
+            (DOES_NOT_APPLY, None, None) => Change::DoesNotApply,
+            (THRESHOLD, Some(threshold), Some(value)) => Change::Threshold { threshold, value },
+            _ => return Err(D::Error::custom("the fields of the exception don't fit")),
+        };
+        Ok(Exception {
+            eval: it.eval,
+            check: it.check,
+            change,
+            reason: it.reason,
+            approved_by: it.approved_by,
+        })
+    }
+}
 
 const EXCEPTIONS: Field = optional(
     "exception",

@@ -1,0 +1,88 @@
+story = "CORE-0014"
+kind = "plan"
+round = 2
+pull_request = 79
+commit = "b6eccde16745c3c6da435484051d4384943afac2"
+verdict = "approve"
+reviewed_on = 2026-12-29
+broke = []
+not_checked = [
+  "`pnpm verify`, because the plan changes no code, and the estimates of lines.",
+  "The pull request that lets a control under `first_success` play on. It didn't exist yet. The first finding says what this plan needs from it.",
+]
+
+# Approved. Nothing blocks, and the first part can start once pull request 77 has merged. Each finding can be settled while
+# building. The first four are for the second part, and its code reviewer should check that they were.
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0014.md:81"
+what = """
+Under `first_success` the sign test is even in a run that was played to its end, but not always in one that was cut. `uneven_pairs` is 0 by definition there, so nothing beside the p-value says so. It depends on when a control gets the trials that its case no longer needs, which the plan leaves to the other pull request.
+Say they come after the last round, and the run is cut right after that round. A case that failed at trial k is complete, and its control had only k trials. It is complete if it failed in them, and otherwise it is no pair. So a pair in which only the case failed can't exist, and one in which only the control failed can.
+I played 4,000 runs of 40 cases with up to 10 trials, on a target that fails each trial with chance 0.1 on both sides. A run played to its end has a p-value of 0.05 or less in 3% of runs, and about as often each way. Cut at that moment, it has one in 78%, always with the control as the worse side, and the shares are 65% and 77%. With 0.3 against 0.1, a full run finds the difference in 97% of runs and the cut one never does.
+If a control gets its trials in the rounds, also in those that its case no longer takes part in, both sides have had the same number of trials after each round and neither is favoured."""
+fix = "Ask the builder of CORE-0012 to keep such a control in the rounds until it has had enough. Whatever the order is, give the number of cases that a generated control covers and that are no pair beside `pairs`, because a side is incomplete or has nothing scored. Say in the notes for CORE-0015 and CLI-0010 that a p-value of a cut run with many of these can't be trusted. Test a run that was cut after the last round, with that number checked."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0014.md:136"
+what = "\"A p-value with many uneven pairs can't be trusted\" says too much. One failed call in most cases makes most pairs uneven by one trial, and that hardly matters. With nothing different and 40 cases, the largest share of p-values at 0.05 or less that I found is 4.8% for 4 against 3 trials, 10% for 4 against 2 and 49% for 4 against 1. Also, no test in the plan names `uneven_pairs`."
+fix = "Say in the notes and in the comment on the field that it is the size of the gap that matters, and that a gap of one trial in four does little harm. Test the count: one pair of 4 against 3, one of 3 against 3 and one where the missing trial is a side's incomplete one."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0014.md:85"
+what = "`Figures` doesn't say whether the run was a dry one. The tokens of a script have the prices of the models it stands for, so `dollars` gives a dry run a cost, although the glossary says that it spends nothing. CLI-0010 has a dry run say so beside every rate, and not beside the cost."
+fix = "Say in the comment on `Cost`, and in the notes for CLI-0008 and CLI-0010, that for a dry run it is what those tokens would have cost and nothing was spent."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0014.md:100"
+what = "The table of changes has every row that changes what the story says. Four additions are only in the text: `uneven_pairs`, that a call may be missing from the token sums, that a run with more than 1,000,000 scored trials is refused, and that the control's unit is a trial for one covered case."
+fix = "Add them when the story is updated. None touches the Intent."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0014.md:58"
+what = "The rule for a judge whose validation was cut is right, and it rests on the records. An entry with no usable verdict counts as missed. If a run that ends while the judge is being asked about an entry wrote a judge validation without a verdict, a judge that missed nothing would read as one that did, and all its trials would have no outcome."
+fix = "Say in the notes for CLI-0009 that an entry gets its record only once the judge has answered or was given up, and none when the budget or an interrupt ended the run first."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0014.md:128"
+what = "\"Both ends, and `budget` as the rule: nothing is missing\" is true only for a spent budget. Under the same rule a run with no End has 14 missing trials, by CORE-0010. The text of the plan says it right at line 64, and the test line reads as if it held for both."
+fix = "Test the `budget` rule with both: 0 missing with a spent budget, and 14 with no End."
+
+# The nine findings of the first round:
+#
+# 1. Settled by the orchestrator as A. With it the shares, the complete cases and the sign test are right in every run that was
+#    played to its end. The first finding above is about one that was cut. A named control that plays on for one covered case has
+#    no more chance to fail for another than that case has, because both stop counting at `trials_per_case`.
+# 2. Answered. Missed one, or has no entry: left out. Missed none and not asked about all: incomplete. Asked about all and missed
+#    none: it passed. No fourth state exists, and `asked`, `right` and `entries` tell them apart. The scores that there are go
+#    first, which can't contradict it, because no trial starts before the whole set was asked.
+# 3. Answered, for `n` and for `first_success`, each with a test.
+# 4. Answered. `dollars` isn't recorded without an End, and a last record that was cut always means that there is none. With an
+#    End, `read` refuses an open trial, and a call that was interrupted has no tokens, so the cost isn't known there either.
+# 5. Answered with `uneven_pairs`, but for the second finding above.
+# 6. Answered in the notes for CORE-0015.
+# 7. Answered. `missing` is the glossary's word.
+# 8. Answered, with a test.
+# 9. Answered. All three rows are there.
+#
+# What was looked at and found sound:
+#
+# - `cases` on the control's side, worked out by hand. A named control for ten cases with 4 trials: 40 scores, 1 case, at most
+#   97.5% at zero. The same under `first_success` with two of the ten complete: a share of 2, still 1 case. 20 generated controls
+#   of which 10 have only incomplete trials: 10 cases and at most 30.8%. One named control for 36 cases beside 4 generated ones:
+#   4 of 40 and 5 cases. Two named controls with one control case: 1.
+# - The other figures: 0.03125, 0.21875 and 0.0625, the bounds of lines 2 and 5 both ways round, and `n` 4 and 1 in line 12.
+# - The table, one row at a time. No row touches the Intent. A changes the stories of CORE-0010 and CORE-0012, in their own pull
+#   request, and no Intent there either.
+# - The picture of `main` and of pull request 77 at 6c11cbf. Every function that the plan needs is there and does what it says.
+# - Every rule is in the core, and nothing is there that only a later step needs.
+#
+# For CORE-0015, from the story and not from this plan: under `first_success`, a run cut before the last round has only failed
+# cases among its complete ones, so both shares are 100% whatever the target does. `happens_anyway` would call that a problem.
+# The bounds show it, so that check should look at them.

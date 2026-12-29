@@ -1,0 +1,117 @@
+# Part 2 of 5: what stops a run before it starts, and what is said after it. The first code review of this part.
+story = "CLI-0008"
+kind = "code"
+round = 1
+pull_request = 84
+commit = "5fdcf6dcc4f57e7ab7879646327466029d410bc5"
+verdict = "changes"
+reviewed_on = 2026-12-29
+# 37 changes, each made alone in a copy, with the tests in `run.rs`, `results.rs` and `start.rs`. A test failed for 35. The two that
+# nothing noticed are the third finding.
+broke = [
+  "The results folder (9): the two paths swapped, the folders inside `.sonometer` allowed, all of `.sonometer` refused, letter case, `\\`, `..`, the named files not looked at, their order, and `init` without the rule: 'the_results_folder_may_hold_nothing_that_git_has_to_keep', 'a_file_of_another_eval_counts_as_well', 'no_line_is_given_that_would_hide_the_definitions_or_can_t_be_written'",
+  "Which problems stop a run (9, one unnoticed): those of other evals, of no file, of every file, no validity checks, careful as well, exit code 1 always, 2 for any unread file, unread only when all are, and the adapter among the unread: 'a_problem_in_the_eval_stops_it', 'a_problem_in_a_file_that_the_eval_needs_stops_it', 'a_problem_elsewhere_does_not_stop_it', 'a_needed_file_that_can_not_be_read_has_exit_code_2'",
+  "The refusals (7): no sentence for a missing scorer, `cost`, an attacker or a named control let through, private cases let through, `--model` on the provider, tokens for dollars: 'what_can_not_be_played_yet_is_told_all_at_once', 'an_assertion_that_nothing_can_score_stops_it_whatever_an_exception_says', 'a_private_set_can_not_be_run', 'a_budget_in_dollars_needs_a_price_for_the_model_that_plays'",
+  "What is said after a run (12, one unnoticed): the exit code and the sentence of `budget`, `done` with missing trials, no 'at least', dry and live swapped, a call that wasn't taken, the model asked for in place of the one that answered, nothing on cached input, on assertions left out or on trials with no outcome, the open call, the last reason for a cost: the tests in `results/answer.rs`",
+]
+not_checked = [
+  "Links and real paths, which come in part 4, and the command, which comes in part 5. Nothing calls this part yet.",
+  "Windows and macOS, and so folders whose names differ only in a way that such a system passes over.",
+]
+
+# The first two findings block.
+
+[[finding]]
+blocking = true
+where = "crates/sonometer-core/src/run/before.rs:290, `hides_definitions`"
+what = """
+A run may start when nobody could see which files the results folder would hide. `named_files` passes over a project file that can't be read, and the answer is `Ready` with nothing said.
+Tried with a second project, `the-bot.toml`, whose eval has its cases in `bot/cases.json`, and with `results = "bot"`:
+- As it should be: refused, because git has to keep `bot/cases.json`.
+- `the-bot.toml` isn't valid TOML: `Ready`.
+- It says `[[evals]]` for `[[eval]]`: `Ready`.
+- Its list of evals holds one entry that is no table: `Ready`.
+The run would then put a `.gitignore` with `*` into `bot/`, and git no longer offers a new case file there. That file stays when somebody corrects `the-bot.toml` and chooses another results folder.
+Ground rule 5 says never to say fine about something that wasn't read, and the story refuses a results folder that would hide a file that the definitions name."""
+fix = """
+When `files_hiding_evals` isn't empty and the results folder is outside `.sonometer/`, refuse with a sentence that names those files and says that they may name a file in the results folder. The usual `.sonometer/results` still starts, so a problem in another project goes on stopping nobody who uses it. Test both. Another way that says it is as good."""
+
+[[finding]]
+blocking = true
+where = "crates/sonometer-core/src/run/after.rs:79 and :81, `ended`"
+what = """
+"It was cut off before every case had enough trials." and "It was interrupted before every case had enough trials." are said also when every case had them. The tests hold both sentences for `plain_run()`, which is one case with both of its 2 trials.
+A real run gets there: by a kill after the last trial and before the end is written, or by a Ctrl-C while the last trial is being scored. The counts beside the sentence then say that no trial is missing."""
+fix = "Say only what the records show, such as \"It was cut off before its end was recorded.\" and \"It was interrupted.\". Or keep the second half for a run whose `missing` is recorded and above 0. That count leaves out the trials of controls."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/run.rs:174 and tests/results/answer.rs:190"
+what = """
+Two changes went unnoticed. The code is right in the first.
+1. `repository.has_unread` in place of `needed.has_unread`. An eval with a problem of its own would then exit 2 when a file that it doesn't need can't be read.
+2. Any other words for "it is too large to work out". No test reaches that reason, and it isn't always true: with a faulty `cached_input_per_million`, `price_for` gives a price and `Rates::of` none, and the sentence calls the cost too large. `sonometer check` stops a run with such a price, so this shows only when old records are read with today's prices (CLI-0010)."""
+fix = "Test a problem in this eval beside a project file that isn't TOML, with exit code 1. In `lacks`, ask for the same rates as `actual_cost` does, and test the last reason with a price of 1e300."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/run/before.rs:98, `problems`"
+what = """
+Another eval in the same file does stop this one when its `slug` is missing or isn't a short name. None of its findings names an eval then, and all of them are on a file that this one needs. A `question` without a question mark in `eval.2` is among what is printed.
+This is what the plan says to the letter, each finding can be acted on, and it errs to the safe side. But the story speaks of a problem on this eval."""
+fix = "Leave out a finding with no eval whose field is under another `eval.<number>`, or say in the notes that an eval without a sound `slug` stops the others in its file."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/run/before.rs:90"
+what = """
+"`the-chat/planted-text` can't run, because a part of it can't be read." names nothing to change. One eval gets there with no problem in `sonometer check`: `trials_per_case`, `reached_trials` or `spare_trials` above 9,007,199,254,740,992. It was read well enough, and the number is too large.
+Of 60,000 random changes to the example, with approved exceptions for any of the eight checks, 260 ended here. I looked at one of them, and it had 1e300 trials for each case. 9,007,199,254,740,994 does the same."""
+fix = "Give it a sentence of its own that names the field. Or let `sonometer check` refuse such a number, in a later story."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/run/after.rs:136, for a live run"
+what = """
+Two sentences on a live run's cost aren't true together, or at all. A script reports 0 cached tokens and always believable ones, so no dry run has them.
+1. "It is at least $0.002. 1 call said nothing of cached input, so the cost could be less". `at_least` takes all of that input at the ordinary price, so it is no lowest figure.
+2. "1 call reported no tokens" is also said of a call whose report wasn't believed. It did report some."""
+fix = "Here, or before CLI-0011. For the first, \"What is known comes to $0.002.\" when a call said nothing of cached input. For the second, \"has no tokens on record\"."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/repository/ignored.rs:5"
+what = """
+`.sonometer/exceptions.toml` is taken as a results folder, and so are the two files beside it, `.git` and `.gitignore`. Where `exceptions.toml` doesn't exist, as it needn't, a run would make a folder of that name, and then `sonometer check` can't read it. The files that exist stop part 4, which finds that they are no folder."""
+fix = "Refuse a results folder that is one of the three files, or is in `.git`. If that goes into the rule that `init` shares, `init` changes too, so do it in `before.rs` or say so."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0008.md and development/notes/CLI-0008.md"
+what = """
+1. The plan has a remark for tokens with their "at least", and says that no such rule is in TypeScript. `remarks` has none for the tokens of a role, and none for why there is no rate. Only the sentence on cost says how many calls reported none. The notes don't name this as a difference.
+2. `repository/` and `start/` aren't in the story's `paths`. The reason is good, because `init` and `run` share one rule, but only the notes hint at it."""
+fix = "Add the two sentences here or in part 5, in the core, and say which in the notes. Add both folders to `paths`."
+
+# What was looked at and found sound:
+#
+# - The results folder against real git: 526 repositories with random results folders, case files and adapters, spelled with `.`, `..`,
+#   empty parts, other letter case, pattern characters and folders inside each other. Each got a `.gitignore` with `*` in its results
+#   folder, and `git check-ignore` was asked about each definition and named file. All 34 that hid one were refused. 480 may start,
+#   and the other 12 were refused though this system hides nothing: they differ in letter case or are inside a folder of `.sonometer`.
+# - Not caught, and for part 4 to hold with real paths: one name written with a composed and a decomposed accent, and on Windows a name
+#   that ends in a dot or a space.
+# - `init`: `setup` gave the same line, or the same reason for none, as the old code did for 271,878 random paths.
+# - Of the same 60,000 evals, all 20,803 that may start had `about`, `filled` for at least one case and every part of the digest. None
+#   of them had a problem in `sonometer check`, and none was refused without a sentence.
+# - The exception for `scorer_known`, left by CLI-0008-code-1.toml: an assertion with no entry, an empty one, one without `use` and one
+#   with an unknown `use` are each refused by name, and the advice is right for all four. `use = "own"` without a sound `scorer` is a
+#   problem of its own, which no exception takes away.
+# - CLI-0008-code-2.toml left nothing for this part. Its point for part 5 is kept: the sentence on `refuse` doesn't say that no reply can
+#   pass.
+# - A faulty exception for another eval doesn't stop this one, and one that names no eval does. An eval that isn't there is told with the
+#   files that may hide it, also when the folder of projects can't be opened.
+# - A cost never looks whole when a call has no tokens, a model has no price or the run was cut off. Small and large amounts keep all
+#   their digits.
+# - The Intent is unchanged, and the diff holds only invented data and nothing private. The follow-up on `init` is right.
+# - `pnpm verify` passed on this commit in my own session: 740 Rust tests, and 504 of 506 TypeScript tests with two skipped.

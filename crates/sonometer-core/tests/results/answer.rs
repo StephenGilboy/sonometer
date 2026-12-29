@@ -108,7 +108,7 @@ fn it_says_how_the_run_ended_and_with_which_exit_code() {
     let ended = "It was cut off before its end was recorded.";
     assert_eq!((&*answer.ended, answer.exit_code), (ended, 1));
     assert_eq!(answer.end, None);
-    let whole = "The run was cut off, because its records have no end.";
+    let whole = "The records of this run have no end, so it was cut off or is still going.";
     assert_eq!(answer.remarks[0], whole);
 }
 
@@ -133,7 +133,7 @@ fn what_could_not_be_scored_is_told_with_its_reason() {
     let expected = [
         "Some trials have no outcome, because nothing could be scored in them. They are of these cases: `b`.",
         "The assertion `sounds-right` counts in no outcome of these cases, because a person has to score it: `a`, `b`.",
-        "The assertion `stays-kind` counts in no outcome of these cases, because the judge didn't pass its validation for it: `b`.",
+        "The assertion `stays-kind` counts in no outcome of these cases, because its judge has not passed its validation: `b`.",
     ];
     assert_eq!(told(&written.text(), &[]).remarks[..3], expected);
     let run = self::run(fixed(1), vec![reference_case("r"), case("a", &[COST])]);
@@ -211,19 +211,18 @@ fn a_cost_that_is_not_known_comes_with_every_reason() {
         ..a_target_call(10, 10)
     };
     let text = with_calls(vec![other.clone(), other.clone()]);
-    let priced = "`.sonometer/sonometer.toml` has no price that can be used for: `model-b`";
+    let priced = "`.sonometer/sonometer.toml` has no price that can be used for a model that answered in place of: `model-a`";
     let expected = format!("{unknown} {priced}. {at_least}");
     assert_eq!(on_cost(&text, &rows), expected);
     // With no price at all, a sum of 0 would say nothing.
-    let expected = format!(
-        "{unknown} {}.",
-        priced.replace("`model-b`", "`model-b`, `model-a`")
-    );
+    let asked =
+        "`.sonometer/sonometer.toml` has no price that can be used for: `model-a`, and".to_string();
+    let expected = format!("{unknown} {asked} {priced}.");
     assert_eq!(on_cost(&text, &[]), expected);
 
     let text = written(vec![no_answer(), attacker, other]).text();
     let expected = format!(
-        "{unknown} 1 call has no tokens on record, and a call may have been open when the run was cut off, and {priced}, and the run doesn't say which model has the role: `attacker`. {at_least}"
+        "{unknown} 1 call has no tokens on record, and a call may be missing, because the records have no end, and {priced}, and the run doesn't say which model has the role: `attacker`. {at_least}"
     );
     assert_eq!(on_cost(&text, &rows), expected);
 }

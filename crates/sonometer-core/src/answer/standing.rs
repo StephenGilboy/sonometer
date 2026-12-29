@@ -40,7 +40,7 @@ pub struct RunStanding {
     /// Null when the definition's can't be told.
     pub parameters_that_differ: Option<Vec<String>>,
     pub status: Status,
-    /// Those of its report.
+    /// Those on the status in its report.
     pub remarks: Vec<String>,
 }
 
@@ -92,7 +92,7 @@ impl Today<'_> {
                 .as_ref()
                 .map(|it| it.parameters_that_differ(&records.run.configuration)),
             status: report.status.unwrap_or(Status::NotRunYet).min(most),
-            remarks: report.remarks,
+            remarks: report.remarks.status,
         };
         let run = own.and_then(|report| {
             let records = live.iter().find(|it| it.run.id == report.run)?;

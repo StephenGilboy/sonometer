@@ -82,7 +82,7 @@ fn a_run_with_no_end_was_cut_off_and_says_so() {
 
     let cut_off = read(text(&whole[..whole.len() - 1]).as_bytes()).unwrap();
     assert_eq!(cut_off.end, None);
-    let no_end = "The run was cut off, because its records have no end.";
+    let no_end = "The records of this run have no end, so it was cut off or is still going.";
     assert_eq!(cut_off.remarks(), [no_end]);
 
     let mut cut = text(&whole);
@@ -189,7 +189,9 @@ fn a_field_that_was_left_out_is_damage() {
             fields.remove(name);
             Value::Object(fields)
         };
-        fields.keys().map(without).collect()
+        // Older runs lack this one. `together.rs` says when that is damage.
+        let needed = fields.keys().filter(|name| *name != "made");
+        needed.map(without).collect()
     };
     assert!(refuses(without_one) > 150);
 }

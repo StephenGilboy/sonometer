@@ -193,7 +193,9 @@ pub struct RunControl {
     pub covers: Vec<String>,
     /// The case that the adapter's `control` returned for each of them, as the
     /// JSON text that was played, by the id of the case it was made from. Empty
-    /// for any other kind than a generated control.
+    /// for any other kind than a generated control. Runs from before generated
+    /// controls could be played lack it.
+    #[serde(default)]
     pub made: BTreeMap<String, String>,
 }
 

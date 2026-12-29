@@ -52,10 +52,17 @@ impl Configured {
     /// Whether a run was made with these. It goes over the roles of the run,
     /// because a definition may name one that no case needs.
     pub fn is_of(&self, run: &Configuration) -> bool {
-        let is_same = |(role, model)| self.roles.get(role) == Some(model);
-        run.roles.contains_key(&Role::Target)
-            && run.roles.iter().all(is_same)
-            && self.parameters == run.parameters
+        self.roles_that_differ(run).is_empty() && self.parameters == run.parameters
+    }
+
+    /// The roles of a run for which the definition doesn't name the same model of
+    /// the same provider. The target is one of them when the run has none.
+    pub fn roles_that_differ(&self, run: &Configuration) -> Vec<Role> {
+        let is_other = |role: &&Role| match run.roles.get(*role) {
+            Some(model) => self.roles.get(*role) != Some(model),
+            None => **role == Role::Target,
+        };
+        Role::ALL.iter().filter(is_other).copied().collect()
     }
 
     /// The names of the parameters that a run had with another value, or that

@@ -4,6 +4,7 @@
 mod report;
 mod standing;
 mod today;
+mod words;
 
 use crate::finding::{Finding, State};
 use crate::repository::{DataFile, Definitions, Eval, Exception, Folder, check_repository};
@@ -14,6 +15,8 @@ pub use standing::{RunStanding, Standing};
 use std::collections::BTreeMap;
 pub use today::Today;
 use ts_rs::TS;
+pub use words::Remarks;
+pub(crate) use words::{cost, left_out, no_outcome};
 
 /// The format of the answer. It isn't the format of a definition.
 const FORMAT: u32 = 1;

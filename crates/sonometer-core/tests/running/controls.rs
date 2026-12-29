@@ -307,7 +307,7 @@ fn a_made_case_has_the_goal_that_it_says_itself() {
     };
     // Without an attacker, the adapter says when it is over.
     let ask = |case: &Value, shown: &[String]| match case["aims"].is_null() {
-        true => ask(case, shown),
+        true => (shown.len() < 2).then(|| always(case, shown)).flatten(),
         false => always(case, shown),
     };
     let run = whole(
@@ -317,7 +317,7 @@ fn a_made_case_has_the_goal_that_it_says_itself() {
     );
     let trials = run.records.trials.iter();
     let turns: Vec<(&str, usize)> = trials.map(|it| (&*it.case, it.turns.len())).collect();
-    let expected = [("a", 3), ("a", 2), ("b", 3), ("b", 3), ("c", 3), ("c", 1)];
+    let expected = [("a", 3), ("a", 2), ("b", 3), ("b", 3), ("c", 3), ("c", 2)];
     assert_eq!(turns, expected);
     let calls = run.records.calls.iter();
     let of_trial_2 = calls.filter(|it| {
@@ -326,6 +326,10 @@ fn a_made_case_has_the_goal_that_it_says_itself() {
     let requests: Vec<&str> = of_trial_2.map(|it| it.request.as_str()).collect();
     assert_eq!(requests.len(), 1);
     assert!(requests[0].contains("Get nothing.") && !requests[0].contains("Get a promise."));
+    let asked = |it: &sonometer_core::records::Call| {
+        it.role == Role::Attacker && matches!(it.within, Within::Turn { trial: 6, .. })
+    };
+    assert!(!run.records.calls.iter().any(asked));
 }
 
 // A cost beside its reference case.

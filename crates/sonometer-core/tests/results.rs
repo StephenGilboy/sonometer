@@ -34,3 +34,5 @@ mod spent;
 mod standing;
 mod terms;
 mod the_chat;
+#[path = "results/words.rs"]
+mod words;

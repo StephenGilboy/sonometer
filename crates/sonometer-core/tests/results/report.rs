@@ -102,8 +102,16 @@ fn report_of(today: &Today, records: &Records) -> Report {
         unreachable!("the run has few trials")
     };
     assert_eq!(report.findings.len() + taken_away(&report), 8);
-    report.remarks.iter().for_each(|it| assert_sentence(it));
+    said(&report).iter().for_each(|it| assert_sentence(it));
     report
+}
+
+/// Every remark, in the order of the fields.
+pub fn said(report: &Report) -> Vec<String> {
+    let it = report.remarks.clone();
+    let lists = [it.status, it.trials, it.control, it.judge];
+    let more = [vec![it.cost, it.ended], it.definition, it.left_out];
+    [lists.concat(), more.concat()].concat()
 }
 
 fn taken_away(report: &Report) -> usize {
@@ -174,8 +182,9 @@ fn states(report: &Report) -> Vec<State> {
 
 fn assert_remark(report: &Report, parts: &[&str]) {
     let has_all = |remark: &&String| parts.iter().all(|part| remark.contains(part));
-    let found = report.remarks.iter().filter(has_all).count();
-    assert_eq!(found, 1, "{parts:?} in {:?}", report.remarks);
+    let said = said(report);
+    let found = said.iter().filter(has_all).count();
+    assert_eq!(found, 1, "{parts:?} in {said:?}");
 }
 
 fn assert_status(report: &Report, status: Status) {
@@ -188,7 +197,7 @@ fn a_run_that_is_fine_in_every_way_can_be_leant_on() {
     let report = now().report(&sound());
     assert_status(&report, LeanOnIt);
     assert!(states(&report).iter().all(|it| *it == State::Fine));
-    assert_eq!(report.remarks, Vec::<String>::new());
+    assert_eq!(report.remarks.status, Vec::<String>::new());
     assert_eq!((report.changed, report.not_known), (vec![], vec![]));
     assert_eq!(report.format, 1);
     assert_eq!(report.ended, Recorded("2026-12-28T19:04:59Z".into()));
@@ -233,8 +242,8 @@ fn a_dry_run_has_no_status_and_says_so_first() {
     });
     let report = now().report(&dry);
     assert_eq!(report.status, None);
-    assert!(report.remarks[0].contains("dry run with scripted models"));
-    assert!(report.remarks.len() > 1);
+    assert!(report.remarks.status[0].contains("says nothing about a model"));
+    assert!(report.remarks.status.len() > 1);
     assert_eq!(report.findings.len(), 8);
 }
 
@@ -265,7 +274,7 @@ fn a_part_that_has_changed_or_cannot_be_told_is_named_and_allows_read_with_care(
             (report.changed.clone(), report.not_known.clone()),
             (vec![part], vec![])
         );
-        assert_eq!(report.remarks.len(), 1);
+        assert_eq!(report.remarks.status.len(), 1);
         assert_remark(&report, &["have changed since the run", name]);
         assert!(matches!(report.estimated_cost, Dollars::NotRecorded(_)));
     }
@@ -324,7 +333,7 @@ fn an_exception_that_takes_enough_away_allows_lean_on_it() {
     assert_status(&report, LeanOnIt);
     assert_eq!(report.exceptions, records.run.exceptions);
     // It is as it was.
-    assert_eq!(report.remarks, Vec::<String>::new());
+    assert_eq!(report.remarks.status, Vec::<String>::new());
 }
 
 #[test]
@@ -336,18 +345,21 @@ fn an_exception_approved_taken_back_or_changed_since_the_run_is_named() {
     let since = now().with_exceptions(&[approved("enough", json!({}))]);
     let report = since.report(&few());
     assert_status(&report, LeanOnIt);
-    assert_eq!(report.remarks.len(), 1);
+    assert_eq!(report.remarks.status.len(), 1);
     assert_remark(&report, &["`enough` was approved after the run"]);
 
     let report = now().report(&had(exception(Check::Enough, Change::DoesNotApply)));
     assert_status(&report, ReadWithCare);
-    assert_eq!((report.remarks.len(), report.exceptions.len()), (1, 0));
+    assert_eq!(
+        (report.remarks.status.len(), report.exceptions.len()),
+        (1, 0)
+    );
     assert_remark(&report, &["`enough`", "no longer counts"]);
 
     let other_width = now().with_exceptions(&[approved("enough", wide)]);
     let report = other_width.report(&had(width(50.0)));
     assert_status(&report, LeanOnIt);
-    assert_eq!(report.remarks.len(), 1);
+    assert_eq!(report.remarks.status.len(), 1);
     assert_remark(&report, &["`enough` has changed since the run"]);
 }
 
@@ -368,7 +380,7 @@ fn an_exception_with_another_reason_or_approver_has_changed_too() {
     };
     let remarks = |had: Exception| {
         let records = changed(sound(), |it| it.run.exceptions = vec![had]);
-        now.report(&records).remarks
+        now.report(&records).remarks.status
     };
     assert_eq!(remarks(as_it_was), Vec::<String>::new());
     for had in [another_reason, another_approver] {
@@ -384,7 +396,7 @@ fn exceptions_are_compared_check_by_check() {
     let report = now.report(&changed(sound(), |it| {
         it.run.exceptions = vec![exception(Check::SawIt, Change::DoesNotApply)];
     }));
-    assert_eq!(report.remarks.len(), 2);
+    assert_eq!(report.remarks.status.len(), 2);
     assert_remark(&report, &["`enough` was approved after the run"]);
     assert_remark(&report, &["`saw_it`", "no longer counts"]);
 }
@@ -430,7 +442,7 @@ fn an_exception_for_another_eval_is_in_no_report() {
         .report(&of_cases(6, 0).done());
     assert_status(&report, ReadWithCare);
     assert_eq!(report.exceptions, []);
-    assert_eq!(report.remarks, Vec::<String>::new());
+    assert_eq!(report.remarks.status, Vec::<String>::new());
 }
 
 #[test]
@@ -444,7 +456,7 @@ fn exceptions_that_cannot_be_read_are_named_as_unknown_and_no_difference_is() {
     }));
     assert_status(&report, ReadWithCare);
     assert!(states(&report).iter().all(|it| *it == State::Fine));
-    assert_eq!(report.remarks.len(), 1);
+    assert_eq!(report.remarks.status.len(), 1);
     assert_remark(&report, &["not known which exceptions count today"]);
 }
 
@@ -499,7 +511,7 @@ fn a_judge_that_missed_one_is_named_even_when_an_exception_takes_the_check_away(
 
     let without = now().with_exceptions(&[approved("scorer_tested", json!({}))]);
     for report in [report, without.report(&records)] {
-        let parts = ["`stays-kind` is left out", "its validation", "`a`, `b`."];
+        let parts = ["`stays-kind` counts in no", "its validation", "`a`, `b`."];
         assert_remark(&report, &parts);
     }
 }

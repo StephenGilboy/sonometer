@@ -1,6 +1,7 @@
 //! The definitions as they are now, which a run is read against.
 
-use super::report::{Beside, remarks, status};
+use super::report::{Beside, status};
+use super::words::remarks;
 use super::{Dollars, EndedBy, FORMAT, NotRecorded, Report};
 use crate::checks_after;
 use crate::project::{Configured, configured};
@@ -59,11 +60,13 @@ impl<'a> Today<'a> {
         let beside = Beside {
             compared: &compared,
             exceptions: exceptions.as_deref(),
+            configured: self.configured(&run.eval),
         };
         let is_as_run = compared.changed.is_empty()
             && compared.not_known.is_empty()
-            && self
-                .configured(&run.eval)
+            && beside
+                .configured
+                .as_ref()
                 .is_some_and(|it| it.is_of(&run.configuration));
         let not_recorded = Dollars::NotRecorded(NotRecorded::NotRecorded);
         let estimated = self.estimated_cost(&run.eval).filter(|_| is_as_run);
@@ -72,9 +75,12 @@ impl<'a> Today<'a> {
             format: FORMAT,
             run: run.id.clone(),
             eval: run.eval.clone(),
+            question: self
+                .question(&run.eval)
+                .map_or(Recorded::NotRecorded, Recorded::Recorded),
             models: run.models.clone(),
             status: status(records, &figures, &findings, &beside),
-            remarks: remarks(records, &figures, &beside),
+            remarks: remarks(records, &figures, &self.repository.prices, &beside),
             findings,
             figures,
             judge: judge_results(records),
@@ -98,6 +104,12 @@ impl<'a> Today<'a> {
 
     pub(super) fn configured(&self, eval: &str) -> Option<Configured> {
         about_eval(self.root, self.found, eval, |eval, _| configured(eval))?
+    }
+
+    fn question(&self, eval: &str) -> Option<String> {
+        about_eval(self.root, self.found, eval, |eval, _| {
+            Some(eval.get("question")?.as_str()?.to_string())
+        })?
     }
 
     /// The ones that count for an eval, or `None` when their file can't be read.

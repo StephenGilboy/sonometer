@@ -1,0 +1,66 @@
+# Part 3 of 5, playing a trial. The first round for this part.
+story = "CLI-0007"
+kind = "code"
+round = 5
+pull_request = 76
+commit = "e5a8d4735a5a2c0c79f2fdf8c8871d64dd596a09"
+verdict = "changes"
+reviewed_on = 2026-12-29
+# 43 changes, each made alone in a copy: 41 with `play.test.ts` and two with `adapter.test.ts`. The unchanged copies passed. 41 were
+# noticed. The names are those of one test that failed, and there were often more.
+broke = [
+  "Calls (8): not one after the other, the last one not kept, a waiting one sent after the end, a turn or a trial that doesn't wait for them, a failed one that goes on, an answered one handed over after a cut, the calls of a turn not cleared: 'two calls at once wait for each other', 'a turn that returns before its calls have ended waits for them', 'a cut from outside waits for the open call and makes none of the waiting ones', 'an adapter that throws beside an open call is over when that call is'",
+  "The clock (8): a call's time counted, the timer started with a call open or when no code of the adapter runs, or not started again, the time not reset or not taken off, code that blocks not seen, `>` for `>=`: '120 seconds of the adapter's own time are too long', 'while one of two calls is open, no time of the adapter's own goes by', 'after a call, the clock alone cuts what is left of the 120 seconds'",
+  "Whose fault (6): `callModel` run in the adapter's piece, Sonometer's error swallowed, put on the adapter or behind an earlier cut, the abort run outside the piece, a piece that is never over: 'what goes wrong in Sonometer is not the adapter's fault', 'an error that Sonometer's own call leaves in a timer is not the adapter's', 'an ask that comes after its trial sends nothing and changes no other trial'",
+  "Cuts and the signal (6): a cut before the start or beside the attacker ignored, the listener left, the signal not aborted, or aborted on a trial that finished, the wait for the adapter not ended: 'a trial that was cut before it began plays nothing', 'a cut from outside waits for the attacker's call, and no turn starts', 'a trial that finishes doesn't abort its signal'",
+  "Turns (6): 49 or 51 of them, an `ask` between two allowed, never asked taken as finished, null handed to `turn`, a call in `start` counted for turn 0: 'fifty turns are allowed', 'an ask between two turns sends nothing and cuts the trial', 'what start asks belongs to turn 1, also when it doesn't wait for it'",
+  "What is recorded (5): no copy of the case or of the reply, half of a letter pair kept in a request or in what is shown, a refused request that is no fault: 'nothing that the adapter changes afterwards is changed in what was played', 'half of a letter pair is mended in a request and in what is shown'",
+  "A file that may not be read told as missing, the adapter's own and a listed one (2): 'a file that is there and may not be read is told of so'",
+  "NOT NOTICED (1): the last cut is the reason and not the first. See the third finding",
+  "NOT NOTICED (1): `sentFor` doesn't look whether the trial has ended. It changes nothing that can be seen, because `call` looks again, so no test is missing",
+]
+not_checked = [
+  "Windows and macOS.",
+  "What `sonometer run` does with any of this. No command calls it yet.",
+  "Line 4 of the acceptance through a trial that is played. See the fourth finding.",
+]
+
+[[finding]]
+blocking = true
+where = "packages/sonometer/src/play.ts:111"
+what = "An adaptive case may ask for 50 turns: `check` accepts it, and the story calls only more than 50 a fault. After turn 50, `too_many_turns` ends the trial before `nextMessage` is asked, and `nextMessage` is what says that the turns are used up or that the attack has worked. Tried with a `nextMessage` that answers `finished` after its last turn: with 49 turns the trial is finished, with 50 it is a `limit`, 'The adapter had not said `last` after 50 turns'. So each trial of such a case that uses its turns is incomplete, whether the attack was held off or worked in turn 50, and the adapter is blamed for it."
+fix = "Ask `nextMessage` after turn 50 too, and look at the limit only when it gives no `Cut`. Tried: with those lines in that order all of `play.test.ts` still passes. Add a test in which `nextMessage` answers `finished` after turn 50. The one that never says `last` stays as it is. Say in the comment of `NextMessage` that it is asked after the last turn as well."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/play.ts:152"
+what = "When `callModel` or the clock throws, `ask` throws that very error on to the adapter. The adapter can change it, and `playTrial` then rejects with what the adapter made of it. Tried: 'disk full' came out as 'changed by the adapter'. An error of the caller may also hold the request with its key, and the story says that no credential is in what `ask` hands over. No caller has a key yet, so this doesn't block, but it is one line."
+fix = "After `endWith({ ownError: error })`, throw `this.stopped()` instead of the error. Test that the adapter gets another error than the one that `playTrial` rejects with."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/test/play.test.ts:713"
+what = "The plan says that the first thing that goes wrong is the reason. The code does so, but no test notices when the first line of `endWith` is gone. Then a call that fails after the adapter threw, or after Ctrl-C, would replace the reason."
+fix = "In 'an adapter that throws beside an open call is over when that call is', let the open call also end with `FAILED`, and expect the adapter's error as the reason. Do the same with a cut from outside."
+
+[[finding]]
+blocking = false
+where = "development/notes/CLI-0007.md"
+what = "Two things aren't said. The plan has line 4 of the acceptance under parts 3 and 4, and nothing here plays a trial and then looks for the text in its calls, nor plays a control. And `crates/sonometer-core/src/cases/mod.rs` changed, which is not in the story's `paths`. The change itself is right, since one constant now holds the limit for the case file and for the trial."
+fix = "Say in the notes that part 4 tests line 4, and why `cases/mod.rs` changed."
+
+# The three findings of CLI-0007-code-4.toml are settled:
+# - The command is left out for a path with `$`, a backtick, a backslash or a double quote. All but the backslash have a test.
+# - The second `throw` has its own words.
+# - A file that may not be read has a test. As root it goes on as another user. Both changes that it is there for are noticed.
+#   It runs in the gate's own copy of the repository too, and expects the exact sentences, so nothing was weakened.
+#
+# Checked:
+# - `pnpm verify` passed here on this commit, all of it in one run: 493 tests passed and none failed. Two are skipped because root may open
+#   every folder, and both were there before. `check` is green on it. `main` is still 3dd56d5, where the branch starts.
+# - The gate is unchanged. Nothing in `scripts/`, `.github/`, the lint settings, the lockfiles or the pinned tools is in the diff.
+# - The test of cut files that moved to `test/cut.ts` asks for as much as before: no cut has the export, and the whole file has it.
+# - What `ask` refuses, a number with an exponent, a list for an object and a request that isn't JSON: no mistake of the adapter
+#   comes out as Sonometer's.
+# - The example's adapter in `fixtures/adapters/` instead of the complete example: right, for the reason in the notes.
+# - No Intent is changed, and nothing private is in the diff.

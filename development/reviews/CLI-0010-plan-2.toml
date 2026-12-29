@@ -1,0 +1,94 @@
+# The last round. The three findings that blocked in CLI-0010-plan-1.toml are settled, and so are the others but for one part of the eighth.
+story = "CLI-0010"
+kind = "plan"
+round = 2
+pull_request = 95
+commit = "eafadaf7bd309cf36e87310e00799736b67b1e22"
+verdict = "approve"
+reviewed_on = 2026-12-29
+broke = []
+not_checked = [
+  "`pnpm verify`, because the plan changes no code. What is said here of `main` comes from reading it, and from one test of my own for the first finding.",
+  "The estimates of lines and of time.",
+  "What round 1 found sound and this change didn't touch.",
+]
+
+# Nothing blocks, and part 1 can start. Each finding is about one sentence or one rule and says what to do, so they are settled while
+# building, without another review of the plan. The first four belong to part 1, the fifth to part 3 and the last two to parts 3 and 4.
+# The code reviews of those parts should hold the code against them.
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0010.md, \"The judge\", the three rows for a run that ended in or before the test, for part 1"
+what = """
+None of the rows disagrees with `scorer_tested`. But "was asked about" can be false, and can disagree with the reason for the stop on the same page. `asked` in `JudgeResult` counts the records of the validation, and an entry has none when the run stopped before its verdict could be used.
+Tried in the core: when another model answers the judge's first call, or the provider doesn't take it, the run has that call and no such record. The report would say "The provider answered a call to the judge with another model than `model-j`." and below it "The judge was asked about none of the 3 entries", with the judge's tokens beside both. The same happens when a first reply can't be used and the budget or a Ctrl-C ends the run before the second."""
+fix = "Say what the count is: \"The judge's test ended early: 2 of 3 entries for `stays-kind` have a result, and both are right. ...\" For none: \"The run ended before any of the 3 entries for `stays-kind` had a result, so the judge is not tested.\" Add to test 10 a first call that another model answers, one that isn't taken, and a first reply that can't be used before a spent budget, each beside the sentence on the stop."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0010.md, \"Which models and parameters a run had\", for part 1"
+what = """
+Some combinations are worded falsely:
+- `name`, `requirements`, `budget`, and `input_tokens` and `output_tokens` of a role aren't in the digest (`NOT_COVERED` in project/digested.rs). After a change to the budget the page still says "The definition is the one that was run", or "Nothing else in the definition has changed". The first stands right below the run's own budget.
+- `is_of` compares the provider too, and a run may have a role that the definition no longer names. "This run used another model than the definition names for: target" is false for the same model of another provider, and for a role with no model in the definition.
+- `parameters_that_differ` also names a parameter that only one of the two has. "It had other values" doesn't fit that.
+- The plan says "or the parts that have", and leaves out the parts that nobody can compare. With only those, neither "The definition is the one that was run" nor "Nothing else ... has changed" is known. The same goes for the first of these two when the definition doesn't tell its models."""
+fix = """
+- For nothing changed: "No part of the definition that could change the result has changed since the run." Beside another model or parameter: "No other part ...".
+- "This run's model or its provider isn't the one that the definition names for: target."
+- "The run and the definition don't have the same values for these parameters: tone."
+- Say that nothing has changed only when `changed` and `not_known` are both empty, and that it is the definition's own only when `configured` tells that too.
+- No option sets a parameter, and the digest covers them. So a parameter that differs always comes with `eval` among the changed parts. Expect both in test 4.
+Test each: a changed budget, another provider, a role and a parameter that are gone, an adapter that can't be read, and a definition without its model."""
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0010.md, \"No end\", beside the judge's rows, the script's sentence and the cost, for part 1"
+what = "A run with no end \"was cut off, or is still going\". The three rows of the judge and \"The run ended before its first trial\" say that it ended, on the same page. So does `lacks` in run/after.rs: \"a call may have been open when the run was cut off\". While a judge is tested, which can take minutes, another terminal shows exactly this page. The glossary's row in \"Changes to the story\" says what the report does, and not that the glossary changes, though the glossary sets the words."
+fix = "Without an end, say \"so far\" in place of \"before the run ended\", such as \"So far 2 of 3 entries ... have a result\" and \"No trial is recorded so far\". Change the glossary's \"Cut off\" in the same pull request: a run whose records have no end, because it stopped before it could write one or is still going. Test a run with no end inside the judge's test."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0010.md, \"A script's sentence when no trial was played\", for part 1"
+what = "\"so it shows nothing of the eval\" is false when the judge's own test ended the run. With `constant-judge` and only judged assertions, the run stops because the judge didn't pass, and that shows that the validation set catches such a judge. It is what the script is for."
+fix = "Say only what is missing: \"No trial was played, so it doesn't show what the eval does when the target answers.\" Test `constant-judge` with an eval that only a judge scores."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0010.md, \"of live ones only the newest of each choice stay whole\" and `Runs::found`, for part 3"
+what = "`standing` takes the next run of the same choice when the figures of the newest can't be worked out, and names that one as unreadable. With `Runs` as planned the next one is gone by then: `found` doesn't work the figures out. The eval would say \"Not run yet\" where CORE-0015 says \"Read with care\" with the older run. Only more than 1,000,000 trials do this, but `a_run_with_too_many_trials_counts_as_one_that_cannot_be_read` holds it, and it hands `standing` a list, so it wouldn't notice."
+fix = "Let a live run take the place of the one before it only when `figures` works for it. No price can make that fail, only the trials. Otherwise it is a run that can't be read, with the error's sentence. Decide which is newest by `started` and then the id, as `standing` does, and not by the folder's name. Run that test through `Runs`, in both orders."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0010.md, \"until this folder is moved out of the results folder\", for parts 3 and 4"
+what = "Round 1 asked to name the folder, and the example prints only the run's id. The Intent says that nobody has to know where a run is kept, and this sentence asks a person to go and move it. Also, a damaged dry run is named and holds nothing down, but the remark of `standing` says of all of them \"one of them may be the newest\"."
+fix = "Print the folder's path from the repository's root in that sentence. Keep a dry one out of the remark, and let `Unreadable` say whether the run may be a live one, so that the JSON tells the two apart as well."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0010.md, the row on CLI-0002, for part 4"
+what = "The row speaks of the adapter alone. `check` also reads the results folder and each file that a live run lists in `adapter_files`. So the help's \"It reads .sonometer/ and the files that it names\" is no longer whole either. The shared reader itself, which `list` uses too, still never opens an adapter."
+fix = "Name all three in the row and in the help of `check`. In the comments of reader.ts and project/files.rs, say who does read the adapter, and keep what stays true. Test that a listed file is read only through `find`, so that a link that leads outside is never opened and the adapter's part is \"not known\"."
+
+# The eleven findings of round 1: 1 to 7 and 9 to 11 are settled as they were asked, with a test for each. Of the eighth, the folder's
+# name is missing, as the sixth finding says. The first two leave the wording above.
+#
+# The five points to attack:
+#
+# 1. No sentence can disagree with `scorer_tested`. Both split by `right < asked` and by `passed`, an entry with no usable verdict is a
+#    miss in both, and an assertion with no entry is "not known" in both. What can disagree is the reason for the stop. See the first
+#    and third findings.
+# 2. See the second finding.
+# 3. The table is complete for `main`, and the core can tell them apart. A stop refuses every later call, so the call that caused it is
+#    the last one on record. When another model answered, `other_model` of that call gives the recorded sentence again, for each of the
+#    three roles, and it came back as answered. One that wasn't taken came back as `NotTaken`. So a judge call answered by another model
+#    is never taken for the other. For the two sentences of `schedule::next`, take the end away first: with an end on record, `next`
+#    only gives it back. CLI-0011 is to stop a run for a call to the target that wasn't taken, so the notes should tell it to add that.
+# 4. Not as planned. See the fifth finding.
+# 5. The three rows are right in what they change, and each is about "What to build" or a word. None alters an Intent: that of CORE-0015
+#    asks that a result nobody should trust says so, and a dry run gives no result to trust. That of CLI-0002 lets the reader touch "only
+#    the files it should", and the hash needs this one. For what the rows leave out, see the third and seventh findings.
+#
+# Nothing private is in the plan.

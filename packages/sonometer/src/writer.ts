@@ -1,6 +1,7 @@
-// Writes what `sonometer init` adds to a repository. It never changes what is
-// there, never leaves the repository, and looks again just before each write
-// and just after it, because somebody else may be writing too.
+// Writes what `sonometer init` adds to a repository, and makes the folders of a
+// run. It never changes what is there, never leaves the repository, and looks
+// again just before each write and just after it, because somebody else may be
+// writing too.
 import { isUtf8 } from "node:buffer";
 import {
   closeSync,
@@ -31,7 +32,7 @@ export type Result =
   | { differs: Differences | "empty" | "not_text" }
   | { failed: string };
 
-type Failure = { failed: string };
+export type Failure = { failed: string };
 
 /** What a step finds, without changing anything. */
 export function look(root: string, step: Step): Result {
@@ -171,7 +172,7 @@ function cutBack(file: number, length: number, count: number): boolean {
 }
 
 /** Writes the whole text, or says how many bytes of it were written. */
-function fill(file: number, text: string): { error?: unknown; count: number } {
+export function fill(file: number, text: string): { error?: unknown; count: number } {
   const bytes = Buffer.from(text);
   let count = 0;
   try {
@@ -196,7 +197,7 @@ function toAdd(bytes: Buffer, step: Step & { line: string }): string | Failure |
 const decoded = (bytes: Buffer) => new TextDecoder().decode(bytes);
 
 /** The folder at the end of these names, or what is in the way on the way there. */
-function folderAt(root: string, names: string[]): "missing" | { at: string } | Failure {
+export function folderAt(root: string, names: string[]): "missing" | { at: string } | Failure {
   let at = root;
   for (const end of names.keys()) {
     const path = names.slice(0, end + 1);
@@ -209,7 +210,7 @@ function folderAt(root: string, names: string[]): "missing" | { at: string } | F
   return { at };
 }
 
-function makeFolder(root: string, names: string[]): { at: string } | Failure {
+export function makeFolder(root: string, names: string[]): { at: string } | Failure {
   let at = root;
   for (const [end, name] of names.entries()) {
     const path = names.slice(0, end + 1);
@@ -241,7 +242,7 @@ const inTheWay = (path: string, why: keyof typeof IN_THE_WAY): Failure => ({
   failed: `${quoted(path)} ${IN_THE_WAY[why]}`,
 });
 
-function notWritten(step: { path: string }, error: unknown, more?: string): Failure {
+export function notWritten(step: { path: string }, error: unknown, more?: string): Failure {
   const why = error instanceof Error ? error.message : String(error);
   const sentence = `${quoted(step.path)} could not be written: ${escaped(why)}.`;
   return { failed: more === undefined ? sentence : `${sentence} ${more}` };
@@ -250,13 +251,13 @@ function notWritten(step: { path: string }, error: unknown, more?: string): Fail
 const changed = (step: { path: string } | Step): Failure => ({
   failed:
     "line" in step
-      ? `${quoted(step.path)} changed while \`sonometer init\` was writing, so look whether this line is there on its own: ${quoted(step.line)}.`
-      : `${quoted(step.path)} changed while \`sonometer init\` was writing, so look at what is there.`,
+      ? `${quoted(step.path)} changed while Sonometer was writing, so look whether this line is there on its own: ${quoted(step.line)}.`
+      : `${quoted(step.path)} changed while Sonometer was writing, so look at what is there.`,
 });
 
-const quoted = (text: string) => `\`${escaped(text)}\``;
+export const quoted = (text: string) => `\`${escaped(text)}\``;
 
-function isLink(path: string): boolean {
+export function isLink(path: string): boolean {
   try {
     return lstatSync(path).isSymbolicLink();
   } catch {
@@ -265,5 +266,5 @@ function isLink(path: string): boolean {
   }
 }
 
-const isThere = (error: unknown) =>
+export const isThere = (error: unknown) =>
   error instanceof Error && "code" in error && error.code === "EEXIST";

@@ -74,10 +74,13 @@ export function runPiece<T>(
       cancel();
       resolve(came);
     };
+    const start = clock.now();
+    // Code that never pauses holds up the timer.
+    const isLate = () => clock.now() - start >= seconds * 1000;
     const piece: Piece = { failed: (error) => end({ threw: error }), isOver: false };
     const cancel = clock.after(seconds * 1000, () => end("too_long"));
     inPiece(piece, async () => code()).then(
-      (gave) => end({ gave: gave as Awaited<T> }),
+      (gave) => end(isLate() ? "too_long" : { gave: gave as Awaited<T> }),
       (error) => end({ threw: error }),
     );
   });

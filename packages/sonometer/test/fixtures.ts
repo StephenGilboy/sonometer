@@ -25,6 +25,7 @@ export const EXCEPTIONS = ".sonometer/exceptions.toml";
 export const FIELDS = ".sonometer/skills/write-an-eval/fields.md";
 export const PROJECTS = ".sonometer/projects";
 export const CHAT = ".sonometer/projects/the-chat.toml";
+export const ADAPTER = ".sonometer/adapters/the-chat.ts";
 export const CASES = "evals/cases.json";
 const SET = "evals/judge.json";
 const EVAL = "eval.planted-text";

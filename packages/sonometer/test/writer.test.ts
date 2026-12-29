@@ -366,7 +366,7 @@ test("text that somebody else adds in the meantime is never lost", (t) => {
     else {
       assert.equal(
         failed(result),
-        "`.sonometer/a.toml` changed while `sonometer init` was writing, so look at what is there.",
+        "`.sonometer/a.toml` changed while Sonometer was writing, so look at what is there.",
       );
     }
   }
@@ -436,7 +436,7 @@ test("a folder that isn't there once it is made is not written in", (t) => {
         () => write(root, FILE),
       ),
     ),
-    "`.sonometer` changed while `sonometer init` was writing, so look at what is there.",
+    "`.sonometer` changed while Sonometer was writing, so look at what is there.",
   );
   const links = () => symlinkSync(outside, join(root, ".sonometer"));
   const result = replacing(t, "mkdirSync", before(links), () => write(root, FILE));
@@ -506,7 +506,7 @@ test("what somebody else made and removed again gets a sentence", (t) => {
       throw refused("EEXIST");
     };
     const result = replacing(t, "openSync", wasThere, () => write(root, step));
-    assert.match(failed(result), / changed while `sonometer init` was writing, so look /);
+    assert.match(failed(result), / changed while Sonometer was writing, so look /);
   }
 });
 
@@ -576,7 +576,7 @@ function meanwhile(
 
 test("a line that isn't there on its own afterwards is not reported as written", (t) => {
   const said =
-    "`AGENTS.md` changed while `sonometer init` was writing, so look whether this line is there on its own: `read this`.";
+    "`AGENTS.md` changed while Sonometer was writing, so look whether this line is there on its own: `read this`.";
   const stuck = meanwhile(t, (path) => appendFileSync(path, "theirs"), "writeSync");
   assert.equal(stuck.now, "ours\ntheirsread this\n");
   assert.equal(failed(stuck.result), said);

@@ -14,6 +14,7 @@ use crate::project::{self, Definition, Known};
 pub use crate::project::{Cases, Eval, FileKind, NamedFile, SelectedCase};
 use crate::validity;
 pub use exceptions::{Change, Exception, Threshold};
+pub use hidden::files_hiding_evals;
 pub use ignored::{Placed, folder_parts, folders, hidden_by, hidden_folder};
 pub use input::{Blocked, DataFile, Definitions, Folder, SourceFile};
 pub use sonometer::{CachedInput, Price, Prices};
@@ -153,7 +154,7 @@ pub fn check_repository(
         validity_checks,
         estimated_costs,
         has_unread: has_unread(root, found),
-        files_hiding_evals: hidden::files_hiding_evals(root),
+        files_hiding_evals: files_hiding_evals(root),
         requirements_not_tested: hidden::requirements_not_tested(root),
         findings,
         results: sonometer.and_then(sonometer::results),

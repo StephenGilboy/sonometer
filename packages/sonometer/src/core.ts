@@ -17,6 +17,7 @@ import type {
   EvalsAdapter,
   Folder,
   JudgedAdapter,
+  KeptInGit,
   ListAnswer,
   LookedFor,
   MayStart,
@@ -30,6 +31,7 @@ import type {
   PlayedTrial,
   Reading,
   Reply,
+  ResultsPlace,
   RunAnswer,
   Setup,
   SourceFile,
@@ -100,6 +102,13 @@ export const lookedFor = (of: PlayedTrial): LookedFor[] => answered(core.looked_
 
 /** Whether a run may start, before its adapter is loaded. */
 export const mayStart = (of: AskedRun): MayStart => answered(core.may_start(JSON.stringify(of)));
+
+/** What a results folder must not hide from git. */
+export const keptInGit = (root: Folder<Definitions>): KeptInGit =>
+  answered(core.kept_in_git(JSON.stringify(root)));
+
+/** Why nothing can be written to a results folder, when it would hide one. */
+export const hides = (of: ResultsPlace): string | null => answered(core.hides(JSON.stringify(of)));
 
 /** What a run came to, by the bytes of its records. A refusal is for a person. */
 export const comesTo = (records: Uint8Array, root: Folder<Definitions>): Reply<RunAnswer> =>

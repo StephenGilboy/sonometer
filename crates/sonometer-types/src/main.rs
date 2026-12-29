@@ -19,20 +19,21 @@ use sonometer_core::records::{
     ModelReply, Models, PlayedFor, Record, Recorded, Run, RunAssertion, RunCase, RunControl,
     RunEntry, Stopping, Tokens, ToolCall, Trial, TrialScore, TrialStatus, Turn, Unit, Why, Within,
 };
-use sonometer_core::repository::{Change, Exception, FileKind, NamedFile, Threshold};
+use sonometer_core::repository::{Change, Exception, FileKind, NamedFile, Placed, Threshold};
 use sonometer_core::results::{
     AssertionCounts, Bounds, CaseCounts, Comparison, Cost, Counted, Counts, Figures, Found,
     NotScored, Rate, RoleTokens, SignTest, Tally, Told,
 };
 use sonometer_core::run::{
-    CallEnd, Closed, Gave, MayStart, Next, Played, RunAnswer, Started, TrialEnded, Wanted,
+    CallEnd, Closed, Gave, KeptInGit, MayStart, Next, Played, RunAnswer, Started, TrialEnded,
+    Wanted,
 };
 use sonometer_core::scoring::{Ended, LeftOut};
 use sonometer_core::start::{Differences, Line, NewFile, NewLine, Setup};
 use sonometer_core::statistics::Interval;
 use sonometer_wasm::question::{
     ACall, AskedRun, BeginRun, Blocked, DataFile, Definitions, EvalsAdapter, Folder, Needed,
-    OneEval, Place, PlayedTrial, ProjectFiles, Reading, SourceFile, Texts,
+    OneEval, Place, PlayedTrial, ProjectFiles, Reading, ResultsPlace, SourceFile, Texts,
 };
 use sonometer_wasm::run::Begun;
 use std::error::Error;
@@ -175,6 +176,9 @@ fn types() -> String {
         declaration::<MayStart>(&config),
         declaration::<RunAnswer>(&config),
         declaration::<AskedRun>(&config),
+        declaration::<KeptInGit>(&config),
+        declaration::<ResultsPlace>(&config),
+        declaration::<Placed>(&config),
         declaration::<BeginRun>(&config),
         declaration::<Started>(&config),
         declaration::<Begun>(&config),

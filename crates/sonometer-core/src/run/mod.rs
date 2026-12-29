@@ -20,7 +20,7 @@ use crate::schedule::{self, Step};
 use crate::scoring::{Ended, Filled};
 use crate::scripts::{self, Bound, Said, Script};
 pub use after::{RunAnswer, comes_to};
-pub use before::{MayStart, Wanted, may_start};
+pub use before::{KeptInGit, MayStart, Wanted, hides, kept_in_git, may_start};
 pub use first::Started;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;

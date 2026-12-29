@@ -7,7 +7,7 @@ pub mod run;
 
 use question::{
     AskedRun, Definitions, EvalsAdapter, Folder, Needed, OneEval, Place, PlayedTrial, Reading,
-    Texts,
+    ResultsPlace, Texts,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -146,6 +146,24 @@ pub fn may_start(question: &str) -> String {
     answered(question, |AskedRun { reading, wanted }| {
         let root = question::definitions(reading.root);
         run_rules::may_start(&root, &question::files(reading.files), &wanted)
+    })
+}
+
+/// A `Reply<KeptInGit>` to a `Folder<Definitions>`: what a results folder must
+/// not hide.
+#[wasm_bindgen]
+pub fn kept_in_git(question: &str) -> String {
+    answered(question, |root| {
+        run_rules::kept_in_git(&question::definitions(root))
+    })
+}
+
+/// A `Reply<Option<String>>` to a `ResultsPlace`: why nothing can be written
+/// there.
+#[wasm_bindgen]
+pub fn hides(question: &str) -> String {
+    answered(question, |it: ResultsPlace| {
+        run_rules::hides(&it.results, &it.is_at, it.kept, &it.unread)
     })
 }
 

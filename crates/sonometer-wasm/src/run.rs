@@ -114,11 +114,11 @@ fn gone() -> String {
     "The run was asked for a step when there was none under way.".into()
 }
 
-fn read<Q: DeserializeOwned>(question: &str) -> Result<Q, String> {
+pub(crate) fn read<Q: DeserializeOwned>(question: &str) -> Result<Q, String> {
     serde_json::from_str(question).map_err(|error| misread(&error))
 }
 
-fn reply<T>(came: Result<T, String>) -> Reply<T> {
+pub(crate) fn reply<T>(came: Result<T, String>) -> Reply<T> {
     match came {
         Ok(answer) => Reply::Answer(answer),
         Err(sentence) => Reply::Refused(sentence),

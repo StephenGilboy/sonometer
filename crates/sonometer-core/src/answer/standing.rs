@@ -1,9 +1,11 @@
 //! What an eval's status is, and which run it comes from.
 
-use super::{Report, Status, Today};
+use super::runs::{Found, is_own, when};
+use super::words::{NAMED, few};
+use super::{ReportAnswer, Runs, Status, Today, Unreadable};
 use crate::catalogue::Role;
-use crate::fields::listed;
-use crate::records::{Model, Models, Records, Run};
+use crate::project::Configured;
+use crate::records::{Model, Records};
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::cmp::Reverse;
@@ -22,9 +24,9 @@ pub struct Standing {
     /// The newest live run of each other choice of models and parameters, the
     /// newest first.
     pub others: Vec<RunStanding>,
-    /// The runs that can't be read. Each may be the newest, so no status here is
-    /// better than `Read with care` when there is one.
-    pub unreadable: Vec<String>,
+    /// What can't be read, by folder and the last first. When one may be a live run,
+    /// no status here is better than `Read with care`.
+    pub unreadable: Vec<Unreadable>,
     /// Plain sentences on what keeps the status from being sure.
     pub remarks: Vec<String>,
 }
@@ -44,90 +46,128 @@ pub struct RunStanding {
     pub remarks: Vec<String>,
 }
 
+/// A standing, and the report of the run that its status comes from, with that
+/// status.
+pub(super) struct Stands {
+    pub standing: Standing,
+    pub reported: Option<ReportAnswer>,
+}
+
 impl Today<'_> {
-    /// `runs` are all runs that could be read, in any order. `unreadable` has the
-    /// id of each run of this eval that couldn't.
-    pub fn standing(&self, eval: &str, runs: &[Records], unreadable: &[String]) -> Standing {
+    pub fn standing(&self, eval: &str, runs: &Runs) -> Standing {
+        self.stands(eval, runs).standing
+    }
+
+    pub(super) fn stands(&self, eval: &str, runs: &Runs) -> Stands {
         let configured = self.configured(eval);
-        let is_own = |run: &Run| {
-            let configured = configured.as_ref();
-            configured.is_some_and(|it| it.is_of(&run.configuration))
-        };
-        let is_live = |it: &&Records| it.run.eval == eval && it.run.models == Models::Live;
-        let mut live: Vec<&Records> = runs.iter().filter(is_live).collect();
-        // Each start is a time in one form, so they compare as texts.
-        live.sort_by_key(|it| Reverse((&it.run.started, &it.run.id)));
-
-        let mut unreadable = unreadable.to_vec();
-        let mut own: Option<Report> = None;
-        let mut others: Vec<(&Records, Report)> = Vec::new();
-        for records in live.iter().copied() {
-            let is_own = is_own(&records.run);
-            let is_known = match is_own {
-                true => own.is_some(),
-                false => others
-                    .iter()
-                    .any(|(it, _)| has_same_choice(&it.run, &records.run)),
-            };
-            if is_known {
-                continue;
-            }
-            match self.report(records) {
-                Ok(report) if is_own => own = Some(report),
-                Ok(report) => others.push((records, report)),
-                // Its figures can't be worked out.
-                Err(_) => unreadable.push(records.run.id.clone()),
-            }
-        }
-
-        let most = match unreadable.is_empty() {
+        let Found {
+            mut live,
+            mut unreadable,
+            ..
+        } = runs.of(eval);
+        live.sort_by(|one, other| when(&other.run).cmp(&when(&one.run)));
+        unreadable.sort_by_key(|it| Reverse(it.folder.clone()));
+        let may_be_live = unreadable.iter().filter(|it| it.may_be_live);
+        let hidden: Vec<String> = may_be_live.map(|it| it.folder.clone()).collect();
+        let most = match hidden.is_empty() {
             true => Status::LeanOnIt,
             false => Status::ReadWithCare,
         };
-        let in_short = |records: &Records, report: Report| RunStanding {
-            run: report.run,
-            started: report.started,
-            roles: report.roles,
-            parameters_that_differ: configured
-                .as_ref()
-                .map(|it| it.parameters_that_differ(&records.run.configuration)),
-            status: report.status.unwrap_or(Status::NotRunYet).min(most),
-            remarks: report.remarks.status,
-        };
-        let run = own.and_then(|report| {
-            let records = live.iter().find(|it| it.run.id == report.run)?;
-            Some(in_short(records, report))
-        });
-        let mut remarks = Vec::new();
-        if !unreadable.is_empty() {
-            let names: Vec<&str> = unreadable.iter().map(String::as_str).collect();
-            let what = match run.is_some() {
-                true => "and one of them may be the newest",
-                false => "and one of them may have the models of the definition",
+
+        let mut own: Option<(RunStanding, ReportAnswer)> = None;
+        let mut others = Vec::new();
+        for records in &live {
+            let is_own = is_own(configured.as_ref(), &records.run);
+            // Two choices are its own when one has a role that it doesn't need.
+            if is_own && own.is_some() {
+                continue;
+            }
+            // `Runs` keeps none whose figures can't be worked out.
+            let Ok(reported) = self.reported(records) else {
+                continue;
             };
-            remarks.push(format!(
-                "These runs cannot be read, {what}: {}.",
-                listed(&names)
-            ));
+            let reported = held(reported, most);
+            let short = in_short(configured.as_ref(), records, &reported);
+            match is_own {
+                true => own = Some((short, reported)),
+                false => others.push(short),
+            }
         }
+        let (run, mut reported) = own.unzip();
+        let mut remarks = Vec::new();
+        remarks.extend(until_read(&hidden, run.is_some()));
         if configured.is_none() && !live.is_empty() {
             remarks.push("The definition does not tell which models and parameters are its own, so no run counts for the status.".into());
         }
-        Standing {
-            eval: eval.into(),
-            status: run.as_ref().map_or(Status::NotRunYet, |run| run.status),
-            run,
-            others: others
-                .into_iter()
-                .map(|(records, report)| in_short(records, report))
-                .collect(),
-            unreadable,
-            remarks,
+        if let Some(ReportAnswer { report, .. }) = &mut reported {
+            let named = unreadable.iter().filter(|it| it.may_be_live);
+            let named = named.take(NAMED).map(Unreadable::told);
+            report.remarks.status.extend(remarks.clone());
+            report.remarks.status.extend(named);
+        }
+        Stands {
+            standing: Standing {
+                eval: eval.into(),
+                status: run.as_ref().map_or(Status::NotRunYet, |run| run.status),
+                run,
+                others,
+                unreadable,
+                remarks,
+            },
+            reported,
         }
     }
 }
 
-fn has_same_choice(one: &Run, other: &Run) -> bool {
-    let (one, other) = (&one.configuration, &other.configuration);
-    one.roles == other.roles && one.parameters == other.parameters
+/// The same report with no better status than this one. It says what the run
+/// alone would have.
+fn held(mut reported: ReportAnswer, most: Status) -> ReportAnswer {
+    let report = &mut reported.report;
+    if let Some(alone) = report.status.filter(|it| *it > most) {
+        report.status = Some(most);
+        let sentence = format!("This run alone says `{}`.", alone.name());
+        report.remarks.status.push(sentence);
+    }
+    reported
+}
+
+fn in_short(
+    configured: Option<&Configured>,
+    records: &Records,
+    ReportAnswer { report, .. }: &ReportAnswer,
+) -> RunStanding {
+    RunStanding {
+        run: report.run.clone(),
+        started: report.started.clone(),
+        roles: report.roles.clone(),
+        parameters_that_differ: configured
+            .map(|it| it.parameters_that_differ(&records.run.configuration)),
+        status: report.status.unwrap_or(Status::NotRunYet),
+        remarks: report.remarks.status.clone(),
+    }
+}
+
+/// What these folders keep from being known, and until when.
+fn until_read(hidden: &[String], has_run: bool) -> Option<String> {
+    if hidden.is_empty() {
+        return None;
+    }
+    let count = || format!("{} folders that can't be read", hidden.len());
+    let what = few(hidden).unwrap_or_else(count);
+    let so = match (has_run, hidden) {
+        (true, _) => "may be newer, so the status is `Read with care` at most",
+        (_, [_]) => {
+            "may be a live run with the models of the definition, and nobody can be sure that there is none"
+        }
+        _ => {
+            "may be live runs with the models of the definition, and nobody can be sure that there are none"
+        }
+    };
+    let these = match hidden {
+        [_] => "that folder",
+        _ => "each of these folders",
+    };
+    Some(format!(
+        "What is in {what} {so} until {these} is moved out of the results folder or can be read again."
+    ))
 }

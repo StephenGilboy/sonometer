@@ -1,0 +1,101 @@
+# Part 3 of 5: which runs count, what a status comes from, what may become a path, and what to say without a report. No command uses
+# it yet. Nothing blocks. The first two findings are about what part 5 and part 4 will print.
+story = "CLI-0010"
+kind = "code"
+round = 3
+pull_request = 97
+commit = "06dc9d527332f8540f01bb7b81fcca5adcd79cac"
+verdict = "approve"
+reviewed_on = 2026-12-29
+# 58 changes, each made alone in a copy. 53 to the core ran against `results`, and 5 to report.ts against `report.test.ts`. The unchanged
+# code passed.
+broke = [
+  "NOT NOTICED: the first sentence of `newest` left out when the definition doesn't tell its models and there is no live run. See the third finding",
+  "NOT NOTICED: more than five folders named in `newest`. See the third finding",
+  "reading a run (9): another run's or eval's records, those of a dry one taken for no live run, the first line of another run or the last line in place of the first, never dry, always dry, one with too many trials always live, a folder of an eval never live: `a_damaged_run_holds_the_status_down_unless_its_first_line_says_that_it_was_dry`, `records_of_another_run_or_eval_are_not_those_of_the_folder` and others",
+  "which run is kept (8): the oldest, by the id alone or before the start, without the id, the same choice by roles or by parameters alone, the last or the first dry run found: `the_newest_run_with_the_definitions_own_models_gives_the_status` and its neighbours, `without_a_live_run_it_names_the_newest_dry_one`",
+  "whose hash is needed (2): every file of the definition, no adapter: `only_live_runs_need_the_hashes_of_files`",
+  "the standing (12): held the wrong way, held to `Can't conclude`, others not held, an own run kept out or counted twice, the oldest first, the folders turned round, a dry folder named, a remark left out or said without a run, the parameters that differ: the tests in standing.rs, `the_report_is_that_of_the_run_that_the_status_comes_from`, `the_report_names_five_folders_at_most_and_none_that_is_only_a_dry_run`",
+  "what was typed (4): any text for an eval, one without a run, one below a folder that isn't open, a longer id: `only_the_ids_of_an_eval_and_a_run_become_a_path`, `a_results_folder_that_nobody_can_tell_is_refused`",
+  "no such report (10): the oldest first, five as too many, the oldest live run, `others` without a definition that tells, `that can be read` for a dry one, a dry folder left out, no way to see a run, a folder without its eval: `a_run_that_is_not_there_is_told_with_the_newest_that_are`, `without_a_run_of_the_definitions_own_models_it_names_the_newest_live_one` and others",
+  "`is_cut_short` (6): an entry not looked at, nothing to score not looked at, a missing score taken for something left, no trial of a round: `what_the_comparison_lacks_is_said`. The two on reference cases are only seen by `schedule`, whose `next` has the same function: `a_reference_case_has_all_its_trials_before_any_other_case`",
+  "the page (5): a p-value of 0, one case left out, both reasons in the singular: `report.test.ts`. The plural and what an estimated cost rests on are held word for word in `run.test.ts`, which I didn't run against a change",
+]
+not_checked = [
+  "Any printed page of `sonometer report` or `check`. No command reaches this code yet, so it was tried in the core and through the wasm class.",
+  "macOS and Windows, and a real model. None was called, and nothing was spent.",
+]
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/answer/standing.rs:61, `stands`, for part 5"
+what = """
+When no run is the definition's own, the other runs are held at "Read with care" too, and nothing says why.
+Tried: one sound live run with another model, and a newer folder with no `run.jsonl`. The other run has the status "Read with care" and the one remark "This run alone says `Lean on it`." The remark on the folder says only that it "may be a live run with the models of the definition, and nobody can be sure that there is none". That it holds a status down is said only when there is an own run. `check` will print these two apart from each other, and a reader can't tell what lowers the other run."""
+fix = "When `others` isn't empty, say in the sentence of `until_read` that no status here is better than `Read with care` until then. Test it with the two folders above."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/answer/asked.rs:148, `newest`, for part 4"
+what = """
+"The newest live run with others is `…`." means other models, and says it only right after the sentence on the models. When a folder can't be read, the sentences on that folder come between the two, and "others" then reads as other runs or folders.
+Tried as above: "No live run of … that can be read has the models and parameters of its definition." "What is in `…` may be a live run … or can be read again." "The newest live run with others is `20261228T190200Z-aaaa`.\""""
+fix = "\"The newest live run with other models or parameters is `…`.\""
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/results/runs.rs, `without_a_live_run_it_names_the_newest_dry_one`, for part 4"
+what = """
+`(is_told || live.is_empty()).then_some(none)` in asked.rs can lose its second half and every test passes. For a definition that doesn't tell its models, and with no run, `newest` would then give no sentence at all, and `sonometer report` would exit 2 in silence. The code as it is does say that there is no live run.
+Without `take(NAMED)` in the same function every test passes too. Only the report's own five folders are tested. Here the five may also all be dry runs, the last by name, while the one folder that may be live isn't explained."""
+fix = "`newest_in` with `roles.target.model = 7` and no runs, which gives the one sentence `NONE`. Six folders that can't be read and no live run, of which those that may be live come first."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/test/report.test.ts:28, for part 4"
+what = """
+The fifth finding of CLI-0010-code-2.toml is open, though the pull request says that all six are settled. The page that this test calls live is still a dry run's report with three fields changed, and it still says "Nothing was spent."."""
+fix = "Do it in part 4, whose fixture of live records is made that way, or say in the notes why not. The way through the wasm class works: I changed the first record of a dry run to `\"models\":\"live\"`, gave it to `RunsFound` and got a live report with \"The calls cost $0.0006\"."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0010.md:184, for part 4"
+what = "The plan still has four pull requests, with the command in the third. Only the notes say that there are five."
+fix = "Make it five rows: the core as part 3, the command as part 4, `check` as part 5."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-wasm/src/runs.rs:75, `open`, for part 4"
+what = "After a run was opened, an `open` that is refused leaves the first one in place. `opened` then reports it, though the last answer was a refusal. Tried. A command that opens one run never gets there."
+fix = "Set `self.one` to `None` when it is refused."
+
+# The three points called settled:
+#
+# - Five of the six findings of CLI-0010-code-2.toml are settled: the reason why a case isn't in the rate, what an estimated cost rests on,
+#   `is_cut_short`, the entry that is left, and a p-value of 0. For the fifth see above.
+# - A damaged run holds the status down unless its first line is whole, is this folder's and says dry. Sound, also for another run's or
+#   eval's line, another format, a cut one and an empty one. A run whose figures can't be worked out follows the same rule.
+# - A dry run never counts, and gives nothing but its id.
+#
+# The six points to attack:
+#
+# 1. No set of runs gave a better status than it should. The order doesn't matter: `Runs` keeps the newest by start and id of each choice,
+#    which is the same whichever came first, and what can't be read is sorted by its folder.
+# 2. Right but for what nobody can know. I played the five evals of the ferry office under `fixed`, `first_success` and `budget`, with every
+#    script of `comply`, `refuse` and `constant-judge` that they take: 33 runs. Each was cut after every line, 988 cuts, and `is_cut_short` was compared with whether
+#    the whole run went on to an entry or a trial. It differs in 4, all under `first_success`, where the score that is missing was the fail
+#    that ended the case. The figures of the same page say there that 1 trial is missing, so they agree with it.
+# 3. None. An eval has to be defined, whose id is made of two short names, or to have that form. `..`, `\\`, a third part, a line break
+#    after the run's id and a results folder that leads outside are refused.
+# 4. See the first two findings. "May be newer" is also said of a folder whose name has an earlier date. The plan settles that, and the
+#    sentence says what to do.
+# 5. Never. The standing takes its status and remarks from the report after it was held, so the two are one value.
+# 6. Acceptable. Part 4 is its caller and comes next, and nothing in it is for a later step. I called every method from Node, with wrong
+#    input too. It does what its comments say, but for the last finding.
+#
+# The rules are in the core. The words fit the glossary. The files outside the story's `paths` (`run/`, `schedule/`, `repository/`) are in
+# the plan, or only hold `no_such_eval`, which moved unchanged. The Intent is unchanged, nothing that Stephen merges himself is in the diff,
+# no dependency is new, and nothing private is in it.
+#
+# `pnpm verify` passed on this commit in my own session: 952 Rust tests, and 634 of 636 TypeScript tests with two skipped. `check` is green on the
+# commit, and `main` is still 82e979f, where the branch starts.

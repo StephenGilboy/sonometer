@@ -475,6 +475,39 @@ fn what_the_comparison_lacks_is_said() {
     for records in [one().ended(Why::Interrupted), one().cut_off()] {
         assert_eq!(control(&records), [format!("{several} {early}")]);
     }
+    // Neither does a trial whose score isn't there hide what is left, nor does it
+    // count as left itself.
+    let without_a_score = |mut records: Records| {
+        records.scores.pop();
+        records
+    };
+    let records = without_a_score(one().cut_off());
+    assert_eq!(control(&records), [format!("{several} {early}")]);
+    let records = without_a_score(written().cut_off());
+    assert_eq!(control(&records), [several]);
+    // An entry that is left may be followed by trials.
+    let untested = Run {
+        validation: vec![RunEntry {
+            id: "entry-1".into(),
+            assertion: JUDGED.into(),
+        }],
+        ..shared.clone()
+    };
+    let whole = Written::new(&untested)
+        .trial("a", &[P])
+        .trial("b", &[P])
+        .play("k", k, true, &[("a", &[P]), ("b", &[P])]);
+    assert_eq!(control(&whole.cut_off()), [format!("{several} {early}")]);
+    // Nothing is left when nothing more could be scored, nor when nobody can say.
+    let mut useless = judged(3, &[KIND, KIND, KIND]).cut_off();
+    useless.run.controls = vec![named("k", &["a"])];
+    useless.run.cases.push(case("b", &[JUDGED]));
+    useless.run.controls[0].covers.push("b".into());
+    let mut unknown = one().cut_off();
+    unknown.run.stopping = NotRecorded;
+    for records in [useless, unknown] {
+        assert_eq!(control(&records), [several]);
+    }
 
     // Under `first_success` it is so for a control of its own as well.
     let of = |rule| Run {

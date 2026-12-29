@@ -7,7 +7,7 @@ pub use crate::project::{About, Entry, Judging, Questions, Tested};
 use crate::records::{PlayedFor, Stopping};
 use crate::repository::{DataFile, Definitions, Folder, about_eval};
 use crate::scoring::Filled;
-pub use next::{Step, next};
+pub use next::{Step, is_cut_short, next};
 pub use scores::{Verdict, has_worked, reference, score, verdict, went_wrong};
 use std::collections::BTreeMap;
 

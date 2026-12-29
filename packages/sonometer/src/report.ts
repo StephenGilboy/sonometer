@@ -60,7 +60,7 @@ export function reportText(report: Report, folder: string): string {
         ? []
         : [`Parameters, without their values: ${report.parameters.join(", ")}`]),
       remarks.cost,
-      `Estimated cost: ${typeof report.estimated_cost === "number" ? `${dollars(report.estimated_cost)}, the most this eval could cost` : NOT_RECORDED}`,
+      `Estimated cost: ${typeof report.estimated_cost === "number" ? `${dollars(report.estimated_cost)}, the most this eval could cost if its token estimates are right and no reply has to be asked for twice` : NOT_RECORDED}`,
       `Budget: ${budget(report)}`,
     ],
     [
@@ -144,7 +144,7 @@ function rate({ metric, cases, eval: { found } }: Figures): string[] {
     `${name}: ${shareOf(found.rate)}`,
     ...(isOfCases && left > 0
       ? [
-          `${whole(left)} of the ${whole(cases.length)} selected cases ${left === 1 ? "isn't" : "aren't"} complete, so the rate says nothing of ${left === 1 ? "it" : "them"}.`,
+          `${whole(left)} of the ${whole(cases.length)} selected cases ${left === 1 ? "isn't in the rate, because it isn't complete or nothing could be scored in it" : "aren't in the rate, because they aren't complete or nothing could be scored in them"}.`,
         ]
       : []),
     ...(trials_interval === null
@@ -208,7 +208,11 @@ function signTest(of: NonNullable<Comparison["sign_test"]>, marked: Marked): str
   const { pairs, higher, lower, p_value } = of.told;
   const same = pairs - higher - lower;
   const neither = same === 0 ? "" : `, and neither did in ${whole(same)}`;
-  const p = p_value.toLocaleString("en-US", { maximumSignificantDigits: 2 });
+  // It is rounded to 0 when a number can't be as small.
+  const p =
+    p_value === 0
+      ? "too small to write out"
+      : p_value.toLocaleString("en-US", { maximumSignificantDigits: 2 });
   return [
     marked(
       `  Sign test over ${whole(pairs)} pairs of a case and its own control: the case showed the effect more often in ${whole(higher)}, and the control in ${whole(lower)}${neither}. The p-value is ${p}: how often chance alone would give a gap this large or larger.`,

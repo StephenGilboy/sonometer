@@ -4,6 +4,7 @@
 
 use serde::Deserialize;
 use sonometer_core::adapter::FoundAdapter;
+use sonometer_core::answer::{AskedReport, NoRecords};
 use sonometer_core::list::Projects;
 use sonometer_core::records::Turn;
 use sonometer_core::repository as core;
@@ -88,6 +89,28 @@ pub struct ReadAgainst {
     /// The hash of each adapter's file and of each file that a run lists, by path,
     /// for those that could be read.
     pub hashes: BTreeMap<String, String>,
+}
+
+/// The report that somebody asks for.
+#[derive(Deserialize, TS)]
+pub struct WantedReport {
+    pub reading: Reading,
+    pub asked: AskedReport,
+}
+
+/// A results folder that is there and that nobody could look into.
+#[derive(Deserialize, TS)]
+pub struct NotOpened {
+    pub results: String,
+    pub why: NoRecords,
+}
+
+/// The run that was named, and the ids of those that are there.
+#[derive(Deserialize, TS)]
+pub struct NoRun {
+    pub reading: Reading,
+    pub asked: AskedReport,
+    pub runs: Vec<String>,
 }
 
 /// A run that somebody asks for.

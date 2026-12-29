@@ -4,9 +4,11 @@
 
 pub mod question;
 pub mod run;
+pub mod runs;
 
 use question::{
-    AskedRun, EvalsAdapter, Needed, OneEval, Place, ReadAgainst, Reading, ResultsPlace, Texts,
+    AskedRun, EvalsAdapter, Needed, NoRun, NotOpened, OneEval, Place, ReadAgainst, Reading,
+    ResultsPlace, Texts, WantedReport,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -170,6 +172,33 @@ pub fn came_to(records: &[u8], question: &str) -> String {
     written(match answer::came_to(&root, &found, &hashes, records) {
         Ok(answer) => Reply::Answer(answer),
         Err(sentence) => Reply::Refused(sentence),
+    })
+}
+
+/// A `Reply<MayReport>` to a `WantedReport`.
+#[wasm_bindgen]
+pub fn may_report(question: &str) -> String {
+    answered(question, |WantedReport { reading, asked }| {
+        let root = question::definitions(reading.root);
+        answer::may_report(&root, &question::files(reading.files), &asked)
+    })
+}
+
+/// A `Reply<String>` to a `NotOpened`: why no run was looked at.
+#[wasm_bindgen]
+pub fn results_not_opened(question: &str) -> String {
+    answered(question, |NotOpened { results, why }| {
+        answer::results_not_opened(&results, why)
+    })
+}
+
+/// A `Reply<String>` to a `NoRun`: that it isn't there, and which ones are.
+#[wasm_bindgen]
+pub fn no_such_run(question: &str) -> String {
+    answered(question, |it: NoRun| {
+        let root = question::definitions(it.reading.root);
+        let found = question::files(it.reading.files);
+        answer::no_such_run(&root, &found, &it.asked, &it.runs)
     })
 }
 

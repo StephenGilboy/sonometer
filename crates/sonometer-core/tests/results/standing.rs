@@ -3,11 +3,13 @@
 use super::checks::changed;
 use super::report::{EVAL, Now, assert_sentence, eval_now, now, of_cases, sound};
 use serde_json::json;
-use sonometer_core::answer::Standing;
 use sonometer_core::answer::Status::{self, CantConclude, LeanOnIt, NotRunYet, ReadWithCare};
+use sonometer_core::answer::{NoRecords, Runs, Standing};
 use sonometer_core::catalogue::Role;
 use sonometer_core::records::Recorded::Recorded;
 use sonometer_core::records::*;
+
+const RESULTS: &str = ".sonometer/results";
 
 /// A run with another id and start, and this change.
 fn at(records: Records, id: &str, started: &str, change: impl FnOnce(&mut Run)) -> Records {
@@ -29,13 +31,16 @@ fn with_model(model: &'static str) -> impl Fn(&mut Run) {
 
 /// What is said of these runs, whichever order they come in.
 fn standing_in(now: &Now, runs: &[Records], unreadable: &[&str]) -> Standing {
-    let unreadable: Vec<String> = unreadable.iter().map(|it| it.to_string()).collect();
-    let mut turned = runs.to_vec();
-    turned.reverse();
-    let (one, other) = now.read(|today| {
-        let of = |runs: &[Records]| today.standing(EVAL, runs, &unreadable);
-        (of(runs), of(&turned))
-    });
+    let mut found = [Runs::new(RESULTS), Runs::new(RESULTS)];
+    runs.iter().for_each(|it| found[0].add(it.clone()));
+    runs.iter().rev().for_each(|it| found[1].add(it.clone()));
+    let not_opened = |all: &mut Runs, id: &str| {
+        all.not_opened(EVAL, Some(id), NoRecords::CannotOpen);
+    };
+    let ids = unreadable.iter();
+    ids.clone().for_each(|id| not_opened(&mut found[0], id));
+    ids.rev().for_each(|id| not_opened(&mut found[1], id));
+    let [one, other] = now.read(|today| found.map(|runs| today.standing(EVAL, &runs)));
     assert_eq!(json!(one).to_string(), json!(other).to_string());
     let all = one.run.iter().chain(&one.others);
     let remarks = all.flat_map(|it| &it.remarks).chain(&one.remarks);
@@ -184,11 +189,21 @@ fn a_run_with_too_many_trials_counts_as_one_that_cannot_be_read() {
     let mut large = at(sound(), "large", "12:00", same);
     // Every trial has the number of the first, so that one score is enough.
     large.trials = vec![large.trials[0].clone(); 1_000_001];
-    let unreadable: Vec<String> = vec![];
-    let runs = [at(sound(), "small", "10:00", same), large];
-    let it = now().read(|today| today.standing(EVAL, &runs, &unreadable));
+    let it = standing(&[at(sound(), "small", "10:00", same), large.clone()]);
     assert_eq!((it.status, own(&it)), (ReadWithCare, Some("small")));
-    assert_eq!(it.unreadable, ["large"]);
+    let too_many = "Its figures can't be worked out. There can be at most 1,000,000 trials in total, counting every trial of every case.";
+    let [unreadable] = &it.unreadable[..] else {
+        unreachable!("one run is too large")
+    };
+    assert_eq!(
+        (&*unreadable.sentence, unreadable.may_be_live),
+        (too_many, true)
+    );
+    assert_eq!(unreadable.folder, folder("large"));
+
+    large.run.models = Models::Script("comply".into());
+    let it = standing(&[at(sound(), "small", "10:00", same), large]);
+    assert_eq!((it.status, it.unreadable[0].may_be_live), (LeanOnIt, false));
 }
 
 #[test]
@@ -212,6 +227,28 @@ fn a_run_with_another_judge_is_not_the_definitions_own() {
     assert_eq!(others(&it), ["one"]);
     let it = standing_in(&now, &[judged_by("a-judge")], &[]);
     assert_eq!((own(&it), others(&it)), (Some("one"), vec![]));
+}
+
+#[test]
+fn of_two_runs_that_are_both_its_own_only_the_newest_counts() {
+    // A run may lack the attacker that the definition names.
+    let attacker = json!({
+        "provider": "example", "model": "an-attacker", "input_tokens": 5, "output_tokens": 5,
+    });
+    let now = eval_now(&[("roles.attacker", attacker)]);
+    let with_it = |run: &mut Run| {
+        let attacker = Model {
+            provider: "example".into(),
+            model: "an-attacker".into(),
+        };
+        run.configuration.roles.insert(Role::Attacker, attacker);
+    };
+    let runs = [
+        at(sound(), "older", "10:00", same),
+        at(sound(), "newer", "11:00", with_it),
+    ];
+    let it = standing_in(&now, &runs, &[]);
+    assert_eq!((own(&it), others(&it)), (Some("newer"), vec![]));
 }
 
 #[test]
@@ -254,16 +291,43 @@ fn a_run_that_cannot_be_read_is_named_and_allows_read_with_care() {
         (it.status, it.others[0].status),
         (ReadWithCare, ReadWithCare)
     );
-    assert_eq!(it.unreadable, ["torn"]);
-    assert_eq!(it.remarks.len(), 1);
-    assert!(it.remarks[0].contains("may be the newest: `torn`."));
+    assert_eq!(it.unreadable[0].run.as_deref(), Some("torn"));
+    let more = "is moved out of the results folder or can be read again.";
+    let newer = "may be newer, so the status is `Read with care` at most until";
+    let torn = folder("torn");
+    let one = format!("What is in `{torn}` {newer} that folder {more}");
+    assert_eq!(it.remarks, [one]);
+    let alone = "This run alone says `Lean on it`.";
+    let its = it.run.iter().chain(&it.others).map(|it| &it.remarks[..]);
+    its.for_each(|it| assert_eq!(it, [alone]));
     // It makes nothing better.
-    assert_eq!(
-        standing_in(&now(), &[missed], &["torn"]).status,
-        CantConclude
-    );
+    let it = standing_in(&now(), &[missed], &["torn"]);
+    assert_eq!(it.status, CantConclude);
+    assert_eq!(it.run.map(|it| it.remarks), Some(vec![]));
+}
 
-    let it = standing_in(&now(), &[], &["torn", "also-torn"]);
+#[test]
+fn a_run_that_cannot_be_read_may_be_the_only_live_one() {
+    let more = "is moved out of the results folder or can be read again.";
+    let torn = folder("torn");
+    let it = standing_in(&now(), &[], &["also-torn", "torn"]);
     assert_eq!((it.status, own(&it)), (NotRunYet, None));
-    assert!(it.remarks[0].contains("may have the models of the definition: `torn`, `also-torn`."));
+    let ids: Vec<_> = it.unreadable.iter().map(|it| it.run.as_deref()).collect();
+    assert_eq!(ids, [Some("torn"), Some("also-torn")]);
+    let may_be = "may be live runs with the models of the definition, and nobody can be sure that there are none until";
+    let also = folder("also-torn");
+    let both = format!("What is in `{torn}`, `{also}` {may_be} each of these folders {more}");
+    assert_eq!(it.remarks, [both]);
+    let it = standing_in(&now(), &[], &["torn"]);
+    let may_be = "may be a live run with the models of the definition, and nobody can be sure that there is none until";
+    let one = format!("What is in `{torn}` {may_be} that folder {more}");
+    assert_eq!(it.remarks, [one]);
+
+    let it = standing_in(&now(), &[sound()], &["a", "b", "c", "d", "e", "f"]);
+    let six = "What is in 6 folders that can't be read may be newer";
+    assert!(it.remarks[0].starts_with(six));
+}
+
+fn folder(id: &str) -> String {
+    format!("{RESULTS}/{EVAL}/{id}")
 }

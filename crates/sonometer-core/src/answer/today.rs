@@ -15,8 +15,8 @@ use crate::statistics::StatisticsError;
 use std::collections::BTreeMap;
 
 pub struct Today<'a> {
-    root: &'a Folder<Definitions>,
-    found: &'a BTreeMap<String, DataFile>,
+    pub(super) root: &'a Folder<Definitions>,
+    pub(super) found: &'a BTreeMap<String, DataFile>,
     hashes: &'a BTreeMap<String, String>,
     repository: Repository,
 }

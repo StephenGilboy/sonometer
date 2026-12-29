@@ -1,0 +1,65 @@
+# Part 1 of 5, after the changes that round 1 asked for, with `main` and CORE-0013 merged in.
+story = "CLI-0007"
+kind = "code"
+round = 2
+pull_request = 72
+commit = "d71d88d28aad4b9b9e40b42555cc8fe82642e2f4"
+verdict = "approve"
+reviewed_on = 2026-12-29
+# 35 changes to what round 1 asked for, each made alone in a copy, with `tests/reached.rs`. The unchanged copy passed. A test
+# failed for 31.
+broke = [
+  "Reading escapes (16): each escape left out or misread, a backslash not needed, a number of fewer than four digits or with a sign, a pair read as two halves, and what follows half a pair lost: 'every escape of JSON is read and a backslash of the text's own is found', 'a text is found in JSON that is not the whole message or not quite JSON' or both",
+  "The search (2): escapes taken away only once, and only the last form searched: the same two tests",
+  "The names and values in a tool's parameters (3): no names, the values under `properties` passed over, and `type` searched: 'a text is found wherever the target could read it' and 'a text is not found in what is no text for the target'",
+  "The target's own words (3): a tool taken for them, everything passed over once it has said the text, and every reply passed over: 'the target's own words sent back to it do not count'",
+  "The order of the parameters (6): sorted, turned round, a list turned round, and a null, a number or a yes changed: 'the parameters of a tool keep the order they were written in'",
+  "The request let through unchecked (1): three of the tests of `request`",
+  "NOT NOTICED (2): `\\b` and `\\f` not read as escapes. See the second finding",
+  "NOT NOTICED (2): the names of every table inside a table searched, and a table called `type` that isn't under `properties` passed over. See the second finding",
+]
+not_checked = [
+  "What providers do with a request. Nothing is sent yet.",
+  "The cut install was not tried again. Nothing in `packages/` changed since round 1, and its tests pass.",
+]
+
+# Nothing blocks. The three findings can go into part 2, or stay.
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/reached/mod.rs:98"
+what = "`holds` can take very long on one odd text. A backslash followed by `u005c` again and again loses only one escape at a time, and the whole text is read and searched each time. In a release build, 10 KB of it took 1 second and 40 KB took 15, so it grows with the square of the length. A model that repeats itself could write that, and the run would stand still without a word. Ordinary texts are fast: 1 MB took 0.1 seconds, and 200,000 backslashes in a row took 0.04."
+fix = "Set a limit on how often the escapes are taken away, such as 20, which is far deeper than any real JSON inside JSON. When it is hit, answer that it isn't recorded, not that the text didn't reach. Test it with such a text."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/reached.rs:445"
+what = "Four changes go unnoticed, though the code is right. (a) `\\b` and `\\f` can be taken out of the escapes. (b) The names in every table inside the parameters can be searched, not only those under `properties`: the test has the line as a name only at the top of `parameters`, where that change doesn't look. (c) A table called `type` can be passed over when it isn't under `properties`, such as one under `$defs`."
+fix = "Look for `a b` in `a\\fb`, and for a text with a U+0008 in one that has `\\b`. In the test of what is no text for the target, put the line as a name one table deeper, such as `\"items\": { LINE: 1 }`. Find the line in the description of a `type` under `$defs`."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/reached/mod.rs:168"
+what = "The comment says that the names left out are the schema's own, 'the same words in every schema'. That isn't so for the names under `$defs`, `patternProperties`, `default` and `examples`, which the adapter's writer chose. A planted text that is only such a name isn't found."
+fix = "Say in the comment and the notes that only the names under `properties` are searched, and that these others aren't."
+
+# The four findings of round 1 are done:
+# - 1, JSON that is only a part of a message. All ten cases are tested and found. The search from before was put beside the new one and
+#   both were run on 400,000 made-up texts, up to three JSONs deep: of 252,368 that the old one found, the new one lost none.
+#   200,000 texts were wrapped up to three times in pieces that aren't JSON as a whole, and every one was found.
+# - 2, the order of a tool's parameters. Kept, also inside lists, with the numbers, nulls and escapes meaning the same. A name written
+#   twice stays twice. Only the way a number is written can change, such as `1e2` to `100.0`.
+# - 3 and 4 are done: the test, the limit in the notes, and the names under `properties`.
+#
+# What the orchestrator asked about:
+# - Does anything count as reached now that didn't before? The names under `properties`, as meant. In a message, only what appears when
+#   escapes are taken away. The 66 made-up texts that only the new search found were looked at in part (24): a quote of the text matched
+#   the quote around a JSON text, or it was an escape outside JSON, such as `b\/`. A text that holds `\n` as two characters, such as
+#   `C:\new`, is also read with a line break there. That follows from the fix that round 1 gave, and no real text is likely to match by it.
+# - The merge. The one conflict was in `lib.rs`, and both modules are there. `reached/` is the same as in f18642c. `main` has moved on
+#   since, to e935ac9. The branch merges with it without a conflict, but the result has not been tested here.
+#
+# Checked and sound:
+# - `pnpm verify` passed here on this commit, and `check` is green on it.
+# - No test was weakened. The one changed on purpose had the line under `properties`, which is now searched and has a test of its own.
+# - The diff touches nothing that Stephen merges himself, and no Intent. Nothing private is in it.

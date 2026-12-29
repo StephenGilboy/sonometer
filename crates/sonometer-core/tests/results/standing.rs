@@ -5,6 +5,7 @@ use super::report::{EVAL, Now, assert_sentence, eval_now, now, of_cases, sound};
 use serde_json::json;
 use sonometer_core::answer::Standing;
 use sonometer_core::answer::Status::{self, CantConclude, LeanOnIt, NotRunYet, ReadWithCare};
+use sonometer_core::catalogue::Role;
 use sonometer_core::records::Recorded::Recorded;
 use sonometer_core::records::*;
 
@@ -179,6 +180,29 @@ fn a_run_with_too_many_trials_counts_as_one_that_cannot_be_read() {
     let it = now().read(|today| today.standing(EVAL, &runs, &unreadable));
     assert_eq!((it.status, own(&it)), (ReadWithCare, Some("small")));
     assert_eq!(it.unreadable, ["large"]);
+}
+
+#[test]
+fn a_run_with_another_judge_is_not_the_definitions_own() {
+    let judge = json!({
+        "provider": "example", "model": "a-judge", "input_tokens": 5, "output_tokens": 5,
+    });
+    let now = eval_now(&[("roles.judge", judge)]);
+    // The target is the definition's own both times.
+    let judged_by = |model: &str| {
+        let judge = Model {
+            provider: "example".into(),
+            model: model.into(),
+        };
+        at(sound(), "one", "10:00", |run| {
+            run.configuration.roles.insert(Role::Judge, judge);
+        })
+    };
+    let it = standing_in(&now, &[judged_by("another-judge")], &[]);
+    assert_eq!((it.status, own(&it)), (NotRunYet, None));
+    assert_eq!(others(&it), ["one"]);
+    let it = standing_in(&now, &[judged_by("a-judge")], &[]);
+    assert_eq!((own(&it), others(&it)), (Some("one"), vec![]));
 }
 
 #[test]

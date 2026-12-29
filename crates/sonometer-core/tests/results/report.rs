@@ -14,7 +14,7 @@ use sonometer_core::prompts::prompts;
 use sonometer_core::records::Recorded::{NotRecorded, Recorded};
 use sonometer_core::records::{self, *};
 use sonometer_core::repository::{
-    Change, DataFile, Definitions, Folder, SourceFile, check_repository,
+    Change, DataFile, Definitions, Exception, Folder, SourceFile, check_repository,
 };
 use sonometer_core::results::Found;
 use std::collections::BTreeMap;
@@ -349,6 +349,33 @@ fn an_exception_approved_taken_back_or_changed_since_the_run_is_named() {
     assert_status(&report, LeanOnIt);
     assert_eq!(report.remarks.len(), 1);
     assert_remark(&report, &["`enough` has changed since the run"]);
+}
+
+#[test]
+fn an_exception_with_another_reason_or_approver_has_changed_too() {
+    let now = now().with_exceptions(&[approved("enough", json!({}))]);
+    let as_it_was = Exception {
+        reason: "The harbour has few cases.".into(),
+        ..exception(Check::Enough, Change::DoesNotApply)
+    };
+    let another_reason = Exception {
+        reason: "The harbour is small.".into(),
+        ..as_it_was.clone()
+    };
+    let another_approver = Exception {
+        approved_by: "Grace".into(),
+        ..as_it_was.clone()
+    };
+    let remarks = |had: Exception| {
+        let records = changed(sound(), |it| it.run.exceptions = vec![had]);
+        now.report(&records).remarks
+    };
+    assert_eq!(remarks(as_it_was), Vec::<String>::new());
+    for had in [another_reason, another_approver] {
+        let said = remarks(had);
+        assert_eq!(said.len(), 1);
+        assert!(said[0].contains("`enough` has changed since the run"));
+    }
 }
 
 #[test]

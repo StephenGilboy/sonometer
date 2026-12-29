@@ -1,0 +1,121 @@
+# Part 4 of 5: what a run writes. The first code review of this part.
+story = "CLI-0008"
+kind = "code"
+round = 1
+pull_request = 88
+commit = "25e92289cc5c741747d3c0b146b145186cd94880"
+verdict = "changes"
+reviewed_on = 2026-12-29
+# 33 changes, each made alone in a copy, with 'store.test.ts' and 'exit.test.ts'. A test failed for 30. The three that nothing noticed
+# are the tenth finding.
+broke = [
+  "What is in the way (6): the rule not asked, the real path of the results folder or of a kept file not used, a link as `.gitignore`, what is no folder, a failure swallowed: 'a results folder never hides a definition, also not behind a link', 'what is in the way is told, and nothing is written'",
+  "What a run didn't make (5): a run at two names or at more than three, any `.gitignore` let through, a folder that can't be opened, `.DS_Store` refused: 'a results folder hides no file that a run didn't write', 'what runs and systems leave in a results folder stops no run'",
+  "Writing (8, two unnoticed): no flush, an error swallowed, a report replaced, an empty folder left, a failed `.gitignore` ignored, every error taken for a name that is taken, `ax` as `a` for the records and for the report: 'each line is on the disk before the run goes on', 'a report that is there isn't replaced', 'a folder that can't be made or used is told, and is no name that is taken', 'a disk that is full leaves no `.gitignore` that lets transcripts through'",
+  "What git sees (4): its yes ignored, no look for a repository, none above, a line with `!`: 'git sees nothing of a run, or a person is told', 'without an answer of git, the file itself says it'",
+  "The commit (4, one unnoticed): the index written, a failed `status` believed, `uncommitted` turned round, git that never started taken for a yes: 'asking for the commit writes nothing', 'the commit is the one that is checked out', 'without an answer of git, the file itself says it'",
+  "The exit and the clock (6): no exit code, a folder's name not made harmless, the wrong moment named, a listener that stays, no look at the clock, the limit itself: 'an exit that nobody asked for has exit code 3 and a sentence', 'code that never pauses is too long as well'",
+]
+not_checked = [
+  "The command, which comes in part 5. Nothing calls this part yet, so what it does with an error that the store throws isn't known.",
+  "Windows and macOS, and a real loss of power.",
+  "The merge with the newest `main`, which the merge thread checks.",
+]
+
+# The first three block. Each is a few lines. The others don't, and the fourth to the sixth have to be settled before a command uses the
+# store, so here or in part 5.
+
+[[finding]]
+blocking = true
+where = "packages/sonometer/src/commit.ts:27, `commitOf`"
+what = """
+The record says that nothing is uncommitted when something is. `git status` follows the setting `status.showUntrackedFiles`, which people with large repositories set to `no`. Tried with real git: with that setting and a new `evals/new.json` that isn't in the commit, the answer is `uncommitted: false`. The same file without the setting gives `true`. So a run with a case file or an adapter that nobody committed would be recorded as one of that commit."""
+fix = "Ask for them, with `--untracked-files=normal`. Test it in a repository with that setting. I tried the option, and the answer is then `true`."
+
+[[finding]]
+blocking = true
+where = "packages/sonometer/src/store.ts:212, `isSeenByGit`"
+what = """
+When git says that it doesn't ignore the records, that answer is thrown away and the text of the `.gitignore` decides. The comment says that the file then says so too. It doesn't always. Tried with real git: `runs/.gitignore` holds `# mine` and `*`, and `runs/the-chat` is a link to `elsewhere` in the same repository. `look` finds nothing in the way, git answers 1, `isSeenByGit` is false, and `git status` shows `elsewhere/planted-text/R1/run.jsonl`. So transcripts can be committed, and nobody is told, though git had said it."""
+fix = "Believe git when it answers 1, and read the file only when it has no answer: 128, or it couldn't be asked. The tests that are there still pass with that. Add this link as a test."
+
+[[finding]]
+blocking = true
+where = "packages/sonometer/src/store.ts:178 (`create`) and :90 (`notOfARun`)"
+what = """
+The rule is that a run writes its `.gitignore` only into a folder that is new, empty or holds only what runs made. Two ways are left in which it hides a person's file and says nothing. Both tried with real git:
+1. `create` writes the `.gitignore` without asking. Only `look` asks, and the adapter is loaded and git is asked in between, which can take many seconds. A `bot/cases.json` that came after `look` is gone from `git status` once `create` is done. The next run does refuse, and names it.
+2. Any folder three names down with something called `run.jsonl` in it counts as a run's. Other tools use that name. With `results = "logs"`, `logs/exp/a/1/run.jsonl` and `logs/exp/a/1/cases.json`, `look` finds nothing in the way. Both files are then gone from `git status`, and no later run says so either."""
+fix = "In `create`, ask what `look` asked once more, just before the `.gitignore` is written. And take a folder for a run's only when its name is the id of a run too: the start in UTC and four letters, as the story has it. Test both."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/store.ts:140 and :203, `add` and the first line in `create`"
+what = """
+What is on a full disk is right: on a real one of 64 KB, 21 whole lines and a part of the next were there, and a part of the report stayed in `report.json.part`. Two things around it aren't:
+- After a line that was cut, `add` still takes the next one, and writes it onto the same line. `{"se` and then `{"third":3}` become a damaged line in the middle, and the core then refuses to read the whole run, where a cut last line is only left out.
+- When the first line can't be written, `create` throws, though each of its other failures is a sentence. `stopped` in `stopped.ts` would make of that error, and of one from `add`: "Sonometer can't read the folder it was run in: ENOSPC: no space left on device, write. Run it in a folder that is there and that you may open.\""""
+fix = "Let `add` refuse every line after one that failed. Give the failure of the first line as a `Failure`, and close the file. In part 5, tell a line that couldn't be written with a sentence of its own, and write no end after it."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/store.ts:145 and :150, `read` and `report`"
+what = "Records go into the file that was opened, and `read` and `report` go by the path. When `runs/the-chat` was moved away in the middle of a run and a link out of the repository took its place, `read` gave the bytes of another file, and `report.json` was written outside the repository. Nothing was overwritten. Also, a `report.json` that is a link which leads nowhere is replaced, because `existsSync` says that it isn't there."
+fix = "Open the records with `ax+` and read them through that. Before the report, see that the folder is still the one that was made, by its device and number as `removeOurs` does. Look for `report.json` with `lstat`."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/exit.ts, `noticeExit`"
+what = """
+Every exit code I tried became 3: in a `then`, in a timer, with a code of its own, and with an open promise that nothing keeps alive. Two things to know:
+- An adapter with its own `exit` listener that sets `process.exitCode = 0` or calls `process.exit(0)` runs after this one, and the exit code is 0. The sentence is still printed.
+- Any exit is put on the adapter. An error of Sonometer's own that nobody caught gets the same sentence, with "Take that out"."""
+fix = "Say the first in the notes, or let the listener stand last. In part 5, call what it returns in a `finally`, so that Sonometer's own errors never get this sentence."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/store.ts:77 and :95, the sentence \"isn't from a run\""
+what = "It says more than was seen in two cases. A folder that can't be opened may well be a run's. And after `results` was `runs/a` and is now `runs`, it says that `runs/a/.gitignore` isn't from a run, and a run wrote it. The folder is rightly refused in both."
+fix = "Say that a folder can't be opened when that is so. For the second, words like \"isn't in the folder of a run\" would be true."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/commit.ts:6, `git`"
+what = "The environment goes to git as it is. With a `GIT_DIR` that names another repository, as a git hook sets it, the commit of that other one was recorded."
+fix = "Take the variables that name a repository out of the environment, those that `git rev-parse --local-env-vars` lists. Or say in the notes that they count."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/store.ts:209, `isInARepository(root)`"
+what = "It asks about the folder of `.sonometer/` and not about the results. Where that one is in no repository and the results are in one below it, `app/runs` with a `.gitignore` of `*.log`, `isSeenByGit` is false and git shows the records in `app`. A run's own `.gitignore` works there."
+fix = "Ask about the folder of the run, and run git in it."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/test/store.test.ts"
+what = """
+Three changes went unnoticed. The code is right in each:
+1. `changes?.status === 0` as `changes !== undefined`. A `git status` that fails, as with a damaged index, would then be recorded as `uncommitted: false`.
+2. `ax` as `a` for `report.json.part`.
+3. `ax` as `a` for `run.jsonl`. It can hardly matter, because the folder is new."""
+fix = "Test the first with an index that isn't one, and the second with a `report.json.part` that is there."
+
+# What was looked at and found sound:
+#
+# - The findings said to be settled. The first of `CLI-0008-code-4.toml`: with `cases = "bot/cases.json"` in another project, `bot` is
+#   refused and the file is named. While that file doesn't exist yet, the run may start, and the run after it is made refuses. Its
+#   second and third are in the tables of the core's tests, and its fourth is reworded as an accepted risk. The two of
+#   `CLI-0008-code-6.toml`: a call that wasn't taken has its test, and the time for 5,000 trials is in the notes.
+# - Sensible folders: the one that the built `sonometer init` prepares, a second run in it, `runs/`, `a/../runs`, a folder in `evals/`,
+#   empty folders. A `.gitkeep` or a repository in the results folder is refused and named, which is the rule.
+# - Nothing to see for git after a run where nobody ran `init`, also in a linked worktree and in a repository that belongs to somebody
+#   else, where git refuses to answer.
+# - Two runs at once: 12 times six processes that started in the same moment in a repository without a results folder, two for each name.
+#   36 made their folder, 36 were told that the name is taken, and every record was whole, with one `.gitignore` of `*`.
+# - As a user without permission: a results folder that can't be opened and one that can't be written in each have a sentence.
+# - Git: no commit yet, a linked worktree, a repository of another owner, and no git at all. The index had the same bytes before and
+#   after, also with `core.fsmonitor` set.
+# - The changes to `writer.ts` only give out what was there and name Sonometer in place of `sonometer init`. `runPiece` asks the clock.
+# - The Intent is unchanged, and the diff holds nothing private.
+# - `pnpm verify` passed on this commit in my own session: 844 Rust tests, and 524 of 526 TypeScript tests with two skipped. `check` is
+#   green on it.

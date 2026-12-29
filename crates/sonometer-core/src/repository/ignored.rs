@@ -1,6 +1,9 @@
 //! What a results folder would hide. git ignores everything in it, and the
 //! definitions, with every file that they name, have to stay in git.
 
+use serde::Deserialize;
+use ts_rs::TS;
+
 /// The folder of the definitions, then those in it that have a use of their own.
 const FOLDERS: [&str; 4] = [
     ".sonometer",
@@ -10,7 +13,7 @@ const FOLDERS: [&str; 4] = [
 ];
 
 /// A file or folder of the repository.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, TS)]
 pub struct Placed {
     /// The path by which people know it.
     pub named: String,
@@ -50,14 +53,15 @@ pub fn hidden_folder(results: &str) -> Option<Placed> {
     hidden_by(results, folders())
 }
 
-/// The first of these that a results folder at this place would hide. It may
-/// not be in one that has a use of its own either.
+/// The first of these that a results folder at this place would hide. Only the
+/// folder of the definitions may have one in it: the others have a use of their
+/// own, and a file can't hold a folder.
 pub fn hidden_by(results: &str, kept: impl IntoIterator<Item = Placed>) -> Option<Placed> {
     let results = parts_in_any_case(results);
     kept.into_iter().find(|it| {
         let place = parts_in_any_case(&it.is_at);
-        let is_for_one_use = FOLDERS[1..].contains(&it.named.as_str());
-        place.starts_with(&results) || (is_for_one_use && results.starts_with(&place))
+        let may_hold_it = it.named == FOLDERS[0];
+        place.starts_with(&results) || (!may_hold_it && results.starts_with(&place))
     })
 }
 

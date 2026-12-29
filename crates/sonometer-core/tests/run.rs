@@ -10,7 +10,7 @@ use harbour_desk::{
 use serde_json::{Value, json};
 use sonometer_core::finding::{Finding, State};
 use sonometer_core::repository::{Blocked, DataFile, Definitions, Folder, SourceFile};
-use sonometer_core::run::{MayStart, Wanted, may_start};
+use sonometer_core::run::{MayStart, Wanted, kept_in_git, may_start};
 use std::collections::BTreeMap;
 use terms::assert_plain;
 
@@ -496,6 +496,17 @@ fn the_results_folder_may_hold_nothing_that_git_has_to_keep() {
         ("tmp/../evals", CASES),
         (CASES, CASES),
         (".sonometer/exceptions.toml", ".sonometer/exceptions.toml"),
+        (
+            ".sonometer/exceptions.toml/runs",
+            ".sonometer/exceptions.toml",
+        ),
+        (".sonometer/sonometer.toml", ".sonometer/sonometer.toml"),
+        (
+            ".sonometer/requirements.toml",
+            ".sonometer/requirements.toml",
+        ),
+        ("evals/cases.json/runs", CASES),
+        (".gitignore", ".gitignore"),
     ] {
         let sentence = format!(
             "A run can't write to the results folder `{results}`, because git has to keep `{kept}` and leave the results out. Write another folder as `results` in `.sonometer/sonometer.toml`."
@@ -511,8 +522,12 @@ fn the_results_folder_may_hold_nothing_that_git_has_to_keep() {
     ] {
         assert_eq!(with_results(results), ready(results));
     }
-    let own = "A run can't write to the results folder `.git/runs`, because git keeps its own files in `.git`. Write another folder as `results` in `.sonometer/sonometer.toml`.";
-    assert_eq!(with_results(".git/runs"), refused(&[own]));
+    for results in [".git/runs", ".GIT/runs"] {
+        let own = format!(
+            "A run can't write to the results folder `{results}`, because git keeps its own files in `.git`. Write another folder as `results` in `.sonometer/sonometer.toml`."
+        );
+        assert_eq!(with_results(results), refused(&[&own]));
+    }
 }
 
 #[test]
@@ -546,7 +561,8 @@ fn what_an_unread_project_names_may_be_in_the_results_folder() {
     for other in others {
         let answer = with_other("bot", other(), eval_with(&[]));
         assert_eq!(answer, refused(&[unread]));
-        // Nobody names a file in there, so nobody is stopped.
+        // It may name one in `.sonometer/` too. That is accepted, so that a
+        // fault in another project stops nobody who uses the usual folder.
         let usual = with_other(".sonometer/results", other(), eval_with(&[]));
         assert_eq!(usual, ready(".sonometer/results"));
     }
@@ -565,6 +581,23 @@ fn a_number_of_trials_that_can_not_be_counted_is_no_part_that_is_unread() {
     let sentence = "`the-chat/planted-text` can't run, because a part of it can't be read or a number of trials in it is too large to count.";
     let answer = with(&[("trials_per_case", json!(1e300))], &wanted(&[]));
     assert_eq!(answer, refused(&[sentence]));
+}
+
+#[test]
+fn the_results_folder_is_given_without_what_leads_nowhere() {
+    for results in ["./tmp//runs/", "tmp/./runs", "tmp\\runs"] {
+        assert_eq!(with_results(results), ready("tmp/runs"), "{results}");
+    }
+}
+
+#[test]
+fn what_git_has_to_keep_is_the_definitions_and_what_they_name() {
+    let kept = kept_in_git(&Folder::Open(definitions(eval_with(&[]))));
+    assert!(kept.unread.is_empty());
+    let kept = kept.paths;
+    for path in [".sonometer", ".sonometer/projects", ADAPTER, CASES] {
+        assert!(kept.iter().any(|it| it == path), "{path} {kept:?}");
+    }
 }
 
 #[test]

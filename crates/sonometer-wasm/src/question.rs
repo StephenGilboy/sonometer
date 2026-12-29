@@ -89,6 +89,16 @@ pub struct AskedRun {
     pub wanted: Wanted,
 }
 
+/// A results folder, and what git has to keep, each with where it really is.
+#[derive(Deserialize, TS)]
+pub struct ResultsPlace {
+    pub results: String,
+    pub is_at: String,
+    pub kept: Vec<core::Placed>,
+    /// The `unread` of `KeptInGit`.
+    pub unread: Vec<String>,
+}
+
 /// A run that may start, with what only TypeScript knows.
 #[derive(Deserialize, TS)]
 pub struct BeginRun {

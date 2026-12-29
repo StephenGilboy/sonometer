@@ -1,0 +1,71 @@
+# Part 4 of 5: what a run writes. The second and last code review of this part.
+story = "CLI-0008"
+kind = "code"
+round = 2
+pull_request = 88
+commit = "e9905bab4e7a017cc811042675962735df7dc5c8"
+verdict = "approve"
+reviewed_on = 2026-12-29
+# 32 changes to what is new since 25e9228, each made alone in a copy, with 'store.test.ts'. A test failed for 22. Of the ten that
+# nothing noticed, the third finding names six. The other four can hardly be seen: a file that stays open after a full disk, the device
+# number of the folder, `ax+` as `a+` in a folder that is new, and where a read goes on when the disk gave only a part.
+broke = [
+  "What a run didn't make (7, three unnoticed): the name of the run not asked, its `run.jsonl` not asked, a closed folder told as any other, `create` not asking again: 'a results folder hides no file that a run didn't write'",
+  "Records (4, two unnoticed): a line taken after one that was cut, and none taken after a whole one: 'each line is on the disk before the run goes on'",
+  "The report (5, one unnoticed): a folder in the place of the run's not noticed, its file number not compared, a link that leads nowhere replaced, a part of a report added to: 'what took the place of a run's folder is neither read nor written', 'a report that is there isn't replaced'",
+  "What git sees (6, one unnoticed): its yes ignored, its no ignored, a link not counted without its answer, asked of the root for the repository or for the file: 'git's own word counts, also behind a link and in a repository further down', 'git sees nothing of a run, or a person is told'",
+  "The first line (2, one unnoticed): no word on what to do: 'a first line that can't be written is told, with what to do'",
+  "The commit (8, two unnoticed): either of the two options left out, a failed `status` believed, the environment as it is, `GIT_DIR` let through, the index written: 'the commit is the one that is checked out', 'asking for the commit writes nothing'",
+]
+not_checked = [
+  "The command, which comes in part 5. Nothing calls this part yet.",
+  "Windows and macOS, and a real loss of power.",
+  "A closed folder as a real user without permission. Only the test, which puts the refusal in place of Node's function.",
+  "The merge with the newest `main`, which the merge thread checks.",
+]
+
+# None of these blocks.
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/store.ts:92, `RUN`"
+what = "The name of a run is now a rule here, and what makes that name comes in part 5. If the two ever differ, such as by a digit or a capital among the four letters, the first run works and every later one is refused, because the folder of the first \"isn't in the folder of a run\"."
+fix = "In part 5, keep the name and its pattern side by side, and test two runs one after the other through the command, with the name that it makes itself."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/commit.ts:37, `commitOf`"
+what = """
+Two answers for the notes or for part 5, both tried with real git:
+1. A new `evals/new.json` that git is told to ignore, by a `.gitignore` or by `.git/info/exclude`, isn't in the commit, and the answer is `uncommitted: false`. The plan has the hashes of the files in the first record, so a person can still find out.
+2. When `git status` prints more than 1 MB, Node stops it, and the answer is "not recorded". 9,000 new files with long names at the top did it. That is honest, but git did say that something is uncommitted."""
+fix = "Say the first in the notes: `uncommitted` doesn't speak of files that git ignores. For the second, give `spawnSync` a larger `maxBuffer`, or leave it."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/test/store.test.ts"
+what = """
+Six changes went unnoticed. The code is right in each:
+1. `RUN` without its `^` or without its `$`, which is two. `x20261228T190200Z-kqzm` or `20261228T190200Z-kqzm-old` would count as a run.
+2. `above.length === 3` left out. `bot/a/b/20261228T190200Z-kqzm/deeper/run.jsonl` would then count as one.
+3. `join(place.at, sep)` as `place.at`. Without git, a link from `runs/the-chat` to `runs-2` would count as in `runs`.
+4. `GIT_WORK_TREE` or `GIT_INDEX_FILE` left out of the list, which is two more. The test tries only `GIT_DIR`."""
+fix = "Add the paths of the first two to the table of 'a results folder hides no file that a run didn't write', name the folder in the test with the link `runs-2`, and set the other two variables beside `GIT_DIR`. With part 5 is soon enough."
+
+# What was looked at and found sound:
+#
+# - All ten findings of round 1. The sixth is in the notes, and its `finally` belongs to part 5.
+# - The results folder, 20 cases with real git: no file of a person's left `git status`. The first finding of `CLI-0008-code-4.toml`, with
+#   `bot/cases.json` committed and not, is refused, and so is `evals`. So are a file beside the runs, a link in the results, a link to a
+#   folder with a file, a repository and a submodule. Each sentence names what is in the way and what to do. The `.gitignore` is written
+#   only where the folder is new, empty or holds only runs.
+# - Sensible folders still start: `runs`, `runs/`, `./runs`, `a/../runs`, `a/b/c`, `evals/runs`, and a second
+#   run beside a first. A `.gitignore` that somebody wrote is left alone, an empty one too, and the
+#   answer is then that git shows the run.
+# - Asking twice doesn't get in the way of runs that start together: 12 times six processes in the same moment, two for each name. 36 made
+#   their folder, 36 were told that the name is taken, none was refused, and git saw nothing of them.
+# - A real full disk of 32 KB: 41 whole lines and a part of one, then every further line is refused.
+# - A real `pre-commit` hook, with what git sets in it: the commit and what is uncommitted are those of the repository.
+# - The Intent is unchanged, and the diff holds nothing private.
+# - `pnpm verify` passed on this commit in my own session: 844 Rust tests, and 527 of 529 TypeScript tests with two skipped. `check` is
+#   green on it.

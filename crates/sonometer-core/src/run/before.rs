@@ -8,8 +8,8 @@ use crate::finding::{Finding, State};
 use crate::project::{Asks, asks};
 use crate::records::{Budget, Model, Unit};
 use crate::repository::{
-    DataFile, Definitions, Folder, Placed, Repository, about_eval, check_repository, folder_parts,
-    folders, hidden_by, named_files, needed_files,
+    DataFile, Definitions, Folder, Placed, Repository, about_eval, check_repository,
+    files_hiding_evals, folder_parts, folders, hidden_by, named_files, needed_files,
 };
 use crate::schedule::{About, about};
 use crate::scripts::Script;
@@ -40,7 +40,8 @@ pub enum MayStart {
     /// Every other reason, each in a sentence or two. The exit code is 2.
     Refused(Vec<String>),
     Ready {
-        /// The folder that results are written to, as the definition has it.
+        /// The path of the folder that results are written to, with `/` between
+        /// its names.
         results: String,
     },
 }
@@ -79,15 +80,12 @@ pub fn may_start(
         about.as_ref().map(|it| not_played(&wanted.eval, it)),
         Some(no_such_script(&wanted.script)),
         asks.as_ref().map(|it| models(&repository, it, wanted)),
-        results.map(|it| {
-            let unread = &repository.files_hiding_evals;
-            hides_definitions(root, it, unread).into_iter().collect()
-        }),
+        results.map(|it| hides_definitions(root, it)),
     ];
     let reasons: Vec<String> = reasons.into_iter().flatten().flatten().collect();
     match (results, about) {
         (Some(results), Some(_)) if reasons.is_empty() => MayStart::Ready {
-            results: results.into(),
+            results: folder_parts(results).join("/"),
         },
         _ if reasons.is_empty() => MayStart::Refused(vec![format!(
             "`{}` can't run, because a part of it can't be read or a number of trials in it is too large to count.",
@@ -288,36 +286,46 @@ fn one_model(typed: &str) -> Result<(Role, &str), String> {
     }
 }
 
-/// The files of `.sonometer/`, in place of which a run may not make a folder.
-const FILES: [&str; 3] = [
+/// The files that have a use of their own, in place of which a run may not make
+/// a folder.
+const FILES: [&str; 4] = [
+    ".gitignore",
     ".sonometer/sonometer.toml",
     ".sonometer/requirements.toml",
     ".sonometer/exceptions.toml",
 ];
 
 /// Everything in the results folder is kept out of git, so it can't hold the
-/// definitions or a file that they name. These are their paths.
-fn kept_in_git(root: &Folder<Definitions>) -> Vec<String> {
+/// definitions or a file that they name.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct KeptInGit {
+    /// Their paths, as people know them.
+    pub paths: Vec<String>,
+    /// The files that may hold an eval that can't be read, and so may name
+    /// another file.
+    pub unread: Vec<String>,
+}
+
+pub fn kept_in_git(root: &Folder<Definitions>) -> KeptInGit {
     let named = named_files(root).into_iter().map(|file| file.path);
     let files = FILES.iter().map(ToString::to_string);
     let folders = folders().map(|it| it.named);
-    folders.chain(files).chain(named).collect()
+    KeptInGit {
+        paths: folders.chain(files).chain(named).collect(),
+        unread: files_hiding_evals(root),
+    }
 }
 
-fn hides_definitions(
-    root: &Folder<Definitions>,
-    results: &str,
-    unread: &[String],
-) -> Option<String> {
-    let kept = kept_in_git(root);
-    let kept = kept.iter().map(|path| Placed::plain(path)).collect();
-    hides(results, results, kept, unread)
+fn hides_definitions(root: &Folder<Definitions>, results: &str) -> Vec<String> {
+    let KeptInGit { paths, unread } = kept_in_git(root);
+    let kept = paths.iter().map(|path| Placed::plain(path)).collect();
+    hides(results, results, kept, &unread).into_iter().collect()
 }
 
 /// Why a run can't write to a results folder, when it would hide one of those
 /// that are `kept`. `is_at` is where the folder is, which a link may change.
 /// `unread` are the files that may hold an eval that nobody could read.
-fn hides(results: &str, is_at: &str, kept: Vec<Placed>, unread: &[String]) -> Option<String> {
+pub fn hides(results: &str, is_at: &str, kept: Vec<Placed>, unread: &[String]) -> Option<String> {
     let first = folder_parts(is_at).first().map(ToString::to_string);
     let is_in = |folder: &str| {
         let first = first.as_ref();

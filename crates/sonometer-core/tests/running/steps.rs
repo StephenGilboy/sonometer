@@ -232,6 +232,31 @@ fn a_call_that_fails_cuts_its_trial_only() {
 }
 
 #[test]
+fn a_call_that_was_not_taken_leaves_the_budget_as_it_was() {
+    let text = asking("Hi", 10);
+    let sentence = || "It didn't go well.".to_string();
+    let not_taken = CallEnd::NotTaken {
+        sentence: sentence(),
+    };
+    let no_answer = CallEnd::NoAnswer {
+        ended: Ended::Error,
+        sentence: sentence(),
+    };
+    // There is enough for one call. The most that the one without an answer
+    // could use counts as spent.
+    for (by, may_go_again) in [(not_taken, true), (no_answer, false)] {
+        let run = open_trial(&[tokens(text.len() as u64 + 12)]);
+        let (run, _, _) = call(run, 1, text.clone(), |_| by.clone());
+        let (run, _) = run.played(played(&[], (Ended::Error, sentence()))).sure();
+        let (run, _) = run.next(NOW).sure();
+        let (run, next) = run.next(NOW).sure();
+        assert!(matches!(next, Next::Play { .. }));
+        let (_, line, _) = call(run, 1, text.clone(), |_| answered(None, 2, 1));
+        assert_eq!(line.is_some(), may_go_again);
+    }
+}
+
+#[test]
 fn an_interrupt_ends_the_run_wherever_it_comes() {
     let by = cut(Ended::Interrupted, "The run was interrupted.");
     // Between two trials.

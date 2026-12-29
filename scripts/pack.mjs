@@ -34,7 +34,8 @@ export function pack(root, folder) {
   );
   const staged = mkdtempSync(join(tmpdir(), "sonometer-pack-"));
   try {
-    for (const part of ["package.json", "dist", "wasm"]) {
+    // Of the types, only those of the contract that an adapter keeps.
+    for (const part of ["package.json", "dist", "types/adapter.d.ts", "wasm"]) {
       cpSync(join(source, part), join(staged, part), { recursive: true });
     }
     copyKnown(root, `${PACKAGE}/skills`, join(staged, "skills"));

@@ -5,6 +5,8 @@
 use serde::Deserialize;
 use sonometer_core::adapter::FoundAdapter;
 use sonometer_core::list::Projects;
+use sonometer_core::reached;
+use sonometer_core::records::{Call, PlayedFor};
 use sonometer_core::repository as core;
 use std::collections::BTreeMap;
 use ts_rs::TS;
@@ -85,6 +87,17 @@ pub struct EvalsAdapter {
     pub reading: Reading,
     pub eval: String,
     pub adapter: FoundAdapter,
+}
+
+/// One trial that was played, and the texts that matter in the eval.
+#[derive(Deserialize, TS)]
+pub struct PlayedTrial {
+    pub texts: reached::Texts,
+    pub played_for: PlayedFor,
+    /// The ids of the cases that the trial is scored for.
+    pub scored_for: Vec<String>,
+    /// Every call of the trial, in the order they were made.
+    pub calls: Vec<Call>,
 }
 
 /// Where `sonometer init` runs, and what it found of `sonometer.toml`.

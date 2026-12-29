@@ -1,0 +1,74 @@
+# Parts 4 and 5 of 5, own scoring and the types in the package. The first round for them, and the last pull request of the story.
+story = "CLI-0007"
+kind = "code"
+round = 7
+pull_request = 78
+commit = "efb86fbbb97610cb99dc276dfbb4aaf76b097a4d"
+verdict = "approve"
+reviewed_on = 2026-12-29
+# 23 changes, each made alone in a copy. The unchanged copies passed. All 23 were noticed.
+broke = [
+  "`score.ts`, what is handed over (5): no copy, the case and its entry swapped, the calls left out, the attacker's message handed over too, the code never called: 'the code sees the case, the assertion and each turn, and its verdict is kept' and 'what the code changes is only its own copy'",
+  "`score.ts`, what comes back (7): any type for `pass` or for `reason`, null or a plain value not looked at, the answer read outside the piece, half of a letter pair kept, the verdict turned round: 'code that gives no verdict leaves none, and it says why' and the first test",
+  "`score.ts`, no verdict (5): taken as a fail, too long told as something else, the thrown error lost, another assertion named, half of the 120 seconds: 'code that gives no verdict leaves none, and it says why'",
+  "`score.ts`, an assertion without code not refused (1): 'one that no code scores is a mistake of Sonometer's own'",
+  "`lookedFor` finds nothing to look for (1): 'a text that sees gave has reached the target only when it was sent' and 'a control plays with nothing planted, and that is no fault'",
+  "The package (4): `exports` without the types, the types not in `files`, not copied, or all of `types/` packed: 'it holds the types of an adapter, and they check one as it is written', and for two of them 'it holds these at its top, and nothing else'",
+]
+not_checked = [
+  "Windows and macOS.",
+  "What `sonometer run` does with any of this. No command calls it yet.",
+  "Line 4, 'is scored', up to a score. Shown is that nothing is looked for in such a control's trial and that it finishes, so nothing keeps it from being scored. The run that scores it comes with CLI-0008.",
+  "`check` on GitHub. It was still running when this was written, so the merge has to wait for it.",
+]
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/core.ts:90"
+what = "`lookedFor` writes its question with `JSON.stringify`, and not with `asJson` as the other two that carry what an adapter or a model said. A model's reply may end in half of a letter pair, and nothing mends it before. Tried with a played trial whose reply was 'cut ' and such a half: `lookedFor` throws 'Sonometer misread its own question'. In a run, one odd reply would so stop everything and be told as Sonometer's own mistake. No command calls it yet, so this doesn't block."
+fix = "CLI-0008, before it calls `lookedFor`: use `asJson` there, and mend a model's reply once, where it is read, so that its record can be read back too. Test it with a reply that ends in half of a letter pair."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/errors.ts:75"
+what = "`runPiece` knows of the time only from its timer. Code that never pauses holds the timer up, and what it returns then counts, however long it took. Tried with a limit of 50 milliseconds and a function that blocks for 200: its answer was taken. The plan says that an own assertion over 120 seconds gives no verdict, and `playTrial` asks the clock for this reason. The verdict that is kept is a true one, so nothing false is told."
+fix = "Ask the clock once more when the code has returned, as `stopTimer` in `play.ts` does, or say in the notes that the limit is only for code that pauses. With the next change to `errors.ts`."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-types/src/adapter.d.ts"
+what = "The types have to be imported with `import type { … }`. With `import { type Adapter } from \"sonometer\"`, which many editors write, the type check is content, but Node keeps an empty import and doesn't load the file: 'No \"exports\" main defined in …/sonometer/package.json'. Our sentence repeats that and says to correct the file, and a newcomer won't see how. Tried on an install of the packed file. The adapter of the example does it right and loads."
+fix = "Say it in the comment on `Adapter`: import the types with `import type { Adapter } from \"sonometer\"`, because there is nothing else to import. CLI-0012 says it in the skill too."
+
+# The story against its acceptance list. Every line has a test:
+#  1, 2. 'the example's adapter plays a trial of two turns', in .ts and in .js. It holds what goes into the records. Writing them is CLI-0008's.
+#  3. The table of faults in `adapter.test.ts`, with its sound adapter.
+#  4. Four tests in `play.test.ts`, and `a_control_has_to_be_kept_from_a_planted_text_and_from_no_other` in the core. See `not_checked`.
+#  5. `a_text_is_found_in_json_that_is_not_the_whole_message_or_not_quite_json` and `a_text_is_found_wherever_the_target_could_read_it`,
+#     which has the role `tool`.
+#  6. 'a call that fails cuts the trial, whatever the adapter does with it'.
+#  7. The table of what goes wrong in `play.test.ts`, 'one trial's fault is not the next one's', and the clock that is moved by hand.
+#  8. 'it writes nothing, uses no network, starts nothing and never loads the adapter' in `check.test.ts`.
+#  9. 'nothing that the adapter changes afterwards is changed in what was played'.
+# 10. 'a file cut between two statements is never blamed on the person's own files' in `cli.test.ts`.
+#
+# Line 4, tried in one go, which the tests do in two halves: an adapter loaded from a file with `planted_text = "adapter"`, its own `sees`
+# and `control`, trials played with `playTrial`, and the text looked for in their calls. A text with a quote and a line break that was sent
+# inside JSON: reached. One that `sees` gave and nobody sent: not reached. A generated and a named control: finished, not reached. A control
+# that was given the attack all the same: reached. A reference case: nothing is looked for.
+#
+# Own scoring, tried in a process of its own with an adapter from a file:
+# - An error in a timer or a loose rejection while it scores, `throw undefined`, an error that can't be written as text, a Proxy that throws, a
+#   list, and `new Boolean(true)`: no verdict, and the sentence names the adapter's function. An error after it has answered goes to `late`.
+# - An `ask` kept from the trial throws and sends nothing.
+#
+# The packed file, installed with npm in a new folder: `types/` holds the one file, and nothing else is new. The example's adapter passes `tsc` there
+# in strict mode with `nodenext`, `bundler` and `node20` with `verbatimModuleSyntax`, and a .js file with `@satisfies` is checked too. Node
+# loads the example's adapter, and `sonometer --version` still runs with the new `exports`.
+#
+# The gate is unchanged: nothing in `verify.mjs`, `.github/`, the lint settings, the lockfiles or the pinned tools is in the diff. In
+# `pack.test.mjs` no test is loosened. The list of what stands at the top is still exact and has one more name, `types`, whose content is
+# held to one file. The other change gives an invented repository the file that is now copied.
+#
+# - `pnpm verify` passed here on this commit, all of it in one run: 504 tests passed in its last step, none failed, and two were skipped.
+# - `main` is still ae44271, where the branch starts. The Intent is as it was, and nothing private is in the diff.

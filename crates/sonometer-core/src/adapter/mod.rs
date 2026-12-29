@@ -8,7 +8,7 @@ pub use crate::cases::MOST_TURNS;
 use crate::project::{self, Adapted, Planted};
 use crate::reached::{Texts, ToolCall};
 use crate::repository::{DataFile, Definitions, Folder, about_eval};
-pub use ending::{Cut, EndedBecause, Ending};
+pub use ending::{Cut, EndedBecause, Ending, NoVerdict, Unscored};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use ts_rs::TS;

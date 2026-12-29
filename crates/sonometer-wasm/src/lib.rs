@@ -4,11 +4,11 @@
 
 pub mod question;
 
-use question::{EvalsAdapter, Needed, OneEval, Place, Reading, Texts};
+use question::{EvalsAdapter, Needed, OneEval, Place, PlayedTrial, Reading, Texts};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::json;
-use sonometer_core::adapter::{self, Cut, Ending};
+use sonometer_core::adapter::{self, Cut, Ending, Unscored};
 use sonometer_core::answer;
 use sonometer_core::list;
 use sonometer_core::plan::{self, Reply};
@@ -119,6 +119,20 @@ pub fn request(given: &str) -> String {
 #[wasm_bindgen]
 pub fn ending(question: &str) -> String {
     answered(question, |ending: Ending| Cut::from(ending))
+}
+
+/// A `Reply<String>` to an `Unscored`: the reason why there is no verdict.
+#[wasm_bindgen]
+pub fn no_verdict(question: &str) -> String {
+    answered(question, |unscored: Unscored| unscored.reason())
+}
+
+/// A `Reply<Vec<LookedFor>>` to a `PlayedTrial`: which texts reached the target.
+#[wasm_bindgen]
+pub fn looked_for(question: &str) -> String {
+    answered(question, |of: PlayedTrial| {
+        reached::looked_for(&of.texts, of.played_for, &of.scored_for, &of.calls)
+    })
 }
 
 /// The SHA-256 of a file's content, in hexadecimal.

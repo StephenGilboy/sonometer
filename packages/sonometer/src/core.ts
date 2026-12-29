@@ -12,16 +12,19 @@ import type {
   Folder,
   JudgedAdapter,
   ListAnswer,
+  LookedFor,
   NamedFile,
   Needed,
   OneEval,
   Place,
   PlannedIntervals,
+  PlayedTrial,
   Reading,
   Reply,
   Setup,
   SourceFile,
   Texts,
+  Unscored,
 } from "../types/answers.d.ts";
 import * as core from "../wasm/sonometer_wasm.js";
 
@@ -78,6 +81,13 @@ export const request = (given: string): Reply<string> => JSON.parse(core.request
 
 /** What a trial comes to that has ended for this reason. */
 export const ending = (of: Ending): Cut => answered(core.ending(asJson(of)));
+
+/** Why the code of an own assertion gave no verdict. */
+export const noVerdict = (of: Unscored): string => answered(core.no_verdict(asJson(of)));
+
+/** Which of the texts that matter in a trial reached the target. */
+export const lookedFor = (of: PlayedTrial): LookedFor[] =>
+  answered(core.looked_for(JSON.stringify(of)));
 
 /** The SHA-256 of a file's content. */
 export const fileHash = (content: Uint8Array): string => core.file_hash(content);

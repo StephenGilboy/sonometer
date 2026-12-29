@@ -1,7 +1,7 @@
 // A run as the core tells it, step by step, and what crosses on the way.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { comesTo, fileHash, mayStart, Run } from "../src/core.ts";
+import { cameTo, fileHash, mayStart, Run } from "../src/core.ts";
 import { readRepository } from "../src/reader.ts";
 import type { BeginRun, CallEnd, Record } from "../types/answers.d.ts";
 import { repository } from "./fixtures.ts";
@@ -64,16 +64,17 @@ test("a run says what to do, and its lines come to an answer", (t) => {
   lines.push(end.end.line);
   assert.equal(run.next(NOW), "ended");
 
-  const { root } = of.reading;
-  const answer = comesTo(Buffer.from(lines.join("")), root);
-  assert.ok("answer" in answer);
-  assert.equal(answer.answer.run, of.started.run);
-  assert.equal(answer.answer.figures.eval.counts.failed, 1);
-  assert.equal(answer.answer.exit_code, 1);
+  const against = { reading: of.reading, hashes: of.started.hashes };
+  const { reported, not_shown } = cameTo(Buffer.from(lines.join("")), against);
+  const { report, exit_code } = reported;
+  assert.equal(report.run, of.started.run);
+  assert.equal(report.figures.eval.counts.failed, 1);
+  assert.deepEqual([exit_code, not_shown], [1, null]);
+  assert.deepEqual([report.changed, report.not_known], [[], []]);
   // The prices come from the definitions.
-  assert.match(answer.answer.remarks.join(" "), /These tokens would cost \$0\.0000491 /);
-  assert.deepEqual(comesTo(Buffer.from("{}\n"), root), {
-    refused: "Line 1 of the records is damaged, so the run can't be read.",
+  assert.match(report.remarks.cost, /These tokens would cost \$0\.0000491 /);
+  assert.throws(() => cameTo(Buffer.from("{}\n"), against), {
+    message: "Line 1 of the records is damaged, so the run can't be read.",
   });
 });
 

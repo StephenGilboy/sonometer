@@ -6,9 +6,9 @@ use crate::budget::{Rates, Stop};
 use crate::catalogue::{Role, Scorer};
 use crate::fields::listed;
 use crate::prompts::{JudgeResult, judge_results, other_model};
-use crate::records::{Call, CameBack, Models, Part, Recorded, Records, Why};
+use crate::records::{Call, CameBack, Models, Part, Recorded, Records, Stopping, Why};
 use crate::repository::{Exception, Prices};
-use crate::results::{Comparison, Figures, NotScored, SignTest};
+use crate::results::{Comparison, Figures, Found, NotScored, SignTest};
 use crate::schedule::{Step, next};
 use crate::scoring::LeftOut;
 use crate::scripts::Script;
@@ -52,7 +52,7 @@ pub(super) fn remarks(
 ) -> Remarks {
     let selected = figures.cases.len();
     Remarks {
-        status: status(records, beside),
+        status: status(records, figures, beside),
         trials: no_outcome(figures).into_iter().collect(),
         control: control(records, figures.comparison.as_ref()),
         judge: judge(records),
@@ -67,13 +67,17 @@ pub(super) fn remarks(
     }
 }
 
-fn status(records: &Records, beside: &Beside) -> Vec<String> {
+fn status(records: &Records, figures: &Figures, beside: &Beside) -> Vec<String> {
     let whole = records.remarks().into_iter().map(str::to_string);
     let mut remarks: Vec<String> = script(records).into_iter().chain(whole).collect();
     let named = |parts: &[Part]| {
         let names: Vec<&str> = parts.iter().map(|part| part.name()).collect();
         names.join(", ")
     };
+    // An exception may take away each check that would say so.
+    if records.run.models == Models::Live && !matches!(figures.eval.found, Found::Rate(_)) {
+        remarks.push("There is no rate, so nothing can be concluded from the figures.".into());
+    }
     let compared = beside.compared;
     if !compared.changed.is_empty() {
         remarks.push(format!(
@@ -178,7 +182,7 @@ fn script(records: &Records) -> Option<String> {
     Some(script.map_or(nothing, |it| it.shows()).into())
 }
 
-pub fn no_outcome(figures: &Figures) -> Option<String> {
+fn no_outcome(figures: &Figures) -> Option<String> {
     let cases = &figures.eval.no_outcome_in;
     (!cases.is_empty()).then(|| {
         let of = match few(cases) {
@@ -192,7 +196,7 @@ pub fn no_outcome(figures: &Figures) -> Option<String> {
 }
 
 /// `selected` is how many cases the eval selects.
-pub fn left_out(it: &NotScored, selected: usize) -> String {
+fn left_out(it: &NotScored, selected: usize) -> String {
     let why = match it.why {
         LeftOut::PersonScores => "a person has to score it",
         LeftOut::JudgeNotValidated => "its judge has not passed its validation",
@@ -223,17 +227,20 @@ fn control(records: &Records, comparison: Option<&Comparison>) -> Vec<String> {
     let Some(comparison) = comparison else {
         return vec!["No control was played beside this eval.".into()];
     };
-    let is_early = !matches!(&records.end, Some(end) if end.why == Why::Done);
+    let is_early = was_left_to_play(records);
     let mut remarks = Vec::new();
-    if comparison.is_shared {
-        let shared = "One trial of a control may count for several of these cases.";
-        let early = match is_early {
-            true => {
-                " Not every trial was played, so the two rates can differ though both sides behave the same."
-            }
-            false => "",
-        };
-        remarks.push(format!("{shared}{early}"));
+    let shared = "One trial of a control may count for several of these cases.";
+    let early = "Not every trial was played, so the two rates can differ though both sides behave the same.";
+    let stops_on_success = matches!(
+        records.run.stopping,
+        Recorded::Recorded(Stopping::FirstSuccess { .. })
+    );
+    match (comparison.is_shared, is_early) {
+        (true, true) => remarks.push(format!("{shared} {early}")),
+        (true, false) => remarks.push(shared.into()),
+        // Each side stops by its own results.
+        (false, true) if stops_on_success => remarks.push(early.into()),
+        (false, _) => {}
     }
     if let Some(SignTest::Told(told)) = &comparison.sign_test {
         if told.no_pair > 0 {
@@ -416,17 +423,38 @@ fn stopped(records: &Records, sentence: &str) -> String {
         .into()
 }
 
+/// The recorded reason why a run was stopped, when a report leaves it out.
+pub(super) fn not_shown(records: &Records) -> Option<String> {
+    let Some(Why::Stopped(sentence)) = records.end.as_ref().map(|end| &end.why) else {
+        return None;
+    };
+    (!stopped(records, sentence).ends_with(sentence)).then(|| sentence.clone())
+}
+
 /// Whether the same records, without their end, give this sentence again.
 fn is_of_the_schedule(records: &Records, sentence: &str) -> bool {
+    matches!(without_end(records), Step::End(Why::Stopped(again)) if again == sentence)
+}
+
+/// Whether the run would have gone on to another trial.
+fn was_left_to_play(records: &Records) -> bool {
+    matches!(
+        without_end(records),
+        Step::Play { .. } | Step::Validate { .. }
+    )
+}
+
+/// What would have come next if nothing had ended the run.
+fn without_end(records: &Records) -> Step {
     let open = Records {
         end: None,
         ..records.clone()
     };
-    matches!(next(&open, None), Step::End(Why::Stopped(again)) if again == sentence)
+    next(&open, None)
 }
 
 /// What the run cost, or would have, and what that lacks.
-pub fn cost(records: &Records, figures: &Figures, prices: &Prices) -> String {
+fn cost(records: &Records, figures: &Figures, prices: &Prices) -> String {
     let is_dry = matches!(records.run.models, Models::Script(_));
     let cost = &figures.cost;
     let spent = is_dry.then(|| "Nothing was spent.".to_string());

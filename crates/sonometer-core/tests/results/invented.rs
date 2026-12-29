@@ -128,18 +128,22 @@ pub fn generated(covers: &[&str]) -> RunControl {
     }
 }
 
-/// The prices of a `sonometer.toml`, as the check reads them.
-pub fn prices(rows: &[Value]) -> Prices {
+/// A repository that has these prices in its `sonometer.toml` and nothing else.
+pub fn with_prices(rows: &[Value]) -> Folder<Definitions> {
     let Value::Object(sonometer) = json!({ "price": rows }) else {
         unreachable!("it is a table")
     };
-    let root = Folder::Open(Definitions {
+    Folder::Open(Definitions {
         sonometer: SourceFile::Parsed(sonometer),
         requirements: SourceFile::Missing,
         projects: Folder::Missing,
         exceptions: SourceFile::Missing,
-    });
-    check_repository(&root, &BTreeMap::new()).prices
+    })
+}
+
+/// These prices, as the check reads them.
+pub fn prices(rows: &[Value]) -> Prices {
+    check_repository(&with_prices(rows), &BTreeMap::new()).prices
 }
 
 /// The records of a run, as they grow.

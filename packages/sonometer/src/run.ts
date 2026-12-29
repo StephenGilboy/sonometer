@@ -12,13 +12,13 @@ import type {
   OwnCode,
   OwnVerdict,
   Reading,
-  RunAnswer,
+  ReportAnswer,
   TrialEnded,
   Wanted,
 } from "../types/answers.d.ts";
 import { type LoadedAdapter, loadAdapter } from "./adapter.ts";
 import { commitOf } from "./commit.ts";
-import { comesTo, mayStart, Run } from "./core.ts";
+import { cameTo, mayStart, Run } from "./core.ts";
 import { type Clock, said, withAdapterErrors } from "./errors.ts";
 import { escaped, json } from "./escape.ts";
 import { type CallModel, type NextMessage, playTrial, type Turned } from "./play.ts";
@@ -46,8 +46,11 @@ export type Ran =
   | { problems: Finding[]; exitCode: number }
   | { refused: string[] }
   /** The disk didn't take what had to be written. Then there may be an answer. */
-  | { notWritten: string; ran?: { answer: RunAnswer; folder: string } }
-  | { answer: RunAnswer; folder: string };
+  | { notWritten: string; ran?: Reported }
+  | Reported;
+
+/** What a run came to, and its folder from the repository's root. */
+export type Reported = { answer: ReportAnswer; folder: string };
 
 /** What was asked of the disk, which has a sentence for a person. */
 class NotWritten extends Error {}
@@ -171,7 +174,7 @@ class Loop {
     this.stop = stop;
   }
 
-  async play({ root }: Reading): Promise<Ran> {
+  async play(reading: Reading): Promise<Ran> {
     const { interrupted, progress, tell } = this.world;
     const { folder } = this.store;
     const onInterrupt = () => this.cut.abort(this.run.interrupt());
@@ -189,12 +192,12 @@ class Loop {
       this.stop.throwIfAborted();
     }
     progress({ folder, hasEnded: true });
-    const reply = comesTo(this.store.read(), root);
-    if ("refused" in reply) throw new Error(reply.refused);
-    const { answer } = reply;
-    const report = `${json(answer)}\n`;
+    // Read against what it was started with, so nothing has changed since.
+    const against = { reading, hashes: this.adapter.hashes };
+    const { reported: answer, not_shown } = cameTo(this.store.read(), against);
+    if (not_shown !== null) tell(`The run was stopped: ${escaped(not_shown)}`);
     try {
-      this.store.report(report);
+      this.store.report(`${json(answer.report)}\n`);
     } catch (error) {
       const notWritten = `The run is over, and each of its records was written. Sonometer couldn't write its report, \`report.json\`, to \`${escaped(folder)}\`: ${reason(error)}.`;
       return { notWritten, ran: { answer, folder } };

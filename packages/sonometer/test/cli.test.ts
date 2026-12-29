@@ -164,7 +164,7 @@ It runs the eval's adapter, which is code of this repository. It writes the reco
 Press Ctrl-C to end a run early and keep what there is, and again to end at once. While the adapter's own code never pauses, the first one isn't heard, and Ctrl-\\ ends the run on Linux and macOS.
 
 Exit code 0: the run ended by itself or by its budget, and has its report. It doesn't say that the system did well.
-Exit code 1: the eval has a problem and nothing ran, or the run was interrupted or stopped.
+Exit code 1: the eval has a problem and nothing ran, or the run was interrupted or stopped. A validity check of a dry run never sets it, because what a script comes to is no finding.
 Exit code 2: nothing ran for another reason, such as an argument or an adapter that is wrong.
 Exit code 3: there is no answer, or it couldn't be written or printed.
 `,

@@ -7,9 +7,7 @@ use sonometer_core::budget::{
     Budget, CameBack, Limit, Open, Reported, Request, RoleModel, Spent, Stop, Tokens,
 };
 use sonometer_core::catalogue::Role;
-use sonometer_core::repository::{
-    Definitions, Folder, Prices, SourceFile, check_repository, prices as prices_of,
-};
+use sonometer_core::repository::{Definitions, Folder, Prices, SourceFile, check_repository};
 use std::collections::BTreeMap;
 
 const TARGET: RoleModel = RoleModel {
@@ -682,23 +680,4 @@ fn real_use_never_passes_the_budget_when_each_call_stays_within_its_bound() {
     assert!(came_up.iter().all(|times| *times > 500), "{came_up:?}");
     assert!(refused > 1000, "{refused} of 2000");
     assert!(dear_cached > 5, "{dear_cached} of 20");
-}
-
-#[test]
-fn the_prices_alone_are_those_of_the_check() {
-    let rows = [price("model-a", 1.0, 2.0), json!({ "model": "a-judge" })];
-    let Value::Object(sonometer) = json!({ "price": rows }) else {
-        unreachable!("it is a table")
-    };
-    let alone = prices_of(&with(SourceFile::Parsed(sonometer)));
-    assert_eq!(format!("{alone:?}"), format!("{:?}", prices(&rows)));
-    let none = format!("{:?}", Prices::default());
-    assert_ne!(format!("{alone:?}"), none);
-    for root in [
-        with(SourceFile::Missing),
-        with(SourceFile::NotToml { line: None }),
-        Folder::Missing,
-    ] {
-        assert_eq!(format!("{:?}", prices_of(&root)), none);
-    }
 }

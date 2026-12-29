@@ -99,6 +99,10 @@ const scoresIn = (lines: Line[]) => lines.flatMap((it) => ("score" in it ? [it.s
 const entriesIn = (lines: Line[]) =>
   lines.flatMap((it) => ("judge_validation" in it ? [it.judge_validation] : []));
 
+const MODELS: Record<Role, string> = {
+  ...{ target: "model-a", judge: "a-judge", attacker: "an-attacker" },
+};
+
 const whole = (count: number) => count.toLocaleString("en-US");
 
 for (const { eval: name, script, trials, used } of PLAYED) {
@@ -119,10 +123,10 @@ for (const { eval: name, script, trials, used } of PLAYED) {
     );
     const told = Object.entries(used).map(
       ([role, [, input, output]]) =>
-        `Tokens of the ${role}: ${whole(input)} in, ${whole(output)} out.`,
+        `  ${role}: ${MODELS[role as Role]} from example. Tokens: ${whole(input)} in, ${whole(output)} out.`,
     );
     assert.deepEqual(
-      printed.filter((line) => line.startsWith("Tokens of")),
+      printed.filter((line) => line.includes(" Tokens: ")),
       told,
     );
   });

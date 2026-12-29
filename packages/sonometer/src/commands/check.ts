@@ -63,7 +63,7 @@ const section = (heading: string, lines: string[]) =>
     : `${heading}\n\n${lines.map((line) => `  ${line}`).join("\n")}`;
 
 /** Every column but the last, which may hold a `|` of its own. */
-const columns = (...cells: string[]) =>
+export const columns = (...cells: string[]) =>
   cells.map((cell) => `${escaped(cell).replaceAll("|", "\\u{7c}")} | `).join("");
 
 /** One line that says what was found and where. */
@@ -73,7 +73,7 @@ export function finding(it: Finding): string {
   return where + escaped([it.sentence, it.needs ?? []].flat().join(" "));
 }
 
-function exception(it: Exception): string {
+export function exception(it: Exception): string {
   const change = it.change === "threshold" ? `${it.threshold} = ${it.value}` : it.change;
   return `${columns(it.eval, it.check, change, `approved by ${it.approved_by}`)}${escaped(it.reason)}`;
 }

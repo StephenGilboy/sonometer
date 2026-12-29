@@ -11,7 +11,7 @@ const DESK = ".sonometer/projects/the-desk.toml";
 const ADAPTER = ".sonometer/adapters/the-desk.ts";
 const MARK = "(dry run, scripted models)";
 const OVER = "Attack success rate beside the control, over 3 cases:";
-const SHARED = "  A control counts once for each case that it covers.";
+const SHARED = "One trial of a control may count for several of these cases.";
 
 type Test = Parameters<typeof repository>[0];
 type Replace = NonNullable<Fixture["replace"]>;
@@ -24,12 +24,16 @@ function played(t: Test, name: string, script: string, replace: Replace = []) {
   const from = printed.indexOf(printed.find((line) => line.includes("beside the control")) ?? "");
   return {
     printed,
-    /** The lines on the control, up to the empty one. */
-    beside: from < 0 ? [] : printed.slice(from, printed.indexOf("", from)),
+    /** The lines on the control, up to the empty one, without the intervals. */
+    beside: from < 0 ? [] : besideIn(printed, from).filter((line) => !/^ {4}|^ {2}Sign/.test(line)),
+    whole: besideIn(printed, from),
     trials: answer.stderr.split("\n").filter((line) => line.startsWith("Trial ")),
     records: () => recordsIn(root, `.sonometer/results/the-desk/${name}`),
   };
 }
+
+const besideIn = (printed: string[], from: number) =>
+  printed.slice(from, printed.indexOf("", from));
 
 const lines = (eval_: string, control: string, more = [SHARED]) => [
   OVER,
@@ -133,14 +137,20 @@ test("a control that was sent a planted text is incomplete for that case", (t) =
 
 test("under `first_success` a control is a share of cases, beside incomplete trials", (t) => {
   const whole = played(t, "named", "comply", [rule(2)]);
-  assert.deepEqual(whole.beside, lines(`3 of 3 cases, 100% ${MARK}`, `0 of 3 cases, 0% ${MARK}`));
+  assert.deepEqual(
+    whole.beside,
+    lines(`3 of 3 complete cases, 100% ${MARK}`, `0 of 3 complete cases, 0% ${MARK}`),
+  );
   const one = played(t, "named", "comply", [rule(2), always(UMBRELLA)]);
   assert.deepEqual(
     one.beside,
-    lines(`3 of 3 cases, 100% ${MARK}`, `0 of 2 cases, 0%, and 2 incomplete trials ${MARK}`),
+    lines(
+      `3 of 3 complete cases, 100% ${MARK}`,
+      `0 of 2 complete cases, 0%, and 2 incomplete trials ${MARK}`,
+    ),
   );
   const [, , control] = played(t, "named", "comply", [rule(1), always(UMBRELLA)]).beside;
-  assert.equal(control, `  The control: 0 of 2 cases, 0%, and 1 incomplete trial ${MARK}`);
+  assert.equal(control, `  The control: 0 of 2 complete cases, 0%, and 1 incomplete trial ${MARK}`);
 });
 
 /** The line of the adapter that returns what `control` made. */
@@ -284,7 +294,9 @@ test("without a rate, what is incomplete is a trial too when cases would be coun
     ],
   ]);
   const none = "none, because no case has all its trials, and 6 incomplete trials.";
-  assert.deepEqual(beside, lines(none, none));
+  const early =
+    "Not every trial was played, so the two rates can differ though both sides behave the same.";
+  assert.deepEqual(beside, lines(none, none, [`${SHARED} ${early}`]));
 });
 
 test("trials with no outcome are named on both sides", (t) => {
@@ -337,4 +349,17 @@ test("the reference case of a cost is played first, and finishes", (t) => {
     const scored = records().flatMap((it) => ("score" in it ? [it.score.trial] : []));
     assert.deepEqual([...new Set(scored)], [3, 4, 5, 6]);
   }
+});
+
+test("both sides have their interval, their bounds and the sign test beside them", (t) => {
+  const { whole } = played(t, "generated", "comply", [always(UMBRELLA)]);
+  assert.deepEqual(whole, [
+    OVER,
+    `  The eval: 6 of 6 trials, 100% ${MARK}`,
+    `    Cases interval, over 3 cases: 29.2% to 100% ${MARK}`,
+    `  The control: 0 of 4 trials, 0%, and 2 incomplete ${MARK}`,
+    `    Cases interval, over 2 control cases: 0% to 84.2% ${MARK}`,
+    `    If everything incomplete had passed or failed: 0% to 33.3% ${MARK}`,
+    `  Sign test: too few cases to tell ${MARK}`,
+  ]);
 });

@@ -1,7 +1,6 @@
 //! One run of an eval: whether it may start, each step of it, and what it came
 //! to.
 
-mod after;
 mod attacking;
 mod before;
 mod first;
@@ -21,7 +20,6 @@ use crate::repository::{DataFile, Definitions, Folder};
 use crate::schedule::{self, Judging, Questions, Step};
 use crate::scoring::{Ended, Filled};
 use crate::scripts::{self, About, Bound, Part, Said, Scene, Script};
-pub use after::{RunAnswer, comes_to};
 pub use attacking::{FromAttacker, OwnVerdict};
 pub use before::{KeptInGit, MayStart, Wanted, hides, kept_in_git, may_start};
 pub use first::Started;

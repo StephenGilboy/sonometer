@@ -3,7 +3,7 @@
 use super::checks::changed;
 use super::invented::Came::{F, I, Out, P};
 use super::invented::*;
-use super::report::{Now, eval_now, live, now, of_cases, said, sound};
+use super::report::{EVAL, Now, eval_now, live, now, of_cases, said, sound};
 use super::spent::{call, turn};
 use serde_json::{Value, json};
 use sonometer_core::answer::Remarks;
@@ -283,6 +283,12 @@ fn a_run_is_stopped_by_a_sentence_of_sonometers_own_or_by_one_that_it_does_not_s
     let attacker = "It was stopped: The provider didn't take a call to the attacker, and a run can't go on without its attacker.";
     let quicksand = "Too much quicksand.";
     assert_eq!(ended(with(not_taken(Role::Attacker)), quicksand), attacker);
+    // It is the last call that stopped the run.
+    let later = Written::new(&live(plain(fixed(2), 1)))
+        .record(Record::Call(call(Role::Target, turn(1), None)))
+        .record(Record::Call(not_taken(Role::Attacker)))
+        .trial("a", &[I]);
+    assert_eq!(ended(later, quicksand), attacker);
     // Neither of these stops a run in this version.
     assert_eq!(ended(with(not_taken(Role::Target)), quicksand), unknown);
     assert_eq!(
@@ -452,16 +458,90 @@ fn what_the_comparison_lacks_is_said() {
         ..live(plain(fixed(1), 2))
     };
     let k = PlayedFor::Control(1);
-    let written = || {
-        let own = Written::new(&shared).trial("a", &[P]).trial("b", &[P]);
-        own.play("k", k, true, &[("a", &[P]), ("b", &[P])])
-    };
+    let own = || Written::new(&shared).trial("a", &[P]).trial("b", &[P]);
+    let written = || own().play("k", k, true, &[("a", &[P]), ("b", &[P])]);
     let several = "One trial of a control may count for several of these cases.";
     assert_eq!(control(&written().done()), [several]);
     let early = "Not every trial was played, so the two rates can differ though both sides behave the same.";
-    for records in [written().ended(Why::Interrupted), written().cut_off()] {
+    // The budget may be spent in the last trial, and then none is missing.
+    for records in [written().ended(Why::Budget), written().cut_off()] {
+        assert_eq!(control(&records), [several]);
+    }
+    let one = || {
+        Written::new(&shared)
+            .trial("a", &[P])
+            .play("k", k, true, &[("a", &[P]), ("b", &[P])])
+    };
+    for records in [one().ended(Why::Interrupted), one().cut_off()] {
         assert_eq!(control(&records), [format!("{several} {early}")]);
     }
+
+    // Under `first_success` it is so for a control of its own as well.
+    let of = |rule| Run {
+        controls: vec![generated(&["a", "b"])],
+        ..live(plain(rule, 2))
+    };
+    let round = |rule| {
+        let run = of(rule);
+        let own = Written::new(&run).trials("a", &[F]).trials("b", &[P]);
+        own.controls("a", &[P]).controls("b", &[P])
+    };
+    let whole = round(first_success(2)).trials("b", &[P]);
+    let whole = whole.controls("a", &[P]).controls("b", &[P]);
+    assert_eq!(control(&whole.done()), Vec::<String>::new());
+    assert_eq!(
+        control(&round(first_success(2)).ended(Why::Budget)),
+        [early]
+    );
+    let fixed = control(&round(fixed(2)).ended(Why::Budget));
+    assert_eq!(fixed, Vec::<String>::new());
+}
+
+#[test]
+fn a_live_run_without_a_rate_says_so_even_when_no_check_does() {
+    let sentence = "There is no rate, so nothing can be concluded from the figures.";
+    let none = Written::new(&live(plain(fixed(1), 1)))
+        .trial("a", &[I])
+        .done();
+    let checks = now().report(&none).findings;
+    let excepted = checks.iter().map(|it| {
+        json!({
+            "eval": EVAL, "check": it.check.name(), "change": "does_not_apply",
+            "reason": "The harbour has few cases.", "approved_by": "Ada",
+        })
+    });
+    for exceptions in [vec![], excepted.collect()] {
+        let is_silent = !exceptions.is_empty();
+        let report = Now {
+            exceptions,
+            ..now()
+        }
+        .report(&none);
+        assert_eq!(report.findings.is_empty(), is_silent);
+        let says_so = report.remarks.status.iter().any(|it| it == sentence);
+        assert!(says_so, "{:?}", report.remarks.status);
+    }
+    let dry = changed(none, |it| it.run.models = Models::Script("comply".into()));
+    for records in [sound(), dry] {
+        let said = remarks(&records).status;
+        assert!(said.iter().all(|it| it != sentence));
+    }
+}
+
+#[test]
+fn a_done_run_with_trials_missing_does_not_say_that_there_were_enough() {
+    let rule = Stopping::UntilReached {
+        reached_trials: 2,
+        spare_trials: 0,
+    };
+    let run = live(plain(rule, 1));
+    let short = Written::new(&run).trials("a", &[P]).set_aside("a").done();
+    let sentence =
+        "It ended because no case had a trial left to play, and some had too few that count.";
+    assert_eq!(remarks(&short).ended, sentence);
+    let whole = Written::new(&run).trials("a", &[P, P]).done();
+    let sentence = "It ended because every case had enough trials.";
+    assert_eq!(remarks(&whole).ended, sentence);
 }
 
 #[test]
@@ -498,8 +578,15 @@ fn what_the_sign_test_lacks_is_said() {
     let two = format!("2 cases are in no pair, {because}");
     let early =
         "Not every trial was played, so which cases these are may depend on how the run went.";
-    let expected = [format!("{two} {early}"), uneven(7)];
+    let expected = [two.clone(), uneven(7)];
     assert_eq!(control(run(2).ended(Why::Budget)), expected);
+    // Without the last trial of a control.
+    let mut cut = run(2).cut_off();
+    cut.scores.pop();
+    cut.trials.pop();
+    let of_eight =
+        "In 1 of 7 pairs one side has more scored trials, and so more chances to show the effect.";
+    assert_eq!(control(cut), [format!("{two} {early}"), of_eight.into()]);
 }
 
 // A run from before generated controls could be played.

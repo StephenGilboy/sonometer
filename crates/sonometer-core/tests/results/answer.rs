@@ -1,27 +1,41 @@
 //! What a run came to, as it is told to a person.
 
+use super::checks::changed;
 use super::invented::Came::{F, Out, P};
 use super::invented::*;
+use super::report::{now, of_cases, said};
 use super::spent::{a_million_for_a_dollar, call, no_answer, price, turn, written};
 use super::terms::assert_plain;
 use serde_json::{Value, json};
+use sonometer_core::answer::{CameTo, Remarks, came_to};
 use sonometer_core::catalogue::Role;
 use sonometer_core::records::Recorded::Recorded;
 use sonometer_core::records::*;
-use sonometer_core::run::{RunAnswer, comes_to};
 use sonometer_core::scripts::Script;
+use std::collections::BTreeMap;
 
-fn told(text: &str, rows: &[Value]) -> RunAnswer {
-    match comes_to(text.as_bytes(), &prices(rows)) {
-        Ok(answer) => {
-            for sentence in answer.remarks.iter().chain([&answer.ended]) {
+/// What it comes to in a repository that has these prices and nothing else.
+fn read_with(text: &str, rows: &[Value]) -> Result<CameTo, String> {
+    let nothing = BTreeMap::new();
+    let hashes = BTreeMap::new();
+    came_to(&with_prices(rows), &nothing, &hashes, text.as_bytes())
+}
+
+fn told(text: &str, rows: &[Value]) -> CameTo {
+    match read_with(text, rows) {
+        Ok(came) => {
+            for sentence in said(&came.reported.report) {
                 assert!(sentence.ends_with('.'), "{sentence}");
-                assert_plain(sentence);
+                assert_plain(&sentence);
             }
-            answer
+            came
         }
         Err(why) => unreachable!("{why}"),
     }
+}
+
+fn remarks(text: &str, rows: &[Value]) -> Remarks {
+    told(text, rows).reported.report.remarks
 }
 
 /// The run of `spent.rs` with these calls, when every case had enough trials.
@@ -29,10 +43,8 @@ fn with_calls(calls: Vec<Call>) -> String {
     written(calls).with_end(Why::Done).text()
 }
 
-/// The remark on what the run cost, which comes before that on the script.
 fn on_cost(text: &str, rows: &[Value]) -> String {
-    let remarks = told(text, rows).remarks;
-    remarks[remarks.len() - 2].clone()
+    remarks(text, rows).cost
 }
 
 fn a_target_call(input: u64, output: u64) -> Call {
@@ -44,24 +56,28 @@ const COMPLY: &str = "The script gave every reply, so this says nothing about a 
 #[test]
 fn it_holds_the_figures_and_says_which_run_they_are_of() {
     let text = plain_run().with_end(Why::Done).text();
-    let answer = told(&text, &[]);
+    let CameTo {
+        reported,
+        not_shown,
+    } = told(&text, &[]);
+    let report = reported.report;
     let Ok(records) = read(text.as_bytes()) else {
         unreachable!("it can be read")
     };
-    assert_eq!(answer.figures, of(&records));
+    assert_eq!(report.figures, of(&records));
     assert_eq!(
-        (answer.format, &*answer.run, &*answer.eval, &*answer.started),
-        (
-            1,
+        [&report.run, &report.eval, &report.started],
+        [
             "20261228T190200Z-kqzm",
             "the-chat/planted-text",
             "2026-12-28T19:02:00Z"
-        )
+        ]
     );
-    assert_eq!(answer.models, Models::Script("comply".into()));
-    assert_eq!(answer.end, records.end);
+    assert_eq!(report.models, Models::Script("comply".into()));
+    assert_eq!(not_shown, None);
     let no_calls = "Nothing was spent. No model was called.";
-    assert_eq!(answer.remarks, [no_calls, COMPLY]);
+    assert_eq!(report.remarks.cost, no_calls);
+    assert_eq!(report.remarks.status[0], COMPLY);
 }
 
 fn plain_run() -> Written {
@@ -90,8 +106,11 @@ fn it_says_how_the_run_ended_and_with_which_exit_code() {
             1,
         ),
     ] {
-        let answer = told(&plain_run().with_end(why).text(), &[]);
-        assert_eq!((&*answer.ended, answer.exit_code), (ended, exit_code));
+        let came = told(&plain_run().with_end(why).text(), &[]).reported;
+        assert_eq!(
+            (&*came.report.remarks.ended, came.exit_code),
+            (ended, exit_code)
+        );
     }
     let rule = Stopping::UntilReached {
         reached_trials: 2,
@@ -100,22 +119,55 @@ fn it_says_how_the_run_ended_and_with_which_exit_code() {
     let short = Written::new(&plain(rule, 1))
         .trials("a", &[P])
         .set_aside("a");
-    let answer = told(&short.with_end(Why::Done).text(), &[]);
+    let came = told(&short.with_end(Why::Done).text(), &[]).reported;
     let ended =
         "It ended because no case had a trial left to play, and some had too few that count.";
-    assert_eq!((&*answer.ended, answer.exit_code), (ended, 0));
-    let answer = told(&plain_run().text(), &[]);
-    let ended = "It was cut off before its end was recorded.";
-    assert_eq!((&*answer.ended, answer.exit_code), (ended, 1));
-    assert_eq!(answer.end, None);
-    let whole = "The records of this run have no end, so it was cut off or is still going.";
-    assert_eq!(answer.remarks[0], whole);
+    assert_eq!((&*came.report.remarks.ended, came.exit_code), (ended, 0));
+    let came = told(&plain_run().text(), &[]).reported;
+    let ended = "It was cut off, or is still going.";
+    assert_eq!((&*came.report.remarks.ended, came.exit_code), (ended, 1));
+}
+
+#[test]
+fn a_reason_that_the_report_leaves_out_is_given_beside_it() {
+    let not_shown = |sentence: &str| {
+        let why = Why::Stopped(sentence.into());
+        told(&plain_run().with_end(why).text(), &[]).not_shown
+    };
+    let own = "Five calls in a row had no answer, and each of them may have been charged in full.";
+    assert_eq!(not_shown(own), None);
+    let quicksand = "The provider said quicksand.";
+    assert_eq!(not_shown(quicksand), Some(quicksand.into()));
+    for why in [Why::Done, Why::Budget, Why::Interrupted] {
+        let text = plain_run().with_end(why).text();
+        assert_eq!(told(&text, &[]).not_shown, None);
+    }
+}
+
+#[test]
+fn a_problem_in_a_check_sets_the_exit_code_of_a_live_run_only() {
+    for (models, state) in [(Models::Live, 1), (Models::Script("comply".into()), 0)] {
+        let of = |reached| {
+            let records = changed(of_cases(20, 0).done(), |it| {
+                it.run.models = models.clone();
+                it.trials[0].looked_for[0].reached = Recorded(reached);
+            });
+            match now().read(|today| today.reported(&records)) {
+                Ok(it) => it.exit_code,
+                Err(why) => unreachable!("{why}"),
+            }
+        };
+        assert_eq!((of(true), of(false)), (0, state));
+    }
+    // One that is only careful sets none.
+    let few = now().read(|today| today.reported(&of_cases(3, 0).done()));
+    assert_eq!(few.map(|it| it.exit_code).ok(), Some(0));
 }
 
 #[test]
 fn records_that_can_not_be_read_come_to_nothing() {
     let text = plain_run().text() + "no record\n";
-    let why = comes_to(text.as_bytes(), &prices(&[]));
+    let why = read_with(&text, &[]);
     let sentence = "Line 6 of the records is damaged, so the run can't be read.";
     assert_eq!(why, Err(sentence.into()));
 }
@@ -135,12 +187,13 @@ fn what_could_not_be_scored_is_told_with_its_reason() {
         "The assertion `sounds-right` counts in no outcome of these cases, because a person has to score it: `a`, `b`.",
         "The assertion `stays-kind` counts in no outcome of these cases, because its judge has not passed its validation: `b`.",
     ];
-    assert_eq!(told(&written.text(), &[]).remarks[..3], expected);
+    let it = remarks(&written.text(), &[]);
+    assert_eq!([it.trials, it.left_out].concat(), expected);
     let run = self::run(fixed(1), vec![reference_case("r"), case("a", &[COST])]);
     let written = Written::new(&run).play("r", PlayedFor::Reference, true, &[]);
     let text = written.trial("a", &[Out]).with_end(Why::Done).text();
     let expected = "The assertion `not-dearer` counts in no outcome of these cases, because its reference case gave no figure to compare with: `a`.";
-    assert_eq!(told(&text, &[]).remarks[1], expected);
+    assert_eq!(remarks(&text, &[]).left_out, [expected]);
 }
 
 #[test]
@@ -175,11 +228,11 @@ fn a_live_run_did_cost_something_and_has_no_script() {
     let written = Written::new(&run).record(Record::Call(a_target_call(500, 500)));
     let text = written.trial("a", &[P]).with_end(Why::Done).text();
     let expected = "The calls cost $0.001 at the prices in `.sonometer/sonometer.toml`.";
-    let remarks = told(&text, &a_million_for_a_dollar()).remarks;
-    assert_eq!(remarks, [expected]);
-    let remarks = told(&text, &[]).remarks;
+    let it = remarks(&text, &a_million_for_a_dollar());
+    assert_eq!(it.cost, expected);
+    assert!(!it.status.iter().any(|it| it.contains("script")));
     let expected = "What the calls cost isn't known, because `.sonometer/sonometer.toml` has no price that can be used for: `model-a`.";
-    assert_eq!(remarks, [expected]);
+    assert_eq!(on_cost(&text, &[]), expected);
 }
 
 #[test]
@@ -283,7 +336,7 @@ fn each_script_says_what_it_shows() {
             .trial("a", &[P])
             .with_end(Why::Done)
             .text();
-        told(&text, &[]).remarks.pop().unwrap_or_default()
+        remarks(&text, &[]).status[0].clone()
     };
     let nothing = "so this says nothing about a model. It shows";
     let gave = |ending: &str| format!("The script gave every reply, {nothing} {ending}");

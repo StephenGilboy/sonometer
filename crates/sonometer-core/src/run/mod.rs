@@ -4,4 +4,4 @@ mod after;
 mod before;
 
 pub use after::{RunAnswer, comes_to};
-pub use before::{MayStart, Wanted, hides, may_start};
+pub use before::{MayStart, Wanted, may_start};

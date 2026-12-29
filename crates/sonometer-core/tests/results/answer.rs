@@ -83,11 +83,7 @@ fn it_says_how_the_run_ended_and_with_which_exit_code() {
             "It ended because what was left of the budget didn't cover the next call.",
             0,
         ),
-        (
-            Why::Interrupted,
-            "It was interrupted before every case had enough trials.",
-            1,
-        ),
+        (Why::Interrupted, "It was interrupted.", 1),
         (
             Why::Stopped(sentence.into()),
             "It was stopped: Five calls in a row had no answer, and each of them may have been charged in full.",
@@ -109,7 +105,7 @@ fn it_says_how_the_run_ended_and_with_which_exit_code() {
         "It ended because no case had a trial left to play, and some had too few that count.";
     assert_eq!((&*answer.ended, answer.exit_code), (ended, 0));
     let answer = told(&plain_run().text(), &[]);
-    let ended = "It was cut off before every case had enough trials.";
+    let ended = "It was cut off before its end was recorded.";
     assert_eq!((&*answer.ended, answer.exit_code), (ended, 1));
     assert_eq!(answer.end, None);
     let whole = "The run was cut off, because its records have no end.";
@@ -192,15 +188,15 @@ fn a_cost_that_is_not_known_comes_with_every_reason() {
     let unknown = "Nothing was spent. What the calls would have cost isn't known, because";
     let at_least = "It is at least $0.001.";
     let text = with_calls(vec![no_answer()]);
-    let expected = format!("{unknown} 1 call reported no tokens. {at_least}");
+    let expected = format!("{unknown} 1 call has no tokens on record. {at_least}");
     assert_eq!(on_cost(&text, &rows), expected);
     let text = with_calls(vec![no_answer(), call(Role::Target, turn(1), None)]);
-    let expected = format!("{unknown} 2 calls reported no tokens. {at_least}");
+    let expected = format!("{unknown} 2 calls have no tokens on record. {at_least}");
     assert_eq!(on_cost(&text, &rows), expected);
 
     // The same call has no price either, and both have to be mended.
     let expected = format!(
-        "{unknown} 2 calls reported no tokens, and `.sonometer/sonometer.toml` has no price that can be used for: `model-a`."
+        "{unknown} 2 calls have no tokens on record, and `.sonometer/sonometer.toml` has no price that can be used for: `model-a`."
     );
     assert_eq!(on_cost(&text, &[]), expected);
 
@@ -227,7 +223,7 @@ fn a_cost_that_is_not_known_comes_with_every_reason() {
 
     let text = written(vec![no_answer(), attacker, other]).text();
     let expected = format!(
-        "{unknown} 1 call reported no tokens, and a call may have been open when the run was cut off, and {priced}, and the run doesn't say which model has the role: `attacker`. {at_least}"
+        "{unknown} 1 call has no tokens on record, and a call may have been open when the run was cut off, and {priced}, and the run doesn't say which model has the role: `attacker`. {at_least}"
     );
     assert_eq!(on_cost(&text, &rows), expected);
 }
@@ -244,7 +240,7 @@ fn a_call_that_was_not_taken_leaves_nothing_open() {
     assert_eq!(on_cost(&text, &rows), expected);
     // Nor is it a reason beside another one.
     let text = with_calls(vec![not_taken, no_answer()]);
-    let expected = "Nothing was spent. What the calls would have cost isn't known, because 1 call reported no tokens. It is at least $0.001.";
+    let expected = "Nothing was spent. What the calls would have cost isn't known, because 1 call has no tokens on record. It is at least $0.001.";
     assert_eq!(on_cost(&text, &rows), expected);
 }
 
@@ -253,9 +249,30 @@ fn cached_input_that_nobody_reported_is_told_beside_the_cost() {
     let mut target = price("model-a", 1.0, 1.0);
     target["cached_input_per_million"] = json!(0.1);
     let silent = call(Role::Target, turn(1), Some((900, 100, None)));
-    let text = with_calls(vec![silent; 3]);
+    let text = with_calls(vec![silent.clone(); 3]);
     let expected = "Nothing was spent. These tokens would cost $0.004 at the prices in `.sonometer/sonometer.toml`. 3 calls said nothing of cached input, so the cost could be less, or more where cached input is the dearer one.";
+    assert_eq!(on_cost(&text, &[target.clone()]), expected);
+    // What is known is then no lowest figure.
+    let text = with_calls(vec![silent, no_answer()]);
+    let expected = "Nothing was spent. What the calls would have cost isn't known, because 1 call has no tokens on record. What is known comes to $0.002. 1 call said nothing of cached input, so the cost could be less, or more where cached input is the dearer one.";
     assert_eq!(on_cost(&text, &[target]), expected);
+}
+
+#[test]
+fn a_price_that_can_not_be_used_is_told_apart_from_a_cost_that_is_too_large() {
+    let text = with_calls(Vec::new());
+    let unknown = "Nothing was spent. What the calls would have cost isn't known, because";
+    let mut faulty = price("model-a", 1.0, 1.0);
+    faulty["cached_input_per_million"] = json!("cheap");
+    let no_price = format!(
+        "{unknown} `.sonometer/sonometer.toml` has no price that can be used for: `model-a`."
+    );
+    assert_eq!(on_cost(&text, &[faulty]), no_price);
+    let countless = price("model-a", 1e300, 1.0);
+    assert_eq!(on_cost(&text, &[countless]), no_price);
+    let huge = on_cost(&text, &[price("model-a", 3e26, 1.0)]);
+    let too_large = format!("{unknown} it is too large to work out.");
+    assert!(huge.starts_with(&too_large), "{huge}");
 }
 
 #[test]

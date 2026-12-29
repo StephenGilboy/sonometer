@@ -1,6 +1,7 @@
 //! What a run came to, for whoever prints it. Every sentence about what is
 //! missing is made here.
 
+use crate::budget::Rates;
 use crate::fields::listed;
 use crate::records::{Call, CameBack, End, Models, Recorded, Records, Unreadable, Why, read};
 use crate::repository::Prices;
@@ -76,9 +77,9 @@ fn ended(why: Option<&Why>, figures: &Figures) -> String {
         Some(Why::Budget) => {
             "It ended because what was left of the budget didn't cover the next call.".into()
         }
-        Some(Why::Interrupted) => "It was interrupted before every case had enough trials.".into(),
+        Some(Why::Interrupted) => "It was interrupted.".into(),
         Some(Why::Stopped(sentence)) => format!("It was stopped: {sentence}"),
-        None => "It was cut off before every case had enough trials.".into(),
+        None => "It was cut off before its end was recorded.".into(),
     }
 }
 
@@ -131,9 +132,14 @@ fn cost(records: &Records, figures: &Figures, prices: &Prices) -> String {
                 true => "What the calls would have cost isn't known",
                 false => "What the calls cost isn't known",
             };
-            // With nothing known, at least 0 dollars would say nothing.
-            let at_least = (cost.at_least > 0.0)
-                .then(|| format!(" It is at least {}.", dollars(cost.at_least)));
+            // Input that was cached may have cost less than what is counted here.
+            let known = match cost.cached_input_not_reported {
+                0 => "It is at least",
+                _ => "What is known comes to",
+            };
+            // With nothing known, 0 dollars would say nothing.
+            let at_least =
+                (cost.at_least > 0.0).then(|| format!(" {known} {}.", dollars(cost.at_least)));
             format!("{what}, because {lacks}.{}", at_least.unwrap_or_default())
         }
     };
@@ -163,14 +169,14 @@ fn lacks(records: &Records, figures: &Figures, prices: &Prices) -> Vec<String> {
         };
         match roles.get(&call.role) {
             None => not_named.push(call.role.name()),
-            Some(asked) if prices.price_for(&asked.provider, model).is_none() => {
+            Some(asked) if !has_rates(prices, &asked.provider, model) => {
                 not_priced.push(model.as_str());
             }
             Some(_) => {}
         }
     }
     let reasons = [
-        (without > 0).then(|| format!("{} reported no tokens", calls(without))),
+        (without > 0).then(|| format!("{} no tokens on record", have(without))),
         figures
             .a_call_may_be_missing
             .then(|| "a call may have been open when the run was cut off".to_string()),
@@ -192,6 +198,17 @@ fn lacks(records: &Records, figures: &Figures, prices: &Prices) -> Vec<String> {
         true => vec!["it is too large to work out".into()],
         false => reasons,
     }
+}
+
+/// Also when a part of the price has a fault or can't be counted.
+fn has_rates(prices: &Prices, provider: &str, model: &str) -> bool {
+    let price = prices.price_for(provider, model);
+    price.and_then(|price| Rates::of(&price)).is_some()
+}
+
+fn have(count: u64) -> String {
+    let have = if count == 1 { "has" } else { "have" };
+    format!("{} {have}", calls(count))
 }
 
 fn calls(count: u64) -> String {

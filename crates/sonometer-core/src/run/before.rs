@@ -8,8 +8,8 @@ use crate::finding::{Finding, State};
 use crate::project::{Asks, asks};
 use crate::records::{Budget, Model, Unit};
 use crate::repository::{
-    DataFile, Definitions, Folder, Placed, Repository, about_eval, check_repository, folders,
-    hidden_by, named_files, needed_files,
+    DataFile, Definitions, Folder, Placed, Repository, about_eval, check_repository, folder_parts,
+    folders, hidden_by, named_files, needed_files,
 };
 use crate::schedule::{About, about};
 use crate::scripts::Script;
@@ -79,7 +79,10 @@ pub fn may_start(
         about.as_ref().map(|it| not_played(&wanted.eval, it)),
         Some(no_such_script(&wanted.script)),
         asks.as_ref().map(|it| models(&repository, it, wanted)),
-        results.map(|it| hides_definitions(root, it)),
+        results.map(|it| {
+            let unread = &repository.files_hiding_evals;
+            hides_definitions(root, it, unread).into_iter().collect()
+        }),
     ];
     let reasons: Vec<String> = reasons.into_iter().flatten().flatten().collect();
     match (results, about) {
@@ -87,7 +90,7 @@ pub fn may_start(
             results: results.into(),
         },
         _ if reasons.is_empty() => MayStart::Refused(vec![format!(
-            "`{}` can't run, because a part of it can't be read.",
+            "`{}` can't run, because a part of it can't be read or a number of trials in it is too large to count.",
             wanted.eval
         )]),
         _ => MayStart::Refused(reasons),
@@ -285,19 +288,62 @@ fn one_model(typed: &str) -> Result<(Role, &str), String> {
     }
 }
 
+/// The files of `.sonometer/`, in place of which a run may not make a folder.
+const FILES: [&str; 3] = [
+    ".sonometer/sonometer.toml",
+    ".sonometer/requirements.toml",
+    ".sonometer/exceptions.toml",
+];
+
 /// Everything in the results folder is kept out of git, so it can't hold the
-/// definitions or a file that they name.
-fn hides_definitions(root: &Folder<Definitions>, results: &str) -> Vec<String> {
-    let named = named_files(root).into_iter();
-    let named = named.map(|file| Placed::plain(&file.path));
-    let hidden = hidden_by(results, folders().chain(named));
-    hidden.map(|it| hides(results, &it)).into_iter().collect()
+/// definitions or a file that they name. These are their paths.
+fn kept_in_git(root: &Folder<Definitions>) -> Vec<String> {
+    let named = named_files(root).into_iter().map(|file| file.path);
+    let files = FILES.iter().map(ToString::to_string);
+    let folders = folders().map(|it| it.named);
+    folders.chain(files).chain(named).collect()
 }
 
-/// `hidden` is what the results folder would hide.
-pub fn hides(results: &str, hidden: &Placed) -> String {
-    format!(
-        "A run can't write to the results folder `{results}`, because git has to keep `{}` and leave the results out. Write another folder as `results` in `.sonometer/sonometer.toml`.",
-        hidden.named
-    )
+fn hides_definitions(
+    root: &Folder<Definitions>,
+    results: &str,
+    unread: &[String],
+) -> Option<String> {
+    let kept = kept_in_git(root);
+    let kept = kept.iter().map(|path| Placed::plain(path)).collect();
+    hides(results, results, kept, unread)
+}
+
+/// Why a run can't write to a results folder, when it would hide one of those
+/// that are `kept`. `is_at` is where the folder is, which a link may change.
+/// `unread` are the files that may hold an eval that nobody could read.
+fn hides(results: &str, is_at: &str, kept: Vec<Placed>, unread: &[String]) -> Option<String> {
+    let first = folder_parts(is_at).first().map(ToString::to_string);
+    let is_in = |folder: &str| {
+        let first = first.as_ref();
+        first.is_some_and(|name| name.eq_ignore_ascii_case(folder))
+    };
+    let another = "Write another folder";
+    let (why, advice) = if is_in(".git") {
+        ("git keeps its own files in `.git`".into(), another)
+    } else if let Some(hidden) = hidden_by(is_at, kept) {
+        let why = format!(
+            "git has to keep `{}` and leave the results out",
+            hidden.named
+        );
+        (why, another)
+    } else if !unread.is_empty() && !is_in(".sonometer") {
+        let unread: Vec<&str> = unread.iter().map(String::as_str).collect();
+        let why = format!(
+            "it may hold a file that git has to keep, and not every eval can be read in: {}",
+            listed(&unread)
+        );
+        let advice = "Run `sonometer check` and correct what it finds there, or write a folder in `.sonometer/`";
+        (why, advice)
+    } else {
+        return None;
+    };
+    Some(format!(
+        "A run can't write to the results folder `{results}`, because {why}. {advice} as `results` in `.sonometer/sonometer.toml`."
+    ))
 }

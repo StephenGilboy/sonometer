@@ -495,6 +495,7 @@ fn the_results_folder_may_hold_nothing_that_git_has_to_keep() {
         ("EVALS/", CASES),
         ("tmp/../evals", CASES),
         (CASES, CASES),
+        (".sonometer/exceptions.toml", ".sonometer/exceptions.toml"),
     ] {
         let sentence = format!(
             "A run can't write to the results folder `{results}`, because git has to keep `{kept}` and leave the results out. Write another folder as `results` in `.sonometer/sonometer.toml`."
@@ -510,6 +511,60 @@ fn the_results_folder_may_hold_nothing_that_git_has_to_keep() {
     ] {
         assert_eq!(with_results(results), ready(results));
     }
+    let own = "A run can't write to the results folder `.git/runs`, because git keeps its own files in `.git`. Write another folder as `results` in `.sonometer/sonometer.toml`.";
+    assert_eq!(with_results(".git/runs"), refused(&[own]));
+}
+
+#[test]
+fn what_an_unread_project_names_may_be_in_the_results_folder() {
+    let with_other = |results: &str, other: SourceFile, eval: Value| {
+        let sonometer = parsed(changed(sonometer(), &[("results", json!(results))]));
+        let mut root = Definitions {
+            sonometer,
+            ..definitions(eval)
+        };
+        if let Folder::Open(projects) = &mut root.projects {
+            projects.insert("the-bot.toml".into(), other);
+        }
+        asked(root, &found(), &wanted(&[]))
+    };
+    let bot = json!({ "slug": "says-no", "cases": { "file": "bot/cases.json" } });
+    let hides = "A run can't write to the results folder `bot`, because git has to keep `bot/cases.json` and leave the results out. Write another folder as `results` in `.sonometer/sonometer.toml`.";
+    let read = with_other(
+        "bot",
+        parsed(json!({ "project": { "slug": "the-bot", "name": "The bot" }, "eval": [bot] })),
+        eval_with(&[]),
+    );
+    assert_eq!(read, refused(&[hides]));
+    let unread = "A run can't write to the results folder `bot`, because it may hold a file that git has to keep, and not every eval can be read in: `.sonometer/projects/the-bot.toml`. Run `sonometer check` and correct what it finds there, or write a folder in `.sonometer/` as `results` in `.sonometer/sonometer.toml`.";
+    let others: [fn() -> SourceFile; 4] = [
+        || SourceFile::NotToml { line: Some(3) },
+        || SourceFile::Blocked(Blocked::CannotOpen),
+        || parsed(json!({ "project": { "slug": "the-bot", "name": "The bot" }, "evals": [] })),
+        || parsed(json!({ "eval": ["says-no"] })),
+    ];
+    for other in others {
+        let answer = with_other("bot", other(), eval_with(&[]));
+        assert_eq!(answer, refused(&[unread]));
+        // Nobody names a file in there, so nobody is stopped.
+        let usual = with_other(".sonometer/results", other(), eval_with(&[]));
+        assert_eq!(usual, ready(".sonometer/results"));
+    }
+    // A file that this eval doesn't need has no say in the exit code either.
+    let broken = eval_with(&[("trials_per_case", json!(0))]);
+    let answer = with_other(
+        ".sonometer/results",
+        SourceFile::NotToml { line: None },
+        broken,
+    );
+    assert_eq!(problems(answer).1, 1);
+}
+
+#[test]
+fn a_number_of_trials_that_can_not_be_counted_is_no_part_that_is_unread() {
+    let sentence = "`the-chat/planted-text` can't run, because a part of it can't be read or a number of trials in it is too large to count.";
+    let answer = with(&[("trials_per_case", json!(1e300))], &wanted(&[]));
+    assert_eq!(answer, refused(&[sentence]));
 }
 
 #[test]

@@ -6,7 +6,7 @@ depends_on: [CORE-0012, CORE-0014, CLI-0007]
 paths:
   - packages/sonometer/src/**
   - packages/sonometer/test/**
-  - crates/sonometer-core/src/{catalogue,project,records,reached,results,run,schedule,scripts}/**
+  - crates/sonometer-core/src/{budget,catalogue,project,records,reached,repository,results,run,schedule,scripts,start}/**
   - crates/sonometer-core/tests/**
   - crates/sonometer-types/**
   - crates/sonometer-wasm/**

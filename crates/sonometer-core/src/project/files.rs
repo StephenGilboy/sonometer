@@ -25,27 +25,29 @@ pub enum FileKind {
 /// Every file named by a path with no fault, so none leads outside the
 /// repository.
 pub fn named_files(table: &Table) -> Vec<NamedFile> {
-    let in_eval = |eval: &Table| -> Vec<NamedFile> {
-        let table = |field: &str| eval.get(field).and_then(Value::as_object);
-        let files = [
-            (eval::adapter(eval), FileKind::Adapter),
-            (
-                table(cases::CASES.name).and_then(cases::file),
-                FileKind::Cases,
-            ),
-            (
-                table(judge::JUDGE.name).and_then(judge::file),
-                FileKind::ValidationSet,
-            ),
-        ];
-        let named = |(path, kind): (Option<&str>, FileKind)| {
-            let path = path?.to_string();
-            Some(NamedFile { path, kind })
-        };
-        files.into_iter().filter_map(named).collect()
-    };
     let evals = items(table, "eval").unwrap_or_default();
-    evals.into_iter().flat_map(in_eval).collect()
+    evals.into_iter().flat_map(files_of).collect()
+}
+
+/// Those that one eval names.
+pub fn files_of(eval: &Table) -> Vec<NamedFile> {
+    let table = |field: &str| eval.get(field).and_then(Value::as_object);
+    let files = [
+        (eval::adapter(eval), FileKind::Adapter),
+        (
+            table(cases::CASES.name).and_then(cases::file),
+            FileKind::Cases,
+        ),
+        (
+            table(judge::JUDGE.name).and_then(judge::file),
+            FileKind::ValidationSet,
+        ),
+    ];
+    let named = |(path, kind): (Option<&str>, FileKind)| {
+        let path = path?.to_string();
+        Some(NamedFile { path, kind })
+    };
+    files.into_iter().filter_map(named).collect()
 }
 
 /// A file may be there and not be found, when a folder on the way to it

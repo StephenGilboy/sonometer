@@ -1,6 +1,8 @@
 //! The figures of a run, worked out from its records, and what the eight
 //! validity checks, its report and the status of its eval say after it.
 
+#[path = "results/answer.rs"]
+mod answer;
 #[path = "results/any_run.rs"]
 mod any_run;
 #[path = "results/checks.rs"]

@@ -6,7 +6,7 @@ mod differences;
 mod fields;
 
 pub use crate::project::{ShownField, ShownTable, shown_tables};
-use crate::repository::{SourceFile, results_folder};
+use crate::repository::{SourceFile, folder_parts, hidden_folder, results_folder};
 pub use differences::{Differences, Line, differences};
 pub use fields::fields_page;
 use serde::Serialize;
@@ -156,23 +156,8 @@ fn ignore_line(folder: &str) -> Result<String, &'static str> {
     if folder.contains(char::is_control) {
         return Err("no line can name a folder with a line break or another control character");
     }
-    let mut parts = Vec::new();
-    for part in folder.split(['/', '\\']) {
-        match part {
-            "" | "." => {}
-            ".." => {
-                parts.pop();
-            }
-            _ => parts.push(part),
-        }
-    }
-    // Some systems take `Projects` for `projects`.
-    let lower: Vec<String> = parts.iter().map(|part| part.to_lowercase()).collect();
-    let lower: Vec<&str> = lower.iter().map(String::as_str).collect();
-    if matches!(
-        lower[..],
-        [] | [".sonometer"] | [".sonometer", "projects" | "adapters" | "skills", ..]
-    ) {
+    let parts = folder_parts(folder);
+    if hidden_folder(folder).is_some() {
         return Err("git would then ignore your definitions or skills too");
     }
     let path: String = parts

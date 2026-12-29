@@ -1,0 +1,51 @@
+# Part 2 of 5, after `main` at 9fffdeb (#85, the status and the report) was merged in. It covers the merge, and rounds 1 and 2 of this
+# part (CLI-0008-code-3.toml and CLI-0008-code-4.toml) the rest.
+story = "CLI-0008"
+kind = "code"
+round = 3
+pull_request = 84
+commit = "3ab6ebd781a0b3ccb8168cd6b6309a357c1942e1"
+verdict = "approve"
+reviewed_on = 2026-12-29
+# 9 changes where the two sides meet, each made alone in a copy, with all the tests of the core. A test failed for 8. The other one is
+# the first finding.
+broke = [
+  "What stops a run, which uses the checks that `main` rearranged (3): the validity checks left out, an exception that takes no check away, and a problem before a run that is only careful: 'a_problem_in_the_eval_stops_it', 'an_assertion_that_nothing_can_score_stops_it_whatever_an_exception_says'",
+  "The files that a run needs (4): `exceptions.toml` left out of their paths, or of those that may be unread, a file that isn't TOML taken for a read one, and the case file left out: 'a_problem_in_a_file_that_the_eval_needs_stops_it', 'a_needed_file_that_can_not_be_read_has_exit_code_2', 'report::exceptions_that_cannot_be_read_are_named_as_unknown_and_no_difference_is'",
+  "Whether a run has the definition's own models (1): any model accepted for a role: 'standing::another_provider_or_parameter_is_not_the_definitions_own'",
+  "`repository::prices` (1): no prices at all. Nothing noticed.",
+]
+not_checked = [
+  "What rounds 1 and 2 of this part list as not checked. The code of this part is the same as it was then.",
+]
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/repository/mod.rs:55, `prices`"
+what = "No test calls it. When it gives no prices at all, every test of the core still passes. The code is right: in a copy it gave the same prices as `check_repository` for the example. Nothing uses it yet, but the notes name it as the way to get the prices for `comes_to`, and a fault in it would make every cost unknown."
+fix = "Test it in the part that first calls it: the same prices as `check_repository`, and none when `sonometer.toml` or `.sonometer/` can't be read."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/run/after.rs, `left_out`, and answer/report.rs, `left_out`"
+what = "Both sides brought a sentence for an assertion that is left out, with the same three reasons in other words. `sonometer run` would say \"the judge didn't pass its validation for it\", and a report of the same run \"its judge has not passed its validation\". Neither is wrong."
+fix = "Let CLI-0010, which prints the report, keep one of the two and use it in both."
+
+# The findings of CLI-0008-code-4.toml still stand, and go into parts 4 and 5.
+#
+# What was looked at and found sound:
+#
+# - The merge. Its parents are e6a4757, which adds only the verdict of round 2 to the approved 72f9067, and 9fffdeb, which is `main`. Every
+#   file that changed is the same as on one of the two sides, but for four that both changed. git merged three of them by itself:
+#   `lib.rs`, `project/mod.rs` and `repository/mod.rs`. By hand, only the list in `tests/results.rs` was settled.
+# - Nothing is lost. That list holds every module of both sides, and no name of a test is missing. The 29 Rust tests that this part
+#   added and the 72 that `main` did are all there, and each ran.
+# - The two sides together, with tests of my own in a copy:
+#   - `comes_to` and `Today::report` read the same 1,989 invented runs, live and dry, with controls, left-out assertions, trials set
+#     aside and every kind of end. They agreed on the figures, the run, the models, how it ended and which assertions are left out.
+#   - Four versions of the example may start. A run with the models that `may_start` reads from the definition was then the
+#     definition's own for `Today`, with nothing changed and nothing unknown.
+# - What `main` made visible to the rest of the core, `is_unread` and `PROJECTS`, is used by this part as before.
+# - `pnpm verify` passed on this commit in my own session: 815 Rust tests, and 504 of 506 TypeScript tests with two skipped. `check` is
+#   green on it, and `main` was still at 9fffdeb.
+# - Nothing private is in the merge.

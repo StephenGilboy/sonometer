@@ -2,6 +2,7 @@
 
 mod about;
 mod adapted;
+mod asks;
 mod assertions;
 mod case_file;
 mod cases;
@@ -27,12 +28,13 @@ use crate::finding::Finding;
 use crate::repository::{DataFile, Exception};
 pub use about::{About, Entry, about};
 pub use adapted::{Adapted, NotGiven, Own, Planted, adapted, not_given};
+pub use asks::{Asks, asks};
 pub use assertions::{names_in_braces, own_assertions, use_advice};
 pub use case_file::{Cases, SelectedCase};
 pub(crate) use configured::{Configured, configured};
 pub use definition::{Definition, Scoring, Unusable};
 pub use digested::{Digested, digested};
-pub use files::{FileKind, NamedFile, named_files};
+pub use files::{FileKind, NamedFile, files_of, named_files};
 pub use filled::filled;
 use serde_json::Value;
 pub use shown::{ShownField, ShownTable, shown_tables};

@@ -8,7 +8,8 @@ mod tokens;
 use crate::catalogue::Role;
 use crate::repository::Prices;
 pub use cost::{ActualCost, Used, actual_cost};
-use money::{DOLLAR_DECIMALS, Rates, Rounded, counted};
+pub(crate) use money::Rates;
+use money::{DOLLAR_DECIMALS, Rounded, counted};
 pub use tokens::{Reported, Tokens};
 
 /// So many calls in a row without an answer stop a run.

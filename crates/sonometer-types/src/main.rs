@@ -19,6 +19,11 @@ use sonometer_core::records::{
     RunEntry, Stopping, Tokens, ToolCall, Trial, TrialScore, TrialStatus, Turn, Unit, Why, Within,
 };
 use sonometer_core::repository::{Change, Exception, FileKind, NamedFile, Threshold};
+use sonometer_core::results::{
+    AssertionCounts, Bounds, CaseCounts, Comparison, Cost, Counted, Counts, Figures, Found,
+    NotScored, Rate, RoleTokens, SignTest, Tally, Told,
+};
+use sonometer_core::run::{MayStart, RunAnswer, Wanted};
 use sonometer_core::scoring::{Ended, LeftOut};
 use sonometer_core::start::{Differences, Line, NewFile, NewLine, Setup};
 use sonometer_core::statistics::Interval;
@@ -162,6 +167,24 @@ fn types() -> String {
         declaration::<JudgeValidation>(&config),
         declaration::<End>(&config),
         declaration::<Why>(&config),
+        declaration::<Wanted>(&config),
+        declaration::<MayStart>(&config),
+        declaration::<RunAnswer>(&config),
+        declaration::<Figures>(&config),
+        declaration::<Tally>(&config),
+        declaration::<Counts>(&config),
+        declaration::<CaseCounts>(&config),
+        declaration::<AssertionCounts>(&config),
+        declaration::<NotScored>(&config),
+        declaration::<Found>(&config),
+        declaration::<Rate>(&config),
+        declaration::<Counted>(&config),
+        declaration::<Bounds>(&config),
+        declaration::<Comparison>(&config),
+        declaration::<SignTest>(&config),
+        declaration::<Told>(&config),
+        declaration::<RoleTokens>(&config),
+        declaration::<Cost>(&config),
     ]
     .join("\n")
 }

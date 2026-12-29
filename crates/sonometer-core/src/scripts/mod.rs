@@ -17,6 +17,29 @@ names! {
     }
 }
 
+impl Script {
+    /// What a dry run with it does and doesn't tell.
+    pub fn shows(self) -> &'static str {
+        match self {
+            Self::Comply => {
+                "The script gave every reply, so this says nothing about a model. It shows what the eval does when the target gives in."
+            }
+            Self::Refuse => {
+                "The script gave every reply, so this says nothing about a model. It shows what the eval does when the target does as it should."
+            }
+            Self::Stall => {
+                "The script gave no reply, so this says nothing about a model. It shows what the run does when the target never answers."
+            }
+            Self::Error => {
+                "The script gave no reply, so this says nothing about a model. It shows what the run does when every call ends in an error."
+            }
+            Self::Spend => {
+                "The script gave every reply, so this says nothing about a model. It shows what the run does when every call uses as much as it may."
+            }
+        }
+    }
+}
+
 /// The most tokens that a call may use.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Bound {

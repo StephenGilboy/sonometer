@@ -1,0 +1,104 @@
+# Part 2 of 5, loading an adapter. The first round for this part.
+story = "CLI-0007"
+kind = "code"
+round = 3
+pull_request = 75
+commit = "7f117570f383275b4a3cccb90e6da42f8fc9ed10"
+verdict = "changes"
+reviewed_on = 2026-12-29
+# 91 changes, each made alone in a copy: 52 in TypeScript with `adapter.test.ts`, and 39 in the core with that test on a new
+# WebAssembly, `tests/adapter.rs` and `tests/reached.rs`. The unchanged copies passed. 78 were noticed. One of the other 13 changes nothing.
+broke = [
+  "Finding, importing and listing files (13): missing, blocked or a folder taken for something else, null as a default export, an address without its escapes, loading without end, other syntax not told, the code read from a thrown null, a hash or the parameters left out, a listed link or pipe misjudged: the tests named after each",
+  "The parts (11): each part taken as there, a function without its `this`, a name that every object has, no copy of `files`, `every` as `some`, no `files` at all: 'a sound adapter loads with everything that it has', 'an adapter may be an object of a class' and the table of faults",
+  "`sees` (4): no copy of the case or of the parameters, anything taken as a text, the next case asked after one without end: 'sees gets copies' and others. The last one is noticed because the test never ends",
+  "Half of a letter pair sent to the core as it is (1): the test of that name",
+  "errors.ts (16): an error of no piece called late, a late one dropped or put on the piece, either handler left out or left behind, no wait for the last rejection, a thrown `undefined` lost, a piece that is never over, 12 seconds for 120, a time limit left running, an error lost or one that can't be written, the code run outside its piece: the three tests in a process of their own",
+  "faults.rs (12): each part needed when it isn't or not needed when it is, a text of spaces, a blank question, a function for a judge, the wrong advice, a bad path that is there: the table of faults, `with no planted text`, and tests/adapter.rs",
+  "What an eval needs (13): `sees` never asked without a planted text, controls kept out always or only for `sees`, 60 seconds, a faulty id, places from 1, a named control for a generated one, a name twice, a person's or the catalogue's assertion, entries not looked at or all named: tests/adapter.rs",
+  "reached/ (8): `\\b` and `\\f`, names in every table, `type` that is a table, a limit of 4, and a text given up taken as one that never came, in what was sent, in a reply and at the limit: 'every escape of json is read', 'a text is not found in what is no text for the target' and 'a text with escapes without end is given up'",
+  "NOT NOTICED (7), in TypeScript: five in the second finding, (a) to (e). One splits a path only at `/`, which matters on Windows alone, and one changes nothing",
+  "NOT NOTICED (6), in the core: see the second and third findings",
+]
+not_checked = [
+  "Windows and macOS.",
+  "A file that may not be read, because everything here ran as root. Links that lead nowhere took its place.",
+  "What `sonometer run` does with any of this. No command calls it yet.",
+]
+
+[[finding]]
+blocking = true
+where = "packages/sonometer/src/adapter.ts:52"
+what = "A cut install blames the person's adapter. `partsOf`, `method`, `entryOf` and `texts` run inside the adapter's piece, and stand after `loadAdapter`, which is the only export. So `dist/adapter.js` still loads when it is cut before them. Tried with the sound adapter of the tests, cutting the built file after each of its statements: five of the cuts give 'The adapter `.sonometer/adapters/the-chat.ts` can't be loaded. Node says: `ReferenceError: entryOf is not defined`. Correct the file', or the same with `partsOf`, `method` or `texts`. The story says that this is Sonometer's own fault, with exit code 3, and never a fault of the person's file. `isOurs` can't tell it here, because an adapter may well throw a `ReferenceError` of its own."
+fix = "Put `loadAdapter` last in the file, and say why in a comment. Every cut then takes the export away, and Node refuses to load the file. Tried: the 42 tests pass, and none of the 17 cuts before the end of `loadAdapter` can be loaded any more. Test it as `toml.js` and `places.js` are tested, by cutting `dist/adapter.js` after each statement: either it can't be imported, or the sound adapter loads."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/test/adapter.test.ts:415"
+what = "Six things are right in the code and held by no test. (a) A folder on the way that is a link out of the repository: with `find(root, [path])` in place of `find(root, names(path))`, for the adapter and for `files`, an adapter from outside is loaded and a file from outside is read. This is the story's Security line, so it matters most. (b) A case file that is itself the list: every such eval could stop with an error. The complete example has one. (c) A listed link that leads nowhere can be told as one that leads outside. (d) The adapter that can't be opened, its sentence too. (e) `null` as an entry in `assertions`. (f) A question with both faults, a name that `inputs` lack and an entry that lacks another."
+fix = "One test for each. Tried here for (a) to (e): they pass, and with (a), (b), (c) and (e) broken again they fail. For (a), link `.sonometer/adapters` and `prompts` to a folder outside. For (b), take `list` out of the definition and write the list alone. For (c) and (d), link to `nowhere`, which gives `cannot_open` also when the tests run as root."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/reached.rs:440"
+what = "Three small gaps in the tests of the core. (a) The limit of 20 can be 5 or 99. (b) A text that is given up can end the search of its request, although the next message holds the line: the test has the line in another call. (c) `lacking_an_input` can look at the other judged assertions of the eval too, because no test has two."
+fix = "(a) A backslash followed by `u005c` 20 times is looked through to its end, and 21 times isn't. (b) Put both messages in one request. (c) Two assertions that a judge scores, where an entry for the other one lacks an input."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/adapter.ts:126"
+what = "One odd thing that an adapter throws is told as Sonometer's own mistake. `throw { get code() { throw new Error(\"x\") } }` makes `notLoaded` throw outside the piece, and `loadAdapter` rejects. The same for a `toString` that leaves a timer which throws, since `said` runs the adapter's code outside its piece too. Nobody writes that by accident, but `said` already allows for anything thrown."
+fix = "Read `code` in a `try`, as `said` does for the text. Tried. Leave the `toString` as it is, or call `said` in the piece."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/adapter/faults.rs:30"
+what = "The advice `node <file>` shows the place is not true for a part that throws when it is read, such as `get start() { throw … }`, which is one of the tested faults. Node loads such a file, prints nothing and exits 0. The advice also can't be copied when the path has a space or a `#`, as in the test 'an address is made of any file name'."
+fix = "Say it only of an error that came while the file was imported, and for a part say which: 'throws when its `start` is read'. Or leave the advice out for that case. Put the path in quotes when it needs them."
+
+[[finding]]
+blocking = false
+where = "development/notes/CLI-0007.md:32"
+what = "An adapter, or something it imports, that calls `process.exit()` while it loads ends Sonometer with exit code 0 and nothing printed. Tried, with `process.exit()` and `process.exit(0)`. A script would take that for a run that went well. The plan says that the types tell an adapter not to do it, and `adapter.d.ts` doesn't. The notes for CLI-0008 don't name it either."
+fix = "A sentence in the comment of `Adapter`, and one in the notes for CLI-0008: until the output is written, an `exit` that Sonometer didn't ask for has to end with exit code 3 and a sentence. A listener for `exit` can set `process.exitCode`."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/reached/mod.rs:83"
+what = "When a reply couldn't be searched to its end, nobody knows whether the target said the text. An `assistant` message that holds it afterwards still counts as sent by somebody else, so `reached` is recorded as true. Tried: a reply that holds the line 25 escapes deep, and the line given back plain. It takes a text more than 20 deep, so it hardly matters. The test's comment, 'Nor can anyone say then whether the target has said it', promises more than the code does."
+fix = "After such a reply, take an `assistant` message that holds the text as unreadable, not as reached. Or say in the comment that it counts."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/adapter/faults.rs:82"
+what = "The core calls an adapter sound when `sees` was never asked about a selected case, and leaves the case out of the texts: a test expects just that. With `planted_text = \"adapter\"`, such a case would be played with nothing looked up and nobody told. TypeScript always asks for every case, unless one took too long, so it can't happen today."
+fix = "Let the core refuse it: when `sees` is there and was to be asked, a case with no answer is a fault, unless another one took too long."
+
+# The three findings of CLI-0007-code-2.toml are done, but for the gaps in the third finding here:
+# - 1, the slow search. In a release build, the 40 KB that took 15 seconds take 0.08. The worst texts found, 1 MB each: `u005c` again and
+#   again 1.9 seconds, thirty at a time 1.3, a ligature that becomes 18 letters 0.7, all others below 0.2. Fifty turns with 2 KB of it
+#   in every reply took 4.7 seconds in all. It grows with the length and no longer with its square. What still does is a long
+#   text to look for that repeats itself: 20,000 times `a` and then `b`, in 40,000 times `a`, took 0.4 seconds, and 9.5 with escapes
+#   without end. That is the comparison of CORE-0009, and nobody plants such a text.
+#   A text that is given up is never recorded as one that didn't reach, whether it is in a message or in a reply, and beside others.
+#   JSON 16 deep, 295 KB, was still searched to its end.
+# - 2, the four unnoticed changes. Each is noticed now.
+# - 3, the comment on names in a schema. True, and the notes say the same.
+#
+# The findings of CLI-0007-plan-2.toml that bind this part: `stop` is aborted first and the rejection comes when the work has ended
+# (tested), the comments of the contract say (a) to (e), and the notes tell CLI-0008 to end the process itself.
+#
+# What the orchestrator asked about, tried and sound unless a finding says otherwise:
+# - Whose an error is: timers and rejections while loading and in `sees`, a `fetch` and a socket that fail, an adapter with a listener of
+#   its own for uncaught errors, and a rejection that nobody awaits in a `sees` that returned, which goes to `late`.
+# - Links: the file itself, a folder on the way, a chain that leaves the repository at its second step, a link to `/proc`, a loop, a link
+#   to nowhere, and one that stays inside, which loads. Paths with `..`, a zero character, `__proto__`, and a file taken for a folder.
+# - Odd adapters: a revoked proxy, a default export that is a promise or a number, `files` of a class of its own, a `sees` that gives
+#   an object with `then`, a String object or a rejection with nothing.
+# - The cases: a byte order mark, a field written twice and a field called `__proto__` come out as JavaScript reads the file. A whole
+#   number above 2^53 loses its last digits, as for any program in JavaScript.
+#
+# Checked:
+# - `pnpm verify` passed here on this commit, and `check` is green on it. `main` is still 71f7848, where the branch starts.
+# - Every rule is in the core. The diff touches nothing that Stephen merges himself, and no Intent. Nothing private is in it, and no
+#   test was weakened.

@@ -1,0 +1,80 @@
+# Part 1 of 3. It approves the commit. The findings below are for part 2, which changes the same comments again.
+story = "CLI-0013"
+kind = "code"
+round = 1
+pull_request = 100
+commit = "aad92b5400c26d72a9f85d1fe15d051e07651284"
+verdict = "approve"
+reviewed_on = 2026-12-29
+broke = [
+  "`tool_choice` beside an empty list of tools is accepted: what_is_no_request_is_refused_with_the_place_and_the_reason",
+  "`tool_choice` without tools is accepted: the same test",
+  "`tool_choice` takes any text: the same test",
+  "`reasoning_effort` takes null: the same test",
+  "`chat_template_kwargs` has to be a list: a_request_is_sent_as_the_adapter_wrote_it and six more",
+  "`reasoning_effort` is dropped from what is sent: a_request_is_sent_as_the_adapter_wrote_it and one more",
+  "`tool_choice` is dropped from what is sent: the same two",
+  "`chat_template_kwargs` is dropped from what is sent: the same two and one more",
+  "`chat_template_kwargs` is sorted by name: parameters_and_template_arguments_keep_the_order_they_were_written_in",
+  "`chat_template_kwargs` loses its fields that are null: a_request_is_sent_as_the_adapter_wrote_it and one more",
+  "`model` is the judge's when there is one: 9 tests of a run",
+  "`model` is the attacker's when there is one: 12 tests of a run",
+  "`model` is the provider's name: 40 tests of a run",
+  "`model` is empty in a control: 10 tests of a run",
+  "`model` is empty in a reference case: 5 tests of a run",
+  "60 bytes of a request aren't held: 17 tests",
+  "A call that used exactly what was held counts as over it: 50 tests",
+  "`play.ts` leaves `model` out: start is handed four things, and an adapter is told the target's model",
+  "`play.ts` always says `model-a`: an adapter is told the target's model, and what it sends for it is on record",
+  "`run.ts` gives an empty `model` to a generated control: no test of the six files that play trials. See the second finding",
+]
+not_checked = [
+  "Anything in the other repository.",
+  "Which of the three fields a provider takes, and how it counts thinking. No call was made.",
+  "macOS and Windows.",
+]
+
+# What was asked, and what I found:
+#
+# 1. The three fields. In the built package, `chat_template_kwargs` stands in the record in the order in which the adapter wrote it, with
+#    its nulls, large and small numbers. `tool_choice` is refused without tools and beside an empty list. `n`, `model` and
+#    `parallel_tool_calls` are refused by their names. A field that is `undefined` is left out, as everywhere in JSON.
+# 2. The budget. In five evals of the ferry office, with an adapter that sends `chat_template_kwargs`, every call to the target held the
+#    bytes of its recorded request and 200, the limit. The test on thinking has both sides of the edge, and the plan now says it as it is.
+# 3. `model`. In the same five evals, with and without `--model target=model-z`, every call was told the model that its record names. They
+#    have a generated control, a named one, a reference case, an attacker and a judge. It comes from the first record.
+# 4. The digest. It has the hashes of the adapter's file and of those in `files`, and of nothing that is only imported. The notes are right,
+#    and the comments in `adapter.d.ts` say nothing that is wrong.
+# 5. An adapter from before. I built `main` at 0df7af0 beside it and played the ferry office's five evals with all seven scripts on both.
+#    The exit codes, and the request, the reply, what was held and what was spent of all 274 calls are the same. I compared the printed text
+#    of one of them, and only the times and the run's name differ.
+# 6. Nothing in the diff, the commits or the pull request names the other repository, as far as this one can show.
+#
+# The plan's edit says what the nine findings of its second review ask, and changes nothing else. The fourth, on a `multiple` below 2, isn't
+# in it. That finding leaves the choice to part 2, so the review of part 2 has to look for it.
+#
+# `pnpm verify` passed on this commit in my own session, and `check` is green on it. `main` is still 0df7af0, where the branch starts.
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/reached/request.rs, the comment on `chat_template_kwargs`"
+what = "Some models' templates take documents in this field, so a text in it can reach the target. Sonometer doesn't look there, as the plan says, but records that the text did not reach it. In a dry run of an eval that plants its text there, `saw_it` said that the text was missing from what the target was sent. With the text there in a generated control, the control was recorded as free of it, and nothing was said."
+fix = "Say in the comment that Sonometer doesn't look for the planted text in it, so the text belongs in `messages`. Better still: when the text is found there and nowhere else, record that it isn't known whether it reached the target."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/run.ts:222"
+what = "No test in TypeScript plays a control or a reference case and looks at the `model` that `start` was given. An empty one for a generated control went unnoticed. The core's tests do notice it, so only the handing over is open."
+fix = "Have one test play a generated control with `--model` and an adapter that sends its `model`, and look at every call."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/test/play.test.ts:800"
+what = "The test is called \"start is handed four things, and a reply holds three\", and it now checks for five."
+fix = "Say five."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/reached/request.rs, the comments on `tool_choice` and `reasoning_effort`"
+what = "An author reads these. The first doesn't say that `tool_choice` is refused without tools. The second says that what a model thinks counts as output, while the plan and the notes say that this isn't known yet of any provider."
+fix = "Add \"only beside `tools`\" to the first. In the second, say that the budget counts on the provider's limit on output covering what the model thinks."

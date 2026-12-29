@@ -48,6 +48,11 @@ impl<'a> CaseFile<'a> {
         self.cases.iter().any(|case| case.id == Some(id))
     }
 
+    /// Whether exactly one case has this id.
+    pub fn has_one(&self, id: &str) -> bool {
+        self.cases.iter().any(|case| case.own_id() == Some(id))
+    }
+
     /// Whether `check` reports an id. What isn't found may be that very one.
     pub fn has_faulty_id(&self) -> bool {
         let selected = self.selected();

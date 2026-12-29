@@ -137,18 +137,6 @@ impl<'a> Definition<'a> {
         }
     }
 
-    /// Whether a run may add trials for a control alone, which are no trials of
-    /// a selected case. Only sound controls can rule it out, and the case of a
-    /// sound one is never selected.
-    pub fn may_run_more_for_controls(&self) -> bool {
-        let is_run = |kind: &Control| match kind {
-            Control::Named | Control::Generated => true,
-            Control::Argued => false,
-        };
-        self.controls()
-            .map_or(true, |kinds| kinds.iter().any(is_run))
-    }
-
     pub fn role(&self, role: Role) -> Result<RoleEstimate<'a>, Unusable> {
         let read = |name: &str| {
             let field = format!("{}.{}.{name}", roles::ROLES.name, role.name());

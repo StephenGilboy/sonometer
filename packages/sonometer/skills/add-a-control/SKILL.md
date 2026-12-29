@@ -64,4 +64,4 @@ argument = "Only the planted document contains the line, so the chat cannot say 
 ## Done when
 
 - `happens_anyway` is no longer a `problem`. With a named or generated control it is `not known` until a run, and with an argued one it is `careful`.
-- You have told the Owner which kind you chose and why. Trials for a control cost money too, and the estimated cost leaves them out.
+- You have told the Owner which kind you chose and why. Trials for a control cost money too, and the estimated cost counts them: compare it with the one before.

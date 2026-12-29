@@ -1,9 +1,11 @@
 //! What is in a validation set, against the assertions that a judge scores.
 
+use super::about::Entry as RunEntry;
 use super::assertions::{ASSERTIONS, Judged, judged};
 use super::{Known, judge};
 use crate::fields::{Fault, Kind, Place, Table};
 use crate::finding::Finding;
+use crate::records;
 use serde_json::Value;
 
 const FIELD: &str = "validation_set";
@@ -37,6 +39,47 @@ pub fn is_unreadable(eval: &Table, known: &Known) -> bool {
     path(eval).and_then(is_unreadable).unwrap_or_default()
 }
 
+/// The list in the validation set. The inner `None` is an eval that names no
+/// set, and the outer one a set that can't be told.
+pub fn list<'a>(eval: &Table, known: &Known<'a>) -> Option<Option<&'a [Value]>> {
+    let judge = match eval.get(judge::JUDGE.name) {
+        None => return Some(None),
+        Some(judge) => judge.as_object()?,
+    };
+    if !judge.contains_key(judge::VALIDATION_SET.name) {
+        return Some(None);
+    }
+    let path = judge::file(judge)?;
+    let set = known.files.get(path)?.value(path).ok()?;
+    Some(Some(set.as_array()?))
+}
+
+/// The entries that the judge is asked about. There are none when no judge
+/// scores or no set is named, and `None` when they can't be told.
+pub fn entries(eval: &Table, known: &Known) -> Option<Vec<RunEntry>> {
+    let judged = judged(eval)?;
+    if judged.is_empty() {
+        return Some(Vec::new());
+    }
+    let Some(list) = list(eval, known)? else {
+        return Some(Vec::new());
+    };
+    if !faults_of(eval, list).is_empty() {
+        return None;
+    }
+    let entry = |(place, value): (usize, &Value)| {
+        let assertion = read(eval, &judged, &[], place, value).assertion.ok()?;
+        Some(RunEntry {
+            place,
+            entry: records::RunEntry {
+                id: text(value.get("id")?)?.into(),
+                assertion: assertion.name.into(),
+            },
+        })
+    };
+    Some((1..).zip(list).filter_map(entry).collect())
+}
+
 /// It depends on the definition alone, so a fault in the cases hides nothing
 /// here.
 pub fn check(place: &Place, eval: &Table, known: &Known) -> Vec<Finding> {
@@ -54,6 +97,10 @@ fn faults(eval: &Table, set: &Value) -> Vec<Fault> {
             needs: "Write a list, with `id`, `shown` and `verdict` in each entry.".into(),
         }];
     };
+    faults_of(eval, list)
+}
+
+fn faults_of(eval: &Table, list: &[Value]) -> Vec<Fault> {
     if list.is_empty() {
         return vec![Fault {
             sentence: "The validation set is empty.".into(),

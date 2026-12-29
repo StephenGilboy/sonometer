@@ -142,6 +142,13 @@ pub fn scoring(eval: &Table, name: &str) -> Scoring {
     }
 }
 
+/// Whether an assertion measures a case against a reference case.
+pub fn takes_a_reference(eval: &Table, name: &str) -> bool {
+    let entry = eval.get(ASSERTIONS.name).and_then(|it| it.get(name));
+    let used = entry.and_then(Value::as_object).and_then(Use::of);
+    matches!(used, Some(Use::Catalogue(it)) if it.inputs().contains(&Input::Reference))
+}
+
 /// The name and scorer of each assertion in a project file that the repository
 /// holds itself. One with a fault in either is left out.
 pub fn own_assertions(table: &Table) -> Vec<(&str, Scorer)> {

@@ -74,23 +74,46 @@ pub fn reference_cases<'a>(
     file: &CaseFile<'a>,
     selected: &[&Case<'a>],
 ) -> Vec<&'a str> {
-    let mut ids = Vec::new();
-    for name in &file.selection.assertions {
+    let names = file.selection.assertions.iter();
+    let of_name = |name: &&'a str| {
         let mut inputs = used_inputs(eval, name);
         inputs.retain(|input| input.taken_for == Some(Input::Reference));
-        for case in selected.iter().filter(|case| case.has_assertion(name)) {
-            for input in &inputs {
-                match input.source {
-                    Source::Value(id) => ids.push(id),
-                    source => {
-                        let values = held(source, name, case).into_iter().flatten();
-                        ids.extend(values.filter_map(Value::as_str));
-                    }
-                }
-            }
+        let of_case = |case: &&Case<'a>| references(&inputs, name, case);
+        let ids: Vec<_> = selected.iter().flat_map(of_case).flatten().collect();
+        ids
+    };
+    names.flat_map(of_name).collect()
+}
+
+/// The one case that a case's cost is measured against. `None` when it can't be
+/// told, or when two entries of the assertion name different ones.
+pub fn reference_case<'a>(
+    eval: &'a Table,
+    file: &CaseFile<'a>,
+    name: &str,
+    case: &Case<'a>,
+) -> Option<&'a str> {
+    let mut inputs = used_inputs(eval, name);
+    inputs.retain(|input| input.taken_for == Some(Input::Reference));
+    let ids: Vec<&str> = references(&inputs, name, case)
+        .into_iter()
+        .collect::<Option<_>>()?;
+    let (first, others) = ids.split_first()?;
+    let is_one = others.iter().all(|id| id == first) && file.has_one(first);
+    is_one.then_some(first)
+}
+
+/// What each entry of an assertion gives for these inputs. `None` is a missing
+/// id, or one that isn't a text.
+fn references<'a>(inputs: &[UsedInput<'a>], name: &str, case: &Case<'a>) -> Vec<Option<&'a str>> {
+    let of_input = |input: &UsedInput<'a>| match input.source {
+        Source::Value(id) if case.has_assertion(name) => vec![Some(id)],
+        source => {
+            let values = held(source, name, case).into_iter();
+            values.map(|value| value.and_then(Value::as_str)).collect()
         }
-    }
-    ids
+    };
+    inputs.iter().flat_map(of_input).collect()
 }
 
 /// What a case holds for an input of one assertion. A case that isn't scored

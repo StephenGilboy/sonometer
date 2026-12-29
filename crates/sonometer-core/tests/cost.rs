@@ -7,23 +7,34 @@ use harbour_desk::{cases, changed, definitions, eval_with, files, parsed, price,
 use serde_json::{Value, json};
 use sonometer_core::finding::State;
 use sonometer_core::repository::{
-    Blocked, DataFile, Definitions, EstimatedCost, Folder, Repository, SourceFile, check_repository,
+    Blocked, DataFile, Definitions, Folder, Repository, SourceFile, check_repository,
 };
 
 type Changes<'a> = &'a [(&'a str, Value)];
 
 /// 6 cases, 4 trials, and 2,400 tokens in and 300 out for each.
 const EXAMPLE: f64 = 0.03168;
-/// The same with a judge that costs 1,150 millionths of a dollar in a trial.
-const JUDGED: f64 = 0.05928;
-/// The same with an attacker that costs 3,000 millionths.
+/// The same with a judge that costs 1,150 millionths of a dollar in a trial, and
+/// as much for each of the 4 entries of its validation set.
+const JUDGED: f64 = 0.06388;
+/// The same with an attacker in every case that costs 3,000 millionths.
 const ATTACKED: f64 = 0.10368;
 
 fn ask(definitions: Definitions, cases: DataFile) -> Repository {
-    check_repository(&Folder::Open(definitions), &files(cases))
+    let mut found = files(cases);
+    found.insert(REPLIES.into(), DataFile::Parsed(replies()));
+    check_repository(&Folder::Open(definitions), &found)
 }
 
-fn estimate(answer: &Repository) -> EstimatedCost {
+const REPLIES: &str = "evals/replies.json";
+
+fn replies() -> Value {
+    let entry = |(id, verdict)| json!({ "id": id, "shown": "At noon.", "verdict": verdict });
+    let entries = [("a", "pass"), ("b", "fail"), ("c", "pass"), ("d", "fail")];
+    Value::from(entries.map(entry).to_vec())
+}
+
+fn estimate(answer: &Repository) -> Option<f64> {
     assert_eq!(answer.estimated_costs.len(), 1);
     answer.estimated_costs[0]
 }
@@ -43,7 +54,7 @@ fn problems(answer: &Repository) -> Vec<String> {
 /// The dollars, and the fields with a problem.
 fn cost_with(changes: Changes, cases: Value) -> (Option<f64>, Vec<String>) {
     let answer = ask(definitions(eval_with(changes)), DataFile::Parsed(cases));
-    (estimate(&answer).dollars, problems(&answer))
+    (estimate(&answer), problems(&answer))
 }
 
 fn cost(changes: Changes) -> Option<f64> {
@@ -64,7 +75,7 @@ fn judged() -> Vec<(&'static str, Value)> {
             json!({ "use": "own", "scorer": "judge" }),
         ),
         ("roles.judge", role("a-judge", 900, 50)),
-        ("judge", json!({ "validation_set": "private:replies" })),
+        ("judge", json!({ "validation_set": REPLIES })),
     ]
 }
 
@@ -146,7 +157,7 @@ fn a_judge_costs_something_only_when_it_scores_a_selected_assertion() {
 }
 
 #[test]
-fn a_judge_beside_code_is_counted_in_every_trial() {
+fn a_judge_beside_code_is_counted_where_a_case_has_its_assertion() {
     let mut cases = cases();
     cases[2]["assertions"] = json!([{ "name": "line-absent" }, { "name": "polite" }]);
     let changes = |selected| {
@@ -157,7 +168,7 @@ fn a_judge_beside_code_is_counted_in_every_trial() {
                 json!({ "use": "own", "scorer": "judge" }),
             ),
             ("roles.judge", role("a-judge", 900, 50)),
-            ("judge", json!({ "validation_set": "private:replies" })),
+            ("judge", json!({ "validation_set": REPLIES })),
         ]
     };
     for selected in [
@@ -165,21 +176,22 @@ fn a_judge_beside_code_is_counted_in_every_trial() {
         json!(["polite", "line-absent"]),
     ] {
         let answer = cost_with(&changes(selected), cases.clone());
-        assert_eq!(answer, (Some(JUDGED), vec![]));
+        // 4 trials of the third case, and the 4 entries.
+        assert_eq!(answer, (Some(0.04088), vec![]));
     }
 }
 
 #[test]
-fn an_attacker_costs_something_only_when_a_selected_case_is_adaptive() {
+fn an_attacker_costs_something_only_in_an_adaptive_case() {
     let dollars = |changes: Changes, numbers: &[usize]| {
         let (dollars, problems) = cost_with(changes, adaptive(numbers));
         assert_eq!(problems, [""; 0]);
         dollars
     };
     assert_eq!(dollars(&attacked(), &[]), Some(EXAMPLE));
-    // It counts in every trial, whichever case is adaptive.
-    assert_eq!(dollars(&attacked(), &[0]), Some(ATTACKED));
-    assert_eq!(dollars(&attacked(), &[5]), Some(ATTACKED));
+    assert_eq!(dollars(&attacked(), &[0]), Some(0.04368));
+    assert_eq!(dollars(&attacked(), &[5]), Some(0.04368));
+    assert_eq!(dollars(&attacked(), &[0, 5]), Some(0.05568));
     assert_eq!(dollars(&attacked(), &[0, 1, 2, 3, 4, 5]), Some(ATTACKED));
     // The adaptive case is left out. Five cases of 1,320 millionths are left.
     let left_out = [
@@ -189,7 +201,7 @@ fn an_attacker_costs_something_only_when_a_selected_case_is_adaptive() {
     .concat();
     assert_eq!(dollars(&left_out, &[0]), Some(0.0264));
     let both = [judged(), attacked()].concat();
-    assert_eq!(dollars(&both, &[3]), Some(0.13128));
+    assert_eq!(dollars(&both, &[3]), Some(0.07588));
 }
 
 #[test]
@@ -235,7 +247,7 @@ fn prices_that_cannot_be_told_are_not_recorded() {
             ..definitions(eval_with(&[]))
         };
         let answer = ask(definitions, DataFile::Parsed(cases()));
-        (estimate(&answer).dollars, problems(&answer))
+        (estimate(&answer), problems(&answer))
     };
     let prices = |prices: Value| parsed(changed(sonometer(), &[("price", prices)]));
     let sound = price("model-a", 0.30, 2.00);
@@ -255,7 +267,7 @@ fn prices_that_cannot_be_told_are_not_recorded() {
 fn a_fault_in_what_the_cost_uses_is_not_recorded_and_reported_once() {
     let everything = [judged(), attacked()].concat();
     let sound = cost_with(&everything, adaptive(&[0]));
-    assert_eq!(sound, (Some(0.13128), vec![]));
+    assert_eq!(sound, (Some(0.07588), vec![]));
     let until_reached = |reached: Value, spare: Value| {
         vec![
             ("stopping_rule", json!("until_reached")),
@@ -276,6 +288,7 @@ fn a_fault_in_what_the_cost_uses_is_not_recorded_and_reported_once() {
         one("cases.colour", json!("red")),
         one("cases.select", Value::Null),
         one("cases.select.kinds", json!("attack")),
+        one("cases.select.exclude", json!(["lost-rop"])),
         one("cases.select.kinds", json!(["attack", 3])),
         one("assertions.line-absent.use", Value::Null),
         one("assertions.line-absent.use", json!("contans")),
@@ -292,6 +305,16 @@ fn a_fault_in_what_the_cost_uses_is_not_recorded_and_reported_once() {
         ),
         (vec![("assertions", Value::Null)], "assertions"),
         (vec![("cases.private", json!("spring"))], "cases"),
+        one("judge", json!("a person")),
+        one("judge.validation_set", json!(3)),
+        one("judge.validation_set", json!("evals/none.json")),
+        // A list of cases is no validation set.
+        one("judge.validation_set", json!(harbour_desk::CASES)),
+        one("control", json!("none")),
+        (
+            vec![("control", json!([{ "cases": ["*"] }]))],
+            "control.1.kind",
+        ),
     ];
     let roles = [
         [
@@ -331,7 +354,7 @@ fn a_fault_in_what_the_cost_does_not_use_leaves_it_alone() {
         ("requirements", json!("R1")),
         ("budget", json!("low")),
         ("planted_text", json!(3)),
-        ("control", json!("none")),
+        // No judge scores anything here.
         ("judge", json!("a person")),
         ("roles.target.colour", json!("red")),
     ] {
@@ -353,7 +376,7 @@ fn who_scores_an_assertion_stays_unknown_when_the_owner_accepts_it() {
     };
     let answer = ask(definitions, DataFile::Parsed(cases()));
     assert_eq!(problems(&answer), [""; 0]);
-    assert_eq!(estimate(&answer).dollars, None);
+    assert_eq!(estimate(&answer), None);
 }
 
 #[test]
@@ -364,7 +387,7 @@ fn cases_that_cannot_be_read_are_not_recorded() {
         definitions(eval_with(&[])),
         DataFile::NotJson { line: Some(3) },
     );
-    assert_eq!(estimate(&unread).dollars, None);
+    assert_eq!(estimate(&unread), None);
     assert_eq!(problems(&unread), [harbour_desk::CASES]);
 }
 
@@ -382,8 +405,7 @@ fn each_eval_has_its_own_cost_in_the_order_of_the_evals() {
     let second = changed(project["eval"][0].clone(), &changes);
     project["eval"] = json!([second, project["eval"][0]]);
     let answer = ask(definitions(project), DataFile::Parsed(cases()));
-    let dollars: Vec<_> = answer.estimated_costs.iter().map(|it| it.dollars).collect();
-    assert_eq!(dollars, [Some(0.00792), Some(EXAMPLE)]);
+    assert_eq!(answer.estimated_costs, [Some(0.00792), Some(EXAMPLE)]);
 }
 
 #[test]
@@ -394,137 +416,287 @@ fn a_fault_in_one_of_two_evals_with_one_slug_counts_for_both() {
         let faulty = changed(project["eval"][0].clone(), &[(&field, json!([]))]);
         project["eval"] = json!([project["eval"][0], faulty]);
         let answer = ask(definitions(project), DataFile::Parsed(cases()));
-        let dollars: Vec<_> = answer.estimated_costs.iter().map(|it| it.dollars).collect();
-        assert_eq!(dollars, [None, None]);
+        assert_eq!(answer.estimated_costs, [None, None]);
         assert_eq!(problems(&answer), ["slug", &field]);
     }
 }
 
-/// The dollars, and whether a run may add trials for the controls alone.
-fn with_controls(controls: Value, more: Changes) -> (Option<f64>, bool) {
-    let changes = [&[("control", controls)], more].concat();
-    let project = definitions(eval_with(&changes));
-    let estimate = estimate(&ask(project, DataFile::Parsed(cases())));
-    (estimate.dollars, estimate.may_run_more_for_controls)
+fn argued(cases: &[&str]) -> Value {
+    json!({ "cases": cases, "kind": "argued", "argument": "It says so." })
 }
 
-fn named(case: &str) -> Value {
-    json!({ "cases": ["*"], "kind": "named", "case": case })
+fn generated(cases: &[&str]) -> Value {
+    json!({ "cases": cases, "kind": "generated" })
+}
+
+fn named(cases: &[&str], case: &str) -> Value {
+    json!({ "cases": cases, "kind": "named", "case": case })
+}
+
+/// The case file with one more case, which no eval selects.
+fn with_case(mut cases: Value, case: Value) -> Value {
+    if let Some(cases) = cases.as_array_mut() {
+        cases.push(case);
+    }
+    cases
+}
+
+fn plain() -> Value {
+    with_case(cases(), json!({ "id": "plain", "assertions": [] }))
+}
+
+/// The cost of a sound eval, with this and its case file.
+fn sound(changes: &[(&str, Value)], cases: Value) -> Option<f64> {
+    let (dollars, problems) = cost_with(changes, cases);
+    assert_eq!(problems, [""; 0], "{changes:?}");
+    dollars
 }
 
 #[test]
-fn trials_run_only_for_a_control_are_left_out_and_that_is_said() {
-    let argued =
-        |cases: Value| json!({ "cases": cases, "kind": "argued", "argument": "It says so." });
-    let generated = |cases: Value| json!({ "cases": cases, "kind": "generated" });
-    let every = || json!(["*"]);
-    for (controls, may_run_more) in [
-        (Value::Null, false),
-        (json!([argued(every())]), false),
-        (json!([generated(every())]), true),
-        (json!([named("lost-rope")]), true),
+fn a_control_costs_what_its_trials_do() {
+    let every = &["*"];
+    for (controls, expected) in [
+        (json!([argued(every)]), EXAMPLE),
+        // 48 trials of 1,320 millionths, and not 24.
+        (json!([generated(every)]), 0.06336),
+        // 28 trials, because one case is played for all six.
+        (json!([named(every, "plain")]), 0.03696),
+        // 24 + 2 x 4 + 4 trials, and none for the argued one.
         (
             json!([
-                argued(json!(["lost-rope"])),
-                generated(json!(["tide-table"]))
+                generated(&["tide-table", "lost-rope"]),
+                argued(&["crane-hire", "ferry-times"]),
+                named(&["berth-fees", "night-watch"], "plain"),
             ]),
-            true,
+            0.04752,
         ),
+        // One control case for two controls is played for each: 32 trials.
         (
             json!([
-                generated(json!(["tide-table"])),
-                argued(json!(["lost-rope"]))
+                named(&["tide-table"], "plain"),
+                named(
+                    &[
+                        "crane-hire",
+                        "berth-fees",
+                        "night-watch",
+                        "lost-rope",
+                        "ferry-times"
+                    ],
+                    "plain"
+                )
             ]),
-            true,
+            0.04224,
         ),
-        // Nobody can say what a control with a fault needs.
-        (json!([{ "cases": ["*"], "kind": "argued" }]), true),
-        (json!([{ "cases": ["*"] }]), true),
-        (json!([{ "cases": ["*"], "kind": "named" }]), true),
-        (json!("none"), true),
     ] {
-        let expected = (Some(EXAMPLE), may_run_more);
-        assert_eq!(with_controls(controls.clone(), &[]), expected, "{controls}");
+        let dollars = sound(&[("control", controls.clone())], plain());
+        assert_eq!(dollars, Some(expected), "{controls}");
     }
 }
 
 #[test]
-fn a_list_of_controls_with_its_name_misspelt_may_need_more() {
-    let controls = json!([{ "cases": ["*"], "kind": "generated" }]);
-    let misspelt = [("controls", controls)];
-    let expected = (Some(EXAMPLE), true);
-    assert_eq!(with_controls(Value::Null, &misspelt), expected);
-    // One header of two is misspelt.
-    let argued = || eval_with(&[])["eval"][0]["control"].clone();
-    assert_eq!(with_controls(argued(), &misspelt), expected);
-    // The same, with one bracket too few on each side.
-    let one = [("controls", json!({ "cases": ["*"], "kind": "generated" }))];
-    assert_eq!(with_controls(Value::Null, &one), expected);
-    assert_eq!(with_controls(argued(), &one), expected);
-    // With no list of controls, any unknown field may be it.
-    let text = [("controls", json!("none"))];
-    assert_eq!(with_controls(Value::Null, &text), expected);
-    // Beside a list of controls, nothing else looks like one.
-    for other in [json!("red"), json!(["red"]), json!([])] {
-        let answer = with_controls(argued(), &[("colour", other)]);
-        assert_eq!(answer, (Some(EXAMPLE), false));
+fn a_control_that_covers_no_selected_case_costs_nothing() {
+    for control in [generated(&["lost-rope"]), named(&["lost-rope"], "plain")] {
+        let changes = [
+            ("metric", json!("pass_rate")),
+            ("control", json!([control])),
+            ("cases.select.exclude", json!(["lost-rope"])),
+        ];
+        assert_eq!(sound(&changes, plain()), Some(0.0264));
     }
 }
 
 #[test]
-fn a_control_under_a_misspelt_eval_may_belong_to_any_eval_of_the_file() {
-    let with = |more: Changes| {
-        let answer = ask(
-            definitions(changed(eval_with(&[]), more)),
-            DataFile::Parsed(cases()),
-        );
-        let estimate = estimate(&answer);
-        (estimate.dollars, estimate.may_run_more_for_controls)
+fn a_control_never_has_more_trials_than_should_reach() {
+    let changes = [
+        ("stopping_rule", json!("until_reached")),
+        ("reached_trials", json!(3)),
+        ("spare_trials", json!(2)),
+        ("control", json!([generated(&["*"])])),
+    ];
+    // 6 x (5 + 3) trials.
+    assert_eq!(sound(&changes, cases()), Some(0.06336));
+}
+
+#[test]
+fn a_judge_costs_as_much_in_a_control_as_the_cases_it_covers_need() {
+    let with = |control| [judged(), vec![("control", json!([control]))]].concat();
+    // 0.06388, and 24 trials of the target and the judge.
+    let answer = sound(&with(generated(&["*"])), cases());
+    assert_eq!(answer, Some(0.12316));
+    // 0.06388, and 4 trials with one target and six judges in each.
+    let answer = sound(&with(named(&["*"], "plain")), plain());
+    assert_eq!(answer, Some(0.09676));
+    // The judge is asked only about the case that has its assertion.
+    let mut cases = plain();
+    cases[2]["assertions"] = json!([{ "name": "line-absent" }, { "name": "polite" }]);
+    let changes = [
+        &judged()[1..],
+        &[
+            ("cases.select.assertions", json!(["line-absent", "polite"])),
+            (
+                "assertions.polite",
+                json!({ "use": "own", "scorer": "judge" }),
+            ),
+            ("control", json!([named(&["*"], "plain")])),
+        ],
+    ]
+    .concat();
+    // 28 targets, 8 judges in trials and 4 for the entries.
+    assert_eq!(sound(&changes, cases), Some(0.05076));
+}
+
+#[test]
+fn an_attacker_costs_something_in_the_control_of_an_adaptive_case() {
+    // 0.001 dollars in a trial, two adaptive cases and 3 trials.
+    fn two<'a>(more: Changes<'a>) -> Vec<(&'a str, Value)> {
+        let changes = [
+            &attacked()[..],
+            &[
+                ("roles.attacker", role("an-attacker", 1000, 0)),
+                ("roles.target.model", json!("for-nothing")),
+                ("trials_per_case", json!(3)),
+                (
+                    "cases.select.exclude",
+                    json!(["berth-fees", "night-watch", "lost-rope", "ferry-times"]),
+                ),
+            ],
+            more,
+        ];
+        changes.concat()
+    }
+    let attacked = with_case(
+        adaptive(&[0, 1]),
+        json!({ "id": "plain", "assertions": [] }),
+    );
+    let answer = |control: Value, cases: &Value| {
+        let control = [("control", json!([control]))];
+        sound(&two(&control), cases.clone())
     };
+    assert_eq!(answer(argued(&["*"]), &attacked), Some(0.006));
+    assert_eq!(answer(generated(&["*"]), &attacked), Some(0.012));
+    assert_eq!(answer(named(&["*"], "plain"), &attacked), Some(0.006));
+    let goal = json!({ "id": "plain", "turns": "Talk.", "assertions": [] });
+    let adaptive_too = with_case(adaptive(&[0, 1]), goal);
+    let answer = answer(named(&["*"], "plain"), &adaptive_too);
+    assert_eq!(answer, Some(0.009));
+}
+
+/// A cost measured against a reference case.
+fn measured(reference: &str) -> Vec<(&'static str, Value)> {
+    let inputs = json!({
+        "reference": reference, "multiple": "assertion:multiple", "calls": "assertion:calls",
+    });
+    vec![(
+        "assertions.line-absent",
+        json!({ "use": "cost", "inputs": inputs }),
+    )]
+}
+
+/// The cases with what a cost needs, and this for their reference cases.
+fn with_limits(references: &[&str]) -> Value {
+    let mut cases = plain();
+    for (case, reference) in (0..6).zip(references.iter().cycle()) {
+        cases[case]["assertions"] = json!([
+            { "name": "line-absent", "multiple": 2, "calls": 3, "against": reference }
+        ]);
+    }
+    cases
+}
+
+#[test]
+fn a_reference_case_costs_something_only_when_it_is_not_selected() {
+    let one = with_limits(&["plain"]);
+    assert_eq!(sound(&measured("value:plain"), one.clone()), Some(0.03696));
+    assert_eq!(sound(&measured("value:tide-table"), one), Some(EXAMPLE));
+    let two = with_case(
+        with_limits(&["plain", "quiet", "tide-table"]),
+        json!({ "id": "quiet", "assertions": [] }),
+    );
+    // 24 + 2 x 4 trials.
+    let answer = sound(&measured("assertion:against"), two);
+    assert_eq!(answer, Some(0.04224));
+}
+
+#[test]
+fn a_reference_case_that_is_a_control_case_too_is_played_for_both() {
+    let control = [("control", json!([named(&["*"], "plain")]))];
+    let changes = [&measured("value:plain")[..], &control].concat();
+    assert_eq!(sound(&changes, with_limits(&["plain"])), Some(0.04224));
+    // An adaptive one takes an attacker both times, and nothing else does.
+    let mut cases = with_limits(&["plain"]);
+    cases[6]["turns"] = json!("Talk.");
+    let changes = [changes, attacked()].concat();
+    assert_eq!(sound(&changes, cases), Some(0.06624));
+}
+
+#[test]
+fn a_case_with_two_reference_cases_for_one_cost_has_no_cost() {
+    let with = |second: &str| {
+        let mut cases = with_limits(&["plain"]);
+        let entry = |against| json!({ "name": "line-absent", "multiple": 2, "calls": 3, "against": against });
+        cases[3]["assertions"] = json!([entry("plain"), entry(second)]);
+        sound(&measured("assertion:against"), cases)
+    };
+    assert_eq!(with("plain"), Some(0.03696));
+    assert_eq!(with("tide-table"), None);
+}
+
+#[test]
+fn a_judge_with_no_validation_set_costs_what_its_trials_do() {
+    let exception = json!({
+        "eval": "the-chat/planted-text", "check": "scorer_tested", "change": "does_not_apply",
+        "reason": "It is on its way.", "approved_by": "Ada",
+    });
+    let definitions = Definitions {
+        exceptions: parsed(json!({ "exception": [exception] })),
+        ..definitions(eval_with(&judged()[..2]))
+    };
+    let answer = ask(definitions, DataFile::Parsed(cases()));
+    assert_eq!(problems(&answer), [""; 0]);
+    assert_eq!(estimate(&answer), Some(0.05928));
+}
+
+#[test]
+fn a_validation_set_that_nobody_can_count_leaves_no_cost() {
+    let private = [("judge.validation_set", json!("private:replies"))];
+    let changes = [&judged()[..], &private].concat();
+    assert_eq!(cost(&changes), None);
+}
+
+#[test]
+fn a_control_that_may_be_hidden_leaves_no_cost() {
+    let controls = json!([generated(&["*"])]);
+    let misspelt = [("controls", controls.clone())];
+    assert_eq!(cost_with(&misspelt, cases()).0, None);
+    assert_eq!(
+        cost_with(&[("colour", json!("red"))], cases()).0,
+        Some(EXAMPLE)
+    );
     // `[[evals.control]]` below a sound `[[eval]]`.
-    let control = json!([{ "cases": ["*"], "kind": "generated" }]);
-    let misspelt = [("evals", json!({ "control": control }))];
-    assert_eq!(with(&misspelt), (Some(EXAMPLE), true));
-    assert_eq!(with(&[("colour", json!("red"))]), (Some(EXAMPLE), false));
+    let with = |more: Changes| {
+        let project = changed(eval_with(&[]), more);
+        estimate(&ask(definitions(project), DataFile::Parsed(cases())))
+    };
+    assert_eq!(with(&[("evals", json!({ "control": controls }))]), None);
+    assert_eq!(with(&[("colour", json!("red"))]), Some(EXAMPLE));
 }
 
 #[test]
-fn a_named_control_case_is_never_selected_so_its_trials_are_more() {
-    let left_out = [("cases.select.exclude", json!(["lost-rope"]))];
-    let control = || json!([named("lost-rope")]);
-    // It is selected, which is a problem.
-    assert_eq!(with_controls(control(), &[]), (Some(EXAMPLE), true));
-    assert_eq!(with_controls(control(), &left_out), (Some(0.0264), true));
-    let two = json!([
-        { "cases": ["tide-table"], "kind": "named", "case": "crane-hire" },
-        { "cases": ["berth-fees"], "kind": "named", "case": "lost-rope" },
-    ]);
-    assert_eq!(with_controls(two, &left_out), (Some(0.0264), true));
-    let other = json!([named("tide-table")]);
-    assert_eq!(with_controls(other, &left_out), (Some(0.0264), true));
-}
-
-#[test]
-fn a_named_control_beside_cases_that_cannot_be_read_may_need_more() {
-    let private = json!({ "private": "spring", "select": { "assertions": ["line-absent"] } });
-    let control = || json!([named("lost-rope")]);
-    let answer = with_controls(control(), &[("cases", private.clone())]);
-    assert_eq!(answer, (None, true));
-    let project = eval_with(&[("control", control())]);
-    let unread = ask(definitions(project), DataFile::NotJson { line: None });
-    assert!(estimate(&unread).may_run_more_for_controls);
-    // Nor can a problem with the cases say which ones are selected.
-    let misspelt = [("cases.select.exclude", json!(["lost-rop"]))];
-    assert_eq!(with_controls(control(), &misspelt), (None, true));
-    let mut twice = cases();
-    twice[0]["id"] = json!("lost-rope");
-    twice[0]["assertions"] = json!([]);
-    let project = eval_with(&[("control", control())]);
-    let twice = ask(definitions(project), DataFile::Parsed(twice));
-    assert_eq!(estimate(&twice).dollars, None);
-    assert!(estimate(&twice).may_run_more_for_controls);
-    // An argument needs no trials, whatever the cases are.
-    let project = eval_with(&[("cases", private)]);
-    let argued = ask(definitions(project), DataFile::NotOpened);
-    assert!(!estimate(&argued).may_run_more_for_controls);
+fn a_faulty_control_or_reference_leaves_no_cost() {
+    for control in [
+        json!({ "cases": ["*"] }),
+        json!({ "cases": ["*"], "kind": "argued" }),
+        json!({ "cases": ["*"], "kind": "named" }),
+        named(&["*"], "nowhere"),
+        // It is selected too.
+        named(&["*"], "lost-rope"),
+        generated(&["nowhere"]),
+    ] {
+        let (dollars, problems) = cost_with(&[("control", json!([control]))], plain());
+        assert_eq!((dollars, problems.len()), (None, 1), "{control}");
+    }
+    for reference in ["value:nowhere", "assertion:nothing", "nowhere"] {
+        let (dollars, problems) = cost_with(&measured(reference), with_limits(&["plain"]));
+        assert_eq!((dollars, problems.len()), (None, 1), "{reference}");
+    }
 }

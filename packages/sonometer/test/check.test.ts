@@ -85,9 +85,9 @@ const rest = (text: string) =>
   text.replace(/^Findings(: none|\n\n[\s\S]*?)\n\n/, "").replace(/\n\n[^\n]*\n$/, "");
 
 const ABOUT_COSTS =
-  "An estimated cost is right only if the numbers of tokens in the definition are. It leaves out model roles that the eval doesn't need, and running the judge on its validation set.";
+  "An estimated cost is the most that a run could cost if the numbers of tokens in the definition are right and no reply has to be asked for twice. It leaves out model roles that the eval doesn't need.";
 const NOT_RECORDED =
-  "A cost is not recorded when no price for a model could be read from `.sonometer/sonometer.toml`, when the cases can't be read, when nothing says what scores an assertion, when a field it needs has a problem, or when it is too large to work out.";
+  "A cost is not recorded when no price for a model could be read from `.sonometer/sonometer.toml`, when the cases or the validation set can't be read, when nothing says what scores an assertion, when a case names two reference cases for one assertion, when a field it needs has a problem, which may be one of a control, or when it is too large to work out.";
 const EVAL = "  the-chat/planted-text\n    Status: Not run yet\n    Estimated cost: ";
 const NONE = "Requirements that no eval names: none\n\nApproved exceptions in use: none";
 
@@ -134,10 +134,7 @@ test("what follows the findings is said in the words that fit", (t) => {
   const excepted = (line: string) =>
     `${evals("$0.03168, the most this eval could cost")}Requirements that no eval names: none\n\nApproved exceptions in use\n\n  the-chat/planted-text | ${line} | approved by Ada | It was agreed in an invented meeting.`;
   const rows: [Partial<Fixture>, string][] = [
-    [
-      OTHERS.generatedControl,
-      `${evals("$0.03168, and trials run only for a control are not included")}${NONE}`,
-    ],
+    [OTHERS.generatedControl, `${evals("$0.06336, the most this eval could cost")}${NONE}`],
     [OTHERS.noPrice, unrecorded + NONE],
     [{ write: { [SONOMETER]: "not TOML" } }, unrecorded + NONE],
     [OTHERS.privateCases, unrecorded + NONE],
@@ -192,7 +189,7 @@ test("each eval has its own cost, beside files that may hold more", (t) => {
 ${EVAL}$0.03168, the most this eval could cost
   the-desk/planted-text
     Status: Not run yet
-    Estimated cost: $0.0396, and trials run only for a control are not included
+    Estimated cost: $0.0792, the most this eval could cost
 
 ${ABOUT_COSTS}
 

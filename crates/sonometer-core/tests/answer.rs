@@ -120,7 +120,6 @@ fn the_complete_example_gives_the_whole_answer() {
             "cases": "evals/cases.json",
             "status": "Not run yet",
             "estimated_cost": 0.03168,
-            "may_run_more_for_controls": false,
         }],
         "files_hiding_evals": [],
         "requirements_not_tested": [],
@@ -677,7 +676,7 @@ fn an_eval_says_where_its_cases_are() {
     let not_recorded = |cases: Value| {
         json!({
             "id": "the-chat/planted-text", "cases": cases, "status": "Not run yet",
-            "estimated_cost": "not recorded", "may_run_more_for_controls": false,
+            "estimated_cost": "not recorded",
         })
     };
     assert_eq!(
@@ -704,17 +703,7 @@ fn an_eval_says_where_its_cases_are() {
 }
 
 #[test]
-fn an_eval_says_whether_a_control_may_add_trials() {
-    let control = json!([{ "cases": ["*"], "kind": "generated" }]);
-    let answer = ask(definitions(eval_with(&[("control", control)])));
-    assert_eq!(
-        json_of(&answer)["evals"][0]["may_run_more_for_controls"],
-        json!(true)
-    );
-}
-
-#[test]
-fn each_eval_has_its_own_cost_and_says_what_its_own_controls_need() {
+fn each_eval_has_its_own_cost_with_that_of_its_own_controls() {
     let mut project = example();
     let eval = |changes: &[(&str, Value)]| changed(example()["eval"][0].clone(), changes);
     let generated = json!([{ "cases": ["*"], "kind": "generated" }]);
@@ -736,19 +725,13 @@ fn each_eval_has_its_own_cost_and_says_what_its_own_controls_need() {
     let evals = answer["evals"].as_array().cloned().unwrap_or_default();
     let found: Vec<Value> = evals
         .iter()
-        .map(|it| {
-            json!([
-                it["id"],
-                it["estimated_cost"],
-                it["may_run_more_for_controls"]
-            ])
-        })
+        .map(|it| json!([it["id"], it["estimated_cost"]]))
         .collect();
     let expected = json!([
-        ["the-chat/one-trial", 0.00792, false],
-        ["the-chat/two-trials", 0.01584, true],
-        ["the-chat/no-price", "not recorded", false],
-        ["the-chat/planted-text", 0.03168, false],
+        ["the-chat/one-trial", 0.00792],
+        ["the-chat/two-trials", 0.03168],
+        ["the-chat/no-price", "not recorded"],
+        ["the-chat/planted-text", 0.03168],
     ]);
     assert_eq!(Value::from(found), expected);
 }

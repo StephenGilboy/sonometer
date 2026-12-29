@@ -1,0 +1,92 @@
+# Part 3 of 5: an attacker goes on until its attack has worked. It meets acceptance lines 3, 4 and 5, the adaptive rows of line 1,
+# and line 7 for the attacker. The third finding of CLI-0009-code-1.toml and the first of CLI-0009-code-2.toml are settled.
+story = "CLI-0009"
+kind = "code"
+round = 3
+pull_request = 92
+commit = "4e422fc662da41107f01c8d3f991f1ba38b53434"
+verdict = "approve"
+reviewed_on = 2026-12-29
+# 55 changes, each made alone in a copy. Those to the core ran against `running`, `run` and `scripts`, or `running` alone, and
+# those to TypeScript against `own`, `run-stop` and `score`, most of them `ferry` and `run` too. The unchanged code passed.
+broke = [
+  "NOT NOTICED, three that matter in this part: what own code said is kept by case and not by assertion (the first finding), a run that has to stop is looked at before the turns that are left, and the scripted attacker isn't told what it may not say (both in the second)",
+  "NOT NOTICED, six that wait for part 4: see the third finding",
+  "NOT NOTICED, four that change nothing: the tries of every role counted, as the target is never asked in a turn that the attacker hasn't started. The sentence of `prompts::Next::Stop`, as the run has stopped with it already. The control's sentence for a reference case, whose attack can't work. And the stray calls looked for in another trial, which was so before and only matters for a cost",
+  "the order in `message` (3): the stop before the attack that worked, no stop at all, the turns that are left before the attack that worked: `a_run_that_has_to_end_still_says_that_the_attack_had_worked`, `an_interrupt_ends_a_trial_at_the_attacker`, `a_goal_of_one_turn_is_over_after_the_opening`",
+  "the calls (7): tries of another turn, the call in the turn before, a token less held, asked as the target, no reason in the record, no sentence after two tries, a call that wasn't taken doesn't stop the run: `a_message_that_can_not_be_used_is_asked_for_once_more`, `the_attacker_gets_its_goal_and_the_turns_so_far_and_nobody_else_does`, `what_stops_a_run_does_so_at_the_attacker`",
+  "how a trial ends (2): giving up is finished, and finished is an error: `a_trial_goes_on_until_the_attack_has_worked_or_no_turn_is_left`",
+  "own code in the core (5): that of every case, one that a person scores, a verdict of another case or of another assertion, one turn too many: `own_code_is_named_for_each_turn_and_only_its_fail_ends_the_trial`",
+  "the scripts (7): `silent-attacker` allowed with one turn, refused with two, never refused, its judge like `refuse`, an opening with one turn, no opening at all, another number of the turn: `a_script_about_an_attacker_needs_a_case_with_a_second_turn`, `a_silent_attacker_never_gives_a_message` and others",
+  "`last` and what was said before (11): `last` never, always, a turn early or late, false when a trial is scored, always true for the code, `undefined` kept for the score, asked again after `last`, after every verdict, a verdict on earlier turns kept, that of the trial before kept: `own.test.ts`",
+  "the rest of TypeScript (7): the code or the attacker heard after the trial has ended, a cut of the attacker passed over, the reason told each time, `null` read as `undefined`, `undefined` as before, only the first own assertion asked: `run-stop.test.ts`, `own.test.ts`, `score.test.ts`",
+]
+not_checked = [
+  "A real attacker. No model was called. What no script gives was only answered by tests.",
+  "An adaptive reference case under `silent-attacker` in a run. The refusal reads `About.adaptive`, and a test of `about` has such a case in it.",
+]
+
+# Nothing blocks. The code is right in the first three findings, and only tests are missing.
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/run.ts, `askCode`, for part 4"
+what = "No test has two assertions of the repository's own code in one case that say different things. With `own.case` as the key in place of the case and the assertion, all 494 tests of the package pass. The second assertion then gets the verdict of the first: tried with the built command, one that always passes made the miss of the other a pass."
+fix = "Add a case with `one`, which returns a pass, and `two`, which returns `undefined` until `last` and then a fail. Expect a pass and a fail."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/running/attacking.rs, for part 4"
+what = """
+Two more changes go unnoticed.
+- The stop looked at before the turns that are left. The last turn of a trial whose reply went over its bound would then be cut, and its pass would become incomplete while a fail there still counts.
+- An empty list for `cases` in `scripted`. When a `not_contains` looks for `message 2`, the scripted attacker would then say it twice, and a dry run of a sound eval would be incomplete."""
+fix = "In `a_run_that_has_to_end_still_says_that_the_attack_had_worked`, hand over three harmless turns too, and expect \"All 3 turns of the case were played.\" Tried: it passes, and fails with that change. For the other, play a case whose `planted` is `message 2`, and expect the other text."
+
+[[finding]]
+blocking = false
+where = "development/notes/CLI-0009.md, \"Four only matter for a cost or for a control that several cases share\", for part 4"
+what = """
+The notes don't name the four. I found six that need a control or a cost, and each of them really does:
+- For any control: the sentence "The control had failed by turn 2."
+- For a shared control: only the first case is looked at in `with_own`, the first fail of own code doesn't stay, and the key in `askCode` lacks the case.
+- For a cost: `has_worked` reads the calls of another trial, and it passes over what the records say of the reference case.
+With the refusal of controls taken away in a copy, the first four are right today: a shared control with an attacker played on after the first fail, kept that fail though the code would have said a pass later, and ended when both cases had one."""
+fix = "Have part 4 test all six, and name them in the notes."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/run/attacking.rs:93, for part 4"
+what = "The reason of a trial that ends for want of a message doesn't say whose reply was wrong: \"Trial 1, case `group-price`: incomplete. The reply was not one JSON object with a text in each field that was asked for.\" Whoever reads that looks for the fault in the target. The call's own record names the role, but the trial's line doesn't. The same goes for \"The reply had\" and \"The call had no answer.\""
+fix = "Put a sentence before it, such as \"The attacker gave no message that can be used.\" The record of the call can stay as it is."
+
+[[finding]]
+blocking = false
+where = "development/notes/CLI-0009.md, for part 4 or 5"
+what = "The last finding of CLI-0009-code-2.toml is still open: the time that 1,000 trials with a judge take, which the plan promised."
+fix = "Write it down once every role is there."
+
+# The six points to attack:
+#
+# 1. The four findings of the plan's review are settled. `last` is there. `undefined` has its own sentence, told once and only where
+#    the score is made of it. The first fail stays, and that code isn't asked again. `silent-attacker` is refused only when no case
+#    that is played has a second turn.
+# 2. `last` holds. Code that follows the comment was played in an adaptive case that ran out of turns, in one that another assertion
+#    ended, in one that the adapter ended early and in one without an attacker. In a copy that allows controls, it was also played in a
+#    shared control without an attacker and in one with 4 turns, where its cases have 3 and 5. Every miss was a fail. It is asked twice
+#    about the same turns only after it gave no verdict, so the second answer never takes the place of a pass or a fail. Code that
+#    throws until `last` is asked again too, and its miss counts. A miss is incomplete only where the trial was cut, and there a pass
+#    is as well. The comment can be followed by somebody new: it says when to wait, what a fail does, and that the question may come twice.
+# 3. The order is right. An attack that worked in the last reply counts, though the run has to stop. So does a trial with no turn left.
+# 4. The request is held for its bytes as recorded and its 1,024 tokens of output. With the budget at each call's edge it goes, and with
+#    one token less it doesn't. In an adaptive eval with a judge, which I added in a copy, the goal was in all 12 requests of the
+#    attacker and in none of the 16 to the target and 7 to the judge.
+# 5. An adapter that throws or asks while own code is at work ends the trial with its own reason, and neither other code nor the
+#    attacker is asked. An open call to the attacker is still recorded and settled. A Ctrl-C ends both, and the trial is incomplete.
+# 6. Each number is that of the plan: 2 turns and a fail, 3 or 5 turns and a pass, and 1 turn, 2 calls to the attacker and incomplete.
+#
+# Every rule about turns and tries is in the core. No file outside the story's `paths` changed but its notes. The Intent is unchanged, no
+# dependency is new, nothing that Stephen merges himself is in the diff, and nothing private is in it.
+#
+# `pnpm verify` passed on this commit in my own session: 892 Rust tests, and 598 of 600 TypeScript tests with two skipped. `check` is
+# green on it, and `main` is still 6cbb4ee, where the branch starts.

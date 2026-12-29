@@ -118,12 +118,22 @@ fn references<'a>(inputs: &[UsedInput<'a>], name: &str, case: &Case<'a>) -> Vec<
 
 /// What a case holds for an input of one assertion. A case that isn't scored
 /// on the assertion needs none.
-fn held<'a>(source: Source, name: &str, case: &Case<'a>) -> Vec<Option<&'a Value>> {
+pub fn held<'a>(source: Source, name: &str, case: &Case<'a>) -> Vec<Option<&'a Value>> {
     let assertions = case.named(name);
     match source {
         Source::Case(field) if !assertions.is_empty() => vec![case.value(field)],
         Source::Assertion(field) => assertions.iter().map(|it| it.value(field)).collect(),
         Source::Case(_) | Source::Value(_) => Vec::new(),
+    }
+}
+
+/// What a value has to be for a catalogue assertion to take it.
+pub fn kind(input: Input) -> Kind {
+    match input {
+        Input::Text | Input::Reference => Kind::Text,
+        Input::AnyOf => Kind::SomeTexts,
+        Input::Multiple => Kind::Amount,
+        Input::Calls => Kind::Count,
     }
 }
 
@@ -203,16 +213,17 @@ impl<'a, 'b> Faults<'a, 'b> {
 
     fn wrong_value(&self, input: Input, value: &Value) -> Option<Wrong> {
         let is_case = |id: &str| self.file.has_id(id);
+        let is_sound = kind(input).fault(value).is_none();
         let (is_right, wrong) = match input {
-            Input::Text => (Kind::Text.fault(value).is_none(), Wrong::NotText),
-            Input::AnyOf => (Kind::SomeTexts.fault(value).is_none(), Wrong::NotTexts),
+            Input::Text => (is_sound, Wrong::NotText),
+            Input::AnyOf => (is_sound, Wrong::NotTexts),
             // The id may be the very one that has a problem.
             Input::Reference => (
                 self.has_faulty_id || value.as_str().is_some_and(is_case),
                 Wrong::NotACase,
             ),
-            Input::Multiple => (Kind::Amount.fault(value).is_none(), Wrong::NotAmount),
-            Input::Calls => (Kind::Count.fault(value).is_none(), Wrong::NotCount),
+            Input::Multiple => (is_sound, Wrong::NotAmount),
+            Input::Calls => (is_sound, Wrong::NotCount),
         };
         (!is_right).then_some(wrong)
     }

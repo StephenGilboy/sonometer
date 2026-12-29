@@ -630,14 +630,17 @@ fn a_reference_case_that_is_a_control_case_too_is_played_for_both() {
 }
 
 #[test]
-fn a_case_with_two_reference_cases_for_one_cost_has_no_cost() {
+fn an_eval_with_one_cost_twice_in_a_case_has_no_cost() {
     let with = |second: &str| {
         let mut cases = with_limits(&["plain"]);
         let entry = |against| json!({ "name": "line-absent", "multiple": 2, "calls": 3, "against": against });
         cases[3]["assertions"] = json!([entry("plain"), entry(second)]);
-        sound(&measured("assertion:against"), cases)
+        let (cost, problems) = cost_with(&measured("assertion:against"), cases);
+        assert_eq!(problems, ["cases.assertions"]);
+        cost
     };
-    assert_eq!(with("plain"), Some(0.03696));
+    // Also when both name the same reference case.
+    assert_eq!(with("plain"), None);
     assert_eq!(with("tide-table"), None);
     // Nor when only one of the two names one.
     let mut cases = with_limits(&["plain"]);
@@ -648,8 +651,9 @@ fn a_case_with_two_reference_cases_for_one_cost_has_no_cost() {
         let changes = measured("assertion:against");
         let (cost, problems) = cost_with(&changes, cases.clone());
         assert_eq!(cost, None);
-        assert_eq!(problems.len(), 1, "{problems:?}");
-        assert!(problems[0].contains("inputs.reference"), "{problems:?}");
+        assert_eq!(problems.len(), 2, "{problems:?}");
+        assert_eq!(problems[0], "cases.assertions");
+        assert!(problems[1].contains("inputs.reference"), "{problems:?}");
     }
 }
 

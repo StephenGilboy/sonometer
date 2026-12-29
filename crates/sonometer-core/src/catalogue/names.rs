@@ -30,6 +30,8 @@ macro_rules! names {
     };
 }
 
+pub(crate) use names;
+
 names! {
     /// The kinds of building block, in the order the catalogue lists them.
     EntryKind {

@@ -6,6 +6,7 @@ use crate::the_chat::example;
 use serde_json::{Value, json};
 use sonometer_core::finding::State;
 use sonometer_core::repository::DataFile;
+use std::collections::BTreeSet;
 
 const FIELD: &str = "judge.validation_set";
 const WHOLE: &str = "`id`, `shown` or `verdict` is missing, blank or not text in the validation set, in: number 2. Write all three in each, as text in quotes.";
@@ -65,8 +66,10 @@ fn found(project: &Value, set: Value) -> Vec<String> {
     let mut cases = cases();
     let selected = project["eval"][0]["cases"]["select"]["assertions"].clone();
     for case in cases.as_array_mut().into_iter().flatten() {
+        // One that is selected twice is in each case once.
         let names = selected.as_array().into_iter().flatten();
-        case["assertions"] = names.map(|name| json!({ "name": name })).collect();
+        let names: BTreeSet<&str> = names.filter_map(Value::as_str).collect();
+        case["assertions"] = names.iter().map(|name| json!({ "name": name })).collect();
     }
     found_with(project.clone(), DataFile::Parsed(cases), set)
         .into_iter()

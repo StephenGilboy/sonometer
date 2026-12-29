@@ -186,6 +186,16 @@ fn check_cases(place: &Place, eval: &Table, file: &CaseFile) -> Vec<Finding> {
         needs: write_text("a name", "assertion_name"),
     });
 
+    let repeated = selection.assertions.iter().enumerate();
+    let repeated = repeated.filter(|(index, name)| !selection.assertions[..*index].contains(name));
+    let repeated = repeated.filter_map(|(_, name)| {
+        let is_repeated = |case: &&Case| case.named(name).len() > 1;
+        let cases = file.selected().into_iter().filter(is_repeated).collect();
+        about(place, "assertions", cases, |cases| {
+            twice_in_one_case(name, cases)
+        })
+    });
+
     let mut no_goal = fit::played(eval, file);
     no_goal.retain(|case| shape.lacks_goal(case));
     let goal = shape.adaptive.and_then(|field| {
@@ -215,6 +225,7 @@ fn check_cases(place: &Place, eval: &Table, file: &CaseFile) -> Vec<Finding> {
         .chain(kind)
         .chain(list)
         .chain(name)
+        .chain(repeated)
         .chain(goal)
         .chain(names)
         .chain(exclude)
@@ -248,6 +259,17 @@ fn used_twice(cases: &[Case]) -> Option<Fault> {
         ),
         needs: "Give each case an id of its own.".into(),
     })
+}
+
+fn twice_in_one_case(assertion: &str, cases: &str) -> Fault {
+    Fault {
+        sentence: format!(
+            "The assertion `{assertion}` is more than once in the selected {cases}, and a trial has only one score for each assertion."
+        ),
+        needs: format!(
+            "Remove one of them if both look for the same thing. If not, give one another name in the case file, such as `{assertion}-2`, add [eval.assertions.{assertion}-2] with the same fields, and add that name to `select`."
+        ),
+    }
 }
 
 pub fn absent(field: &str, what: &str, names: Vec<&str>) -> Option<Fault> {

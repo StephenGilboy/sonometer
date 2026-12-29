@@ -142,6 +142,36 @@ pub fn scoring(eval: &Table, name: &str) -> Scoring {
     }
 }
 
+/// What an assertion is, when nothing is wrong with who scores it.
+pub enum Defined<'a> {
+    Catalogue {
+        assertion: Assertion,
+        /// What its judge may say, and which of that counts as a pass. Both are
+        /// empty when no judge scores it.
+        verdicts: Vec<&'a str>,
+        pass_verdicts: Vec<&'a str>,
+    },
+    Own(Scorer),
+}
+
+/// `None` when a fault leaves any of it unknown.
+pub fn defined<'a>(eval: &'a Table, name: &str) -> Option<Defined<'a>> {
+    let entry = eval.get(ASSERTIONS.name)?.get(name)?.as_object()?;
+    let used = Use::of(entry)?;
+    let texts = |field: Field| match used.has_field(field.name) {
+        true => sound_texts(entry, &[field], field.name),
+        false => Some(Vec::new()),
+    };
+    Some(match used {
+        Use::Own => Defined::Own(used.scorer(entry)?),
+        Use::Catalogue(assertion) => Defined::Catalogue {
+            assertion,
+            verdicts: texts(VERDICTS)?,
+            pass_verdicts: texts(PASS_VERDICTS)?,
+        },
+    })
+}
+
 /// Whether an assertion measures a case against a reference case.
 pub fn takes_a_reference(eval: &Table, name: &str) -> bool {
     let entry = eval.get(ASSERTIONS.name).and_then(|it| it.get(name));

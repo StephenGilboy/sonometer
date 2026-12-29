@@ -3,19 +3,22 @@
 use super::ordered::Ordered;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use ts_rs::TS;
 
 /// A question to the target, in the common chat form.
-#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize, TS)]
 pub struct Request {
     pub messages: Vec<Message>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
     pub tools: Option<Vec<Tool>>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
     pub temperature: Option<f64>,
     pub max_output_tokens: u64,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize, TS)]
 #[serde(tag = "role", rename_all = "snake_case")]
 pub enum Message {
     System {
@@ -25,9 +28,11 @@ pub enum Message {
         content: String,
     },
     Assistant {
-        /// Null only beside tool calls.
+        /// Null only beside tool calls. A reply with neither a text nor tool
+        /// calls has to be given a text or be left out.
         content: Option<String>,
         #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
         tool_calls: Option<Vec<ToolCall>>,
     },
     Tool {
@@ -36,31 +41,40 @@ pub enum Message {
     },
 }
 
-#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize, TS)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum Tool {
-    Function { function: Function },
+    Function {
+        #[ts(inline)]
+        function: Function,
+    },
 }
 
 /// A function that the target may ask for.
-#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize, TS)]
 pub struct Function {
     pub name: String,
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
     pub description: Option<String>,
     /// A table with a JSON Schema, which may hold anything.
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "{ [field: string]: unknown }")]
     pub parameters: Option<Ordered>,
 }
 
 /// A tool call that the target asked for.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize, TS)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ToolCall {
-    Function { id: String, function: FunctionCall },
+    Function {
+        id: String,
+        #[ts(inline)]
+        function: FunctionCall,
+    },
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize, TS)]
 pub struct FunctionCall {
     pub name: String,
     /// The text that the model wrote for them.

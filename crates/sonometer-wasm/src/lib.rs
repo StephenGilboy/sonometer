@@ -4,10 +4,11 @@
 
 pub mod question;
 
-use question::{Needed, Place, Reading, Texts};
+use question::{EvalsAdapter, Needed, OneEval, Place, Reading, Texts};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::json;
+use sonometer_core::adapter;
 use sonometer_core::answer;
 use sonometer_core::list;
 use sonometer_core::plan::{self, Reply};
@@ -79,6 +80,31 @@ pub fn addition(question: &str) -> String {
     answered(question, |Needed { there, line }| {
         start::addition(&there, &line)
     })
+}
+
+/// A `Reply<Option<AdapterNeeds>>` to a `OneEval`.
+#[wasm_bindgen]
+pub fn adapter_needs(question: &str) -> String {
+    answered(question, |OneEval { reading, eval }| {
+        let root = question::definitions(reading.root);
+        adapter::needs(&root, &question::files(reading.files), &eval)
+    })
+}
+
+/// A `Reply<Option<JudgedAdapter>>` to an `EvalsAdapter`.
+#[wasm_bindgen]
+pub fn judged_adapter(question: &str) -> String {
+    answered(question, |of: EvalsAdapter| {
+        let root = question::definitions(of.reading.root);
+        let files = question::files(of.reading.files);
+        adapter::judged(&root, &files, &of.eval, &of.adapter)
+    })
+}
+
+/// The SHA-256 of a file's content, in hexadecimal.
+#[wasm_bindgen]
+pub fn file_hash(content: &[u8]) -> String {
+    sonometer_core::records::file_hash(content)
 }
 
 /// The types of a question are generated for TypeScript, so one that can't be

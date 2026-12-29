@@ -241,6 +241,15 @@ fn source(value: &Value, kind: Kind) -> Option<Source<'_>> {
     })
 }
 
+/// Who scores an assertion that the repository holds itself: `Some(None)` for
+/// one of the catalogue, and `None` when a fault leaves it unknown.
+pub fn own_scorer(entry: &Table) -> Option<Option<Scorer>> {
+    match Use::of(entry)? {
+        Use::Catalogue(_) => Some(None),
+        used @ Use::Own => used.scorer(entry).map(Some),
+    }
+}
+
 /// A selected assertion that a judge scores.
 pub struct Judged<'a> {
     pub name: &'a str,

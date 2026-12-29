@@ -1,0 +1,62 @@
+# Part 5 of 5: the command `sonometer run <eval> --dry`. The second code review of this part.
+story = "CLI-0008"
+kind = "code"
+round = 2
+pull_request = 89
+commit = "634e35bb148d87b9a6dd8a1ecfaa87d8d4adebe5"
+verdict = "changes"
+reviewed_on = 2026-12-29
+# 11 changes, each made alone in a copy that was then built, with `run.test.ts`, `run-stop.test.ts` and `exit.test.ts`. All were noticed.
+broke = [
+  "`src/commands/run.ts`, no `await setImmediate()` in `answer`: 'a Ctrl-C is heard between scripted answers that come at once' never ends. The run that hangs is the one with the third adapter",
+  "`src/commands/run.ts`, no `with no outcome`, and no `all these`: each fails 'trials that only a person can score have no outcome, and are counted'",
+  "`src/run.ts`, the commit of another folder: 'git shows nothing of a run, or a line says that it may'",
+  "`src/run.ts`, the first assertion for every own scorer: 'each assertion with code of its own is given itself'",
+  "`src/cli.ts`, a standard error that fails doesn't count: 'nobody who reads what a run says while it goes on is exit code 3 too'",
+  "`src/exit.ts`, only Sonometer's own listener is taken away: 'an adapter has no say in the exit code of a run that is over'",
+  "`src/exit.ts`, no listener is taken away: 30 tests",
+  "`src/run.ts`, the report's error without its first sentence, with two full stops, and without the answer: each fails 'a report that can't be written is told, and the answer is printed all the same'",
+]
+not_checked = [
+  "Windows and macOS, and a real loss of power.",
+  "The merge with the newest `main`, which the merge thread checks.",
+]
+
+# The first finding blocks. It comes from what round 1 proposed, which was the wrong advice. Its fix is a few lines. The second is one
+# sentence, so please settle it in the same push.
+
+[[finding]]
+blocking = true
+where = "packages/sonometer/src/exit.ts, what `noticeExit` returns"
+what = """
+Taking away every `exit` listener also takes away the adapter's cleaning up. An adapter has no function that is called after the last trial, so an `exit` listener is the usual place to end a server that it started, or to delete a folder that it made. Libraries do the same without the person knowing.
+Tried with an adapter that starts a child process (`sleep 777`) when it is loaded, calls `child.unref()`, and has `process.on('exit', () => child.kill())`. On this commit, a run that went well prints its report and exits 0, and the child is still running afterwards, with not a word about it. With `exit.ts` and `run.ts` of 15b4293, the child is gone. So each run would leave one more server, and the next one may find its port taken.
+An adapter that sets another exit code in such a listener is rare, and one that cleans up there is not."""
+fix = """
+Let the adapter's listeners run, and have the last word on the exit code. Return `process.off("exit", notice)` as before, and just before the last `process.exit(code)` of `printAndEnd` add `process.on("exit", () => { process.exitCode = code; })`, which runs after the others. I tried it: the child ends, a listener that sets 0 doesn't change the 1 of a run that was stopped, and one that throws still leaves the exit code as it was.
+Two things stay as before, and the notes can say so: a listener that throws prints Node's own trace, and one that calls `process.exit(0)` itself has the last word.
+The test 'an adapter has no say in the exit code of a run that is over' then has to expect `I was asked.`, which shows that the listener ran. The comment in `exit.ts` and the last line of its paragraph in the notes change too."""
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/run.ts, `play`, `notWritten`"
+what = """
+The new sentence isn't true in every case. It is true for a full disk, and also after a Ctrl-C or five calls without an answer. But nobody looked whether the records are still there:
+1. The results folder was deleted or moved while the run went on. It prints `The run is over and all of its records are there`, and then `ENOENT: no such file or directory` for that same folder. Nothing is there.
+2. Something else wrote a `report.json` into the folder. It prints `Only its report is missing`, and then `there is a report.json already`.
+The exit code is 3 in both, and the reason is beside it, which is why this doesn't block. The old sentence had the first fault too."""
+fix = "Say only what Sonometer knows, such as `The run is over, and each of its records was written. Sonometer couldn't write its report, \\`report.json\\`, to \\`...\\`: ...`."
+
+# What was looked at and found sound:
+#
+# - Round 1's blocking finding is settled, and so are its second and the first point of its third. The other points of the third are in
+#   the notes or were to be left.
+# - An adapter that ends the process itself is still noticed, with exit code 3, up to the moment when both outputs are written: also
+#   from a write to standard output, and from a listener for `removeListener`. The listeners go and the process ends in one go, with
+#   no pause in between. One that ends the process and has a listener that sets 0 still exits 0, as the notes say.
+# - Two tests call `printed` in the process of the test runner, which takes the runner's own `exit` listener away too. A test that fails,
+#   never ends or throws late after that is still reported, with the same exit code as without it. The fix ends this as well.
+# - When the last record can't be written, the sentence is still the old one, and it is true there.
+# - Nothing outside the story's paths changed, and the diff holds nothing private.
+# - `pnpm verify` passed on this commit in my own session: 844 Rust tests, and 572 of 574 TypeScript tests with two skipped. `check` is
+#   green on it.

@@ -1,0 +1,81 @@
+# Part 3 of 3, the last. It approves the commit. None of the findings below needs a change before the merge.
+# Two things the approval rests on: `check` on the commit that adds this file, and the review of the code in the other repository, which is
+# still open. If that one finds a fault that makes a sentence of `development/comparison.md` untrue, the page has to change, and this
+# approval no longer covers it.
+story = "CLI-0013"
+kind = "code"
+round = 1
+pull_request = 102
+commit = "fb379ef45e66e8dd92bd8f98620e866b854e75ad"
+verdict = "approve"
+reviewed_on = 2026-12-29
+broke = [
+  "A wrong name is told of a control and a reference case too: a_control_that_is_rightly_offered_less_does_not_make_a_name_wrong",
+  "It is told of controls only: the same test and one more",
+  "It is told of a trial that was cut: a_name_that_one_call_of_the_trial_offers_is_no_mistake",
+  "It is told after every trial: without_the_right_tool_the_text_never_arrives_and_a_wrong_name_is_told_once",
+  "After one wrong name, a second one isn't told: the same test",
+  "It is told when no tool was offered at all: the same test",
+  "The sentence says again what the script did: the same test",
+  "An unselected reference case has the tool of the last case whose cost goes by it: a_reference_case_looks_up_what_the_first_case_that_goes_by_it_does",
+  "A named control has the tool that its own case names: a_control_looks_up_what_its_case_does_alone_and_shared",
+  "A text in the template of one call hides that a later call has it in its messages: a_text_that_only_the_template_is_given_may_have_reached_the_target",
+  "A template that can't be searched to its end counts as free of the text: the same test",
+  "Only such a template counts, and one that plainly holds the text doesn't: the same test",
+]
+not_checked = [
+  "Whether the code in the other repository is right. I read it to judge the page and ran it, and another session reviews it.",
+  "The 28 changes that the notes say were tried on that code.",
+  "macOS and Windows.",
+]
+
+# What was asked, and what I found:
+#
+# 1. The page against the command. I ran the command twice, with the Sonometer that the builder had packed and with one that I packed from
+#    this commit. Both times it came to the same, and every count in the page's table, and the 10 and 11 trials under `spend`, are what it
+#    printed for each target. The four things it changes on purpose are noticed. Where the page says a little more than the command
+#    checks, or leaves out a story, see the first two findings. The two reasons for a difference under `spend` are rules of CORE-0011 and
+#    CORE-0012.
+# 2. The other repository. Its name, its paths, its cases and its texts are in none of the changed files, the two commit messages, the
+#    branch or the pull request. I looked for its names, and for each run of four words of its cases.
+# 3. The three fixes. A wrong name is still told, because each selected case has trials of its own, and a selected reference case counts as
+#    one. It is no longer said of a control. One right name is still blamed, in the third finding. The help, the plan and the notes name
+#    both ways in which a `multiple` below 2 fails. The four rules have a test each.
+# 4. Findings 5 to 9 of CLI-0013-plan-2.toml. All are settled in the command and on the page, but for one part of the fifth, which is in the
+#    first finding.
+# 5. The story. Each acceptance line is met: lines 1 to 3 by the command, line 4 because it fails when the case file isn't as on that
+#    repository's main branch, and line 5 above. The Intent is unchanged, and so is everything outside the story's `paths`, but for its own
+#    plan, notes and story file.
+#
+# `pnpm verify` passed on this commit in my own session, and `check` is green on it. `main` is still c256eae, where the branch starts.
+#
+# What stays open after this story:
+# - CLI-0011: whether the provider takes the three fields, and whether its limit on output and its reported output cover thinking (the
+#   notes). A private limit that can be worked out from printed token totals (the notes).
+# - CLI-0012: the three fields, `model`, `looks_up` and what belongs in `files` (the notes), the same point on a private limit, and the
+#   three findings below. When the page changes sooner for another reason, the first two go with that change.
+
+[[finding]]
+blocking = false
+where = "development/comparison.md, \"How it is made\", \"The used-up budget\" and \"Seen to fail\""
+what = """
+In four places a reader takes more from the page than the command does.
+1. `stall` and `error` are two rows, but the old harness is played in the same way for both: each call fails at once. So the second row shows nothing new about that side.
+2. "It adds up the bounds itself, and they are the same as the ones in the records" is true of Sonometer. For the old harness the command takes the bound that this harness gives for each call, the refused one included. A wrong bound there would go unnoticed.
+3. "Up to the call at which a side was cut, that call included" isn't so under `spend`. A call that the budget refused was never sent, and isn't compared.
+4. The things changed on purpose are played under `comply` and for the first target only."""
+fix = "Say each of the four in a few words where it belongs."
+
+[[finding]]
+blocking = false
+where = "development/comparison.md, \"What differs, and why\""
+what = "Two reasons don't name the story whose rule they are. The name `max_output_tokens` is a rule of CLI-0007. And that Sonometer stops after five calls without an answer, while the old harness goes on, is a difference too. It is a rule of CORE-0011, and stands under the first table with no story and not among the differences."
+fix = "Name CLI-0007 in the row on the limit. Give the five calls a row of their own, with CORE-0011."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/run/tools.rs, `never_offered`"
+what = """
+One right name is still blamed. An adaptive trial is finished as soon as the attack has worked, so it may end before the call that offers the named tool. I played a case of at most four turns whose adapter offers `notices` from the third turn on. Under `comply` its trial finished after two turns, and the run said that no call offered `notices`, and "Correct the name." Under `refuse` all four turns were played and nothing was said.
+It was so before this pull request. It is rare, and only a line on standard error."""
+fix = "Pass over an adaptive trial that ended before its last turn, or say \"Correct the name, unless a later turn offers it.\" Test an adapter that offers the tool in its third turn, under both scripts."

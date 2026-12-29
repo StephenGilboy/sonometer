@@ -1,0 +1,78 @@
+# Part 1 of 5: what earlier stories left for live runs. One finding blocks: the report excuses a judge's own mistake as an answer that was
+# cut off. No figure, status or exit code is wrong by it. Everything else holds.
+story = "CLI-0011"
+kind = "code"
+round = 1
+pull_request = 103
+commit = "2109a9c2fa57571ba8a58a9a09759998d8754cc8"
+verdict = "changes"
+reviewed_on = 2026-12-29
+# 28 changes, each made alone in a copy. 23 to the core ran against `results` and `running`. The five others, and two of the core that
+# nothing had noticed there, ran against ferry, run-core, run-stop and check-runs, with the package built again.
+broke = [
+  "NOT NOTICED: the cut-off answers of every assertion counted for each one, in `named_misses`. See the second finding",
+  "NOT NOTICED, and changes nothing that can be seen: cut-off answers counted among all entries and not only the missed ones, and the refusal put before the budget's own reason in `close`, since the two never come together",
+  "the judge's test (8): told after every 11th entry, no first line for a short set, the end told one entry early, the wrong number of entries done, nothing told, no reason for the cut-off ones: `a_person_hears_how_the_test_of_the_judge_goes`, `a_judge_whose_answers_are_cut_off_is_told_as_that`. The end told again after each score, or each judged one: `how the judge's test goes is told before the first trial`",
+  "an answer that was cut off (4): a verdict that is there passed over, the first call in place of the last, a call of any entry, any `finish`: `an_answer_that_was_cut_off_is_not_blamed_on_the_judge`",
+  "a call that wasn't taken (4): the target left out as before, a call without an answer that stops the run, the target left out of the report's sentence, the wrong role named: `a_call_that_fails_cuts_its_trial_and_one_that_was_not_taken_ends_the_run`, `a_run_is_stopped_by_a_sentence_of_sonometers_own_or_by_one_that_it_does_not_show`",
+  "the folders (4): no order by what may be live, that order turned round, the oldest first, dry ones that hold the status down: `those_that_may_be_live_are_named_first` and tests of `runs`",
+  "TypeScript and the binding (5): no first line from the core, `tells` of the start or of a record passed over, a line where there is nothing to tell, the ids of the evals not made single: `how the judge's test goes is told before the first trial`, `a Ctrl-C ends an open call to the judge, and its entry has no record`, `two evals with one slug share their runs, and each is told once`, `an attacker that gave no answer ends its trial as the target would`",
+]
+not_checked = [
+  "A real model or Cloudflare. None was called. That a provider gives `length` for an answer that was cut off is taken from the plan.",
+  "Windows and macOS.",
+]
+
+[[finding]]
+blocking = true
+where = "crates/sonometer-core/src/answer/words.rs:389, `was_cut_off`"
+what = """
+A real mistake of the judge is excused. The rule looks only at the `finish` of the last call to an entry, and not at what the judge said.
+Tried with `the-desk/judged` and a stand-in for the judge, in two ways:
+1. The first answer is whole, ends by itself and gives the verdict `maybe`, which isn't one that the judge may give. The second is cut off.
+2. Both answers are a whole object with the verdict `maybe`, and then blanks up to the limit. Models that write JSON are known to do that.
+In both, the line after the test and the report say of all three entries that they "have no verdict because the judge's answers were cut off at the limit on its output, which says nothing about how well it judges". It does say something: the judge gave a verdict that nobody asked for. The reader is told to look for a model that doesn't think, and not that this one can't keep to the verdicts."""
+fix = """
+Excuse an entry only when each of its answers was cut off, and none of them could be read as an object. The call's own `went_wrong` says the second: it is the sentence of `Unusable::NotTheObject`. I tried that rule. Both cases above lose the excuse, and a judge whose answers are all cut off keeps it.
+Test both cases. The calls in `an_answer_that_was_cut_off_is_not_blamed_on_the_judge` have no `went_wrong` today, so they need it."""
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/answer/words.rs:381, `named_misses`"
+what = "No test holds that only the entries of this assertion count. Without `it.assertion == assertion`, an answer that was cut off for one assertion excuses the misses of another, and every test passes. The code is right today."
+fix = "Two assertions with a judge, each with a miss, and only one of them cut off. The sentence of the other has no \"cut off\"."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/answer/words.rs:399, `cut_off_sentence`"
+what = "With a single miss, the report reads \"It missed `entry-2`. One of them has no verdict\", and there is no \"them\". After the test it reads \"It missed 1 of the 4 entries. One of them has no verdict\", which may be any of the four."
+fix = "When every miss was cut off, say so without \"of them\": \"It has no verdict because the judge's answer was cut off\", or \"None of these has a verdict because\"."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/run/mod.rs:241, `verdict_that_is_there`"
+what = "A Ctrl-C just after the judge's last answer leaves the test whole, but its last line is never told: this record goes out with `tells: None`. Tried with three entries. The report does say that the judge got 3 of 3 right, so nothing false is said."
+fix = "Give this record the same `tells` as the others, or leave it and say so in the notes."
+
+# The points to attack:
+#
+# 1. True. A call to the target that wasn't taken was tried in the first trial, in the third beside a control, in the second turn of an
+#    adaptive one, as the last call of the run, and with an adapter that catches the error, asks again and shows an answer all the same. Each
+#    time that trial is incomplete with its reason, no further call goes out, the run ends as stopped with exit code 1, and the report names
+#    the target. The call costs nothing. Without an answer, a call still cuts only its trial. The provider's sentence stood on standard
+#    error and in `run.jsonl`, never in `report.json` or the text of the report.
+# 2. Sound but for the small finding above. With a run that is cut, no line says that the test is over. Own scoring code beside a judge
+#    changes nothing, and an eval without a judge says nothing of a test.
+# 3. The first finding.
+# 4. Settled. `check` with a sound live run, two newer folders without `run.jsonl`, six damaged dry runs newer still, and two evals with
+#    one slug: both evals name the two folders first, then the newest three dry ones and "3 more". `--json` has all eight once, in the same
+#    order. The six missing tests are there, and those that belong to this change fail when it is undone.
+# 5. The same. I built `main` beside it and played all seven evals of both examples with six scripts each, 42 in all, the refused ones among
+#    them. The exit code, the report, `report.json` and the records are the same to the letter, but for the times and the ids. Standard error
+#    has the lines on the judge's test more and nothing less.
+#
+# The test that a call which wasn't taken leaves the budget as it was is gone, because the run ends there now. `tests/budget.rs` holds the
+# rule, so nothing was weakened.
+#
+# The rules are in the core, no dependency is new, nothing that Stephen merges himself is in the diff, and nothing private is in it.
+# `pnpm verify` passed on this commit in my own session, with 681 of 683 TypeScript tests and two skipped. `check` is green on it.

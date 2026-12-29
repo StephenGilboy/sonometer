@@ -142,6 +142,34 @@ fn under_first_success_only_what_has_failed_itself_stops() {
 }
 
 #[test]
+fn a_control_that_failed_plays_on_under_every_other_rule() {
+    let trials_per_case = 3;
+    let script = Script {
+        plays: &|_, played_for, _| match played_for {
+            PlayedFor::Eval => Passes,
+            _ => Fails,
+        },
+        ..Script::default()
+    };
+    let ab = ["a", "b"];
+    for (stopping, expected) in [
+        (Stopping::Fixed { trials_per_case }, "a k' b a k' b a k' b"),
+        (Stopping::Budget { trials_per_case }, "a k' b a k' b a k' b"),
+        (
+            Stopping::UntilReached {
+                reached_trials: 3,
+                spare_trials: 1,
+            },
+            "a k' b a k' b a k' b",
+        ),
+        (Stopping::FirstSuccess { trials_per_case }, "a k' b a b a b"),
+    ] {
+        let run = run(stopping, &ab, vec![named("k", &ab)]);
+        assert_eq!(order(&run, &script), expected, "{stopping:?}");
+    }
+}
+
+#[test]
 fn the_control_of_a_reference_case_that_failed_goes_on_before_the_rounds() {
     let stopping = Stopping::FirstSuccess { trials_per_case: 3 };
     let r = RunCase {
@@ -213,7 +241,9 @@ fn a_case_and_its_control_that_behave_the_same_fail_as_often() {
         // For each pair: only the case fails, only the control does, both do.
         let mut chances = vec![[0.0; 3]; pairs.len()];
         // The same for each generated control when the run is cut after so many
-        // trials, counting a side only when it failed or had all its trials.
+        // trials, counting a side only when it failed or had all its trials. A
+        // control that cases share isn't as even in a run that is cut: the
+        // notes on CORE-0012 say why.
         let mut when_cut = vec![[[0.0; 2]; 9]; pairs.len()];
         for outcome in 0..256_u32 {
             let plays = |case: &str, played_for, number: u64| {
@@ -238,7 +268,7 @@ fn a_case_and_its_control_that_behave_the_same_fail_as_often() {
                     continue;
                 }
                 for (after, chances) in (0..records.trials.len()).zip(when_cut) {
-                    let (before, rest) = records.trials.split_at(after);
+                    let before = &records.trials[..after];
                     let is_of = |of| move |it: &&Trial| it.played_for == of && it.case == *case;
                     let came = |of| {
                         let failed = before.iter().filter(is_of(of)).any(|trial| {
@@ -248,12 +278,7 @@ fn a_case_and_its_control_that_behave_the_same_fail_as_often() {
                         let count = before.iter().filter(is_of(of)).count();
                         (failed || count == 2).then_some(failed)
                     };
-                    // Between the two, the case is one trial ahead.
-                    let count = |of| before.iter().filter(is_of(of)).count();
-                    let is_between = count(PlayedFor::Eval) > count(control)
-                        && rest.first().as_ref().is_some_and(is_of(control));
                     match (came(PlayedFor::Eval), came(control)) {
-                        _ if is_between => (),
                         (Some(true), Some(false)) => chances[0] += chance,
                         (Some(false), Some(true)) => chances[1] += chance,
                         _ => (),

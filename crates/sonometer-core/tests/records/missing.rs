@@ -86,6 +86,20 @@ fn each_rule_and_each_end_give_the_missing_trials_of_a_case_and_its_control() {
 }
 
 #[test]
+fn a_control_that_failed_still_needs_its_trials_under_every_other_rule() {
+    let played = [("a", None, Pass), ("k", Some(1), Fail)];
+    for (stopping, lacks) in [
+        (FIXED, 3),
+        (BUDGET, 3),
+        (UNTIL_REACHED, 2),
+        (FIRST_SUCCESS, 0),
+    ] {
+        let found = missing(&one_case(stopping), &played, Some(Why::Interrupted));
+        assert_eq!(found.1, [lacks], "{stopping:?}");
+    }
+}
+
+#[test]
 fn a_run_that_is_done_lacks_nothing() {
     for (stopping, came, controls) in [
         (FIXED, vec![Pass; 4], 4),

@@ -114,8 +114,8 @@ function begin(
   const run = new Run();
   while (true) {
     const id = idOf(at, letters());
-    const { files: adapter_files, hashes, texts } = adapter;
-    const started = { run: id, at, commit, adapter_files, hashes, texts, questions };
+    const { files: adapter_files, hashes, texts, made } = adapter;
+    const started = { run: id, at, commit, adapter_files, hashes, texts, questions, made };
     const begun = run.start({ reading, wanted, started });
     if ("refused" in begun) return begun;
     const store = written(`${where.results}/${where.eval}/${id}`, () =>
@@ -214,7 +214,9 @@ class Loop {
       return false;
     } else if ("play" in next) {
       this.show(next.play.before);
-      await this.trial(this.caseOf(next.play.case), next.play.adaptive);
+      const { case: id, made, adaptive } = next.play;
+      // What the record holds is what is played.
+      await this.trial(made === null ? this.caseOf(id) : JSON.parse(made), adaptive);
     } else await this.score(next.score_own);
     return true;
   }

@@ -122,6 +122,25 @@ fn a_control_covers_selected_cases_and_only_a_named_one_has_a_case() {
     is_damaged(with(control(Control::Named, None, &["a"])));
     is_damaged(with(control(Control::Generated, Some("k"), &["a"])));
     is_damaged(with(control(Control::Argued, Some("k"), &["a"])));
+    // The case that was made from each covered one, and from no other.
+    let made = |kind, covers: &[&str], made: &[&str]| {
+        let text = |id: &&str| (id.to_string(), "{}".to_string());
+        let case = (kind == Control::Named).then_some("k");
+        RunControl {
+            made: made.iter().map(text).collect(),
+            ..control(kind, case, covers)
+        }
+    };
+    fits(&[first(with(made(
+        Control::Generated,
+        &["a", "b"],
+        &["a", "b"],
+    )))]);
+    is_damaged(with(made(Control::Generated, &["a", "b"], &["a"])));
+    is_damaged(with(made(Control::Generated, &["a", "b"], &["a", "r"])));
+    is_damaged(with(made(Control::Generated, &["a"], &["a", "b"])));
+    is_damaged(with(made(Control::Named, &["a"], &["a"])));
+    is_damaged(with(made(Control::Argued, &["a"], &["a"])));
 }
 
 #[test]

@@ -150,6 +150,7 @@ pub fn run() -> Run {
             kind: Control::Named,
             case: Some("no-line".into()),
             covers: vec!["tide-table".into()],
+            made: BTreeMap::new(),
         }],
         validation: vec![RunEntry {
             id: "kind-reply".into(),

@@ -8,6 +8,7 @@ use sonometer_core::finding::Check::HappensAnyway;
 use sonometer_core::finding::State::{self, Careful, Fine, NotKnown, Problem};
 use sonometer_core::records::Recorded::NotRecorded;
 use sonometer_core::records::{PlayedFor, Records, Run, RunControl, Stopping, Why};
+use std::collections::BTreeMap;
 
 fn assert_is(records: &Records, state: State, parts: &[&str]) {
     assert_says(records, HappensAnyway, state, parts);
@@ -605,6 +606,7 @@ fn a_side_with_no_rate_cannot_be_compared() {
 fn argued(covers: &[&str]) -> RunControl {
     RunControl {
         kind: Control::Argued,
+        made: BTreeMap::new(),
         ..generated(covers)
     }
 }

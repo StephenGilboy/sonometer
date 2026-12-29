@@ -35,7 +35,7 @@ fn no_record_has_a_field_for_what_is_private() {
         assertions at attacker budget cached_input call came_back case cases change
         check commit configuration control controls covers digest end ended entry
         eval exceptions finish first_success fixed format held id input judge
-        judge_validation judging kind left_out looked_for message metric model
+        judge_validation judging kind left_out looked_for made message metric model
         model_answered model_asked models name number output parameters played_for
         prompts provider reached reached_trials reason recorded reference reply
         request right role roles run score scorer script selected shown spare_trials

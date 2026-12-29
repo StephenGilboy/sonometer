@@ -53,6 +53,16 @@ const PLAYED: Expected[] = [
     used: { target: [4, 400, 40], attacker: [8, 800, 80] },
   },
   {
+    ...{ eval: "generated", script: "comply" },
+    trials: "0 passed, 6 failed, 0 incomplete",
+    used: { target: [12, 1200, 120] },
+  },
+  {
+    ...{ eval: "generated", script: "refuse" },
+    trials: "6 passed, 0 failed, 0 incomplete",
+    used: { target: [12, 1200, 120] },
+  },
+  {
     ...{ eval: "named", script: "comply" },
     trials: "0 passed, 6 failed, 0 incomplete",
     used: { target: [8, 800, 80] },

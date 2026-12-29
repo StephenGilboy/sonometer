@@ -27,7 +27,7 @@ function clock(isOver = false): Clock {
 
 const asked = (own: Own, over: Partial<ToScore> = {}): ToScore => ({
   adapter: {
-    ...{ start: () => assert.fail("it started"), control: undefined },
+    ...{ start: () => assert.fail("it started"), made: {} },
     ...{ assertions: new Map([["names-a-page", own]]), cases: new Map(), parameters: {} },
     ...{ texts: { by_case: {}, stay_out_of_controls: true }, files: [], hashes: {} },
     ...{ seconds: 120, turns: 50 },

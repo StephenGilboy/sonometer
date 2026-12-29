@@ -597,6 +597,10 @@ fn full_of_quicksand() -> Records {
             assertion: JUDGED.into(),
         }],
         exceptions: vec![exception(Check::Enough, Change::DoesNotApply)],
+        controls: vec![RunControl {
+            made: BTreeMap::from([("a".into(), json!({ "planted": word() }).to_string())]),
+            ..generated(&["a"])
+        }],
         ..live(run(
             fixed(2),
             vec![case("a", &[CODE, JUDGED]), case("b", &[CODE, JUDGED])],

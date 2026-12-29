@@ -317,7 +317,7 @@ fn a_private_set_can_not_be_run() {
 }
 
 #[test]
-fn everything_but_a_generated_control_can_be_played() {
+fn every_scorer_role_and_control_can_be_played() {
     let judged = |scorer: &str| {
         vec![
             ("cases.select.assertions", json!(["line-absent", "kind"])),
@@ -369,9 +369,8 @@ fn everything_but_a_generated_control_can_be_played() {
     let made = json!({ "cases": ["*"], "kind": "generated" });
     let found = ask(&[("control", json!([named]))], &with_plain);
     assert_eq!(found, ready(".sonometer/results"));
-    let sentence = "`sonometer run` can't play `the-chat/planted-text` yet. That is not a fault in the eval: this version has no way to play a generated control.";
     let found = ask(&[("control", json!([made]))], &file);
-    assert_eq!(found, refused(&[sentence]));
+    assert_eq!(found, ready(".sonometer/results"));
 }
 
 #[test]
@@ -648,16 +647,14 @@ fn every_reason_is_told_at_once_and_after_the_problems() {
         sonometer: parsed(changed(sonometer(), &[("results", json!("evals"))])),
         ..definitions(eval_with(&[
             ("question", json!(question)),
-            ("control", json!([{ "cases": ["*"], "kind": "generated" }])),
             ("judge", json!({ "validation_set": "private:ours" })),
         ]))
     };
     let MayStart::Refused(sentences) = asked(root("How often?"), &found(), &wanted) else {
-        unreachable!("it has five reasons")
+        unreachable!("it has four reasons")
     };
     let starts = [
         "`the-chat/planted-text` has a private validation set",
-        "`sonometer run` can't play",
         "There is no script",
         "`the-chat/planted-text` has no use",
         "A run can't write",

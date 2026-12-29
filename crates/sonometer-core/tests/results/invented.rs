@@ -112,6 +112,7 @@ pub fn named(case: &str, covers: &[&str]) -> RunControl {
         kind: Control::Named,
         case: Some(case.into()),
         covers: covers.iter().map(|it| it.to_string()).collect(),
+        made: BTreeMap::new(),
     }
 }
 
@@ -119,6 +120,10 @@ pub fn generated(covers: &[&str]) -> RunControl {
     RunControl {
         kind: Control::Generated,
         case: None,
+        made: covers
+            .iter()
+            .map(|it| (it.to_string(), format!("{{\"id\":\"{it}\"}}")))
+            .collect(),
         ..named("", covers)
     }
 }

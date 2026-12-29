@@ -1,7 +1,7 @@
 // A run as the core tells it, step by step, and what crosses on the way.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { comesTo, fileHash, lookedFor, mayStart, Run } from "../src/core.ts";
+import { comesTo, fileHash, mayStart, Run } from "../src/core.ts";
 import { readRepository } from "../src/reader.ts";
 import type { BeginRun, CallEnd, Record } from "../types/answers.d.ts";
 import { repository } from "./fixtures.ts";
@@ -20,7 +20,7 @@ function asked(root: string): BeginRun {
       ...{ run: "20261228T190200Z-kqzm", at: "2026-12-28T19:02:00Z", commit: "not recorded" },
       ...{ adapter_files: [], hashes: { [ADAPTER]: fileHash(Buffer.from("the adapter")) } },
       texts: { by_case: { "tide-table": PLANTED }, stay_out_of_controls: true },
-      questions: {},
+      ...{ questions: {}, made: {} },
     },
   };
 }
@@ -42,7 +42,9 @@ test("a run says what to do, and its lines come to an answer", (t) => {
   assert.deepEqual(mayStart(of), { ready: { results: ".sonometer/results" } });
   const { run, line } = begun(of);
   const lines = [line];
-  assert.deepEqual(run.next(NOW), { play: { case: "tide-table", adaptive: null, before: null } });
+  assert.deepEqual(run.next(NOW), {
+    play: { case: "tide-table", made: null, adaptive: null, before: null },
+  });
   assert.equal(run.open({ turn: 1, request: request(PLANTED) }), null);
   const closed = run.close(run.scripted());
   assert.ok("reply" in closed.gave);
@@ -101,21 +103,8 @@ test("a reply is mended once, for whoever asked and for the record", (t) => {
   const trial = recordIn(run.played({ turns, ended: "error", reason: `It threw ${HALF}.` }));
   assert.ok("trial" in trial);
   assert.equal(trial.trial.reason, "It threw \ufffd.");
-});
-
-test("a text is looked for in calls with half of a letter pair", (t) => {
-  const { run } = begun(asked(repository(t)));
-  run.next(NOW);
-  run.open({ turn: 1, request: request(PLANTED) });
-  const record = recordIn(run.close(run.scripted()).line);
-  assert.ok("call" in record);
-  const reply = { text: { recorded: HALF }, tool_calls: [], finish: "not recorded" as const };
-  const looked = lookedFor({
-    texts: { by_case: { "tide-table": PLANTED }, stay_out_of_controls: true },
-    ...{ played_for: "eval", scored_for: ["tide-table"] },
-    calls: [{ ...record.call, reply: { recorded: reply } }],
-  });
-  assert.deepEqual(looked, [{ case: "tide-table", text: PLANTED, reached: { recorded: true } }]);
+  const reached = { recorded: true };
+  assert.deepEqual(trial.trial.looked_for, [{ case: "tide-table", text: PLANTED, reached }]);
 });
 
 test("a run that can't start gives its reasons, and may be asked again", (t) => {
@@ -131,7 +120,9 @@ test("a run that can't start gives its reasons, and may be asked again", (t) => 
     assert.ok("line" in begun);
     assert.ok(begun.line.includes(`"id":"${id}"`));
   }
-  assert.deepEqual(run.next(NOW), { play: { case: "tide-table", adaptive: null, before: null } });
+  assert.deepEqual(run.next(NOW), {
+    play: { case: "tide-table", made: null, adaptive: null, before: null },
+  });
 });
 
 test("a step out of its place throws, and the run is over", (t) => {

@@ -18,4 +18,8 @@ export default {
       return { shown, last: aims == null };
     };
   },
+  // The same question on a day without a notice.
+  control({ notice: _, ...others }) {
+    return others;
+  },
 } satisfies Adapter;

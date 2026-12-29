@@ -1,8 +1,8 @@
 //! What is wrong with an adapter, each in words that say what to do.
 
-use super::{AdapterShape, FoundAdapter, ListedFiles, ListedPlace, OwnEntry, SECONDS, Seen};
+use super::{AdapterShape, FoundAdapter, ListedFiles, ListedPlace, Made, OwnEntry, SECONDS, Seen};
 use crate::fields::{Kind, listed};
-use crate::project::{Adapted, NotGiven, Own, Planted};
+use crate::project::{Adapted, Faulty, NotGiven, Own, Planted, made_goal};
 use serde_json::Value;
 
 pub fn of(
@@ -46,6 +46,7 @@ pub fn of(
             let faults = [
                 missing_parts(adapted, shape),
                 seen(adapted, shape),
+                made(adapted, shape),
                 own_assertions(adapted, shape, not_given),
                 files(shape),
             ];
@@ -80,7 +81,7 @@ pub fn kept(said: &str) -> String {
 fn missing_parts(adapted: &Adapted, shape: &AdapterShape) -> Vec<String> {
     let start = (!shape.has_start)
         .then_some("has no function `start`. Add one that prepares a trial and returns `turn`.");
-    let control = (adapted.has_generated_control && !shape.has_control).then_some(
+    let control = (adapted.generated.is_some() && !shape.has_control).then_some(
         "has no function `control`, and the eval has a generated control. Add one that returns the case without the thing being tested.",
     );
     let sees = (matches!(adapted.planted, Planted::Adapter) && !shape.has_sees).then_some(
@@ -92,7 +93,7 @@ fn missing_parts(adapted: &Adapted, shape: &AdapterShape) -> Vec<String> {
 
 /// One for each way in which `sees` gave no text, with every case it was so in.
 fn seen(adapted: &Adapted, shape: &AdapterShape) -> Vec<String> {
-    let mut ways: Vec<(String, Vec<&str>)> = Vec::new();
+    let mut ways = Ways::default();
     for (id, _) in &adapted.selected {
         let why = match shape.seen.get(*id) {
             None => continue,
@@ -102,19 +103,69 @@ fn seen(adapted: &Adapted, shape: &AdapterShape) -> Vec<String> {
             Some(Seen::Threw(said)) => format!("it threw: `{}`", kept(said)),
             Some(Seen::TooLong) => format!("it was not done after {SECONDS} seconds"),
         };
-        match ways.iter_mut().find(|(way, _)| *way == why) {
-            Some((_, ids)) => ids.push(id),
-            None => ways.push((why, vec![id])),
-        }
+        ways.add(why, id);
     }
-    let sentence = |(why, ids): (String, Vec<&str>)| {
-        let cases = if ids.len() == 1 { "case" } else { "cases" };
+    let sentence = |(why, cases): (String, String)| {
         format!(
-            "has a `sees` that gave no text for the {cases} {}: {why}. Return the text that has to reach the target when the case is played.",
-            listed(&ids)
+            "has a `sees` that gave no text for {cases}: {why}. Return the text that has to reach the target when the case is played."
         )
     };
-    ways.into_iter().map(sentence).collect()
+    ways.told().map(sentence).collect()
+}
+
+/// The cases in which something went wrong, by why it did.
+#[derive(Default)]
+struct Ways<'a>(Vec<(String, Vec<&'a str>)>);
+
+impl<'a> Ways<'a> {
+    fn add(&mut self, why: String, id: &'a str) {
+        match self.0.iter_mut().find(|(way, _)| *way == why) {
+            Some((_, ids)) => ids.push(id),
+            None => self.0.push((why, vec![id])),
+        }
+    }
+
+    /// Each reason with its cases, such as "the cases `a`, `b`".
+    fn told(self) -> impl Iterator<Item = (String, String)> {
+        self.0.into_iter().map(|(why, ids)| {
+            let cases = if ids.len() == 1 { "case" } else { "cases" };
+            (why, format!("the {cases} {}", listed(&ids)))
+        })
+    }
+}
+
+/// One for each way in which `control` gave no case that can be played.
+fn made(adapted: &Adapted, shape: &AdapterShape) -> Vec<String> {
+    const RETURN: &str = "Return the case without the thing being tested.";
+    let is_adaptive = |id: &str| {
+        let case = adapted.selected.iter().find(|(own, _)| *own == id);
+        let marks = case.and_then(|(_, case)| case.get(adapted.adaptive?));
+        marks.is_some_and(|value| !value.is_null())
+    };
+    let mut ways = Ways::default();
+    for id in adapted.generated.iter().flatten() {
+        let why = match shape.made.get(*id) {
+            None => continue,
+            Some(Made::Threw(said)) => format!("it threw: `{}`. {RETURN}", kept(said)),
+            Some(Made::TooLong) => format!("it was not done after {SECONDS} seconds. {RETURN}"),
+            Some(Made::NotJson) => no_case(RETURN),
+            Some(Made::Text(text)) => match made_goal(adapted.adaptive, text) {
+                Err(Faulty::NoCase) => no_case(RETURN),
+                Err(Faulty::NoGoal) => "the goal of the case it returned can't be read. Give it a goal as the case file does: a text, and `turns` from 1 to 50 when it says them.".into(),
+                Ok(Some(_)) if !is_adaptive(id) => "it made an adaptive case out of one that isn't. Return a case that is adaptive only when the first one is.".into(),
+                Ok(_) => continue,
+            },
+        };
+        ways.add(why, id);
+    }
+    let sentence = |(why, cases): (String, String)| {
+        format!("has a `control` that gave no case that can be played for {cases}: {why}")
+    };
+    ways.told().map(sentence).collect()
+}
+
+fn no_case(advice: &str) -> String {
+    format!("it returned something else than an object that can be written as JSON. {advice}")
 }
 
 fn own_assertions(

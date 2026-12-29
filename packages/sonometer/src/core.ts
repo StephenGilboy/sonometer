@@ -21,7 +21,6 @@ import type {
   JudgedAdapter,
   KeptInGit,
   ListAnswer,
-  LookedFor,
   MayStart,
   NamedFile,
   Needed,
@@ -30,7 +29,6 @@ import type {
   Place,
   PlannedIntervals,
   Played,
-  PlayedTrial,
   Reading,
   Reply,
   ResultsPlace,
@@ -98,9 +96,6 @@ export const ending = (of: Ending): Cut => answered(core.ending(asJson(of)));
 
 /** Why the code of an own assertion gave no verdict. */
 export const noVerdict = (of: Unscored): string => answered(core.no_verdict(asJson(of)));
-
-/** Which of the texts that matter in a trial reached the target. */
-export const lookedFor = (of: PlayedTrial): LookedFor[] => answered(core.looked_for(asJson(of)));
 
 /** Whether a run may start, before its adapter is loaded. */
 export const mayStart = (of: AskedRun): MayStart => answered(core.may_start(JSON.stringify(of)));

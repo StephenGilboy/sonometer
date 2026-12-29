@@ -64,6 +64,7 @@ pub fn started(cases: &Value) -> Started {
             stay_out_of_controls: true,
         },
         questions: BTreeMap::new(),
+        made: BTreeMap::new(),
     }
 }
 
@@ -173,11 +174,14 @@ pub fn whole(started: (Run, String), cases: &Value, asks: Asks) -> Whole {
         match next {
             Next::Play {
                 case,
+                made,
                 adaptive,
                 before,
             } => {
                 told.extend(before);
-                let (now, line) = trial(run, of(&case), adaptive, asks, &mut lines);
+                let made: Option<Value> = made.map(|text| serde_json::from_str(&text).sure());
+                let case = made.as_ref().unwrap_or_else(|| of(&case));
+                let (now, line) = trial(run, case, adaptive, asks, &mut lines);
                 run = now;
                 lines.push(line);
             }

@@ -6,6 +6,7 @@ use sonometer_core::catalogue::{Control, Metric};
 use sonometer_core::records::Recorded::NotRecorded;
 use sonometer_core::records::{PlayedFor, Run, RunControl, Stopping, Why};
 use sonometer_core::results::{Comparison, Counted, Figures, Found, SignTest};
+use std::collections::BTreeMap;
 
 const TEN: [&str; 10] = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"];
 
@@ -91,6 +92,7 @@ fn a_pass_rate_is_compared_by_what_passed() {
 fn nothing_is_compared_where_no_control_is_played() {
     let argued = RunControl {
         kind: Control::Argued,
+        made: BTreeMap::new(),
         ..generated(&["a"])
     };
     for controls in [vec![], vec![argued], vec![named("k", &[])]] {

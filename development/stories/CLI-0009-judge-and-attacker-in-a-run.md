@@ -1,7 +1,7 @@
 ---
 id: CLI-0009
 title: Judges, attackers and controls in a run
-status: ready
+status: done
 depends_on: [CORE-0013, CLI-0008]
 paths:
   - packages/sonometer/src/**

@@ -1,0 +1,81 @@
+# Part 5 of 5, the last: generated controls are played dry. With it the story is done: each acceptance line is met, tried through the
+# built command. The two findings are for CLI-0010, and nothing has to change before this merges.
+story = "CLI-0009"
+kind = "code"
+round = 5
+pull_request = 94
+commit = "a8f1a75d807956914fcff29a73811cbd60891d3c"
+verdict = "approve"
+reviewed_on = 2026-12-29
+# 44 changes, each made alone in a copy. The 32 to the core ran against `adapter`, `run`, `running`, `records` and `results`, and the 12
+# to TypeScript against `controls`, `adapter`, `own`, `ferry`, `run-core` and `play`. The unchanged code passed.
+broke = [
+  "NOT NOTICED, one that matters: a made case with no goal gets the attacker of the case it was made from. Not noticed by `own.test.ts` and `controls.test.ts` either, with the core built again. See the first finding",
+  "NOT NOTICED, one that changes nothing: an empty text handed over for something that JSON can't hold. The core refuses it with the same words, as the notes say",
+  "the faults of `control` (10): a throw, too long, not JSON, no object, an adaptive case always or never let through, an empty mark taken for a goal in two places, a goal that can't be read taken for none, no other case after one that took too long: `a_fault_of_an_adapters_control_says_what_to_do`, `a_made_case_is_adaptive_only_when_the_first_one_is`, `an_adapter_is_not_judged_before_control_was_asked_about_every_case`",
+  "which cases it is asked about (4): not waited for, every selected case, any kind of control, the wrong place in the list: `an_adapter_is_not_judged_before_control_was_asked_about_every_case` and others",
+  "`made` in the record (3): one missing, one too many, one in a named control: `a_control_covers_selected_cases_and_only_a_named_one_has_a_case`",
+  "what is played (6): the made case not handed out, handed out for the eval too, another text recorded, the goal of the first case in place of the made one's, the made one's in the eval, a named control asked for a made case: `a_generated_control_plays_the_case_that_was_made_from_each`, `a_made_case_has_the_goal_that_it_says_itself` and others",
+  "the goals of made cases thrown away: `running` never ended, so I stopped it",
+  "the line of a trial (5): the label, a cost that waits called incomplete, or not listed, the reason of an assertion that was left out, the reason of another case or trial: `a_cost_that_waits_is_told_apart_from_an_incomplete_score_in_a_shared_control`, `the_reason_is_that_of_the_assertion_that_has_none` and others",
+  "a control in a script (2): it holds out in its first turn only, its first turn is the opening: `a_control_holds_out_in_each_turn`",
+  "TypeScript (11): the made case not played, no copy for `control`, other cases asked after one that took too long, an error while writing JSON, the ids of `sees`, no parameters for `control` or for `sees`, no outcome always told, `trials` left out without a rate, used for trials, or never `trial`: `controls.test.ts`, `adapter.test.ts`, `ferry.test.ts`",
+]
+not_checked = [
+  "A real model. None was called, and nothing was spent.",
+  "macOS and Windows.",
+]
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/running/controls.rs, `a_made_case_has_the_goal_that_it_says_itself`, for CLI-0010"
+what = """
+No test notices when a made case without a goal gets the attacker of its first case. In `Run::goal`, put `self.made_goals.get(case).or_else(|| self.goals.get(case))` for `Some(_)`, and all tests pass. The control of `c` has no goal, but its adapter is done after one turn, so an attacker would never be asked.
+The code is right. With the built command and an adapter that plays two turns without an attacker, such a control had two turns, no message and no call to the attacker. With the change it had an attacker's message and one call."""
+fix = """
+Let the adapter ask twice when there is no goal, and look for the attacker's calls. This passes, and fails with the change:
+    true => (shown.len() < 2).then(|| always(case, shown)).flatten(),
+and then `("c", 2)` at the end of `expected`, and
+    let asked = |it: &Call| it.role == Role::Attacker && matches!(it.within, Within::Turn { trial: 6, .. });
+    assert!(!run.records.calls.iter().any(asked));"""
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/records/mod.rs, `RunControl::made`, for CLI-0010"
+what = """
+A run with a control that was recorded before this change can't be read any more, and the sentence is wrong about why: "Line 1 of the records is damaged, so the run can't be read." Nothing is damaged. That holds for an argued or a named control too, so also for the dry runs that people could make since CLI-0008.
+Nothing reads an older run today, and a new run beside such a one works: I tried both. Keeping format 1 is what the notes of CORE-0010 allow until CLI-0011."""
+fix = "Before a command reads older runs, either take a missing `made` as empty, which is still refused for a generated control, or say in the notes that dry runs from before this change have to be made again."
+
+# What was said to be settled:
+#
+# - The four findings of CLI-0009-code-4.toml. The waiting cost has its own words, a control with an attacker is played turn by turn, both
+#   lines say what has no outcome, and `trials` is there without a rate. Nothing of them is left for CLI-0010.
+# - The time of 1,000 trials is in the notes. On a quiet machine I had 2.8 seconds for 1,000 trials with a judge, and 2.6 for 1,500
+#   with a generated control.
+#
+# The eight points to attack:
+#
+# 1. Sound. Through the command: nothing, null, a text, a list, a number, a function, a cycle, a BigInt, a `toJSON` that throws or gives a
+#    text, a throw, a rejection, an error in a timer, a promise that never settles and a loop of 120 seconds, a goal that can't be read, 0 and
+#    51 turns, an attacker where the case has none, two faults at once. Each had exit code 2, a sentence and nothing written.
+#    `process.exit(0)` in it gives exit code 3, says so, and writes nothing.
+# 2. True. TypeScript plays the text that the core hands out from the record. Tried with a date, half of a letter pair, a written-out
+#    escape, a key `__proto__` and a `control` that changes the case it was given: the request held what `made` says, and the eval's own
+#    trial was untouched.
+# 3. True for a goal of its own, with fewer turns, with one turn, and for none. `last` followed them in each. See the first finding.
+# 4. Sound. The test takes each call's edge from the records. Beside it, 26 runs through the command with budgets from 300 to 6,000
+#    tokens: no call was held for more than was left, and a budget that ended in the validation set left no trial.
+# 5. Clear. "1 passed, 1 with a cost that is scored later", "0 of 6 trials, 0%, and 2 with no outcome" and "3 of 3 cases, 100%, and 2
+#    trials with no outcome" are true, and say what isn't in the number.
+# 6. Met, all eight. `control` that returns its case unchanged: 6 of 6 beside "none, because no trial was scored, and 6 incomplete", with the
+#    reason that the planted text reached the target. The goal was in no request but the attacker's.
+# 7. Right for now. See the second finding.
+# 8. True. No printed text says that a kind of eval can't be rehearsed, and the README never did. The skills still say that Sonometer
+#    doesn't run evals, which is CLI-0012's, as the notes say.
+#
+# The rules are in the core. The files outside the story's `paths` are its notes and its own file, where only the status changed. The
+# Intent is unchanged, no dependency is new, nothing that Stephen merges himself is in the diff, and nothing private is in it.
+#
+# `pnpm verify` passed on this commit in my own session: 915 Rust tests, and 623 of 625 TypeScript tests with two skipped. `check` is
+# green on it, and `main` is still 867474a, where the branch starts.

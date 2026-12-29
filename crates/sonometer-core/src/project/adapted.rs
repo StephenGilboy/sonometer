@@ -1,7 +1,10 @@
 //! What an eval needs of its adapter.
 
 use super::assertions::{ASSERTIONS, Judged, names_in_braces, own_scorer, used_inputs};
+use super::case_file::CaseFile;
+use super::fit::Coverage;
 use super::{Known, case_file, cases, control, eval, fit, validation_set};
+use crate::cases::Case;
 use crate::catalogue::{Control, Scorer};
 use crate::fields::Table;
 use serde_json::Value;
@@ -34,7 +37,11 @@ pub struct Adapted<'a> {
     /// The selected ones, in the order of the file.
     pub selected: Vec<(&'a str, &'a Table)>,
     pub planted: Planted<'a>,
-    pub has_generated_control: bool,
+    /// The ids of the cases that a generated control covers. Nothing when the eval
+    /// has no such control.
+    pub generated: Option<Vec<&'a str>>,
+    /// The field that marks a case as adaptive.
+    pub adaptive: Option<&'a str>,
     pub own: Vec<Own<'a>>,
     pub parameters: BTreeMap<&'a str, &'a str>,
 }
@@ -65,13 +72,28 @@ pub fn adapted<'a>(eval: &'a Table, known: &Known<'a>) -> Option<Adapted<'a>> {
             (true, None) => Planted::Adapter,
             (false, None) => Planted::Nothing,
         },
-        has_generated_control: match eval.contains_key(control::CONTROLS.name) {
-            true => control::kinds(eval)?.contains(&Control::Generated),
-            false => false,
-        },
+        generated: generated(eval, &file)?,
+        adaptive: file.shape.adaptive,
         own: own(eval)?,
         parameters: parameters(eval)?,
     })
+}
+
+/// Each case once, in the order of the file. The outer `None` is for what can't
+/// be told.
+fn generated<'a>(eval: &Table, file: &CaseFile<'a>) -> Option<Option<Vec<&'a str>>> {
+    let kinds = match eval.contains_key(control::CONTROLS.name) {
+        true => control::kinds(eval)?,
+        false => Vec::new(),
+    };
+    if !kinds.contains(&Control::Generated) {
+        return Some(None);
+    }
+    let coverage = Coverage::of(eval);
+    let is_generated = |position: &usize| kinds.get(position - 1) == Some(&Control::Generated);
+    let is_covered = |case: &&Case| coverage.controls(file, case).iter().any(is_generated);
+    let covered = file.selected().into_iter().filter(is_covered);
+    Some(Some(covered.map(|case| case.id).collect::<Option<_>>()?))
 }
 
 /// Those that code or a judge scores, each once.

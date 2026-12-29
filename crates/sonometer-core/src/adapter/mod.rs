@@ -43,6 +43,8 @@ pub struct AdapterNeeds {
     pub cases: BTreeMap<String, usize>,
     /// The cases to ask `sees` about, when the adapter has it.
     pub sees: Vec<String>,
+    /// The cases to ask `control` about, when the adapter has it.
+    pub controls: Vec<String>,
     /// The names to look up in `assertions`.
     pub assertions: Vec<String>,
     pub parameters: BTreeMap<String, String>,
@@ -81,6 +83,8 @@ pub struct AdapterShape {
     pub has_sees: bool,
     /// What `sees` gave, by case. After one that took too long, none is asked.
     pub seen: BTreeMap<String, Seen>,
+    /// What `control` gave, in the same way.
+    pub made: BTreeMap<String, Made>,
     /// What stands under each name that was looked up.
     pub assertions: BTreeMap<String, OwnEntry>,
     pub files: ListedFiles,
@@ -93,6 +97,18 @@ pub enum Seen {
     Text(String),
     /// It returned something else.
     NoText,
+    Threw(String),
+    TooLong,
+}
+
+/// What `control` came to for one case.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum Made {
+    /// What it returned, as JSON text.
+    Text(String),
+    /// It returned something that JSON can't hold.
+    NotJson,
     Threw(String),
     TooLong,
 }
@@ -161,6 +177,12 @@ pub fn needs(
                 Planted::Field(_) => Vec::new(),
                 Planted::Adapter | Planted::Nothing => ids.collect(),
             },
+            controls: adapted
+                .generated
+                .iter()
+                .flatten()
+                .map(ToString::to_string)
+                .collect(),
             cases: adapted
                 .played
                 .iter()
@@ -177,8 +199,8 @@ pub fn needs(
 }
 
 /// Everything that is wrong at once, but for what only a loaded file can tell.
-/// `None` as in `needs`, and when `sees` is there and was not asked about a
-/// case, which is no fault of the adapter.
+/// `None` as in `needs`, and when `sees` or `control` is there and was not
+/// asked about a case, which is no fault of the adapter.
 pub fn judged(
     root: &Folder<Definitions>,
     found: &BTreeMap<String, DataFile>,
@@ -204,13 +226,18 @@ pub fn judged(
     })?
 }
 
-/// Whether `sees` was asked about every case that it had to be.
+/// Whether `sees` and `control` were asked about every case that they had to be.
 fn was_asked(adapted: &Adapted, shape: &AdapterShape) -> bool {
     let has_answer = |(id, _): &(&str, _)| shape.seen.contains_key(*id);
-    !shape.has_sees
+    let sees = !shape.has_sees
         || matches!(adapted.planted, Planted::Field(_))
         || shape.seen.values().any(|seen| *seen == Seen::TooLong)
-        || adapted.selected.iter().all(has_answer)
+        || adapted.selected.iter().all(has_answer);
+    let mut covered = adapted.generated.iter().flatten();
+    let control = !shape.has_control
+        || shape.made.values().any(|made| *made == Made::TooLong)
+        || covered.all(|id| shape.made.contains_key(*id));
+    sees && control
 }
 
 fn texts(adapted: &Adapted, shape: &AdapterShape) -> Texts {

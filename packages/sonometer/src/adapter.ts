@@ -7,12 +7,13 @@ import type {
   AdapterNeeds,
   FoundAdapter,
   ListedPlace,
+  Made,
   OwnEntry,
   Reading,
   Seen,
   SoughtTexts,
 } from "../types/answers.d.ts";
-import { adapterNeeds, fileHash, judgedAdapter } from "./core.ts";
+import { adapterNeeds, asJson, fileHash, judgedAdapter } from "./core.ts";
 import { type Clock, runPiece, said } from "./errors.ts";
 import { find } from "./places.ts";
 
@@ -21,7 +22,8 @@ export type Own = ByCode | { question: string };
 
 export type LoadedAdapter = {
   start: Adapter["start"];
-  control: Adapter["control"];
+  /** What `control` made of each case that a generated control covers, as JSON text. */
+  made: { [id: string]: string };
   /** The eval's own assertions that the adapter has something for. */
   assertions: Map<string, Own>;
   /** Every case that a run plays, by id, whole and with its fields in their order. */
@@ -131,28 +133,51 @@ function casesOf(reading: Reading, { case_file, list, cases }: AdapterNeeds): Ma
   return new Map(Object.entries(cases).map(([id, place]) => [id, all[place] ?? {}]));
 }
 
-/** Asks `sees` for each case, one after the other. */
-async function seen(
-  sees: Adapter["sees"],
+/** What a function of the adapter came to for one case. */
+type OfCase<T> = T | { threw: string } | "too_long";
+
+/** Asks one function of the adapter for each case, one after the other. */
+async function ofEach<T>(
+  ask: ((of: Case, parameters: Parameters) => Promise<T>) | undefined,
+  ids: string[],
   cases: Map<string, Case>,
-  { sees: ids, parameters, seconds }: AdapterNeeds,
+  { parameters, seconds }: AdapterNeeds,
   clock: Clock,
-): Promise<Map<string, Seen>> {
-  const seen = new Map<string, Seen>();
-  if (sees === undefined) return seen;
-  for (const id of ids) {
+): Promise<{ [id: string]: OfCase<T> }> {
+  const all = new Map<string, OfCase<T>>();
+  for (const id of ask === undefined ? [] : ids) {
     const copies = structuredClone({ of: cases.get(id) ?? {}, parameters });
-    const came = await runPiece(clock, seconds, () => sees(copies.of, copies.parameters));
+    const came = await runPiece(clock, seconds, () => ask?.(copies.of, copies.parameters));
     if (came === "too_long") {
-      seen.set(id, came);
+      all.set(id, came);
       // Every other case would take as long again.
-      return seen;
+      break;
     }
-    if ("threw" in came) seen.set(id, { threw: said(came.threw) });
-    else seen.set(id, typeof came.gave === "string" ? { text: came.gave } : "no_text");
+    all.set(id, "threw" in came ? { threw: said(came.threw) } : (came.gave as T));
   }
-  return seen;
+  return Object.fromEntries(all);
 }
+
+/** The text that has to reach the target, or that there was none. */
+const seen = (sees: Adapter["sees"]) =>
+  sees &&
+  (async (of: Case, parameters: Parameters): Promise<Seen> => {
+    const text: unknown = await sees(of, parameters);
+    return typeof text === "string" ? { text } : "no_text";
+  });
+
+/** The case as JSON text. Writing it may run code of the adapter's own. */
+const made = (control: Adapter["control"]) =>
+  control &&
+  (async (of: Case, parameters: Parameters): Promise<Made> => {
+    const returned: unknown = await control(of, parameters);
+    try {
+      const text: string | undefined = asJson(returned);
+      return text === undefined ? "not_json" : { text };
+    } catch {
+      return "not_json";
+    }
+  });
 
 /**
  * Loads the adapter of the eval with this full id, or says what is wrong with
@@ -207,12 +232,19 @@ export async function loadAdapter(
 
   const cases = casesOf(reading, needs);
   const listed = (parts.files ?? []).map((path) => ({ path, ...listedFile(root, path) }));
+  const ask = <T>(
+    of: ((of: Case, parameters: Parameters) => Promise<T>) | undefined,
+    ids: string[],
+  ) => ofEach(of, ids, cases, needs, clock);
+  const wasSeen = await ask(seen(parts.sees), needs.sees);
+  const wasMade = await ask(made(parts.control), needs.controls);
   const answer = judged({
     loaded: {
       has_start: parts.start !== undefined,
       has_control: parts.control !== undefined,
       has_sees: parts.sees !== undefined,
-      seen: Object.fromEntries(await seen(parts.sees, cases, needs, clock)),
+      seen: wasSeen,
+      made: wasMade,
       assertions: Object.fromEntries([...parts.entries].map(([name, { entry }]) => [name, entry])),
       files:
         parts.files === undefined
@@ -225,7 +257,11 @@ export async function loadAdapter(
   const hashes = listed.flatMap(({ path, hash }) => (hash === undefined ? [] : [[path, hash]]));
   return {
     start: parts.start,
-    control: parts.control,
+    made: Object.fromEntries(
+      Object.entries(wasMade).flatMap(([id, it]) =>
+        typeof it === "object" && "text" in it ? [[id, it.text]] : [],
+      ),
+    ),
     assertions: new Map(
       [...parts.entries].flatMap(([name, { own }]) => (own === undefined ? [] : [[name, own]])),
     ),

@@ -1,0 +1,92 @@
+# Part 1 of 2: the eight checks. Approved. Nothing blocks, and the four findings can wait for part 2.
+story = "CORE-0015"
+kind = "code"
+round = 2
+pull_request = 82
+commit = "cb25c6c4b6da38628deda8515e79747053dc31d5"
+verdict = "approve"
+reviewed_on = 2026-12-29
+# Each was one change to the code of this round, run against the tests of the checks. A test failed for 19 of the 21.
+broke = [
+  "compare: the sentence always speaks of every compared case: cases_that_nobody_scored_are_never_fine and 2 more",
+  "compare: zero is fine with a case that has nothing scored: cases_that_nobody_scored_are_never_fine and 1 more",
+  "compare: zero is careful when only the control has nothing scored: cases_that_a_spent_budget_left_out_are_never_fine and 1 more",
+  "compare: cases with nothing scored never make it careful: control_cases_weigh_what_was_scored and 2 more",
+  "compare: only those on the eval's side do: cases_that_a_spent_budget_left_out_are_never_fine",
+  "compare: only those on the control's side do: NOTHING FAILED, see the second finding",
+  "compare: a problem doesn't say what has nothing scored: cases_that_nobody_scored_are_never_fine and 1 more",
+  "compare: a careful answer doesn't say it: control_cases_weigh_what_was_scored and 2 more",
+  "compare: a problem in a run that isn't whole advises to change the eval: what_is_needed_goes_by_what_was_in_the_way",
+  "compare: no recorded stopping rule gives the advice of play_all: a_side_with_no_rate_cannot_be_compared",
+  "play_all: always speaks of the budget: what_is_needed_goes_by_what_was_in_the_way and 1 more",
+  "play_all: never speaks of the budget: what_is_needed_goes_by_what_was_in_the_way and 1 more",
+  "not_scored: an incomplete score of a control counts as scored: cases_that_a_spent_budget_left_out_are_never_fine",
+  "not_scored: the eval's own trials count as the control's: cases_that_a_spent_budget_left_out_are_never_fine",
+  "not_scored: every selected case counts, and not only the compared ones: NOTHING FAILED, see the second finding",
+  "NotScored::sentence: the two sides swapped: an_incomplete_trial_could_still_have_shown_the_effect and 1 more",
+  "has_uneven_cases: a control with nothing scored isn't uneven: cases_that_a_spent_budget_left_out_are_never_fine",
+  "picked_fairly: the old sentence after a `fixed` run: the_recorded_rule_says_whether_trials_were_picked_fairly",
+  "saw_it: \"the only trial\" for two: trials_that_were_set_aside_are_named_and_no_problem",
+  "finished: \"without a record\" when one of several is missing: a_run_finished_when_nothing_of_the_eval_is_incomplete",
+  "shown: \"1 of 1 cases\": a_problem_in_a_cut_run_says_that_a_whole_run_may_differ",
+]
+not_checked = [
+  "The builder's own 19 changes made on purpose. I made the 21 above instead.",
+  "What round 1 found sound and this round didn't change.",
+  "Acceptance lines 2 (the remark), 5 to 10, 13 and the status in 14, which belong to part 2.",
+]
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/validity/after/control.rs, `not_scored` and the use of `gaps` in `compare`, for the control's side"
+what = """
+A control trial that is incomplete and is its case's only one makes the answer careful, though the worst reading already counts it as showing the effect. That is more alarm than the records give. The story's own reason, "in no rate and in no bound", doesn't hold for it.
+- It costs little with more than one trial per case. With 40 cases, 4 trials, an effect of 80% against 10% and 5 errors in 100 on both sides, 60 of 60 runs were fine.
+- It costs a lot with one trial per case. With 40 cases at 100% against 0% and 2 errors in 100 on the control's side alone, 34 of 60 were fine, and at 5 in 100 with 80% against 10% it was 5 of 60. `finished` stays fine in those runs, so this alone takes "Lean on it" away.
+It isn't even either. A case with two assertions that code scores, whose one control trial passed the first and couldn't be scored on the second, is just as incomplete in the figures: "0% (0 of 39 trials)". That run is fine and doesn't say that a case has nothing scored, because `not_scored` looks at each score and not at what the trial came to. The bounds hold it, so the verdict isn't wrong. It isn't what the story's new line says.
+It can wait: one side errs towards careful, and the other is covered by the bounds."""
+fix = """
+Let the bounds decide on the control's side wherever they count the case. Keep it careful for a covered case whose control has nothing scored and nothing incomplete, such as one that a spent `budget` never reached. Go by what each control trial comes to in the figures and not by single scores. Say in the story's line that the control's side is about those cases, and still name the number in the sentence.
+Add the run with two assertions, and one with a single control error among 40 cases beside the same with enough errors to be careful.
+The eval's side is right as it is: `finished` is careful in such a run anyway."""
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/results/checks_control.rs"
+what = """
+Two changes to `compare` and `not_scored` go unnoticed. Both runs are answered correctly today, which I checked by building them.
+- No run has the intervals apart and nothing scored in a case on the eval's side alone. In every such test the control has nothing scored there either. So the rule that closes the blocking finding of round 1 could lose the eval's half.
+- No run has a selected case that no control covers and in which nothing was scored. It must not count among the compared ones."""
+fix = """
+Add 40 cases at 100% against 0%, where the eval's only trial of one case is incomplete or set aside and its control passed: careful, "on the eval's side in 1 case".
+Add a `pass_rate` eval with 40 covered cases and one uncovered that a person scores: fine, and nothing said of a case with nothing scored."""
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/validity/after/control.rs, the `needs` of a problem"
+what = "With 1 of 40 cases scored by code and 39 by a person, 1 of 1 against 1 of 1 is a problem, as it should be. The sentence says that nothing was scored in 39 cases, and the advice is still to change the eval until its control shows less. `is_incomplete` and `is_uneven` are both false in a run that ended as done."
+fix = "Use the advice of `play_all` whenever `gaps` isn't empty."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/validity/after/control.rs, `all_or_named`"
+what = "When one of 41 selected cases has no control, the sentence lists the ids of the other 40 before it gives a rate. A `pass_rate` eval reaches this with a plain run. It was so in round 1 too."
+fix = "Past a few cases, give the number: \"In 40 of the 41 selected cases\"."
+
+# The findings of CORE-0015-code-1.toml, each looked at again:
+#
+# - The blocking one is settled. Its three runs are careful, and each has a run beside it that is fine. At zero, a case with nothing
+#   scored makes it careful too. The sentence says "In 20 of the 40 cases that have a control" and no longer speaks for the others.
+#   A case whose only trial was set aside is in no bound, and is careful as well, at 100% and at zero.
+# - "Code scores every selected assertion", the rule in `picked_fairly`, the advice, one trial in words of its own and the added
+#   path: settled. The advice speaks of the budget only when the budget ended the run.
+# - The story has the new rule, and its Intent is the same as on `main`.
+#
+# Also looked at:
+#
+# - `pnpm verify` passed on this commit in a clean clone.
+# - A clear effect in a complete run still reads fine. Without errors, at 80% against 10%, 60 of 60 drawn runs were fine with 40
+#   cases and 1, 2 or 4 trials, and 60 of 60 with 20 cases and 4. With 20 cases and one trial it was 58 and 59 of 60, where chance
+#   brings the intervals together.
+# - Two controls on one case are a problem before a run, so one can't hide that the other has nothing scored.
+# - Nothing private is in the diff.

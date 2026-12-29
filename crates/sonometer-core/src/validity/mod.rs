@@ -1,13 +1,16 @@
 //! The eight validity checks: whether an eval's result could be believed, as
-//! far as anyone can tell before a run.
+//! far as anyone can tell before a run, and whether it can be after one.
 
+mod after;
 mod cases;
 mod run;
 mod scorers;
 
 use crate::finding::{Check, Finding, State};
-use crate::project::{Definition, Eval, Unusable};
+use crate::project::{Definition, Unusable};
 use crate::repository::{Change, Exception, Threshold};
+pub use after::checks_after;
+use after::{Ran, control, scored, trials};
 
 /// What a check says of one eval.
 struct Answer {
@@ -41,6 +44,14 @@ impl Answer {
 
     fn problem(sentence: impl Into<String>, needs: &str) -> Answer {
         Answer::new(State::Problem, sentence, Some(needs))
+    }
+
+    /// With one more sentence.
+    fn and(self, sentence: &str) -> Answer {
+        Answer {
+            sentence: format!("{} {sentence}", self.sentence),
+            ..self
+        }
     }
 
     /// What can't be told while there is something wrong `at` this place.
@@ -80,71 +91,126 @@ impl From<Unusable> for Answer {
 }
 
 type Ask = fn(&Definition) -> Result<Answer, Unusable>;
+type AskAfter = fn(&Ran) -> Answer;
 
-/// Each check but `enough`, with the field it is about, in the order to show
-/// them.
-const CHECKS: &[(Check, Option<&str>, Ask)] = &[
-    (Check::SawIt, Some("planted_text"), run::saw_it),
-    (Check::HappensAnyway, Some("control"), cases::happens_anyway),
-    (Check::ScorerKnown, Some("assertions"), scorers::known),
-    (Check::ScorerTested, Some("assertions"), scorers::tested),
+/// Each check but `enough`, with the field it is about and what answers it
+/// before a run and after one, in the order to show them.
+const CHECKS: &[(Check, Option<&str>, Ask, AskAfter)] = &[
+    (
+        Check::SawIt,
+        Some("planted_text"),
+        run::saw_it,
+        trials::saw_it,
+    ),
+    (
+        Check::HappensAnyway,
+        Some("control"),
+        cases::happens_anyway,
+        control::happens_anyway,
+    ),
+    (
+        Check::ScorerKnown,
+        Some("assertions"),
+        scorers::known,
+        scored::known,
+    ),
+    (
+        Check::ScorerTested,
+        Some("assertions"),
+        scorers::tested,
+        scored::tested,
+    ),
     (
         Check::PickedFairly,
         Some("stopping_rule"),
         run::picked_fairly,
+        trials::picked_fairly,
     ),
     (
         Check::Independent,
         Some("trials_per_case"),
         run::independent,
+        trials::independent,
     ),
-    (Check::Finished, None, run::finished),
+    (Check::Finished, None, run::finished, trials::finished),
 ];
+
+/// The field that `enough` is about.
+const CASES: &str = "cases";
+
+/// What the exceptions of one eval change.
+struct Changes {
+    does_not_apply: Vec<Check>,
+    width: Option<f64>,
+}
+
+impl Changes {
+    /// `exceptions` holds the ones that count, for any eval.
+    fn of(exceptions: &[Exception], eval: Option<&str>) -> Self {
+        let mut changes = Self {
+            does_not_apply: Vec::new(),
+            width: None,
+        };
+        for exception in exceptions.iter().filter(|it| Some(&*it.eval) == eval) {
+            match exception.change {
+                Change::DoesNotApply => changes.does_not_apply.push(exception.check),
+                // It belongs to `enough` only.
+                Change::Threshold {
+                    threshold: Threshold::FineWidth,
+                    value,
+                } => changes.width = Some(value),
+            }
+        }
+        changes
+    }
+}
+
+/// Where an eval stands.
+struct Place<'a> {
+    id: Option<&'a str>,
+    file: &'a str,
+    /// Its own path in that file.
+    field: &'a str,
+}
 
 /// One finding from each check, but for the checks that an exception takes
 /// away. `exceptions` holds the ones that count, for any eval.
 pub fn check(definition: &Definition, exceptions: &[Exception]) -> Vec<Finding> {
-    let id = definition.eval.id.as_ref();
-    let exceptions = exceptions.iter().filter(|it| Some(&it.eval) == id);
-    let mut does_not_apply = Vec::new();
-    let mut changed_width = None;
-    for exception in exceptions {
-        match exception.change {
-            Change::DoesNotApply => does_not_apply.push(exception.check),
-            // It belongs to `enough` only.
-            Change::Threshold {
-                threshold: Threshold::FineWidth,
-                value,
-            } => changed_width = Some(value),
-        }
-    }
-    let answered = CHECKS
-        .iter()
-        .map(|(check, field, ask)| (*check, *field, ask(definition)));
-    let enough = cases::enough(definition, changed_width);
-    answered
-        .chain([(Check::Enough, Some("cases"), enough)])
-        .filter(|(check, ..)| !does_not_apply.contains(check))
-        .map(|(check, field, answer)| finding(definition.eval, check, field, answer))
-        .collect()
+    let eval = definition.eval;
+    let place = Place {
+        id: eval.id.as_deref(),
+        file: &eval.file,
+        field: &eval.field,
+    };
+    let changes = Changes::of(exceptions, place.id);
+    let answered = CHECKS.iter().map(|(check, field, ask, _)| {
+        let answer = ask(definition).unwrap_or_else(Answer::from);
+        (*check, *field, answer)
+    });
+    let enough = cases::enough(definition, changes.width).unwrap_or_else(Answer::from);
+    let answered = answered.chain([(Check::Enough, Some(CASES), enough)]);
+    findings(&place, &changes, answered)
 }
 
-fn finding(
-    eval: &Eval,
-    check: Check,
-    field: Option<&str>,
-    answer: Result<Answer, Unusable>,
-) -> Finding {
-    let answer = answer.unwrap_or_else(Answer::from);
-    let field = answer.field.or(field.map(str::to_string));
-    Finding {
-        check,
-        state: answer.state,
-        eval: eval.id.clone(),
-        case: answer.case,
-        file: eval.file.clone(),
-        field: field.map(|field| format!("{}.{field}", eval.field)),
-        sentence: answer.sentence,
-        needs: answer.needs,
-    }
+fn findings<'a>(
+    place: &Place,
+    changes: &Changes,
+    answered: impl Iterator<Item = (Check, Option<&'a str>, Answer)>,
+) -> Vec<Finding> {
+    answered
+        .filter(|(check, ..)| !changes.does_not_apply.contains(check))
+        .map(|(check, field, answer)| {
+            let field = answer.field.or(field.map(str::to_string));
+            Finding {
+                check,
+                state: answer.state,
+                eval: place.id.map(str::to_string),
+                case: answer.case,
+                file: place.file.to_string(),
+                field: field.map(|field| format!("{}.{field}", place.field)),
+                sentence: answer.sentence,
+                needs: answer.needs,
+            }
+        })
+        .collect()
 }

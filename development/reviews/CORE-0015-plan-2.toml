@@ -1,0 +1,80 @@
+# The last round. All eight findings of CORE-0015-plan-1.toml are settled in the plan.
+story = "CORE-0015"
+kind = "plan"
+round = 2
+pull_request = 82
+commit = "a6c7b4024d851038aa62a26b73e034a30904be3e"
+verdict = "approve"
+reviewed_on = 2026-12-29
+broke = []
+not_checked = [
+  "`pnpm verify`, because the plan changes no code, and the estimates of lines.",
+  "What round 1 found sound and the plan didn't change. It rests on that round.",
+]
+
+# Nothing blocks. The four findings are settled while building, without another review of the plan. The first one comes before
+# the tests are written, because one of them can't pass by the plan's own rule.
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0015.md, Tests, \"40 cases at 100% whose controls passed one trial of four and were cut short in three\""
+what = """
+The test expects careful, and the plan's rule gives fine. At its worst the control shows the effect in 120 of 160 trials, 75%, from 58.8% to 87.3% over 40 control cases. The eval has nothing incomplete and stays at 100%, from 91.2%. The intervals are apart with the eval on top, both as found and at the worst, and every case of the eval has four scored trials, so neither sign is there.
+Under `first_success` it isn't careful either: no control case is complete, so the control has no rate and the answer is not known.
+The rule is right and the test is wrong. Even if every incomplete trial had shown the effect, the eval would still be clearly ahead. The step 2 review gave this example before there was a second calculation."""
+fix = "Keep the rule and change the test. With 20 cases in place of 40 it is careful: the eval from 83.2%, and the control at its worst up to 91.3%. With 40 cases and 10 trials each, of which the controls passed one, it is careful too: from 91.2%, and up to 97.2%. Keep the 40 cases with four trials as a test that is fine, which shows that the check isn't stricter than the records ask for."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0015.md, Tests, \"Shared controls in a cut run\""
+what = """
+Both runs have a single control case, whose interval is about 97 points wide. The intervals overlap as they were found, so both are careful by the last rule of the story. They would stay careful with the numbers of trials and the bounds taken out of the code. No example in the list shows that the first sign decides anything under a spent `budget`, where it is the only one."""
+fix = """
+Keep them, and add two runs in which the intervals are apart as found:
+- 40 cases with ten named controls that cover four each, one of the four being a selected reference case, and 20 trials each. Only the reference cases show the effect, always and on both sides. The run ends after the first round. The eval has 200 of 230, 87%, from 72.5%, and the control 200 of 800, 25%, up to 60.6%. Under a spent `budget` it is careful by the numbers of trials, and under `fixed` by the bounds. Both sides of the whole run have 25%.
+- 40 cases with generated controls at 100% against 0%, under `budget`, cut in the middle of a round: careful. The same run cut between two rounds is fine on this check."""
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0015.md, `happens_anyway`, point 4, \"with either sign the sentence adds that a whole run may show one\""
+what = """
+Just above, the two signs are the different numbers of scored trials and the unequal control cases. Read that way, the sentence is wrong in two places. A run that ended as `done` with nothing incomplete and unequal control cases is whole, so "a whole run may show one" is untrue of it. And a run with incomplete trials and the same number of scored trials in every case has neither sign, though a whole run may well differ. Under `first_success`, a run cut right after the first round is like that: 100% on both sides, with one scored trial in every case."""
+fix = "Let the sentence add it when something on either side is incomplete, or when the first sign is there. For unequal control cases let it say what is true: that the control cases don't weigh the same in the rate. The state is a problem in all of these. Let the test of `first_success` be cut after the first round, and test that a whole run with unequal control cases doesn't get the addition."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0015.md, the table of changes, \"Only if they still don't with every incomplete score at its worst\""
+what = "The row leaves out the direction, which was the first blocking finding of round 1. The text and the tests have it. The story is updated from this table, so the gap could come back there."
+fix = "Say in the story that the eval's lower end is above the control's upper end, as found and with every incomplete score at its worst."
+
+# The eight findings of round 1:
+#
+# 1. The worst reading turned around: settled. Fine needs the eval on top both times. The 40 cases with 9 errors in 10 trials on
+#    both sides are careful: at the worst the eval is at 2.8% to 23.7% and the control at 76.3% to 97.2%. I made 20,000 invented
+#    results with up to 40 cases, 10 trials, 80% errors and few or many control cases. 2,938 were fine, and none of them had
+#    a way to fill in the incomplete scores, at none, half or all on each side, in which the intervals aren't apart with the eval on
+#    top. It has to be so: filling one in can only move a rate within the bounds, and both ends of an interval rise with the rate.
+#    By the first plan's words 3,358 were fine.
+# 2. An eval at 0%: settled. The first of the story's rules decides, and the worst wins only between the comparison, an argued
+#    control and an uncovered case. One failed call among 200 gives careful, whether the control has 0% or 40%, and `finished` is
+#    careful too, so the status is "Read with care". `saw_it` looks only at trials that finished, so it adds no problem. Unequal
+#    control cases don't count there.
+# 3. A side with no rate: settled, with both reasons, a row and tests.
+# 4. `independent` with two failed trials in two cases: settled as the orchestrator decided. 4 of 6 is careful, 2 and 2 and 2 is fine,
+#    1 and 1 is fine, and two of two in one case is careful.
+# 5. What was left out: settled by a remark for each assertion, and the test with the exception.
+# 6. The two missing rows: settled.
+# 7. An `exceptions.toml` that can't be read: settled, with its test.
+# 8. How many cases `enough` is about: settled.
+#
+# What the answers bring in:
+#
+# - No result looks surer than the records allow. The only rows that make a check less careful are the two on `independent`, which
+#   are the orchestrator's and round 1's, and the one on line 2, which has its remark now.
+# - A clear effect in a complete run can still read "Lean on it": 20 cases at 100% with 20 generated controls at 0% have 83.2%
+#   above 16.8%, and nothing else in the plan stands in the way. Two named controls that cover 20 cases each do too, with 91.2%
+#   above 84.2%. One incomplete control trial among 160 changes nothing in this check.
+# - A case under `until_reached` that ran out of spare trials counts as incomplete in `records/missing.rs`, so the bounds hold it
+#   even in a run that ended as `done`.
+# - 46 cases at 20% and 13 at zero, against SciPy.
+# - No row of the table touches the Intent.

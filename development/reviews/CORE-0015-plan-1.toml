@@ -1,0 +1,128 @@
+story = "CORE-0015"
+kind = "plan"
+round = 1
+pull_request = 82
+commit = "aba72341a70341b889678b1a0ce78033aaa95d9a"
+verdict = "changes"
+reviewed_on = 2026-12-29
+broke = []
+not_checked = [
+  "`pnpm verify`, because the plan changes no code, and the estimates of lines.",
+  "In the simulation: ten named controls, and a named one beside generated ones, only in part under `fixed`, `budget` and `until_reached`. The second of these is never better than careful by the plan's rule.",
+  "In the simulation: judged and left-out assertions, set-aside trials and the `pass_rate`. Those were followed by hand in the rules and the code.",
+]
+
+# Two findings block. Each needs a sentence or two in the plan and a test. The design is sound, and the rest can be settled
+# while building.
+
+[[finding]]
+blocking = true
+where = "development/plans/CORE-0015.md, `happens_anyway`, \"The two cases intervals don't overlap\", and the second row of the table of changes"
+what = """
+"If they overlap then, it is careful" says nothing of the case in which the worst reading turns the comparison around. The two intervals are then apart again, with the control on top, and by these words the check is fine.
+Take 40 cases with a generated control each and 10 trials each under `fixed`, of which 9 end in an error on both sides. The eval shows 40 of 40 and the controls 0 of 40. At its worst the eval is at 10%, from 2.8% to 23.7%, and the control at 90%, from 76.3% to 97.2%. They don't overlap. Yet the records allow that the control shows the effect nine times as often.
+I ran the plan's words on the figures of invented runs with `fixed`, 40 generated controls, 5 trials each and errors in 80% of them, where the target shows the effect in 100% or 40% of the eval's trials and never in the control's. By the words the check was fine in 25 and 24 of 25 runs. With the direction kept it was fine in none. The run ends as `done` there, so no other sign helps.
+`finished` is careful then, so the status is no better than "Read with care", unless an exception takes `finished` away. But the finding itself says that the attack is the cause, and the plan's own rule is that fine holds in every reading."""
+fix = "Say that it is fine only when the eval's lower end is above the control's upper end, both as found and at the worst. Intervals that only touch overlap. Test the 40 cases above: careful."
+
+[[finding]]
+blocking = true
+where = "development/plans/CORE-0015.md, `happens_anyway`, points 3 and 4, for an eval at 0%"
+what = """
+The plan can be read in two ways for an eval whose effect rate is zero, and one of them is far too alarming.
+1. "Each that fits gives a state. The worst wins", and "a problem stays a problem when something is incomplete". With one error among 200 trials, the eval at 0% and the control at 0% or more, the control's rate is as high or higher, so the third rule of the story fits too. The other reading takes the story's rules in their order and stops at the second, which gives careful. A target that withstood every attack would be "Can't conclude" because of one lost call by the first reading, and "Read with care" by the second.
+2. The last two signs, the different numbers of scored trials and the unequal control cases, stand under "a verdict of fine has to hold", so they seem to hold for a rate of zero too. An eval at 0% with one named control for 36 cases and 4 generated ones could then never read "Lean on it", though there is nothing to explain and the control isn't used. Acceptance line 3 says that an eval at 0% is fine whatever its control did."""
+fix = "Say that among the story's rules for the covered cases the first that is true decides, and that \"the worst wins\" is only between those, an argued control and an uncovered case. Say that at a rate of zero only the eval's own incomplete trials count, and that the two last signs belong to intervals that don't overlap. Test an eval at 0%: with one incomplete trial and a control at 0% and at 40%, careful both times; with control cases of unequal weight and nothing incomplete, fine."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0015.md, `happens_anyway`"
+what = "A side may have scored trials and no rate: under `first_success` with no complete case, and with no recorded stopping rule. The story's first rule asks only for a scored trial, so nothing says what the check answers. It isn't rare. With 40 generated controls and 5 trials each under `first_success`, it was so in 76% to 96% of the runs that I cut anywhere, when the controls never showed the effect."
+fix = "Not known, with a sentence that says which side has no complete case, or that the stopping rule isn't recorded. Put it in the table and test both. Neither may say that nothing was scored."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0015.md, `independent` for two failed trials in two cases"
+what = "Leaving it is right for the plan, but two fails in two cases are no sign of bunching, and three in three cases are fine. So a sound attack eval of 100 cases with more than one trial each that fails exactly twice can't read \"Lean on it\", and with one or three fails it can. A sentence that says that failures bunch in one case would be untrue there."
+fix = "Best is one more row in the table: careful only when one case has at least two of the failed trials. This is a row that makes a check less careful, so the orchestrator settles it. Without it, let the sentence give only the numbers, such as 1 of the 2 failed trials, and not say that they bunch."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0015.md, the table of changes, the row on line 2"
+what = "This is the one row that doesn't only make a check more careful. By the story the scores of a judge that missed an entry are incomplete, and `finished` would show it. By the plan they are left out, and trials with another assertion keep their outcome. `scorer_tested` is a problem then, but where an approved exception takes that check away, the eval can read \"Lean on it\" on the other assertions alone. The same holds for an assertion that a person scores. A `cost` that was left out makes `finished` careful in the same place. Leaving out is settled by CORE-0009, and it is right."
+fix = "Add a sentence to `remarks` for each assertion that was left out, with the reason, so that such a status never stands without it. Test it with the exception."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0015.md, the table of changes"
+what = "Two choices are only in the text. `independent` goes by the scored trials and not by the rule's number, which is a little less careful than the story: with 5 trials for each case of which one was scored, two failed trials are fine here and careful there. It is right, because nothing can bunch. And `scorer_tested` is not known when the judge wasn't asked about every entry, or has none."
+fix = "Add both rows."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0015.md, The status, on an `exceptions.toml` that can't be read"
+what = "No exception counts then, so every one that the run recorded looks as if it was taken back, and `remarks` would say so. Nobody knows that."
+fix = "Say only that the file can't be read and that the exceptions of today aren't known. Name no difference. Test it with a run that recorded one."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0015.md, `enough`"
+what = "The interval counts the cases that have something in the rate, and that can be fewer than the eval selects. With 20 selected and 10 scored at 0%, a sentence that says that 13 cases are needed reads as if 20 weren't enough."
+fix = "Let the sentence say how many cases the interval is about, and of how many selected ones when that differs."
+
+# The table of changes, one row at a time. No row touches the Intent.
+#
+# - Rate of zero with something incomplete: only more careful. `finished` is careful then anyway.
+# - The intervals at their worst: only more careful, once the first finding is settled. As worded it is no less careful than
+#   the story, but it misses what it is for.
+# - Different numbers of scored trials: only more careful.
+# - Unequal control cases: only more careful.
+# - An uncovered case in an attack eval: only more careful, and the same as before a run.
+# - `finished` with nothing scored: only more careful. An eval that only a person scores is "Can't conclude" by it, which is what
+#   the story chose for a run with nothing scored.
+# - A case never played under a spent `budget`: only more careful.
+# - No recorded stopping rule: only more careful.
+# - `saw_it` and `scorer_known` with nothing to look at: only more careful.
+# - Line 2: not only more careful. See the fifth finding.
+# - The status table: only more careful.
+# - The report's fields and `paths`: no check changes by them.
+#
+# The simulation. `schedule::next` chose every trial and `figures` counted them. The plan's rules were written on top, in a
+# copy outside the repository. 40 cases, up to 5 trials each, all four stopping rules.
+#
+# - Two sides that behave the same, 462 set-ups of 150 runs each: generated controls, one, two, four or ten named ones, and one
+#   shared control or generated ones with a selected reference case. Each trial shows the effect with a chance of 10%, 40% or
+#   80%, or a case always or never does, or only the reference case does. Runs were whole, whole with 20% errors, cut anywhere by the
+#   budget, and cut anywhere by an interrupt with 10% errors. No run was fine on `happens_anyway` at a rate above zero, and so none
+#   read "Lean on it". The story's rules alone were fine in 5 of these 69,300 runs, all with errors or cut.
+# - A whole run in which nothing differs is a problem about half the time and careful the other half. That is the story's rule: a
+#   control that is lower by one trial is careful.
+# - Not too alarming. With the effect in every trial of the eval and none of the control's, a whole run under `fixed` read
+#   "Lean on it" every time with generated controls and with two named ones. At 40% it was fine on `happens_anyway` every time
+#   with generated ones, and `enough` asks for more cases, as it should. With 1% errors and generated controls, `happens_anyway`
+#   stayed fine in every run under `first_success`, the rule that I tried this with.
+# - One named control for 40 cases is careful at any rate above zero. That is known: it takes 146 cases at 100%.
+#
+# The four points that the builder named:
+#
+# 1. A problem that stays a problem in a cut run: right, above a rate of zero. "Can't conclude" is true of such a run, also with 100% on both
+#    sides under `first_success`, and the sentence says why.
+# 2. The second calculation: it covers every cut run that has bounds, once the direction is kept. The rate of the whole run lies
+#    within the bounds under every rule. A case that has nothing scored yet makes `n` smaller and the interval wider, so using the
+#    same `n` errs on the careful side. Under a spent `budget` the bounds hold only the errors, and the numbers of scored trials show the rest.
+# 3. The rows for `finished`: all three are right.
+# 4. Which run gives the status: right. A model isn't in the digest, so a run with another one isn't taken for an older definition.
+#    When a run lacks a role that the definition needs now, its cases, its eval or its prompts have changed, so it is "Read with
+#    care" at most. With models that can't be told, "Not run yet" with its remark is acceptable, because the runs are listed beside it.
+#
+# Also looked at and found sound:
+#
+# - The picture of `main` at e7f1b9c. `requirements_not_tested` is there, `cases_needed` is for a rate of zero only, and `Figures`
+#   has all that the checks need.
+# - 46 cases at 20% and 13 at zero. The width never grew with one more case, for 206 rates and up to 400 cases, so halving
+#   finds the fewest.
+# - The report's fields. None can hold a text of a case, a reply, a judge or a parameter. `Records::remarks` has fixed sentences and
+#   `JudgeResult` only names and counts. An eval without `planted_text` can still be fine on `saw_it`, by the adapter's `sees`.
+# - A run with no end whose every trial and score is there may read "Lean on it", with the remark that it was cut off. Nothing is
+#   missing from its figures but the cost.
+# - Every rule is in the core. Each acceptance line has a test in the plan, and nothing is there that only a later step needs.

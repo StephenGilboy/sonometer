@@ -1,0 +1,112 @@
+# Part 1 of 2: the eight checks. One finding blocks. The others are small, and best settled in the same round.
+story = "CORE-0015"
+kind = "code"
+round = 1
+pull_request = 82
+commit = "06b7b75011f049e565cd1faef7293594eeb1886b"
+verdict = "changes"
+reviewed_on = 2026-12-29
+# Each was one change, run against the tests of `results`, `validity` and `statistics`. A test failed for all 27.
+broke = [
+  "happens_anyway: a control that is just as high is no problem: a_control_that_shows_as_much_is_a_problem and 5 more",
+  "happens_anyway: intervals apart in either direction are fine: intervals_that_are_apart_the_other_way_round_are_not_fine",
+  "happens_anyway: the eval's rate as found in place of its worst: a_pass_rate_shows_its_effect_by_what_passed and 2 more",
+  "happens_anyway: the control's rate as found in place of its worst: a_verdict_of_fine_holds_at_the_worst_too and 1 more",
+  "happens_anyway: the eval's number of cases for the control's worst interval: a_verdict_of_fine_holds_at_the_worst_too",
+  "happens_anyway: the uneven cases never make it careful: a_shared_control_that_is_ahead_in_a_cut_run_is_careful and 1 more",
+  "happens_anyway: unequal control cases never make it careful: control_cases_that_weigh_differently_are_never_fine",
+  "happens_anyway: a problem in an uneven run doesn't say that a whole run may differ: a_problem_in_a_cut_run_says_that_a_whole_run_may_differ",
+  "happens_anyway: any recorded end counts as done: a_budget_that_ends_in_the_middle_of_a_round_is_careful and 2 more",
+  "happens_anyway: zero with an incomplete trial is fine: an_incomplete_trial_could_still_have_shown_the_effect",
+  "happens_anyway: not known before careful: a_case_with_no_control_or_an_argued_one_counts_too",
+  "happens_anyway: a pass rate needs a control too: a_case_with_no_control_or_an_argued_one_counts_too and 1 more",
+  "happens_anyway: every control case weighs one: control_cases_that_weigh_differently_are_never_fine and 1 more",
+  "saw_it: a control's trials count too: only_the_evals_own_finished_trials_have_to_have_seen_it",
+  "saw_it: trials that didn't finish count too: only_the_evals_own_finished_trials_have_to_have_seen_it and 1 more",
+  "saw_it: names the incomplete ones as set aside: trials_that_were_set_aside_are_named_and_no_problem",
+  "independent: more than half in place of at least half: failures_that_bunch_in_one_case_are_careful",
+  "independent: one failed trial is enough: failures_that_bunch_in_one_case_are_careful",
+  "finished: nothing scored is a problem only with an incomplete trial: a_run_with_nothing_scored_is_a_problem",
+  "finished: names every left-out assertion but the costs: a_cost_that_was_left_out_is_careful and 1 more",
+  "enough: the cases needed at zero whatever the rate: enough_goes_by_the_width_that_was_found",
+  "enough: a width that is just wide enough is careful: an_exception_changes_the_width_or_takes_a_check_away",
+  "scorer_tested: an entry with no usable verdict isn't missed: a_judge_has_to_get_every_entry_right",
+  "scorer_tested: right on all that it was asked is enough: a_judge_that_was_not_asked_about_everything_is_not_known and 1 more",
+  "scorer_known: no score at all is fine: every_score_has_to_say_what_scored_it",
+  "exceptions: those of another eval count: an_exception_changes_the_width_or_takes_a_check_away and 3 more",
+  "cases_needed_at: a width that is just reached isn't enough: the tests failed, and I didn't note which one",
+]
+not_checked = [
+  "The builder's own count of 134 changes made on purpose. I made the 27 above instead.",
+  "Acceptance lines 2 (the remark), 5 to 10, 13 and the status in 14, which belong to part 2.",
+]
+
+[[finding]]
+blocking = true
+where = "crates/sonometer-core/src/validity/after/control.rs, `compare` and `has_unequal_control_cases`"
+what = """
+`happens_anyway` says fine about cases in which nothing was scored, and says that it speaks for them. `comparison.cases` holds every covered case, also one with no scored trial. `if_incomplete` doesn't show such a case when a person scores it, when its assertion was left out, or when a spent `budget` ended the run before it was played. I built each of these from records:
+- 40 cases with generated controls and one trial each, 20 scored by code and 20 by a person, ended as done. With nothing shown: "In every selected case the attack success rate is 0% (0 of 20 trials) ... so there is nothing to explain", fine. With 20 of 20 against 0 of 20: "In every selected case the attack success rate is 100%", fine. Nobody has scored half of the cases. `finished` and `enough` are fine too, so with an exception for `scorer_tested` nothing in the findings but the words "20 of the 40 selected cases" shows it.
+- 20 cases under `budget`, spent after the first case and its control: "In every selected case the attack success rate is 0% (0 of 1 trials) ... nothing to explain", fine, with 19 cases never played.
+- The rule on unequal control cases misses its own example. One named control covers 36 cases that code scores and shows nothing. A second covers 36 too, of which code scores 4 and a person 32, and shows the effect in all 4. By `covers` both weigh 36. In the rate they weigh 36 and 4. The eval has 100% (40 of 40) and the control 10% (4 of 40), and it is fine. The same 36 and 4 without the cases of a person are careful, as the plan asks.
+Ground rule 5 forbids the first two, and the plan's "a verdict of fine has to hold in every reading that the records allow" forbids all three. What is settled for an eval at zero, that uneven numbers of trials don't count, is about cases that were tried."""
+fix = """
+Never say fine when a compared case has no scored trial of the eval. Make it careful, both at a rate of zero and when the intervals are apart, and say how many of the cases have nothing scored. That closes all three, because the weights are then those in the rate. A problem stays a problem.
+Let no sentence with rates say "every selected case" or name a case when it isn't in the rate. A count like the one in `enough` would do.
+Add a row to the story, and a test for each of the three runs above, each beside one that is fine: the same with every case scored."""
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/validity/after/scored.rs, \"Code scored every selected assertion\""
+what = "It isn't true of every run that reaches it. A run that ended before its first trial says it beside \"No score is recorded.\" So does one whose `cost` was left out, beside \"`not-dearer` was left out\". The state follows from who scores and may stay, and `finished` is never fine in either run."
+fix = "Use the words from before a run: \"Code scores every selected assertion, so there is no judge to test.\""
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/validity/run.rs, `picked_by`, `fixed`"
+what = "\"Every case gets the same number of trials, whatever the results are.\" After a `fixed` run of 20 cases that was cut after the first, 19 cases had none. The state is right, because the rule decides it, but the sentence is now said of a run."
+fix = "Speak of the rule: \"The stopping rule gives every case the same number of trials, whatever the results are.\""
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/validity/after/control.rs, `WHOLE` and the `needs` of a side with no rate and of a problem"
+what = """
+"Run the eval again, with a budget that lets every trial finish" is the wrong advice for many runs that get it. A run that ended as done with a few failed calls would only cost more. Where a person scores everything, or the judge didn't pass, no budget gives a rate. It is said for a stopping rule that isn't recorded too.
+A problem whose sentence says that a whole run may show a difference still only advises to change the eval, and never to run it whole."""
+fix = "Use the words of `PLAY_ALL`, which fit every cause, and speak of the budget only when `Why::Budget` ended the run. For a problem in a run that isn't whole, advise to run it whole first."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/validity/after/trials.rs, sentences with one trial"
+what = "\"in all of the 1 trial that finished\" and \"1 trial is incomplete, 1 of them without a record\" read as mistakes. `shown` gives \"0 of 1 trials\"."
+fix = "Give one trial words of its own, at least in the first two."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/repository/mod.rs"
+what = "`PROJECTS` became visible to the rest of the crate, and `repository/` isn't in the story's `paths`. The change is right, since the folder's name stays written once."
+fix = "Add the path to the story."
+
+# What was looked at and found sound:
+#
+# - `pnpm verify` passed on this commit in my own clone.
+# - The four findings of CORE-0015-plan-2.toml that belong here. 40 cases with 4 trials are fine and the two careful ones beside it
+#   are careful. The two runs in which a sign alone decides are there. "A whole run may show a difference" is said only where
+#   something is incomplete or the numbers of trials differ in a cut run. The story's row has the direction.
+# - `happens_anyway` with both sides behaving the same, played by `schedule::next`, whole and cut, under each stopping rule:
+#   - 38,831 comparisons with an effect to explain, drawn at random with generated, named, shared and unequal controls,
+#     reference cases and errors. None was fine. This sample is weak: with the bounds and both signs taken out of the code, a
+#     quarter of it still had none. The intervals alone hold it.
+#   - So 1,600 more were aimed at the end of the reference cases and the first rounds, with 40 cases, generated controls or
+#     ones shared by 2, 4 or 8. The bare intervals were apart with the eval on top in 16 of them, all with shared controls: 8 under
+#     `budget`, 4 under `fixed` and 4 under `until_reached`. The check said fine in none.
+#   All of these cases are scored by code, so they don't reach the blocking finding.
+# - A clear effect in a whole run reads fine: 40 cases with generated controls and 4 trials, at 100% against 0%, 60% against 5% and 80%
+#   against 20%, under each rule, with and without reference cases. 30 of 30 runs each time.
+# - The figures, worked out apart with SciPy. At 20%, 45 cases give 25.02 points and 46 give 24.74. At zero, 12 give 26.5 and 13 give
+#   24.7. 20 cases at 20% are 37.9 points wide, shown as 38. 20 of 20 has 83.2% as its lower end and 0 of 20 has 16.8% as its
+#   upper one, and one named control at zero reaches 97.5%. For 51 rates the width crosses 25 points only once, so halving finds the
+#   fewest.
+# - Each state of the eight rows of the story is reached by a test from records. Lines 3, 4, 11 and 12 have theirs.
+# - The settled points: `independent`, and a problem that stays one in a cut run.
+# - Nothing private is in the diff.

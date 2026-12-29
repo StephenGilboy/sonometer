@@ -1,0 +1,95 @@
+# Part 1 of 4: the words of a report, in the core. No command prints one yet. Nothing blocks. The first finding is a false sentence, and
+# it has to be settled in part 2, before `sonometer run` prints it.
+story = "CLI-0010"
+kind = "code"
+round = 1
+pull_request = 95
+commit = "552961b9b1dde661514263e59d5f94c925c73595"
+verdict = "approve"
+reviewed_on = 2026-12-29
+# 42 changes, each made alone in a copy, against `results` and `records`. The unchanged code passed.
+broke = [
+  "NOT NOTICED: the first call in place of the last one taken for what stopped a run, in `stopped`. See the fourth finding",
+  "NOT NOTICED: an eval's status in short, in `standing`, with the sentences of `definition` in place of those of `status`. See the fourth finding",
+  "NOT NOTICED: a run that is done though some trials are missing said to have had enough. See the fourth finding",
+  "the judge (9): no sentence without a judge, an assertion said twice, `So far` and `ended early` swapped, `has` and `have`, misses with no verdict, hits named as misses, the misses of another assertion, a sixth name, all names: `a_whole_test_says_what_the_judge_got_right_and_which_it_missed`, `a_test_that_the_run_ended_in_agrees_with_the_check_on_the_judge`, `each_judged_assertion_has_its_own_sentence_once` and others",
+  "why it was stopped (5): the budget's sentence for a role that isn't named, any other model, any reason on the call, a call to the target, any sentence for one of the schedule's: `a_run_is_stopped_by_a_sentence_of_sonometers_own_or_by_one_that_it_does_not_show`",
+  "the definition (8): a part that isn't known not said, taken for unchanged, a changed one taken for unchanged, `No` and `No other` swapped, no role, no parameter, a run without a target, parameters left out of `is_of`: `another_model_provider_or_parameter_is_named_beside_what_changed`, `nothing_is_said_to_be_the_same_when_that_is_not_known` and others",
+  "a script without a trial (2), and the name for the question (1): `a_dry_run_without_a_trial_does_not_say_what_the_target_shows`, `the_question_is_that_of_the_definition_today`",
+  "the control (4): never early, shared or not swapped, one case in no pair, pairs and uneven pairs swapped: `what_the_comparison_lacks_is_said`, `what_the_sign_test_lacks_is_said`",
+  "the end, the cost and what is left out (6): enough and too few swapped, a sum of 0, a call that wasn't taken, `at least`, another reason, the number of selected cases: `a_cost_that_is_not_known_comes_with_every_reason`, `a_call_that_was_not_taken_leaves_nothing_open`, `what_could_not_be_scored_is_told_with_its_reason` and others",
+  "`made` (4): needed again, one too many, any number, there for a named control: `a_run_without_the_field_for_made_cases_is_read_unless_it_needs_them`, `a_control_covers_selected_cases_and_only_a_named_one_has_a_case`",
+]
+not_checked = [
+  "Any printed page. No command reaches a report yet, so all of this was tried in the core.",
+  "macOS and Windows, and a real model. None was called, and nothing was spent.",
+]
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/answer/words.rs:226, `is_early` in `control`, for part 2"
+what = """
+"Not every trial was played" can be false. It is said of every run that didn't end by itself, also when each trial is on record: the budget is spent or Ctrl-C comes in the last trial or while the judge scores it, or the records stop just before the end.
+Tried: `a` and `b` with one trial each, and their shared control `k` with its one trial, incomplete, ended by the budget, by Ctrl-C and by a call over its bound. `missing` is 0 on both sides, and the page says "Not every trial was played, so the two rates can differ though both sides behave the same." The sentence on the cases that are in no pair does the same.
+Two tests hold it: `what_the_comparison_lacks_is_said` and the last lines of `what_the_sign_test_lacks_is_said` end runs early in which every trial was played."""
+fix = """
+Ask the schedule, as `is_of_the_schedule` does. With the same records without their end, `matches!(next(&open, None), Step::Play { .. } | Step::Validate { .. })` is true exactly when something was left to play. The number that is missing won't do, because a spent `budget` rule has none.
+Tried: the run above then says only that a trial may count for several cases. With the control's trial missing, and under the `budget` rule, the sentence stays. Leave out a trial in the two tests, and add a whole run for each that says nothing of it."""
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/answer/words.rs:228, for part 2"
+what = """
+The doc comment of `Comparison` says that under `first_success` the two rates of a run that ended early can differ though both sides behave the same, without a shared control too. The report says it only of a shared one. A run of nine cases under `first_success` with generated controls, ended by the budget after the first of two rounds, has nothing in `control`. The plan names only the shared control, so this isn't a difference from it."""
+fix = "Say it under `first_success` for any played control when trials were left to play, or write in the notes that the line on the cases that aren't complete is enough. Test 12 of the plan looks at these texts."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/answer/words.rs:70, `status`, for part 2 or 4"
+what = """
+One thing lowers a status and is said nowhere in `status`: that there is no rate (`has_a_rate` in report.rs). Mostly a finding says it. But when exceptions take every check away, the status is "Read with care" with no finding and an empty `status`. Tried with one trial with no outcome and all eight exceptions, which the run had recorded too. `check` prints only `status`, so it would give no reason at all. This was so before the change."""
+fix = "Add a sentence to `status` for a live run with no rate, such as \"There is no rate, so nothing can be concluded from the figures.\", at least when no finding is left to say it. Test it with all eight exceptions."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/results/words.rs and standing.rs, for part 2 and 4"
+what = """
+Three rules have no test that fails without them:
+- In `stopped`, `records.calls.first()` in place of `last()`. Every test has one call, so nothing holds that the last one is meant.
+- In standing.rs, `remarks: report.remarks.definition` in place of `status`. `check` will print these.
+- In `ended`, a run that is done with trials missing. Only `RunAnswer`'s own copy of that sentence is tested, and part 2 takes it away."""
+fix = "A run with a sound call to the target before the one to the judge that wasn't taken. A live run with a changed case, whose `standing` has the sentence on it. A done run under `until_reached` with too few trials that count, read through `Remarks.ended`."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/test/run-stop.test.ts:513, `a Ctrl-C while the report is printed says so, and the next one ends the process`, for part 2"
+what = """
+This test fails by chance on a busy machine. It is not from this change, which touches nothing in `packages/`. It expects "too late", thrown in a `setImmediate`, before "later still", from a timer of 2 ms. When more than 2 ms go by before the first is reached, the timer comes first. It happened once in my `pnpm verify`, while my own tests ran beside it."""
+fix = "Start the timer in the `setImmediate`, before it throws, so that the order is certain. AGENTS.md asks to fix such a test the first time it is seen, and part 2 changes how a run prints."
+
+# The six points to attack:
+#
+# 1. Settled, all four. I read the judge's sentence beside `scorer_tested`, the reason for the stop and the cost, for a whole test, one with
+#    a miss, one that ended before a result, in the middle and after a miss, and one with no end. None disagrees. The definition's
+#    sentences hold for another model, another provider, a role and a parameter that only one has, a changed budget and name, an adapter that
+#    can't be read, and a definition that doesn't tell its model. Without an end it says "so far". A script without a trial says only what
+#    is missing.
+# 2. No provider's text gets in. What is shown is one of three fixed sentences, or one that the schedule gives again from the run's own
+#    names. `validity/` and `results/` read `model_answered` only to find a price, and nothing there reads `went_wrong` or a trial's reason.
+#    Every place that stops a run (run/mod.rs, run/judging.rs, schedule/next.rs) has a sentence here, and a later call can't come after the
+#    one that stopped it. Tried beside the tests: a reference case with no figure, whose sentence is recognised.
+#    `RunAnswer` still shows the recorded reason, as before, until part 2.
+# 3. The field is right: a model or parameter that isn't the definition's doesn't lower the status of its own report, and `Standing` keeps
+#    such a run apart. For what is missing in `status` see the third finding.
+# 4. See the first two findings.
+# 5. Sound. Only a field that is left out counts as empty, and `null` is refused. A generated control that covers a case is still refused, and
+#    for the other two kinds the field could only be empty. No figure changes.
+# 6. Yes. See `broke`.
+#
+# The rules are in the core. The words fit the glossary, whose "Cut off" now says what the report says. The files outside the story's
+# `paths` (`records/`, `project/`, `run/`) are in the plan or needed for it, and the notes say what differs. The Intent is unchanged, nothing
+# that Stephen merges himself is in the diff, no dependency is new, and nothing private is in it.
+#
+# `pnpm verify` on this commit in my own session: all 932 Rust tests passed, and 622 of 625 TypeScript tests, with two skipped. One failed,
+# the untouched copy, because of the test in the fifth finding, while my own tests kept the machine busy. Run again alone, it passed. No
+# file changed in between. `check` is green on the commit, and `main` is still 7c3d919, where the branch starts.

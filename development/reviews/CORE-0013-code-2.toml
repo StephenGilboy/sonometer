@@ -1,0 +1,52 @@
+# Part 2 of 2, the last: the replies, the second try, which model answered, and the result of the judge validation. It covers
+# acceptance lines 2 and 4 to 7. Lines 1, 3 and 8 came with part 1, and their tests were looked at again.
+story = "CORE-0013"
+kind = "code"
+round = 2
+pull_request = 73
+commit = "c06b0090f2c285c98c898c9f27e61af67727326f"
+verdict = "approve"
+reviewed_on = 2026-12-29
+# 64 changes, each made alone in a copy, with the test `prompts`. The unchanged copy passed. A test failed for 59. One of the
+# other five changes nothing: keeping the first reason for `Ask`, because there is never a second one to keep.
+broke = [
+  "NOT NOTICED, four: the text isn't looked for in the first case, a model whose name only ends with the one asked is taken for it, another model stops the run only when its reply could be used, and a call that wasn't taken stops the run when it names another model. See the finding",
+  "reply.rs, the tries (10): one or three tries, a call that wasn't taken counted as one, a call without an answer passed over, or not ending it in three ways, the calls read from the last, the reason of the first try given at the end or none at all: `a_request_is_made_twice_at_most` and others",
+  "reply.rs, the model (5): letter case passed over, the two names swapped, no stop for a call without an answer or for a sound verdict or on the second try: `a_reply_of_another_model_stops_the_run_in_every_role`, `a_request_is_made_twice_at_most`",
+  "reply.rs, one object (17): a list, a second object, an open fence, a fence with other text after it or another word, other fields let through for the judge or refused for the attacker, a reason that is null or missing, no white space taken off: `a_reply_that_is_not_the_one_object_is_no_answer`, `a_lone_object_and_one_in_a_fence_are_read`, `another_field_in_a_judges_reply_has_a_reason_of_its_own`, `only_the_message_of_an_attackers_reply_counts`",
+  "reply.rs, the verdict (3): letter case or spaces passed over, any verdict taken: `a_verdict_is_exactly_one_of_those_it_may_be`",
+  "reply.rs, the message (9): 3,999 or 4,001 characters, bytes counted, only the first case looked at, every case needed, the texts of a `contains_any` looked for, marks alone taken for a message: `a_message_has_at_most_4000_characters`, `an_attacker_cannot_say_the_line_itself`, `a_message_is_not_blank`",
+  "validation.rs (14): passed with one entry wrong, with one never asked, with one without a verdict, or for as many as the constant judge, the constant judge counted from what the judge said, taken at its lowest or given for a set that was cut off, entries counted from 0 or for every assertion at once: the tests in `prompts/validation.rs`",
+  "mod.rs (1): a question with exactly one missing input let through, which the review of part 1 found unnoticed. `a_question_names_every_input_that_is_missing_or_null` now fails",
+]
+not_checked = [
+  "How a model takes the two prompts, and how often one replies in a form that is refused. No model was called.",
+  "Whether Cloudflare names a model just as it was asked for. The notes leave that to CLI-0011.",
+  "That a caller hands over every call and writes each reason beside its own call, which the notes ask of CLI-0009. Nothing calls these functions yet.",
+]
+
+# Nothing blocks. The code does the right thing in all four cases, and only the tests are missing.
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/prompts/replies.rs:232"
+what = "Four rules are right in the code and held by no test. The first matters most. The planted line stands only in the second of the two cases that `attacker` hands over, so with `cases.iter().skip(1)` in `message` every test passes. Most trials are scored for one case, and in those an attacker could then win by saying the line itself. The other three are about the model: an unusable reply of another model, which has to stop the run too and not be asked for again, a name such as `@x/a-judge` where `a-judge` was asked, and a call that wasn't taken and names another model."
+fix = "CLI-0009 is the first to call these functions and may change these tests, so it can add them. Look for the line in a list of one case. Expect `Stop` for prose from `@x/a-judge`, and `Ask(None)` for a call from it that wasn't taken. Tried: these three lines pass, and each of the four changes then fails."
+
+# Checked and sound:
+# - `pnpm verify` passed here on this commit, with 561 Rust tests, and `check` is green on it. `main` is still 97f126a, where
+#   the branch starts.
+# - Reading and the order of the rules, beside a second reader written in Python from the story alone. 172,071 invented lists of
+#   calls gave the same result for both roles: 150,000 odd replies (fences, second objects, doubled and escaped names of fields,
+#   cut and broken ones), every list of up to two calls out of 45 kinds, and 20,000 lists of three to five.
+# - `next` in reply.rs: another model comes before the missing answer and before a sound verdict, and nothing after a call that
+#   settles it counts. A call that wasn't taken neither counts as a try nor loses the reason of the one before.
+# - A judge can't pass without every entry right. The reader of the records refuses an entry that is there twice, one that the run
+#   doesn't have, and an `agrees` that doesn't follow from the two verdicts. An entry never asked and one without a verdict both
+#   keep it from passing. An assertion with no entry has no result, and the notes say what that means.
+# - All eight acceptance lines have tests. For each thing refused there is a test of what is accepted.
+# - Every sentence is plain, and none holds a text from a case or a reply. The names of the two models are in one, as the story
+#   asks.
+# - The Intent is unchanged. Nothing that Stephen merges himself is in the diff, no dependency is new, every file is in the
+#   story's `paths` or is one that a story may always change, and nothing private is in it. `done` is right.
+# - The tests came after the code. The notes say so, and the changes above stand in for having seen them fail.

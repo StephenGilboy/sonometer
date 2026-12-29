@@ -6,8 +6,8 @@ use sonometer_core::reached::{Texts, request};
 use sonometer_core::records::{Call, Recorded, Records, ToolCall, Turn, file_hash, read};
 use sonometer_core::repository::{DataFile, Definitions, Folder};
 use sonometer_core::run::{
-    Adaptive, CallEnd, Closed, FromAttacker, Gave, Next, OwnCode, OwnVerdict, Played, Run, Started,
-    TrialEnded, Wanted,
+    Adaptive, CallEnd, Closed, FromAttacker, Gave, Next, OwnCode, OwnVerdict, Played, Plays, Run,
+    Started, TrialEnded, Wanted,
 };
 use sonometer_core::scoring::Ended;
 use std::collections::BTreeMap;
@@ -42,7 +42,7 @@ pub fn example_cases() -> Value {
 pub fn wanted(script: &str) -> Wanted {
     Wanted {
         eval: EVAL.into(),
-        script: script.into(),
+        plays: Plays::Script(script.into()),
         models: Vec::new(),
     }
 }

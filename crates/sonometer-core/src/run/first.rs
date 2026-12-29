@@ -1,7 +1,7 @@
 //! The first record of a run, and what a run needs from its definition.
 
 use super::before::{models_of, start as budget};
-use super::{Money, Run, Wanted};
+use super::{Money, Plays, Run, Wanted, live};
 use crate::adapter;
 use crate::catalogue::Control;
 use crate::project::{self, asks, made_goal};
@@ -59,12 +59,18 @@ pub(super) fn start(
     let places = about_eval(root, found, eval, project::places).flatten();
     let places = places.ok_or_else(not_told("an assertion of its cases"))?;
     let needs = adapter::needs(root, found, eval).ok_or_else(not_told("what its adapter needs"))?;
+    let gaps = live::gaps(Some(&asks), wanted);
     let amount = asks.budget.ok_or_else(not_told("its budget"))?;
     let metric = asks.metric.ok_or_else(not_told("its metric"))?;
     let roles = asks.roles.ok_or_else(not_told("its models"))?;
     let roles = models_of(&roles, wanted)?;
-    let script = Script::ALL.iter().find(|it| it.name() == wanted.script);
-    let script = *script.ok_or_else(not_told("the name of the script"))?;
+    let script = match &wanted.plays {
+        Plays::Live(_) => None,
+        Plays::Script(name) => {
+            let script = Script::ALL.iter().find(|it| it.name() == name);
+            Some(*script.ok_or_else(not_told("the name of the script"))?)
+        }
+    };
     let repository = check_repository(root, found);
     let budget = budget(&repository, &roles, &amount)?;
     let Started {
@@ -91,6 +97,9 @@ pub(super) fn start(
     if !not_known.is_empty() {
         return Err(not_known);
     }
+    if !gaps.is_empty() {
+        return Err(gaps);
+    }
     let its_own = repository.exceptions.into_iter();
     let first = records::Run {
         format: FORMAT,
@@ -101,7 +110,7 @@ pub(super) fn start(
             parameters: needs.parameters,
             commit,
         },
-        models: Models::Script(script.name().into()),
+        models: script.map_or(Models::Live, |it| Models::Script(it.name().into())),
         started: at,
         metric,
         stopping: Recorded::Recorded(about.stopping),

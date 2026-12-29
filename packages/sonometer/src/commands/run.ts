@@ -59,7 +59,8 @@ Exit code 3: there is no answer, or it couldn't be written or printed.`,
     } catch (error) {
       return stopped(error, largest(reading));
     }
-    return play(root, reading, { ...asked, eval: asked.eval }, tell);
+    const { script, models } = asked;
+    return play(root, reading, { eval: asked.eval, plays: { script }, models }, tell);
   },
 };
 

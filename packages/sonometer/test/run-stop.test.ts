@@ -276,7 +276,7 @@ test("half of a letter pair in what the adapter shows is mended in the records",
 
 // The loop itself, with a world of the test's own.
 
-const wanted = { eval: EVAL, script: "comply", models: [] };
+const wanted = { eval: EVAL, plays: { script: "comply" }, models: [] };
 
 /** A world in which nothing happens by itself but the scripted answers. */
 function world(change: Partial<World> = {}) {

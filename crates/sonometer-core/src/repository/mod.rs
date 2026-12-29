@@ -42,6 +42,8 @@ pub struct Repository {
     /// The most US dollars that each eval could cost if its token estimates are
     /// right, in the order of `evals`. `None` when that can't be told.
     pub estimated_costs: Vec<Option<f64>>,
+    /// What a run of each eval needs of each role, in the order of `evals`.
+    pub uses: Vec<Option<Vec<cost::Use>>>,
     /// Whether `.sonometer/` is missing, or a file or folder is there and
     /// can't be read.
     pub has_unread: bool,
@@ -137,13 +139,16 @@ pub fn check_repository(
         .iter()
         .flat_map(|definition| validity::check(definition, &exceptions))
         .collect();
-    let estimated_costs = definitions
+    let uses: Vec<_> = definitions
         .iter()
-        .map(|definition| cost::estimated(definition, &prices, &exceptions))
+        .map(|definition| cost::uses(definition, &exceptions))
         .collect();
+    let of_its_own = |uses: &Option<Vec<_>>| cost::of(uses.as_ref()?, &BTreeMap::new(), &prices);
+    let estimated_costs = uses.iter().map(of_its_own).collect();
     Repository {
         validity_checks,
         estimated_costs,
+        uses,
         has_unread: has_unread(root, found),
         files_hiding_evals: files_hiding_evals(root),
         requirements_not_tested: hidden::requirements_not_tested(root),

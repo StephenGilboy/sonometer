@@ -8,7 +8,7 @@ pub mod runs;
 
 use question::{
     AskedRun, EvalsAdapter, Needed, NoRun, NotOpened, OneEval, Place, ReadAgainst, Reading,
-    ResultsPlace, Texts, WantedReport,
+    ResultsPlace, Texts, Try, WantedReport,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -17,6 +17,7 @@ use sonometer_core::adapter::{self, Cut, Ending, Unscored};
 use sonometer_core::answer;
 use sonometer_core::list;
 use sonometer_core::plan::{self, Reply};
+use sonometer_core::provider;
 use sonometer_core::reached;
 use sonometer_core::repository;
 use sonometer_core::run as run_rules;
@@ -157,6 +158,14 @@ pub fn kept_in_git(question: &str) -> String {
 pub fn hides(question: &str) -> String {
     answered(question, |it: ResultsPlace| {
         run_rules::hides(&it.results, &it.is_at, it.kept, &it.unread)
+    })
+}
+
+/// A `Reply<After>` to a `Try`: what to do after a try to make a call.
+#[wasm_bindgen]
+pub fn after(question: &str) -> String {
+    answered(question, |Try { tried, refusals }| {
+        provider::after(&tried, refusals)
     })
 }
 

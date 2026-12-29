@@ -1,6 +1,7 @@
 //! Whether a run may start. All of it is told before anything is written and
 //! before the adapter is loaded.
 
+use super::live::{self, Outside, Question, question};
 use crate::budget::{self, Limit, RoleModel};
 use crate::catalogue::{Role, Scorer};
 use crate::fields::listed;
@@ -22,20 +23,41 @@ use ts_rs::TS;
 pub struct Wanted {
     /// The eval's full id.
     pub eval: String,
-    /// The script's name.
-    pub script: String,
+    pub plays: Plays,
     /// The value of each `--model`, just as it was typed.
     pub models: Vec<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+/// Who answers in the place of the target, the judge and the attacker.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum Plays {
+    /// A script with this name, which costs nothing.
+    Script(String),
+    /// The models themselves.
+    Live(Outside),
+}
+
+impl Plays {
+    fn script(&self) -> Option<&str> {
+        match self {
+            Self::Script(name) => Some(name),
+            Self::Live(_) => None,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum MayStart {
     /// What `sonometer check` finds wrong in the eval, or in a file it needs.
     Problems {
         findings: Vec<Finding>,
-        /// 2 when one of those files can't be read, and otherwise 1.
+        /// 2 when one of those files can't be read and in a live run, and
+        /// otherwise 1.
         exit_code: u8,
+        /// What else is missing for a live run, each in a sentence or two.
+        gaps: Vec<String>,
     },
     /// Every other reason, each in a sentence or two. The exit code is 2.
     Refused(Vec<String>),
@@ -43,6 +65,10 @@ pub enum MayStart {
         /// The path of the folder that results are written to, with `/` between
         /// its names.
         results: String,
+        /// What is missing for a live run. With any, nothing may be spent.
+        gaps: Vec<String>,
+        /// What a person has to say yes to. A dry run has none.
+        question: Option<Question>,
     },
 }
 
@@ -53,45 +79,58 @@ pub fn may_start(
     wanted: &Wanted,
 ) -> MayStart {
     let repository = check_repository(root, found);
+    let asks = about_eval(root, found, &wanted.eval, asks);
+    let gaps = live::gaps(asks.as_ref(), wanted);
     if !matches!(root, Folder::Open(_)) {
         return MayStart::Problems {
             findings: repository.findings,
             exit_code: 2,
+            gaps,
         };
     }
+    let refused = |reasons: Vec<String>| MayStart::Refused([reasons, gaps.clone()].concat());
     let mut evals = repository.evals.iter();
     let Some(eval) = evals.find(|eval| eval.id.as_ref() == Some(&wanted.eval)) else {
-        return MayStart::Refused(vec![no_such_eval(&repository, &wanted.eval)]);
+        return refused(vec![no_such_eval(&repository, &wanted.eval)]);
     };
     let needed = needed_files(root, found, eval);
     let findings = problems(&repository, &wanted.eval, &needed.paths);
     if !findings.is_empty() {
         return MayStart::Problems {
             findings,
-            exit_code: if needed.has_unread { 2 } else { 1 },
+            exit_code: match wanted.plays {
+                Plays::Script(_) if !needed.has_unread => 1,
+                _ => 2,
+            },
+            gaps,
         };
     }
-    let asks = about_eval(root, found, &wanted.eval, asks);
     let about = about(root, found, &wanted.eval);
     let results = repository.results.as_deref();
     let reasons = [
         asks.as_ref().map(|it| private_sets(&wanted.eval, it)),
         asks.as_ref().map(|it| without_scorer(&wanted.eval, it)),
-        Some(no_such_script(&wanted.script)),
-        about.as_ref().map(|it| never_asked(&wanted.script, it)),
+        wanted.plays.script().map(no_such_script),
+        about
+            .as_ref()
+            .and_then(|it| Some(never_asked(wanted.plays.script()?, it))),
         asks.as_ref().map(|it| models(&repository, it, wanted)),
         results.map(|it| hides_definitions(root, it)),
     ];
     let reasons: Vec<String> = reasons.into_iter().flatten().flatten().collect();
+    let asked = asks.as_ref().zip(about.as_ref());
+    let question = asked.and_then(|(asks, about)| question(&repository, asks, about, wanted));
     match (results, about) {
         (Some(results), Some(_)) if reasons.is_empty() => MayStart::Ready {
             results: folder_parts(results).join("/"),
+            gaps,
+            question,
         },
-        _ if reasons.is_empty() => MayStart::Refused(vec![format!(
+        _ if reasons.is_empty() => refused(vec![format!(
             "`{}` can't run, because a part of it can't be read or a number of trials in it is too large to count.",
             wanted.eval
         )]),
-        _ => MayStart::Refused(reasons),
+        _ => refused(reasons),
     }
 }
 

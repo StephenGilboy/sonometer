@@ -3,6 +3,7 @@
 import type {
   ACall,
   AdapterNeeds,
+  After,
   AfterATurn,
   AskedRun,
   BeginRun,
@@ -43,6 +44,7 @@ import type {
   Setup,
   SourceFile,
   Texts,
+  Try,
   Unscored,
   WantedReport,
 } from "../types/answers.d.ts";
@@ -119,6 +121,9 @@ export const hides = (of: ResultsPlace): string | null => answered(core.hides(JS
 export const cameTo = (records: Uint8Array, against: ReadAgainst): CameTo =>
   answered(core.came_to(records, asJson(against)));
 
+/** What to do after a try to make a call. */
+export const afterTry = (it: Try): After => answered(core.after(asJson(it)));
+
 /**
  * A run that is under way. It says what to do next and gives each line of the
  * records, which has to be on the disk before the next step. Every rule is in
@@ -135,6 +140,9 @@ export class Run {
 
   /** Holds the budget for a call. A `Cut` says that it may not go. */
   open = (of: ACall): Cut | null => answered(this.run.open(JSON.stringify(of)));
+
+  /** The body of the open call, for the provider of a live run. */
+  sending = (): string => answered(this.run.sending());
 
   /** What the script answers to the open call. */
   scripted = (): CallEnd => answered(this.run.scripted());

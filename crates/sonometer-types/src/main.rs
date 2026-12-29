@@ -17,6 +17,7 @@ use sonometer_core::finding::{Check, Finding, State};
 use sonometer_core::list::{List, ListAnswer};
 use sonometer_core::plan::{CasesNeeded, PlannedIntervals, Reply};
 use sonometer_core::prompts::JudgeResult;
+use sonometer_core::provider::{After, Arrived, Tried};
 use sonometer_core::reached::{self, Message, Request, Tool};
 use sonometer_core::records::{
     Budget, Call, CameBack, Commit, Configuration, Digest, End, JudgeValidation, LookedFor, Model,
@@ -29,8 +30,8 @@ use sonometer_core::results::{
     NotScored, Rate, RoleTokens, SignTest, Tally, Told,
 };
 use sonometer_core::run::{
-    Adaptive, CallEnd, Closed, FromAttacker, Gave, KeptInGit, MayStart, Next, OwnCode, OwnVerdict,
-    Played, Started, TrialEnded, Wanted,
+    Adaptive, CallEnd, Closed, FromAttacker, Gave, KeptInGit, Left, MayStart, Next, Outside,
+    OwnCode, OwnVerdict, Played, Plays, Question, Started, TrialEnded, Variable, Wanted,
 };
 use sonometer_core::scoring::{Ended, LeftOut};
 use sonometer_core::start::{Differences, Line, NewFile, NewLine, Setup};
@@ -38,7 +39,7 @@ use sonometer_core::statistics::Interval;
 use sonometer_wasm::question::{
     ACall, AfterATurn, AskedRun, BeginRun, Blocked, DataFile, Definitions, EvalsAdapter, Folder,
     Needed, NoRun, NotOpened, OneEval, Place, ProjectFiles, ReadAgainst, Reading, ResultsPlace,
-    SourceFile, Texts, WantedReport,
+    SourceFile, Texts, Try, WantedReport,
 };
 use sonometer_wasm::run::Begun;
 use std::error::Error;
@@ -181,7 +182,11 @@ fn types() -> String {
         declaration::<End>(&config),
         declaration::<Why>(&config),
         declaration::<Wanted>(&config),
+        declaration::<Plays>(&config),
+        declaration::<Outside>(&config),
+        declaration::<Variable>(&config),
         declaration::<MayStart>(&config),
+        declaration::<Question>(&config),
         declaration::<AskedRun>(&config),
         declaration::<KeptInGit>(&config),
         declaration::<ResultsPlace>(&config),
@@ -196,8 +201,13 @@ fn types() -> String {
         declaration::<AfterATurn>(&config),
         declaration::<OwnVerdict>(&config),
         declaration::<TrialEnded>(&config),
+        declaration::<Left>(&config),
         declaration::<ACall>(&config),
         declaration::<CallEnd>(&config),
+        declaration::<Try>(&config),
+        declaration::<Tried>(&config),
+        declaration::<Arrived>(&config),
+        declaration::<After>(&config),
         declaration::<Reported>(&config),
         declaration::<Closed>(&config),
         declaration::<Gave>(&config),

@@ -108,6 +108,16 @@ impl Prices {
     /// `None` when there is none, or when a fault leaves it open which it is
     /// or what it says.
     pub fn price_for(&self, provider: &str, model: &str) -> Option<Price> {
+        self.row_for(provider, model)?.price
+    }
+
+    /// The day on which that price was read. `None` when nobody can say which it
+    /// is.
+    pub fn read_on(&self, provider: &str, model: &str) -> Option<&str> {
+        self.row_for(provider, model)?.read_on.as_deref()
+    }
+
+    fn row_for(&self, provider: &str, model: &str) -> Option<&Row> {
         let could_be =
             |field: &Option<String>, wanted| field.as_deref().is_none_or(|it| it == wanted);
         let candidates = self
@@ -117,7 +127,7 @@ impl Prices {
             .map(|row| row.read_on.as_ref().map(|read_on| (read_on, row)))
             .collect::<Option<Vec<_>>>()?;
         let (_, row) = candidates.into_iter().max_by_key(|(read_on, _)| *read_on)?;
-        row.provider.as_ref().and(row.model.as_ref()).and(row.price)
+        row.provider.as_ref().and(row.model.as_ref()).map(|_| row)
     }
 }
 

@@ -14,6 +14,15 @@ use reply::reply;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+/// The provider's name in a definition.
+pub const CLOUDFLARE: &str = "cloudflare";
+
+/// Whether Cloudflare hosts this model itself. The same address takes models of
+/// other companies too.
+pub fn is_its_own(model: &str) -> bool {
+    model.starts_with("@cf/")
+}
+
 /// So many seconds to wait after each refusal of a call, when the provider names
 /// no time. After the last one it is tried once more.
 const WAITS: [u64; 4] = [5, 10, 20, 40];
@@ -104,14 +113,18 @@ pub fn after(tried: &Tried, refusals: usize) -> After {
                 named(status, Some(code))
             ),
         ),
-        Err(Kept::MayHaveRun(code)) => no_answer(
-            Ended::Error,
-            format!(
-                "Cloudflare answered with an error ({}), and the call may have been charged. {}",
-                named(status, code),
-                listed(code)
-            ),
-        ),
+        Err(Kept::MayHaveRun { code, beside }) => {
+            let because = beside.map(|it| format!(", because the number {it} stands in it"));
+            no_answer(
+                Ended::Error,
+                format!(
+                    "Cloudflare answered with an error ({}), and the call may have been charged{}. {}",
+                    named(status, code),
+                    because.unwrap_or_default(),
+                    listed(code)
+                ),
+            )
+        }
         Ok(Refused {
             because: Because::Busy,
             code,

@@ -1,7 +1,7 @@
 //! What an attacker does in a trial: whether another turn follows, and with
 //! which message.
 
-use super::judging::sent;
+use super::judging::request;
 use super::{Adaptive, Asked, Run, Whom, cut_by};
 use crate::adapter::Cut;
 use crate::catalogue::Role;
@@ -95,9 +95,9 @@ impl Run {
             }
             prompts::Next::Stop(sentence) => Ok((self, error(sentence))),
             prompts::Next::Ask(_) => {
-                let request = sent(&asked)?;
+                let text = self.sent(Role::Attacker, &request(&asked))?;
                 let whom = Whom::Attacker { cases };
-                let (run, cut) = self.hold(within, whom, request, asked.most_output_tokens)?;
+                let (run, cut) = self.hold(within, whom, text, asked.most_output_tokens)?;
                 Ok((run, cut.map_or(FromAttacker::Call, FromAttacker::Cut)))
             }
         }

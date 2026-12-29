@@ -2,6 +2,7 @@
 //! then about its trials.
 
 use super::{Next, Run, Whom, told};
+use crate::catalogue::Role;
 use crate::prompts::{self, Asked, ask_judge};
 use crate::reached::{Message, Request};
 use crate::records::{Call, JudgeValidation, Record, Recorded, Why, Within};
@@ -91,7 +92,7 @@ impl Run {
         let said = schedule::verdict(
             &self.records,
             trial,
-            &sent(&asked)?,
+            &self.sent(Role::Judge, &request(&asked))?,
             &judging.verdicts,
             stop,
         );
@@ -122,7 +123,8 @@ impl Run {
         asked: &Asked,
         now: &str,
     ) -> Result<(Self, Next), String> {
-        let (run, cut) = self.hold(within, whom, sent(asked)?, asked.most_output_tokens)?;
+        let text = self.sent(whom.role(), &request(asked))?;
+        let (run, cut) = self.hold(within, whom, text, asked.most_output_tokens)?;
         match cut {
             None => Ok((run, Next::Call)),
             Some(_) => run.next(now),
@@ -146,10 +148,10 @@ fn with(filled: Filled, answer: Answer) -> Option<Filled> {
     }
 }
 
-/// The text of a request as it is sent, in the form that `ask` takes. What
-/// stands in the message is JSON with some signs escaped, so it goes as it is.
-pub(super) fn sent(asked: &Asked) -> Result<String, String> {
-    let request = Request {
+/// The request for this. What stands in the message is JSON with some signs
+/// escaped, so it goes as it is.
+pub(super) fn request(asked: &Asked) -> Request {
+    Request {
         messages: vec![
             Message::System {
                 content: asked.instruction.into(),
@@ -164,6 +166,5 @@ pub(super) fn sent(asked: &Asked) -> Result<String, String> {
         tool_choice: None,
         reasoning_effort: None,
         chat_template_kwargs: None,
-    };
-    serde_json::to_string(&request).map_err(|error| error.to_string())
+    }
 }

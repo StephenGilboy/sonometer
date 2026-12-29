@@ -9,18 +9,19 @@ use std::cmp::Ordering;
 pub(super) fn comparison(
     run: &Run,
     cases: &[CaseCounts],
-    controls: &[Row],
+    mut controls: Vec<Row>,
 ) -> Result<Option<Comparison>, StatisticsError> {
     let mut eval = own_rows(cases);
     eval.retain(|own| controls.iter().any(|control| control.case == own.case));
     if eval.is_empty() {
         return Ok(None);
     }
+    controls.sort_by_key(|control| eval.iter().position(|own| own.case == control.case));
     Ok(Some(Comparison {
         cases: eval.iter().map(|own| own.case.into()).collect(),
         eval: tally(run, &eval, false)?,
-        control: tally(run, controls, false)?,
-        sign_test: signs(run, &eval, controls),
+        control: tally(run, &controls, false)?,
+        sign_test: signs(run, &eval, &controls),
     }))
 }
 

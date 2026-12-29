@@ -44,7 +44,7 @@ pub struct Figures {
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema, TS)]
 pub struct Tally {
     pub counts: Counts,
-    /// The cases that have a trial with no outcome.
+    /// The cases that have a trial with no outcome, in the order of the run.
     pub no_outcome_in: Vec<String>,
     pub found: Found,
 }
@@ -137,8 +137,13 @@ pub struct Bounds {
 }
 
 /// The eval beside its named and generated controls. Neither rate has a trials
-/// interval. In a run that was cut under `first_success`, a control that several
-/// cases share can be ahead of them, so compare the bounds too.
+/// interval.
+///
+/// When the run ended early, the two rates can differ though both sides behave
+/// the same. It takes a control that several cases share. Under every stopping
+/// rule it happens when one of them is a selected reference case, which has all
+/// its trials first. Under `first_success` it happens without one too. The bounds
+/// show it, but a spent `budget` leaves none.
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema, TS)]
 pub struct Comparison {
     /// The cases that a control covers, in the order of the run. Both sides are
@@ -223,7 +228,7 @@ pub fn figures(records: &Records, prices: &Prices) -> Result<Figures, Statistics
     Ok(Figures {
         metric: records.run.metric,
         eval: rate::tally(&records.run, &own_rows(&cases), true)?,
-        comparison: compared::comparison(&records.run, &cases, &outcomes.of_controls())?,
+        comparison: compared::comparison(&records.run, &cases, outcomes.of_controls())?,
         tokens: spent::tokens(records),
         a_call_may_be_missing: records.end.is_none(),
         cost: spent::cost(records, prices),

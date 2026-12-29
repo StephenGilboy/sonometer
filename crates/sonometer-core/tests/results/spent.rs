@@ -44,6 +44,14 @@ fn call(role: Role, within: Within, tokens: Option<(u64, u64, Option<u64>)>) -> 
     }
 }
 
+/// It may have used tokens all the same.
+fn no_answer() -> Call {
+    Call {
+        came_back: CameBack::NoAnswer,
+        ..call(Role::Target, turn(1), None)
+    }
+}
+
 /// A run of two trials with these calls in the first, and one call of the target
 /// in the second.
 fn written(calls: Vec<Call>) -> Written {
@@ -93,6 +101,7 @@ fn every_call_counts_for_its_role() {
         ),
         call(Role::Target, turn(1), Some((500, 40, Some(200)))),
         call(Role::Target, turn(1), None),
+        no_answer(),
         Call {
             came_back: CameBack::NotTaken,
             ..call(Role::Attacker, turn(1), None)
@@ -109,7 +118,7 @@ fn every_call_counts_for_its_role() {
         (
             Role::Target,
             RoleTokens {
-                calls_without_tokens: 1,
+                calls_without_tokens: 2,
                 ..sums(1400, 140, 200)
             },
         ),
@@ -160,6 +169,7 @@ fn a_call_that_cannot_be_priced_leaves_the_cost_not_recorded() {
     let prices = prices(&rows);
     for (unknown, expected) in [
         (call(Role::Target, turn(1), None), None),
+        (no_answer(), None),
         // The run names no attacker, so nobody can tell its provider.
         (call(Role::Attacker, turn(1), Some((10, 10, None))), None),
         (

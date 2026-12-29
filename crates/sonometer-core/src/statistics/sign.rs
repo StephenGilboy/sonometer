@@ -11,7 +11,8 @@ pub const FEWEST_PAIRS: u64 = 6;
 /// many that differ the other way. Without a difference, each is as likely.
 pub fn sign_test(higher: u64, lower: u64) -> f64 {
     let (fewer, more) = (higher.min(lower), higher.max(lower));
-    if fewer == more {
+    // One more on one side is as near to even as an odd number of pairs can be.
+    if more - fewer <= 1 {
         return 1.0;
     }
     // The chance of `fewer` or less among them all, at one half each.

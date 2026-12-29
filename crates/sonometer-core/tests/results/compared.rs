@@ -236,6 +236,19 @@ fn a_covered_case_with_no_outcome_is_named_on_both_sides() {
 }
 
 #[test]
+fn cases_with_no_outcome_are_in_the_order_of_the_run_on_both_sides() {
+    let cases = vec![case("a", &[PERSON]), case("b", &[PERSON])];
+    let run = with(
+        vec![named("k", &["b"]), named("l", &["a"])],
+        run(fixed(1), cases),
+    );
+    let figures = of(&Written::new(&run).cut_off());
+    let comparison = compared(&figures);
+    assert_eq!(comparison.eval.no_outcome_in, ["a", "b"]);
+    assert_eq!(comparison.control.no_outcome_in, ["a", "b"]);
+}
+
+#[test]
 fn trials_that_were_set_aside_are_outside_the_comparison_too() {
     let stopping = Stopping::UntilReached {
         reached_trials: 2,

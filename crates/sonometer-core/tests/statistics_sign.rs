@@ -5,8 +5,9 @@ use sonometer_core::statistics::sign_test;
 /// Worked out with SciPy 1.18.1 (`binomtest`), and again with whole numbers in
 /// Python.
 #[rustfmt::skip]
-const REFERENCE: [(u64, u64, f64); 9] = [
+const REFERENCE: [(u64, u64, f64); 10] = [
     (6, 0, 0.03125),
+    (4, 2, 0.6875),
     (5, 1, 0.21875),
     (5, 0, 0.0625),
     (9, 1, 0.021484375),
@@ -33,8 +34,11 @@ fn as_many_each_way_or_none_at_all_gives_1() {
         assert_eq!(sign_test(pairs, pairs), 1.0);
     }
     // Nothing is further from even than one more on one side.
-    let nearly = sign_test(4, 3);
-    assert!((1.0 - nearly).abs() < 1e-12 && nearly <= 1.0);
+    for fewer in [0, 3, 40_000, 499_999] {
+        assert_eq!(sign_test(fewer + 1, fewer), 1.0);
+        assert_eq!(sign_test(fewer, fewer + 1), 1.0);
+    }
+    assert!(sign_test(5, 3) < 1.0);
 }
 
 #[test]

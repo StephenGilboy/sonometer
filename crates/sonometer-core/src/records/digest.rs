@@ -31,6 +31,13 @@ impl Part {
     }
 }
 
+impl Digest {
+    /// The parts that can't be told. A run may start only when there are none.
+    pub(crate) fn not_known(&self) -> Vec<Part> {
+        compared(self, self).not_known
+    }
+}
+
 /// How a definition differs from the one that a run was made from. It is the
 /// same only when both lists are empty.
 #[derive(Clone, Debug, PartialEq, Eq)]

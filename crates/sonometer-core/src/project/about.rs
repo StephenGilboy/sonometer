@@ -31,7 +31,8 @@ pub struct Entry {
     pub entry: RunEntry,
 }
 
-/// `None` when any part of it can't be told.
+/// `None` when any part of it can't be read. Other problems it doesn't see, such
+/// as a control under a misspelt name.
 pub fn about(eval: &Table, known: &Known) -> Option<About> {
     let file = case_file::of(eval, known)?;
     let selected = file.selected();

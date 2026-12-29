@@ -3,10 +3,12 @@
 //! definition may have changed since.
 
 use super::{
-    LookedFor, PlayedFor, Recorded, Records, RunControl, Stopping, Trial, TrialStatus, Why,
+    LookedFor, PlayedFor, Recorded, Records, RunControl, Stopping, Trial, TrialScore, TrialStatus,
+    Why,
 };
 use crate::catalogue::{Control, Score};
 use crate::scoring::Ended;
+use std::collections::{BTreeMap, BTreeSet};
 use std::slice;
 
 /// The trials that a run should have had and that have no record.
@@ -56,35 +58,61 @@ pub fn status(
 }
 
 /// The eval's own trials of a case.
-struct Had {
-    all: u64,
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Had {
+    pub all: u64,
     /// Those that weren't set aside.
     counted: u64,
     has_failed: bool,
 }
 
-impl Records {
-    /// Whether a selected case gets no more trials.
-    pub fn has_had_enough(&self, case: &str) -> Recorded<bool> {
-        let had = self.had(case);
-        self.by_stopping_rule(|stopping| match stopping {
+impl Had {
+    /// Whether the case gets no more trials.
+    pub fn is_enough(&self, stopping: Stopping) -> bool {
+        match stopping {
             Stopping::UntilReached {
                 reached_trials,
                 spare_trials,
             } => {
-                had.counted >= reached_trials
-                    || had.all >= reached_trials.saturating_add(spare_trials)
+                self.counted >= reached_trials
+                    || self.all >= reached_trials.saturating_add(spare_trials)
             }
-            _ => lacks(stopping, &had) == 0,
-        })
+            _ => lacks(stopping, self) == 0,
+        }
+    }
+}
+
+impl RunControl {
+    /// Each case that is played for it, with the cases that such a trial is
+    /// scored for.
+    pub(crate) fn played(&self) -> Vec<(&String, &[String])> {
+        match self.kind {
+            Control::Named => {
+                let case = self.case.iter();
+                case.map(|case| (case, &self.covers[..])).collect()
+            }
+            Control::Generated => {
+                let covers = self.covers.iter();
+                covers.map(|case| (case, slice::from_ref(case))).collect()
+            }
+            Control::Argued => Vec::new(),
+        }
+    }
+}
+
+impl Records {
+    /// Whether a selected case gets no more trials.
+    pub fn has_had_enough(&self, case: &str) -> Recorded<bool> {
+        self.by_stopping_rule(|stopping| had_by(&self.had(), case).is_enough(stopping))
     }
 
     /// How many trials each case and each control is missing. Not recorded
     /// when the stopping rule isn't.
     pub fn missing(&self) -> Recorded<Missing> {
+        let had = self.had();
         self.by_stopping_rule(|stopping| Missing {
-            cases: self.cases_lack(stopping),
-            controls: self.controls_lack(stopping),
+            cases: self.cases_lack(stopping, &had),
+            controls: self.controls_lack(stopping, &had),
         })
     }
 
@@ -101,80 +129,73 @@ impl Records {
         is_spent && matches!(stopping, Stopping::Budget { .. })
     }
 
-    fn missing_of(&self, stopping: Stopping, had: &Had) -> u64 {
-        match self.ended_as_planned(stopping) {
-            true => 0,
-            false => lacks(stopping, had),
-        }
-    }
-
-    fn cases_lack(&self, stopping: Stopping) -> Vec<CaseLacks> {
+    fn cases_lack(&self, stopping: Stopping, had: &BTreeMap<&str, Had>) -> Vec<CaseLacks> {
         let selected = self.run.cases.iter().filter(|case| case.selected);
         let lacks = selected.map(|case| CaseLacks {
             case: case.id.clone(),
-            trials: self.missing_of(stopping, &self.had(&case.id)),
+            trials: match self.ended_as_planned(stopping) {
+                true => 0,
+                false => lacks(stopping, &had_by(had, &case.id)),
+            },
         });
         lacks.collect()
     }
 
-    fn controls_lack(&self, stopping: Stopping) -> Vec<ControlLacks> {
+    fn controls_lack(&self, stopping: Stopping, had: &BTreeMap<&str, Had>) -> Vec<ControlLacks> {
         let of_control = |(position, control): (u64, &RunControl)| {
-            let played: Vec<(&String, &[String])> = match control.kind {
-                Control::Named => {
-                    let case = control.case.iter();
-                    case.map(|case| (case, &control.covers[..])).collect()
-                }
-                Control::Generated => {
-                    let covers = control.covers.iter();
-                    covers.map(|case| (case, slice::from_ref(case))).collect()
-                }
-                Control::Argued => Vec::new(),
-            };
-            let lacks = move |(case, covers): (&String, &[String])| ControlLacks {
+            let played = control.played().into_iter();
+            let lacks = played.map(|(case, covers)| ControlLacks {
                 control: position,
                 case: case.clone(),
-                trials: self.control_lacks(stopping, position, case, covers),
-            };
-            played.into_iter().map(lacks).collect::<Vec<_>>()
+                trials: match self.ended_as_planned(stopping) {
+                    true => 0,
+                    false => {
+                        let has_had = self.trials_for(PlayedFor::Control(position), case);
+                        control_needs(stopping, had, covers).saturating_sub(has_had)
+                    }
+                },
+            });
+            lacks.collect::<Vec<_>>()
         };
         (1..).zip(&self.run.controls).flat_map(of_control).collect()
     }
 
-    /// A control needs as many trials as the case it covers that needs most.
-    fn control_lacks(
-        &self,
-        stopping: Stopping,
-        position: u64,
-        case: &str,
-        covers: &[String],
-    ) -> u64 {
-        if self.ended_as_planned(stopping) {
-            return 0;
-        }
-        let needs = |case: &String| {
-            let had = self.had(case);
-            had.counted.saturating_add(lacks(stopping, &had))
-        };
-        let most = covers.iter().map(needs).max().unwrap_or_default();
-        let is_its = |it: &&Trial| it.played_for == PlayedFor::Control(position) && it.case == case;
-        most.saturating_sub(self.trials.iter().filter(is_its).count() as u64)
+    /// How many trials were made of a case for this reason.
+    pub(crate) fn trials_for(&self, played_for: PlayedFor, case: &str) -> u64 {
+        let is_it = |it: &&Trial| it.played_for == played_for && it.case == case;
+        self.trials.iter().filter(is_it).count() as u64
     }
 
-    fn had(&self, case: &str) -> Had {
-        let is_own = |it: &&Trial| it.played_for == PlayedFor::Eval && it.case == case;
-        let own: Vec<_> = self.trials.iter().filter(is_own).collect();
-        let is_counted = |it: &&&Trial| it.status != TrialStatus::SetAside;
+    /// What each case has had. One with no trial isn't in it.
+    pub(crate) fn had(&self) -> BTreeMap<&str, Had> {
         // A score that was left out doesn't count in the outcome of its trial.
-        let has_failed = self.scores.iter().any(|score| {
-            let is_own = own.iter().any(|trial| trial.number == score.trial);
-            is_own && score.score == Score::Fail && score.left_out.is_none()
-        });
-        Had {
-            all: own.len() as u64,
-            counted: own.iter().filter(is_counted).count() as u64,
-            has_failed,
+        let is_fail = |it: &&TrialScore| it.score == Score::Fail && it.left_out.is_none();
+        let failed = self.scores.iter().filter(is_fail).map(|it| it.trial);
+        let failed: BTreeSet<u64> = failed.collect();
+        let mut had: BTreeMap<&str, Had> = BTreeMap::new();
+        for trial in &self.trials {
+            if trial.played_for == PlayedFor::Eval {
+                let had = had.entry(&trial.case).or_default();
+                had.all += 1;
+                had.counted += u64::from(trial.status != TrialStatus::SetAside);
+                had.has_failed |= failed.contains(&trial.number);
+            }
         }
+        had
     }
+}
+
+pub(crate) fn had_by(had: &BTreeMap<&str, Had>, case: &str) -> Had {
+    had.get(case).copied().unwrap_or_default()
+}
+
+/// A control needs as many trials as the case it covers that needs most.
+fn control_needs(stopping: Stopping, had: &BTreeMap<&str, Had>, covers: &[String]) -> u64 {
+    let needs = |case: &String| {
+        let had = had_by(had, case);
+        had.counted.saturating_add(lacks(stopping, &had))
+    };
+    covers.iter().map(needs).max().unwrap_or_default()
 }
 
 /// The trials that a case still lacks when nothing but the rule decides.

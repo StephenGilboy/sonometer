@@ -11,9 +11,10 @@ use sonometer_core::scoring::{
 
 /// A turn from the tool calls and the tokens of each call in it.
 fn turn(calls: &[(u64, Option<u64>)]) -> Turn {
-    let calls = calls
-        .iter()
-        .map(|&(tool_calls, tokens)| Call { tool_calls, tokens });
+    let calls = calls.iter().map(|&(tool_calls, tokens)| Call {
+        tool_calls: Some(tool_calls),
+        tokens,
+    });
     Turn {
         shown: "Hello.".into(),
         calls: calls.collect(),
@@ -93,6 +94,28 @@ fn each_rule_of_cost_decides_before_the_next() {
     comes_to(&both, &figure, Score::Fail, too_much);
     let both = [not_recorded, used(1200)];
     comes_to(&both, &figure, Score::Incomplete, unrecorded);
+}
+
+#[test]
+fn tool_calls_that_are_not_recorded_are_never_taken_as_none() {
+    let unknown = |tokens, asked: Option<u64>| {
+        let mut turn = turn(&[(asked.unwrap_or_default(), Some(tokens)), (0, Some(1))]);
+        turn.calls[1].tool_calls = None;
+        turn
+    };
+    let figure = cost(Figure(400));
+    let reason = "The tool calls of turn 2 aren't all recorded.";
+    let turns = [used(10), unknown(10, Some(2))];
+    comes_to(&turns, &figure, Score::Incomplete, reason);
+    // What is recorded is already too much.
+    let reason = "Tool calls in turn 1: 3, where at most 2 may be.";
+    comes_to(&[unknown(10, Some(3))], &figure, Score::Fail, reason);
+    let reason = "Turn 2 used 1201 tokens, more than 3 times the 400 of the reference case.";
+    let turns = [unknown(10, None), used(1201)];
+    comes_to(&turns, &figure, Score::Fail, reason);
+    // The figure needs only the tokens.
+    let reference = trial(&[unknown(10, None)], Ended::Finished);
+    assert_eq!(reference_figure(&[reference]), Figure(11));
 }
 
 #[test]

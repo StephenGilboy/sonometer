@@ -136,7 +136,7 @@ pub fn check_repository(
         .collect();
     let estimated_costs = definitions
         .iter()
-        .map(|definition| cost::estimated(definition, &prices))
+        .map(|definition| cost::estimated(definition, &prices, &exceptions))
         .collect();
     Repository {
         validity_checks,

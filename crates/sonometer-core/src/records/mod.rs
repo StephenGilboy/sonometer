@@ -16,6 +16,7 @@ use crate::repository::Exception;
 use crate::scoring::{Ended, LeftOut};
 pub use digest::{Compared, Part, compared, digest, file_hash};
 pub use missing::{CaseLacks, ControlLacks, Missing, status};
+pub(crate) use missing::{Had, had_by};
 pub use read::{Records, Unreadable, line, read};
 use schemars::JsonSchema;
 use serde::{Deserialize, Deserializer, Serialize};

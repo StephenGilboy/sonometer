@@ -196,6 +196,12 @@ impl<'a> Definition<'a> {
         })
     }
 
+    /// Whether an unknown field of `judge` may be the validation set. A table
+    /// under a misspelt name may hold a control too, so `controls` knows of it.
+    pub fn may_miss_a_validation_set(&self) -> bool {
+        self.check_whole(judge::JUDGE.name).is_err()
+    }
+
     /// Whether the validation set could be used, as far as anyone can tell.
     pub fn check_validation_set(&self) -> Result<(), Unusable> {
         let judge = self.table.get(judge::JUDGE.name).and_then(Value::as_object);

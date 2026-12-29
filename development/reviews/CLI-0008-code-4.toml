@@ -1,0 +1,83 @@
+# Part 2 of 5: what stops a run before it starts, and what is said after it. The second and last code review of this part.
+story = "CLI-0008"
+kind = "code"
+round = 2
+pull_request = 84
+commit = "72f906735b9d68914f741624da1e0d893c0e1e45"
+verdict = "approve"
+reviewed_on = 2026-12-29
+# 19 changes to what is new since 5fdcf6d, each made alone in a copy, with the tests in `run.rs`, `results.rs` and `start.rs`. A test
+# failed for 16. The three that nothing noticed are the second finding.
+broke = [
+  "The results folder (11, three unnoticed): `.git` let through, letter case, the last part of the path in place of the first, `..` not followed, an unread project ignored, one that stops `.sonometer/` too, no unread project needed, the three files or the named files not looked at, two of the three files each left out: 'the_results_folder_may_hold_nothing_that_git_has_to_keep', 'what_an_unread_project_names_may_be_in_the_results_folder', 'a_problem_elsewhere_does_not_stop_it'",
+  "The exit code from any unread file, and not only a needed one: 'what_an_unread_project_names_may_be_in_the_results_folder'",
+  "How a run ended (2): the old sentence for an interrupt, and no word on the end that wasn't recorded: 'it_says_how_the_run_ended_and_with_which_exit_code'",
+  "The cost (5): 'at least' in the wrong place, a price with a fault taken for a sound one, the check of prices turned round, 'has' for 'have', 0 dollars told: 'a_cost_that_is_not_known_comes_with_every_reason', 'cached_input_that_nobody_reported_is_told_beside_the_cost', 'a_price_that_can_not_be_used_is_told_apart_from_a_cost_that_is_too_large'",
+]
+not_checked = [
+  "Links and real paths, which come in part 4, and the command, which comes in part 5. Nothing calls this part yet.",
+  "Windows and macOS.",
+  "The merge with the newest `main`, which the merge thread checks.",
+]
+
+# None of these blocks. The first has to be settled before a command calls this, so in part 4 or 5. The others can go with it.
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/run/before.rs:329, `hides`, and repository/hidden.rs:11"
+what = """
+The first finding of round 1 is settled as it was asked, and one narrower way in is left. `files_hiding_evals` names a project file only when an eval in it has no full id. When the eval has one, and the place where it names its file has a fault, that file isn't in `named_files` and the project isn't among the unread ones. The answer is `Ready` with nothing said.
+Tried with `results = "bot"` and an eval of `the-bot.toml` with a sound `slug`. Each of these may start:
+- `cases = "bot/cases.json"`, which is no table
+- `cases = { flie = "bot/cases.json" }`
+- `case = { file = "bot/cases.json" }`
+- `cases = { file = "/bot/cases.json" }`
+- `adaptor = "bot/a.ts"`
+With real git, a `.gitignore` with `*` in `bot/` then hides a new `bot/cases.json`. It doesn't block, because nothing calls this yet, the definition names no file that can be told, `sonometer check` reports each of the five, and the usual results folder isn't touched."""
+fix = "Before the command of part 5 calls `may_start`, count a project file as unread here too when `sonometer check` has a problem on a field of it that names a file (`adapter`, `cases`, its `file`, the judge's `validation_set`), or finds an unknown field in an eval, its `cases` or its `judge`. Test it with `cases = \"bot/cases.json\"`."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/run.rs:484"
+what = """
+Three changes went unnoticed. The code is right in each:
+1. `.git` and `.sonometer` compared with letter case. `.GIT/runs` would then start.
+2. `.sonometer/sonometer.toml` left out of `FILES`.
+3. `.sonometer/requirements.toml` left out of `FILES`."""
+fix = "Add `.GIT/runs`, `.sonometer/sonometer.toml` and `.sonometer/requirements.toml` to the tables of that test."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/repository/ignored.rs:62, `hidden_by`"
+what = """
+A results folder below one of the kept files may start: `.sonometer/exceptions.toml/runs`, and `evals/cases.json/runs`. Only the first can do harm. Where `exceptions.toml` doesn't exist, as it needn't, a run would make a folder of that name, which is what the new rule is there to stop. A file that exists stops part 4. `.gitignore` as the results folder is the same where there is none. Nobody is likely to write any of these."""
+fix = "In `before.rs`, refuse a results folder that is below one of the three files as well, and one whose first part is `.gitignore`. Or leave it, and say so in the notes."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/run.rs:548, the comment \"Nobody names a file in there, so nobody is stopped.\""
+what = "That isn't known. `.sonometer/cases` may be the results folder while an unread project has its cases in `.sonometer/cases/bot.json`, and the answer is `Ready`. Round 1 asked for this exception, so that a fault in another project stops nobody who uses the usual folder, and it is a fair one. Only the reason given is more than anybody read."
+fix = "Say that the risk is accepted for a folder in `.sonometer/`, or make the exception for `.sonometer/results` alone."
+
+# What was looked at and found sound:
+#
+# - The findings of round 1. The two that blocked are settled as they were asked. The third is, and so is the fourth, in the notes. The
+#   fifth has its sentence, the sixth its words, the seventh its refusals, and the eighth its two notes, with the tokens for part 5.
+# - The results folder against real git: 548 random repositories that got as far as this rule, with a second project that can be read,
+#   isn't TOML or has `[[evals]]`, and with paths through `..`, `.`, empty parts, `\`, `[1]`, `*`, letter case and `.git`. Each got
+#   its `.gitignore`, and `git check-ignore` was asked about the definitions, the three files and the case files of both projects, that
+#   of the unread one too. None that may start hid one. With both projects read, 24 were refused though this system hides nothing: 21
+#   in `.git`, one in place of a case file, and two that differ in letter case.
+# - By hand: a case file at the top of the repository starts with `runs` and with the usual folder, and not with `.`, `cases.json` or
+#   `x/../cases.json`. `..`, `a/../..`, an absolute path and an empty one are problems of `sonometer check`. `.sonometer/../bot` counts
+#   as outside `.sonometer/`, and `bot/../.sonometer/r` as inside.
+# - What should start does: the complete example as it is in `fixtures/`, and the same eval with the `sonometer.toml` and the
+#   `exceptions.toml` that `sonometer init` wrote, also beside a project that isn't TOML.
+# - `init`: nothing in `start/` or `repository/` changed since round 1 compared it with the old code. Run in a new repository, it still
+#   writes the line `.sonometer/results/`.
+# - How a run ended: an interrupted run with and without all its trials, one that was cut off, and one that is `done` with too few.
+#   No sentence says more than its record.
+# - The cost: with cached input that nobody reported, no sentence says "at least", also when a call has no tokens, the run was cut
+#   off, or cached input is the dearer one.
+# - The Intent is unchanged, and the diff holds nothing private.
+# - `pnpm verify` passed on this commit in my own session: 743 Rust tests, and 504 of 506 TypeScript tests with two skipped.

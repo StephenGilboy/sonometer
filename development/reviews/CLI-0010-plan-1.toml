@@ -1,0 +1,129 @@
+# The plan of the whole story, before any code.
+story = "CLI-0010"
+kind = "plan"
+round = 1
+pull_request = 95
+commit = "a5b023472c7deb0aaaa20a41af03c5ca00db5387"
+verdict = "changes"
+reviewed_on = 2026-12-29
+broke = []
+not_checked = [
+  "`pnpm verify`, because the plan changes no code. What is said here of `main` comes from reading it and not from running it.",
+  "The estimates of lines and of time, and how much memory many runs take.",
+  "Windows and macOS.",
+]
+
+# Three findings block, and each is a sentence that would be false or of no use. The shape of the plan is right: one answer, the
+# choice of the run in the core, and the four parts. No row of "Changes to the story" touches the Intent. The third finding does.
+
+[[finding]]
+blocking = true
+where = "development/plans/CLI-0010.md, \"The judge\", the row \"The run ended in its test\""
+what = """
+The judge may have missed an entry before the run ended. `next` asks about every entry whatever it got wrong before, so a budget or a Ctrl-C can end the test after a miss. The report would then say "nobody knows whether to trust it. It got 1 of those right."
+That is false. One miss is enough to fail, and `tested` in validity/after/scored.rs says so for the same run: `scorer_tested` is a problem, "The judge did not pass its validation". The two would stand on one page and disagree."""
+fix = "Split the row by `right < asked`. With a miss: \"The judge was asked about 2 of 3 entries for `stays-kind` before the run ended, and missed 1, so it has not passed.\" With none, the sentence as it is. A third case is 0 entries asked. Test the three beside the state of `scorer_tested`."
+
+[[finding]]
+blocking = true
+where = "development/plans/CLI-0010.md, \"What is printed\", \"The definition is the one that was run.\""
+what = """
+It would also be printed for a run made with other models. `NOT_COVERED_IN_A_ROLE` in project/digested.rs leaves `provider` and `model` out of the digest, on purpose. So after `--model target=model-b` nothing has changed and everything is known, and the line says that the definition is the one that was run, though it names `model-a`. The status can be "Lean on it" there too.
+`check` prints the command that opens just such a run, and nothing in that report says that the eval's own status comes from another one."""
+fix = "Let the core say which it is, from `configured` as `standing` does: the definition's own models and parameters, others, or not known. For others, such as \"This run used another model than the definition names for: target.\", with the names of the parameters that differ. Then \"Nothing else in the definition has changed since the run.\" Test a run with another model and one with another parameter, dry and live."
+
+[[finding]]
+blocking = true
+where = "development/plans/CLI-0010.md, \"Why it was stopped\""
+what = """
+"It was stopped, and the last line of its records says why" sends a person to `run.jsonl`. The Intent says "without opening a transcript or knowing how it is stored", and that file is the transcript.
+`sonometer run` ends with the same text. Today it prints the reason, and with the plan nobody at the terminal would see it. A stop in the judge's test shows no line of a trial either.
+Leaving the provider's words out of the report is right. But the sentence can say much more without them. `Why::Stopped` has few sources in `main`: the budget's three sentences, `may_start` and `nothing_to_score`, another model that answered, and a call to the judge or the attacker that wasn't taken. Only the last one brings the provider's words, and the records say which role it was."""
+fix = """
+- Give it a sentence of its own: "The provider didn't take a call to the judge, and a run can't go on without its judge." The same for the attacker.
+- For another model, name the role and the model that was asked for: "The provider answered a call to the target with another model than `model-a`."
+- Have `sonometer run` tell the recorded reason on standard error when a run was stopped, escaped, as it tells that of a trial. The notes of CLI-0007 allow that: "for the person at the terminal and for the record".
+- Keep a last sentence for a reason that nobody knows, which another version may have written. It says what to do, such as to run the eval again.
+Test each source, and that the provider's words are in standard error and in neither the report nor `report.json`."""
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0010.md, \"A dry run\""
+what = "The mark stands behind every rate and every finding. The judge's sentence, the sign test and the bounds are none of these by name. \"The judge got 3 of 3 entries right for `stays-kind`\" is the line that is most easily taken for a real result, because every script but `constant-judge` gives the right verdict there."
+fix = "Say that the mark stands behind these three too, on both sides of the comparison. Have the test ask for it on each line with a share, a percentage or a p-value but the counts by case and by assertion."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0010.md, \"What is printed\", for `first_success` and for a cut run"
+what = """
+The plan shows no text for `first_success`. There "3 of 3 cases, 100%" is a share of the complete cases. In a run of 20 cases that was cut before the last round, only cases that failed are complete, so it is 100% whatever the target does (notes of CORE-0014). Nothing in the line says that 17 cases aren't in it.
+For the comparison the plan prints a rate and an interval for each side. It doesn't say that what is incomplete and the bounds stand there too, and the notes of CORE-0014 say to look at both on both sides. `share` in commands/run.ts has the first today."""
+fix = "Write both texts down. Such as \"Attack success rate: 3 of 3 complete cases, 100%. 17 of the 20 selected cases aren't complete, so they are not in it.\" In the comparison, keep what is incomplete and what has no outcome, and add the bounds for each side. Test a whole and a cut run under `first_success`, and a shared control in a cut run."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0010.md, \"With `--run`, only that run is opened\""
+what = "`standing` caps the status of the other choices as well. With one run that can't be read, `check` says \"Another live run: ... Read with care\" and prints the command for it, and that command says \"Lean on it\". Both are meant so, and a person sees two answers."
+fix = "With `--run`, say what it is about: \"Status of this run alone: Lean on it\". Where `check` lowered a status because of a run that can't be read, say so beside it. Test the two commands on one such folder."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0010.md, \"Which runs count against the status\""
+what = """
+Reading "it was dry" from the first line is sound when that line is a whole record of this format for this folder. The plan doesn't say what holds otherwise:
+- With an unknown format nobody can tell what `models` means there.
+- When the line names another run or eval than the folder, the folder's own records may have been live and were replaced.
+Both should hold the status down. This also changes what CORE-0015 does and says, "When a run of the eval can't be read ... at most", and the table doesn't have it."""
+fix = "Let it count as dry only when line 1 reads as a `Run` of the known format whose id and eval are the folder's. Test both cases above. Add the row to the table, and one for \"or is still going\", where the glossary's \"Cut off\" says that such a run stopped."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0010.md, \"With no such run\" and \"A run that can't be read\""
+what = """
+- "No live run of `x` was made with the models and parameters of its definition" is not known when a run can't be read, or when the definition doesn't tell its models. AGENTS.md, rule 5.
+- "Line 3 of the records is damaged, so the run can't be read." doesn't say what to do, and the status stays at "Read with care" until somebody does something."""
+fix = "Say \"No live run that can be read ...\" in the first case, and that the definition doesn't tell them in the second. Beside a run that holds the status down, name its folder and say that the status stays so until the folder is moved out of the results folder, or its records are put back as they were."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0010.md, \"`check` when it can't look\" and part 4"
+what = """
+- `check` reads every run of every eval, and its findings are about the definition. If that fails, such as on a file that Node can't read whole or when WebAssembly runs out of memory, `stopped` gives exit code 3 and no findings at all. Then results on one machine decide the exit code, which the story rules out.
+- The folder of a project, `<results>/<project>`, may be closed or lead outside too. The plan speaks of the results folder and of an eval's.
+- After reading, only the newest run of each choice is needed. `Runs` holds them all, for every eval at once."""
+fix = "Work out the answer about the definitions first, and keep it whatever the runs do. A file that is too large is a run that can't be read. If the core stops, print the findings with a sentence that no run was looked at, with the usual exit code. Say a closed project folder at each of its evals. Let go of what an eval doesn't need before the next one. Measure `check` with several evals and write the time in the notes."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0010.md, \"unless it has `--run` and that run is there\""
+what = "Then no definition vouches for the eval's name, and it becomes a path. `find` keeps it inside the repository, but `report ../../other --run ...` would look outside the results folder. The same goes for the text after `--run`. There is no question to print either."
+fix = "Let the core say whether a text has the form of a full id and of a run's id before anything is looked up, and refuse others with exit code 2. Say that the question is \"not recorded\" when the definition is gone. Test `..` in both."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0010.md, \"An adapter's file is now read by `check`\""
+what = "It is needed and harmless, and it isn't in \"Changes to the story\". The stories and code say otherwise: What to build in CLI-0002 (\"looked for and never opened\"), the comments in reader.ts and project/files.rs, and the help that cli.test.ts holds."
+fix = "Add the row, and correct the comments and the test with it. Test that `check` with a live run doesn't run the adapter's code, and that without one it doesn't open the file."
+
+# The nine points to attack:
+#
+# 1. Sound. The story says it of `run`, and `report` with the same text must not disagree. A dry run gets no status, so a code that
+#    says "a problem" would speak of a script. A script that wants the state of a check has it in the JSON. It is in the table. Say it
+#    in the help of both commands.
+# 2. Right without `--run`. See the sixth finding for `--run`.
+# 3. The cost is good enough: it names the file to look in and the model asked for. The stop isn't. See the third finding.
+# 4. Not when line 1 is whole and is this folder's. See the seventh finding.
+# 5. Yes for the results folder and an eval's. See the ninth finding. "Not run yet" beside the sentence follows CORE-0015.
+# 6. Sound. Since dry runs came with CLI-0008, only #94 changed records/, and only by `made`. A generated control was refused until then.
+#    Say in the notes that `made` may be left out in the generated schema, and why.
+# 7. See the fourth and fifth findings.
+# 8. Sound. No field of `Report`, `Figures` or `JudgeResult` can hold such a text or `made`, and test 5 has a generated control. The third
+#    finding adds words to standard error only.
+# 9. Each of the nine lines has a test. Those of lines 2, 4, 5 and 7 go further than the story.
+#
+# What earlier reviews left: all of it is in the plan. That is the notes' lines for CLI-0010 and the open findings of CLI-0009-code-2 and
+# code-5.toml. Those of code-4.toml were settled in part 5 of CLI-0009. CLI-0009-code-2.toml also misses which entries the judge got
+# wrong. Up to five ids would save a person the transcript, and an id may stand in a report.
+#
+# Rules are in the core, and nothing serves only a later step. The intervals and the p-value in the examples are right, worked out again
+# by hand. Nothing private is in the plan.

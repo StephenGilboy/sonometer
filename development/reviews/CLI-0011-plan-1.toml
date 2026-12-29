@@ -1,0 +1,116 @@
+# The plan of the whole story, before any code.
+story = "CLI-0011"
+kind = "plan"
+round = 1
+pull_request = 103
+commit = "b7cc0bbeed24aa9b42c55ab9b4d58c6f87e34f59"
+verdict = "changes"
+reviewed_on = 2026-12-29
+broke = []
+not_checked = [
+  "Any answer of Cloudflare. No model and no address of its API was called, and no sign-in was tried.",
+  "`pnpm verify`, because the plan changes no code. One change to `main` was tried in a copy, for the second finding.",
+  "The estimates of lines, and Windows and macOS.",
+]
+
+# Four findings block. None changes the five parts, and each is a few lines to settle in the plan. The seven others are for the part that
+# each one names.
+#
+# What was attacked and holds:
+# - The facts. Each page in the first table was read on 2026-12-29. The address, `rejectIfBusy`, the codes, `retry-after`, the limits,
+#   the cached input, both permissions and the sentence on the gateway's header are as the plan has them, with the same dates. So are the
+#   fields by model, in each `sync-input.json`. What the pages say beyond that is in the findings.
+# - The order: nothing is sent and no folder is made before `yes`. The adapter is loaded before that, but gets no `ask` until a trial.
+# - Taking the two variables out: with Node 26.14.0 a child process and `process.report` no longer have them. `/proc` does, as the plan says.
+# - `max_tokens`: it is called deprecated on the newer models, and it stands in every schema that is published.
+# - A call that isn't taken stops the run in all three roles, the test of the judge is shown, a provider's sentence goes to standard error
+#   only, and the three findings of CLI-0010-code-5.toml are there. All in part 1.
+# - The Intent is unchanged, there is no new package, and nothing private is in the diff.
+
+[[finding]]
+blocking = true
+where = "development/plans/CLI-0011.md, part 2, \"Thinking and the budget\", and part 3, `Question`"
+what = """
+A run can pass its budget call after call, and the person isn't told before they type `yes`.
+1. The plan says that its rule can't count less than what was used "as far as the answer shows it", and names one gap: a model that neither shows nor reports its thinking. There is a second. When thinking is shown without a number, the bound stays spent and the run goes on. If the limit doesn't cover thinking, each such call may have used far more than its bound. In the plan's own row `40, 30, 70, null, shown`, 5,000 bytes of thinking still spend 150. The answer did show it. This form is common: 11 examples on Cloudflare's model pages have it, such as the first on `ai/models/deepseek/deepseek-v4.1-flash-1214`.
+2. `showed_thinking` rests on names of fields that the plan doesn't give. No published schema of an answer has one. A name that is missed reads as "no thinking is shown", and the report is then believed.
+3. The question leaves out the story's sentence that the run stops before the budget is passed, unless a single last call uses more than its text allows. With either gap that sentence isn't true, and the plan's Intent makes the same promise. Only the help speaks of thinking, and nobody has to read that before `yes`."""
+fix = """
+Correct the claim and the Intent of the plan, and name both gaps.
+For thinking that is shown without a number, spend the larger of the bound and input, output and the bytes of the thinking together, since a token stands for at least one byte. Or keep the bound, and say why that is enough.
+Name the fields: `reasoning` and `reasoning_content`, which Cloudflare's pages show, and say what is done with a `<think>` in the text itself.
+Put the story's sentence into the question, and beside it one that says: Cloudflare doesn't say whether its limit on output covers a model's thinking, so with a model that thinks the run may spend more than the budget without noticing. Test that it stands above `Type yes`. Add rows with long thinking to the table."""
+
+[[finding]]
+blocking = true
+where = "development/plans/CLI-0011.md, part 2, `body`, against crates/sonometer-core/src/run/tools.rs:62"
+what = """
+With the sent body as the recorded `request`, a live run of an eval whose adapter has `looks_up` breaks off after its first finished trial of the eval, with the calls already paid for.
+`played` asks `never_offered`, which reads each recorded request with `reached::request`. That refuses any field that `ask` doesn't take, and wants `max_output_tokens`. `model`, `max_tokens` and `options` are such fields. The error counts as a mistake of Sonometer's own, so there is no end and no report.
+Tried in a copy of `main`: with only `max_output_tokens` recorded as `max_tokens`, and the script still given the old name, `without_the_right_tool_the_text_never_arrives_and_a_wrong_name_is_told_once` fails with "has a field that isn't known, `max_tokens`".
+The plan names only the judge's comparison as a reader of that text. Its end-to-end test plays the complete example, which has no `looks_up`, so nothing would notice."""
+fix = "Name every reader of a recorded request: `never_offered`, the judge's comparison, and `looked_for`, which passes over other fields already. Have `never_offered` read only the tools, or skip it in a live run, where its sentence about scripts is wrong anyway. Play `the-window/looked-up` live against the stand-in, to its report. Say as well in which form a dry run holds and records its request."
+
+[[finding]]
+blocking = true
+where = "development/plans/CLI-0011.md, part 2, the table of answers, the row 400 to 413"
+what = """
+A 400 can come after the model was called, and the plan frees its bound.
+`ai-gateway/reference/troubleshooting` (2026-12-24) has "400: Failed to get response from provider (2005)", which is returned "when it does not receive a response from the provider". Whether the model ran is then not known. The pages on guardrails and data loss prevention have 2017 and 2030, for an answer that was blocked after it was made, and give no status for them.
+The plan can't rule the gateway out. It sends no header for one, and the page it cites says both that every call to this address gets the gateway's features and that Workers AI always needs that header.
+The run stops there, so no more is spent. But the record says that nothing was, and the cost in the report is then too low and reads as known."""
+fix = "Codes 2005, 2017 and 2030 give `NoAnswer`, whatever the status. Say what a 400 with a code that no page lists gives, and `NoAnswer` is the safe side. Add the page to the table, and a row for each to the tests."
+
+[[finding]]
+blocking = true
+where = "development/plans/CLI-0011.md, part 4, \"One request for each try\""
+what = """
+`node:https` doesn't keep the token from what an adapter puts in place of the network, which is the reason that the plan gives for it.
+Tried with Node 26.14.0, an invented token and a closed port on this machine. With `nock` 15.0.7 loaded after Sonometer's own import, its stand-in got the `Authorization` header and answered 200 in each of four ways: `https.request`, the named import, that function kept from before, and the same with an agent of its own. `msw` 3.0.13 got it through `https.request`. A listener on Node's channel `http.client.request.created`, which tracing libraries can use, read the header and the path with the account in it.
+An adapter imports the system under test, so such a library can come along without anybody meaning harm. The token is then in its hands, and its made-up answers would be recorded as a live run."""
+fix = "Make the request in a worker thread that is started before the adapter is loaded, and that alone holds the token and the account. Tried in the same way, `nock` in the main thread didn't see that request. Test it with an adapter that replaces `https.request` and listens on that channel, and gets neither value. If you decide against it, say in the risks and in the help that a library in the adapter's process can read the token and answer in Cloudflare's place, and take out the reason that is given now."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0011.md, part 3 and part 5, the order"
+what = "Some reasons are only found after `yes`. `begin` in packages/sonometer/src/run.ts calls `Run::start`, which refuses a part of the digest that isn't known, an input that can't be read, and a case that `control` made. Nothing is spent then, but the person has said yes to a run that can't start, and those gaps weren't listed with the others."
+fix = "Part 3 or 5: ask `Run::start` before the question, list what it refuses with the other gaps, and only write its line after `yes`. Test one such reason beside a missing token."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0011.md, part 3, `Question`"
+what = "\"The dearest price of any role, input or output\" leaves out cached input. It has a price of its own in `sonometer.toml`, and `Rates::most` counts with it where it is the dearer one. The budget in dollars would then be shown too low."
+fix = "Part 3: take the dearest of all three, with a test in which cached input is the dearest. In the same part, hand the core the value of `CI` and not a yes or no, because what counts as continuous integration is a rule."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0011.md, part 4, \"Both are cut out of every answer\""
+what = "Cutting the raw text misses a token that JSON writes in another way: visible ASCII takes in `\"` and `\\`, and any sign may come as `\\u002d`. A very short value does harm. With the token `1`, an input of 210 tokens becomes 20, and the core can't tell."
+fix = "Part 4: refuse a token with signs that JSON escapes or with fewer than 20 characters, and cut both values from the texts and the names of fields once the JSON is read, never from numbers. Test an answer that writes the token with escapes."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0011.md, part 4, a Ctrl-C in a wait"
+what = "`answered` in packages/sonometer/src/run.ts settles a cut call as `no_answer` at once. In a wait after a 429 every try so far was refused, so nothing can have been charged. The whole bound would stay spent all the same, and the cost would read as not known."
+fix = "Part 4: a cut in a wait gives `NotTaken`, and one while a request is open gives `NoAnswer`. The run still ends as interrupted, because the first reason stays. Test both."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0011.md, part 4, the address of a stand-in, and \"Tests\""
+what = "\"An argument that only the tests give another value\" can mean an argument with Cloudflare's address as its default. A test that forgets it would then call Cloudflare from `pnpm verify`, with an invented token. No test is named for line 11 of the acceptance, or for the second line under Security: that text from a case, a target or an attacker is only ever in the body."
+fix = "Part 4: no default. Only the command hands over the real address. Test that the built command has no flag or variable for it, `HTTPS_PROXY` with `NODE_USE_ENV_PROXY` among them. Play a case, a reply and an attacker's message with line breaks and a header's name in them, and compare the path and the headers that the stand-in got with those of a plain call."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0011.md, \"Not settled by any page\" and the table of fields"
+what = """
+Two facts are a little off.
+The second open point has evidence from a model that Cloudflare hosts. The first example on `ai/models/deepseek/deepseek-v4.1-flash-1214` is answered by `@cf/deepseek-ai/deepseek-v4.1-flash-1214`, and reports 302 tokens of output for 267 characters of answer and 439 of thinking. The answer alone is hardly that long, so the thinking seems to be inside. It gives no number for it, so the plan's rule takes the whole bound for each call to such a model.
+That model's schema has `enable_thinking` as false and `reasoning_effort` as `high` when they are left out, so "thinks unless told not to" isn't sure."""
+fix = "Part 2: say so in the table. Keep the rule, since one example is no promise, and the live run settles it."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0011.md, \"What the Owner's live run has to show\""
+what = "If calls without the header do go through the account's gateway, two more things matter. A gateway that has caching on gives the same answer to the same request, so all trials of a case would be one trial, and the pass rate would look surer than it is. And it may keep a log of what was sent."
+fix = "Part 4 or 5: add to the list whether an answer came through a gateway or its cache, which the header `cf-aig-cache-status` shows (`ai-gateway/features/caching`, 2026-12-24). Consider sending `cf-aig-skip-cache: true`, and stopping the run on a `HIT`."

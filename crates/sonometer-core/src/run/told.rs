@@ -1,5 +1,6 @@
 //! What a trial came to, for the line that a person sees while a run goes on.
 
+use crate::answer::{cut_off_sentence, was_cut_off};
 use crate::catalogue::{Control, Score};
 use crate::records::{PlayedFor, Records, Trial, TrialScore, TrialStatus};
 use crate::results::outcomes;
@@ -18,6 +19,37 @@ pub struct TrialEnded {
     pub came_to: String,
     /// What else a person has to know of it.
     pub also: Option<String>,
+}
+
+/// After so many entries of the validation set, a person hears of it.
+const EVERY: u64 = 10;
+
+pub(super) fn test_begins(records: &Records) -> Option<String> {
+    let count = records.run.validation.len();
+    // There is an entry for each verdict, so there is never only one.
+    (count > 0).then(|| {
+        format!("The judge is tested first, on the {count} entries of its validation set.")
+    })
+}
+
+/// What the test of the judge has come to, now and then and at its end.
+pub(super) fn tested(records: &Records) -> Option<String> {
+    let all = records.run.validation.len();
+    let done = &records.judge_validations;
+    if done.len() < all {
+        let is_told = done.last()?.entry.is_multiple_of(EVERY);
+        return is_told.then(|| format!("The judge's test: {} of {all} entries.", done.len()));
+    }
+    let missed: Vec<_> = done.iter().filter(|it| !it.agrees).collect();
+    let cut_off = missed.iter().filter(|it| was_cut_off(records, it)).count();
+    let sentence = cut_off_sentence(cut_off, missed.len());
+    let missed = match missed.len() {
+        0 => "none".into(),
+        some => some.to_string(),
+    };
+    Some(format!(
+        "The judge's test is over. It missed {missed} of the {all} entries.{sentence}"
+    ))
 }
 
 pub(super) fn ended(records: &Records, trial: &Trial, also: Option<String>) -> TrialEnded {

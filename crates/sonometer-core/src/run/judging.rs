@@ -1,7 +1,7 @@
 //! What a run asks its judge: about each entry of the validation set first, and
 //! then about its trials.
 
-use super::{Next, Run, Whom};
+use super::{Next, Run, Whom, told};
 use crate::prompts::{self, Asked, ask_judge};
 use crate::reached::{Message, Request};
 use crate::records::{Call, JudgeValidation, Record, Recorded, Why, Within};
@@ -35,7 +35,14 @@ impl Run {
         };
         let record = JudgeValidation::new(entry, tested.right, verdict);
         let (run, line) = self.write(Record::JudgeValidation(record))?;
-        Ok((run, Next::Write { line }))
+        let tells = told::tested(&run.records);
+        Ok((run, Next::Write { line, tells }))
+    }
+
+    /// What a person is told before the first entry, because nothing else is
+    /// shown until the judge is tested. Nothing when no judge is.
+    pub fn judge_is_tested_first(&self) -> Option<String> {
+        told::test_begins(&self.records)
     }
 
     /// In a run that has to end, the record of an entry for which the judge gave
@@ -102,7 +109,7 @@ impl Run {
                 let filled = filled.and_then(|it| with(it, answer));
                 let filled = filled.ok_or("The run has no judge for one of its assertions.")?;
                 let (run, line) = self.write_score(trial, &key.0, &key.1, &filled)?;
-                Ok((run, Next::Write { line }))
+                Ok((run, Next::Write { line, tells: None }))
             }
         }
     }

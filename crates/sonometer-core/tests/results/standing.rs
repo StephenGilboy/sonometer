@@ -203,6 +203,26 @@ fn runs_that_differ_only_in_a_parameter_are_listed_apart() {
 }
 
 #[test]
+fn those_that_may_be_live_are_named_first() {
+    let mut runs = Runs::new(RESULTS);
+    // Each folder is newer than the ones before it.
+    for (id, models) in [
+        ("1", Models::Live),
+        ("2", Models::Live),
+        ("3", Models::Script("comply".into())),
+        ("4", Models::Script("comply".into())),
+    ] {
+        let mut large = at(sound(), id, "12:00", same);
+        large.trials = vec![large.trials[0].clone(); 1_000_001];
+        large.run.models = models;
+        runs.add(large);
+    }
+    let it = now().read(|today| today.standing(EVAL, &runs));
+    let ids: Vec<_> = it.unreadable.iter().map(|it| it.run.as_deref()).collect();
+    assert_eq!(ids, ["2", "1", "4", "3"].map(Some));
+}
+
+#[test]
 fn a_run_with_too_many_trials_counts_as_one_that_cannot_be_read() {
     let mut large = at(sound(), "large", "12:00", same);
     // Every trial has the number of the first, so that one score is enough.

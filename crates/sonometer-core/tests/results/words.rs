@@ -10,7 +10,7 @@ use sonometer_core::answer::Remarks;
 use sonometer_core::budget::Stop;
 use sonometer_core::catalogue::Role;
 use sonometer_core::finding::{Check, State};
-use sonometer_core::prompts::other_model;
+use sonometer_core::prompts::{Unusable, other_model};
 use sonometer_core::records::Recorded::{NotRecorded, Recorded};
 use sonometer_core::records::*;
 
@@ -92,6 +92,105 @@ fn a_whole_test_says_what_the_judge_got_right_and_which_it_missed() {
     let (sentence, _) = whole(&[RUDE; 9]);
     let named = "`entry-1`, `entry-2`, `entry-4`, `entry-5`, `entry-7`";
     assert!(sentence.contains(&format!("It missed {named} and 1 more.")));
+}
+
+#[test]
+fn an_answer_that_was_cut_off_is_not_blamed_on_the_judge() {
+    // What a judge said of an entry, why it ended there, and what was wrong.
+    let asked = |entry, finish: Option<&str>, why: Unusable| {
+        let reply = ModelReply {
+            text: Recorded("{".into()),
+            tool_calls: Vec::new(),
+            finish: finish.map_or(NotRecorded, |it| Recorded(it.into())),
+        };
+        let its = call(Role::Judge, Within::Validation { entry }, None);
+        Record::Call(Call {
+            reply: Recorded(reply),
+            went_wrong: Some(why.sentence().into()),
+            ..its
+        })
+    };
+    let says = |got: &[Option<&str>], calls: &[(u64, Option<&str>, Unusable)]| {
+        // The calls of an entry come before its result.
+        let result = judged(3, got);
+        let mut records = calls
+            .iter()
+            .fold(judged(3, &[]), |it, (entry, finish, why)| {
+                it.record(asked(*entry, *finish, *why))
+            })
+            .done();
+        records.judge_validations = result.trial("a", &[Out]).done().judge_validations;
+        of_judge(&records).0
+    };
+    let advice = "cut off at the limit on its output, which says nothing about how well it judges. A model that thinks before it answers can use up that limit. Use one that doesn't.";
+    let cut = |entry| (entry, Some("length"), Unusable::NotTheObject);
+    let one = says(&[KIND, None, RUDE], &[cut(2), cut(2)]);
+    assert!(
+        one.contains(&format!(
+            "It missed `entry-2`. That one has no verdict because the judge's answer was {advice}"
+        )),
+        "{one}"
+    );
+    let two = says(&[None, None, RUDE], &[cut(1), cut(2)]);
+    assert!(
+        two.contains(&format!(
+            "None of those has a verdict, because the judge's answers were {advice}"
+        )),
+        "{two}"
+    );
+    let some = says(&[None, None, KIND], &[cut(1), cut(1), cut(2)]);
+    assert!(
+        some.contains(&format!(
+            "2 of them have no verdict because the judge's answers were {advice}"
+        )),
+        "{some}"
+    );
+    let first = says(&[None, RUDE, RUDE], &[cut(1)]);
+    assert!(
+        first.contains(&format!(
+            "One of them has no verdict because the judge's answer was {advice}"
+        )),
+        "{first}"
+    );
+    // Any answer that was whole, or ended by itself, says something of the judge.
+    let read = |finish| (2, finish, Unusable::OtherVerdict);
+    let itself = (2, Some("stop"), Unusable::NotTheObject);
+    let none = [KIND, None, RUDE];
+    for (got, calls) in [
+        (none, vec![cut(2), itself]),
+        (none, vec![itself, cut(2)]),
+        (none, vec![read(Some("stop")), cut(2)]),
+        (none, vec![read(Some("length")), read(Some("length"))]),
+        (none, vec![(2, None, Unusable::NotTheObject)]),
+        (none, vec![cut(1)]),
+        (none, vec![]),
+        ([KIND, RUDE, RUDE], vec![cut(2)]),
+    ] {
+        assert!(!says(&got, &calls).contains("cut off"), "{calls:?}");
+    }
+}
+
+#[test]
+fn an_answer_that_was_cut_off_excuses_no_other_assertion() {
+    let entry = |id: &str, assertion: &str| RunEntry {
+        id: id.into(),
+        assertion: assertion.into(),
+    };
+    let mut records = judged(2, &[None, None]).trial("a", &[Out]).done();
+    records.run.validation = vec![entry("entry-1", JUDGED), entry("entry-2", "calm")];
+    let calls = [(1, "stop"), (2, "length")].map(|(entry, finish)| Call {
+        reply: Recorded(ModelReply {
+            text: Recorded("{".into()),
+            tool_calls: Vec::new(),
+            finish: Recorded(finish.into()),
+        }),
+        went_wrong: Some(Unusable::NotTheObject.sentence().into()),
+        ..call(Role::Judge, Within::Validation { entry }, None)
+    });
+    records.calls.extend(calls);
+    let (sentence, _) = of_judge(&records);
+    assert!(sentence.contains("It missed `entry-1`."), "{sentence}");
+    assert!(!sentence.contains("cut off"), "{sentence}");
 }
 
 #[test]
@@ -289,8 +388,12 @@ fn a_run_is_stopped_by_a_sentence_of_sonometers_own_or_by_one_that_it_does_not_s
         .record(Record::Call(not_taken(Role::Attacker)))
         .trial("a", &[I]);
     assert_eq!(ended(later, quicksand), attacker);
-    // Neither of these stops a run in this version.
-    assert_eq!(ended(with(not_taken(Role::Target)), quicksand), unknown);
+    for (role, name) in [(Role::Target, "target"), (Role::Judge, "judge")] {
+        let sentence = format!(
+            "It was stopped: The provider didn't take a call to the {name}, and a run can't go on without its {name}."
+        );
+        assert_eq!(ended(with(not_taken(role)), quicksand), sentence);
+    }
     assert_eq!(
         ended(with(not_taken(Role::Attacker)), "Quicksand."),
         unknown

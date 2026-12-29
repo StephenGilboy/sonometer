@@ -232,7 +232,7 @@ pub fn whole(started: (Run, String), cases: &Value, asks: Asks) -> Whole {
                 run = now;
                 lines.push(line);
             }
-            Next::Write { line } => lines.push(line),
+            Next::Write { line, .. } => lines.push(line),
             Next::Call => {
                 let end = run.scripted().sure();
                 let (now, closed) = run.close(end).sure();

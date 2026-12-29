@@ -1,0 +1,106 @@
+# The plan of the whole story, after the changes that round 1 asked for.
+story = "CLI-0011"
+kind = "plan"
+round = 2
+pull_request = 103
+commit = "7d22eba3992433e321581fc8583229deb08c6e8f"
+verdict = "approve"
+reviewed_on = 2026-12-29
+broke = []
+not_checked = [
+  "Any answer of Cloudflare. No model and no address of its API was called, and no sign-in was tried.",
+  "`pnpm verify`, because the plan changes no code.",
+  "The estimates of lines, and Windows and macOS. What was tried with Node ran on Linux, with 26.14.0.",
+]
+
+# Nothing blocks. All eleven findings of round 1 are settled in the text of the plan, the four blocking ones among them. The findings
+# below are open, and each names the part that takes it. The code review of that part checks it.
+#
+# What was attacked and holds:
+# - Every place in the core that reads a recorded request: `sent` and `may_be_in_the_template` in `reached/mod.rs`, `verdict` in
+#   `schedule/scores.rs`, and `offered` in `run/tools.rs`, for `never_offered` and for the scripts. The first two pass over other fields,
+#   the third compares the text, the fourth is left out of a live run, and scripts only answer in a dry one. The validation set and the
+#   attacker find their calls by place and not by text. `Run::open` reads the request before it becomes a body.
+# - The codes. On Cloudflare's pages 3003, 3039, 5004 and 5007 are a 400 of Workers AI, and 2044, 7000 and 7003 are refusals. 2005 is a
+#   400 with no answer from the provider, and 2017 and 2030 block an answer that was made. Among the other statuses that free the bound,
+#   no page has one that comes after the model has run.
+# - The worker, tried with an invented token and a closed port. With an empty environment, neither a replaced `https.request` nor a
+#   listener on `http.client.request.created` in the main thread saw the call, `NODE_DEBUG` printed no token, and `NODE_USE_ENV_PROXY`
+#   with `HTTPS_PROXY` reached no proxy.
+# - The order: before `yes` Sonometer sends nothing and makes no folder. The worker is given no request until then.
+# - The sentence on thinking is true, and it stands above `Type yes`.
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0011.md, part 2, \"Thinking and the budget\", which reports are believed"
+what = """
+Three cases of the rule are open or count wrongly.
+1. A thinking of 0 is a number no larger than the output. So a report that says 0 is believed beside 5,000 bytes of thinking that are there to see, and 70 is spent where the row with null spends 5,130.
+2. Without a number for the output, "the output" can only count as nothing. With 5,000 bytes of thinking shown, the sum then leaves out the text of the answer.
+3. The first example on `ai/models/deepseek/deepseek-v4.1-flash-1214` has the same thinking in `reasoning` and in `reasoning_content`. Adding both counts it twice."""
+fix = "Part 2: a 0 beside thinking that is shown counts as no number. Without a believable output, take the limit in its place. When both fields hold the same text, count it once. A row in the table for each."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0011.md, part 2, \"So a call can take more than its bound from the budget\""
+what = "When such a call takes more than was left, the budget may have been passed, and nothing says so. If it was the last call, the run ends as finished. If not, the next call is refused with \"What was left of the budget didn't cover the most that the next call could use\", which sounds as if the budget had held."
+fix = "Part 2, and part 3 for what is left: when what is counted comes to more than the budget, say in the line of the trial and in the report that the run may have spent more than its budget, because a model's thinking was shown without a number. It isn't a proof, so the run needn't be called over its bound. Test it for the last call and for one before it."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0011.md, \"Not settled by any page\", and \"What the Owner's live run has to show\", point 3"
+what = """
+There is better evidence than the plan has. Two examples on the page of `deepseek-v4.1-flash-1214` that hold a whole answer also report `neurons`, the unit that Cloudflare charges in. 77 tokens in and 302 out gave 35.045, and 310 in and 79 out gave 17.073. Those are the prices of `workers-ai/platform/pricing` for that model, 27,273 and 109,091 neurons for a million tokens, to the last digit shown. So what is charged there is exactly the reported input and output, with nothing beside it for thinking.
+It is one model, so the rule can stay."""
+fix = "Part 2: add it to the second open point. Part 5: in the list for the live run, compare `neurons` with the price of the reported tokens. That shows for each model whether thinking is charged beside the output, also when it is neither shown nor reported. `usage` is recorded already, so it needs no more code."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0011.md, part 2, the table of answers, the codes"
+what = """
+The plan doesn't say where in an answer a code is read. If 2017 or 2030 is missed under a status such as 403, the bound is freed for an answer that was made. Cloudflare's pages show codes as `"code": 2017` and in a text, `AiGatewayError: 7003: User Input Error`. One answer may also hold several.
+The table has no order either. An answer from the cache is a 200 that can be read, so it fits two rows."""
+fix = "Part 2: name the places: `errors`, `error` as a list or as one object, and the text of a message in that form. One of the three codes anywhere wins over every other. Say that the rows are asked from the top, with those three codes and `HIT` first. Test 403 with each form of 2017, two codes in one answer, and a 200 with `HIT`."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0011.md, part 2, \"any other 400\" and \"everything else\""
+what = "Some answers that Cloudflare's pages call refusals keep their bound: 2016 and 2029, where the prompt was blocked before the model, and 402 with 2021 or 2052, where there is no credit. That is the safe side, and nothing is overspent. But the cost then reads as not known, and up to five calls go out before the run stops, with a reason that says each may have been charged."
+fix = "Part 2: 402 with 2021 or 2052 stops the run at once as `NotTaken` and names the credit. For 2016 and 2029, at least have the sentence say that a gateway in the account blocked the text, since an eval with planted text can well meet that."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0011.md, part 4, the headers"
+what = """
+A gateway can also repeat a request by itself, up to five times (`ai-gateway/configuration/manage-gateway`, "Retry requests"). One call of Sonometer is then several, and only the last is reported. It is off unless somebody turned it on.
+That page also says that a request which names no gateway goes to the one called `default`, that the first such request makes one, and that it keeps logs. Another page says that a request without the header is refused, but only of tokens for a single gateway. So the live run may leave a new gateway in the account, with the texts of the cases in its log."""
+fix = "Part 4: send `cf-aig-max-attempts: 1` beside `cf-aig-skip-cache`, and test that both go out. Look up the header for logs as well (`ai-gateway/observability/logging`) and decide whether to send it. Part 5: the help says that Cloudflare may keep what is sent in a log of the account, and may make a gateway for it."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0011.md, part 4 and \"Risks and questions\", what the worker protects against"
+what = """
+The risks name one way that is left, `/proc`. There are more for code that means to take the token. Tried with Node 26.14.0 and an invented token: code in the main thread read it out of the worker with `node:inspector`, and found it in a heap snapshot of its own thread, because the main thread had read it first. The plan needn't stop either. But "It alone holds the token" promises too much.
+One way needs no ill will. A file that is loaded with `node --import`, as tracing tools are, was loaded in the worker too, and its listener got the header. With `execArgv: []` for the worker it wasn't."""
+fix = "Part 4: give the worker `execArgv: []` beside the empty environment, and test it with `--import`. In the risks, the notes and the help, say it as it is: this keeps the token from a library that gets in the way by accident, and not from code that looks for it, so run only an adapter that you trust, with a token made only for this."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0011.md, part 4, the worker's life"
+what = "The plan says how a request ends and not how the worker does. If it fails to load or dies in the middle of a request, nothing answers the open call, and the run waits. The 120 seconds are counted in the main thread, so an end by that clock or by Ctrl-C has to close the request in the worker too. And if the adapter is loaded before the worker is ready, the two start side by side."
+fix = "Part 4: load the adapter only after the worker has said that it is ready. A worker that fails before the question ends with exit code 3 and nothing sent. One that dies during a request gives `NoAnswer`, stops the run and isn't started again. A cut closes the request. Test each, and add the worker's file to the test of cut files."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0011.md, part 4 and \"Tests\", the stand-in"
+what = "The request is made with `node:https`, certificates are always checked, and the stand-in is on `127.0.0.1`. The plan doesn't say how the two meet. A stand-in over plain HTTP would leave HTTPS untested and need a second way in the code that sends a token without it."
+fix = "Part 4: the stand-in speaks HTTPS with a certificate of its own, and the tests hand over the authority to trust in the same argument as the address. Anything but `https:` is refused. Test that a certificate which isn't trusted gets no request, also with `NODE_TLS_REJECT_UNAUTHORIZED=0`."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0011.md, part 5, the question"
+what = """
+Two small things about the question.
+Ctrl-C while it waits isn't settled. Today a Ctrl-C is heard only once there is a record, and `noticeExit` tells of any other exit as "The adapter ended Sonometer", which would be wrong here.
+The sentence on thinking is true, but someone new to this can't tell what thinking is or whether it concerns them."""
+fix = "Part 5: Ctrl-C and a closed input at the question both end it with exit code 2, nothing sent, and a sentence that says so. Test both. Part 3: consider \"Some models think before they answer, and that is charged too. Cloudflare doesn't say whether its limit on output covers it. With such a model, the run may spend more than this budget without noticing.\""

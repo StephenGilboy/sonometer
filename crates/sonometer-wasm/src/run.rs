@@ -38,8 +38,9 @@ impl RunUnderWay {
             Err(sentence) => Reply::Refused(sentence),
             Ok(Err(reasons)) => Reply::Answer(Begun::Refused(reasons)),
             Ok(Ok((run, line))) => {
+                let tells = run.judge_is_tested_first();
                 self.0 = Some(run);
-                Reply::Answer(Begun::Line(line))
+                Reply::Answer(Begun::Started { line, tells })
             }
         })
     }
@@ -104,8 +105,12 @@ impl RunUnderWay {
 #[derive(Serialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum Begun {
-    /// The first line of its records.
-    Line(String),
+    Started {
+        /// The first line of its records.
+        line: String,
+        /// What a person is told once it is written.
+        tells: Option<String>,
+    },
     /// Every reason why it can't start.
     Refused(Vec<String>),
 }

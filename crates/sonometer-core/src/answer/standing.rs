@@ -24,8 +24,9 @@ pub struct Standing {
     /// The newest live run of each other choice of models and parameters, the
     /// newest first.
     pub others: Vec<RunStanding>,
-    /// What can't be read, by folder and the last first. When one may be a live run,
-    /// no status here is better than `Read with care`.
+    /// What can't be read. Those that may be live runs come first, and then the
+    /// last by folder. When there is such a one, no status here is better than
+    /// `Read with care`.
     pub unreadable: Vec<Unreadable>,
     /// Plain sentences on what keeps the status from being sure.
     pub remarks: Vec<String>,
@@ -66,7 +67,7 @@ impl Today<'_> {
             ..
         } = runs.of(eval);
         live.sort_by(|one, other| when(&other.run).cmp(&when(&one.run)));
-        unreadable.sort_by_key(|it| Reverse(it.folder.clone()));
+        unreadable.sort_by_key(|it| (!it.may_be_live, Reverse(it.folder.clone())));
         let may_be_live = unreadable.iter().filter(|it| it.may_be_live);
         let hidden: Vec<String> = may_be_live.map(|it| it.folder.clone()).collect();
         let most = match hidden.is_empty() {

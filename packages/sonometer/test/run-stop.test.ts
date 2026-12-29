@@ -355,7 +355,8 @@ test("a Ctrl-C ends an open call to the judge, and its entry has no record", asy
     records.map((it) => Object.keys(it)[0]),
     ["run", "call", "judge_validation", "call", "end"],
   );
-  assert.equal(told.length, 1, "no trial was played");
+  assert.equal(told.length, 2, "no trial was played");
+  assert.match(told[1] ?? "", /^The judge is tested first, on the 3 entries/);
 });
 
 test("tokens that only some calls reported are a least number", async (t) => {

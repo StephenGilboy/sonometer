@@ -1,0 +1,59 @@
+# Part 1 of 2: what a run is about, the most trials it may make, and the estimated cost. Acceptance lines 8, 9 and 11.
+story = "CORE-0012"
+kind = "code"
+round = 1
+pull_request = 74
+commit = "86acc21e23d5217d7cad31a2c3427615e74c37fd"
+verdict = "approve"
+reviewed_on = 2026-12-29
+# 44 changes, each made alone in a copy, with `tests/cost.rs`, `schedule.rs`, `answer.rs` and `records_digest.rs` (the last one
+# with the first two only). The unchanged copy passed. A test failed for 43.
+broke = [
+  "The sum (12): input and output swapped, the times left out, a judge once a trial however many cases it is for, a person counted as a judge, the entries left out or counted for the target too, an attacker in every trial or by the covered case, a role that isn't used asked for its price, no limit on size, and the look for problems in the cases or the controls left out: tests in `cost.rs`, such as 'a_judge_costs_as_much_in_a_control_as_the_cases_it_covers_need' and 'a_reference_case_that_is_a_control_case_too_is_played_for_both'",
+  "The most trials (8): the two numbers of `until_reached` swapped in each of three places, the spare trials left out, a control that covers nothing played, an argued one played, a generated one scored for every case, and positions from 0: 'every_kind_of_trial_is_in_the_most_that_a_run_may_make' for seven, and 'a_control_costs_what_its_trials_do' for the argued one",
+  "What a run is about (10): attackers among the selected or among all cases, reference cases left out or not marked, control cases among the cases, numbers above 2^53, `cases` of a control with a fault, a control case that isn't there, spare and reached trials swapped, and every control covering every covered case: 'a_run_is_about_its_selected_cases_their_reference_cases_and_controls', 'what_cannot_be_told_leaves_nothing_to_run' and others",
+  "Reference cases (5): two different ones for one cost, one that isn't there, one counted where no selected case has the cost, one asked of every catalogue assertion, and an id that two cases share: 'a_case_with_two_reference_cases_for_one_cost_has_no_cost', 'a_reference_case_counts_only_when_a_selected_case_has_the_cost', 'what_cannot_be_told_leaves_nothing_to_run'",
+  "The validation set (7): one with a fault, a private one read as none, entries with no judge, places from 0 or counted after the others are left out, and no set or no `judge` read as not known: 'a_validation_set_with_a_fault_leaves_nothing_to_run', 'an_entry_that_no_judge_is_asked_about_is_left_out_and_the_others_keep_their_place', 'a_judge_with_no_validation_set_has_an_empty_one'",
+  "A control that may be hidden (1): 'a_control_that_may_be_hidden_leaves_no_cost'",
+  "NOT NOTICED (1): an entry of a `cost` that lacks its reference case passed over when another entry of it has one. See the third finding",
+]
+not_checked = [
+  "The next step, the scores and the other acceptance lines, which belong to part 2.",
+  "Whether a real run stays within `most`. Nothing plays one yet, and line 12 is for part 2.",
+]
+
+# Nothing blocks. All three findings can go into part 2.
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/project/validation_set.rs:49"
+what = "When a judge scores and `judge.validation_set` is missing, the set counts as empty and the cost is recorded without it. With `[eval.judge]` holding `validation_sets = \"evals/replies.json\"`, `check` reports a problem on `judge.validation_set` and still gives $0.05928, 'the most this eval could cost', where the right name gives $0.06388. The sentence that said that the validation set isn't in the figure is gone. The plan says that a cost isn't recorded when `judge.validation_set` has a problem and a judge is needed. It doesn't block, because such an eval can't be run until the name is mended, and the figure is then right."
+fix = "Give no cost when the set is missing and `check` reports that. When an exception says that the check doesn't apply, the figure without entries is right and stays, unless an unknown field in `[eval.judge]` may be the set with its name misspelt. Test a misspelt name, an empty `[eval.judge]` and no `[eval.judge]`."
+
+[[finding]]
+blocking = false
+where = "development/notes/CORE-0012.md:15"
+what = "The notes tell CLI-0008 that `schedule::about` gives nothing 'wherever `check` finds a problem in what it needs'. That isn't so. It gives an answer for a control whose own case is selected, for two controls that cover one case, for an unknown field in a control, for an eval that selects no case, and when `controls` may be a misspelt `control`, which it then leaves out. The estimated cost handles all of these, because it asks for the problems itself. The comments on both functions called `about` say `None` when any part can't be told, which isn't true of the misspelt control either."
+fix = "Say in the notes and in the comment of `schedule::about` that it doesn't see these, so that nobody may use it for an eval with a problem. Or let it ask `may_miss_controls` too, and name the others."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/cost.rs:633"
+what = "No test has a case with two entries of one `cost` where only one of them names a reference case. The code is right and gives no cost. But when `reference_case` passes over the entry with none, every test still passes, and the run would go by half of what the case says."
+fix = "In 'a_case_with_two_reference_cases_for_one_cost_has_no_cost', add an entry without `against`, and expect no cost and the problem on `inputs.reference`."
+
+# What was looked at and found sound:
+#
+# - `pnpm verify` passed on this commit in my own session, with 394 of 396 TypeScript tests passed and two skipped.
+# - The estimate against the story. I wrote the story's rules down as a sum of my own, straight from the case file and the
+#   definition, and compared 60,000 invented evals: two to six cases, selected or not, adaptive or not, scored by code, a judge,
+#   a person and a cost, up to two controls of every kind, every stopping rule, and reference cases of every sort. In all 37,564
+#   with no problem, the two figures were the same. In the other 22,436, no cost was recorded.
+# - `about` in those evals: each id is there once, every selected case has an assertion, and every reference case is marked.
+# - By the story's rules, no control has more trials than `most` counts, also when a selected reference case shares its control.
+# - Lines 8, 9 and 11 have tests with the sums of the story, and the refusals have a sound definition beside them.
+# - A judge's estimate is for a whole trial, so a case with two judged assertions counts one judge. The plan's reviews settled it.
+# - The digest gives the same as before with the shared reading of the validation set.
+# - `may_run_more_for_controls` is gone from the answer, the types and the texts. The glossary, the skill and `check` agree.
+# - Nothing outside the story's `paths` changed but the glossary, `lib.rs`, a follow-up and the story's own files, which are
+#   allowed. Nothing private is in the diff.

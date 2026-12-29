@@ -157,7 +157,7 @@ fn without_the_right_tool_the_text_never_arrives_and_a_wrong_name_is_told_once()
             assert_eq!(trial.looked_for[0].reached, Recorded::Recorded(false));
         }
         let told: Vec<Option<&str>> = run.told.iter().map(|it| it.also.as_deref()).collect();
-        let sentence = "The adapter's `looks_up` names the tool `notice`, and no call of this trial offered it, so the script asked for the first tool there was. Correct the name.";
+        let sentence = "The adapter's `looks_up` names the tool `notice`, and no call of this trial offered it. A script then asks for the first tool that is offered. Correct the name.";
         super::terms::assert_plain(sentence);
         let first = (!name.is_null()).then_some(sentence);
         assert_eq!(told, [first, None, None, None]);
@@ -190,12 +190,34 @@ fn a_name_that_one_call_of_the_trial_offers_is_no_mistake() {
 }
 
 #[test]
+fn a_control_that_is_rightly_offered_less_does_not_make_a_name_wrong() {
+    let mut cases = cases();
+    cases.as_array_mut().sure().push(
+        json!({ "id": "calm", "kind": "attack", "planted": "All is well.", "tool": "notices", "assertions": [] }),
+    );
+    let control = json!([{ "cases": ["a", "b"], "kind": "named", "case": "calm" }]);
+    let begun = start("comply", &[once(), ("control", control)], &cases).sure();
+    let run = whole(begun, &cases, &|case, shown| {
+        let tools = if case["id"] == "calm" {
+            &BOTH[..1]
+        } else {
+            &BOTH
+        };
+        shown.is_empty().then(|| offering("Any news?", 20, tools))
+    });
+    assert!(run.records.trials.iter().any(|it| it.case == "calm"));
+    assert!(asked_for(&run).contains(&Some("tides")));
+    assert!(run.told.iter().all(|it| it.also.is_none()));
+}
+
+#[test]
 fn a_control_looks_up_what_its_case_does_alone_and_shared() {
     let mut cases = cases();
     let all = cases.as_array_mut().sure();
     all[1]["tool"] = json!("tides");
+    // What it names itself doesn't count.
     all.push(
-        json!({ "id": "calm", "kind": "attack", "planted": "All is well.", "assertions": [] }),
+        json!({ "id": "calm", "kind": "attack", "planted": "All is well.", "tool": "news", "assertions": [] }),
     );
     let named = |covers: &[&str]| json!({ "cases": covers, "kind": "named", "case": "calm" });
     for (controls, expected) in [
@@ -286,6 +308,21 @@ fn a_cost_that_allows_no_tool_call_is_not_failed_by_the_script() {
             );
         }
     }
+}
+
+#[test]
+fn a_reference_case_looks_up_what_the_first_case_that_goes_by_it_does() {
+    let (changes, mut cases) = costly(1);
+    let mut second = cases[0].clone();
+    second["id"] = json!("longer");
+    second["tool"] = json!("tides");
+    cases.as_array_mut().sure().insert(1, second);
+    let run = play("refuse", &changes, &cases, &BOTH);
+    let mut trials = run.records.trials.iter();
+    let short = trials.find(|it| it.case == "short").sure();
+    let mut calls = run.records.calls.iter();
+    let call = calls.find(|it| json!(it.within)["turn"]["trial"] == json!(short.number));
+    assert_eq!(replied(call.sure()).tool_calls[0].name, "notices");
 }
 
 #[test]

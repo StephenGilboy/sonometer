@@ -43,14 +43,15 @@ impl Run {
     }
 
     /// The tool that `looks_up` named for a trial, when its calls offered tools
-    /// and never that one, and no trial before it was told of the same.
+    /// and never that one, and no trial before it was told of the same. It is only
+    /// said of a case's own trial. A control and a reference case have the name of
+    /// another case, and may rightly be offered less.
     pub(super) fn never_offered(
         &self,
         case: &str,
-        scored_for: &[String],
         calls: &[Call],
     ) -> Result<Option<String>, String> {
-        let Some(wanted) = self.wanted(case, scored_for) else {
+        let Some(wanted) = self.texts.tools.get(case) else {
             return Ok(None);
         };
         if self.never_offered.iter().any(|(_, name)| name == wanted) {
@@ -71,7 +72,7 @@ impl Run {
 /// What a person is told of such a name.
 pub(super) fn sentence(name: &str) -> String {
     format!(
-        "The adapter's `looks_up` names the tool `{name}`, and no call of this trial offered it, so the script asked for the first tool there was. Correct the name."
+        "The adapter's `looks_up` names the tool `{name}`, and no call of this trial offered it. A script then asks for the first tool that is offered. Correct the name."
     )
 }
 

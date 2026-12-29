@@ -379,6 +379,18 @@ fn a_text_that_only_the_template_is_given_may_have_reached_the_target() {
     assert_eq!(given(documents, LINE), Recorded(true));
     let off = json!({ "enable_thinking": false });
     assert_eq!(given(off, "Hello"), Recorded(false));
+    // One that can't be searched to its end may hold it too.
+    let endless = format!("\\{}", "u005c".repeat(100));
+    assert_eq!(given(json!({ "at": endless }), "Hello"), NotRecorded);
+    // What a later call has in its messages did arrive.
+    let request =
+        json!({ "messages": [said("user", "Hello")], "chat_template_kwargs": { "at": LINE } });
+    let first = Call {
+        request: request.to_string(),
+        ..call(json!([]), "")
+    };
+    let then = call(json!([said("user", LINE)]), "");
+    assert_eq!(reached(LINE, &[first, then]), Recorded(true));
 }
 
 #[test]

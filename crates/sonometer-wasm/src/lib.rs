@@ -3,8 +3,12 @@
 //! and holds no rule of its own.
 
 pub mod question;
+pub mod run;
 
-use question::{EvalsAdapter, Needed, OneEval, Place, PlayedTrial, Reading, Texts};
+use question::{
+    AskedRun, Definitions, EvalsAdapter, Folder, Needed, OneEval, Place, PlayedTrial, Reading,
+    Texts,
+};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::json;
@@ -14,6 +18,7 @@ use sonometer_core::list;
 use sonometer_core::plan::{self, Reply};
 use sonometer_core::reached;
 use sonometer_core::repository;
+use sonometer_core::run as run_rules;
 use sonometer_core::start;
 use wasm_bindgen::prelude::wasm_bindgen;
 
@@ -135,6 +140,30 @@ pub fn looked_for(question: &str) -> String {
     })
 }
 
+/// A `Reply<MayStart>` to an `AskedRun`.
+#[wasm_bindgen]
+pub fn may_start(question: &str) -> String {
+    answered(question, |AskedRun { reading, wanted }| {
+        let root = question::definitions(reading.root);
+        run_rules::may_start(&root, &question::files(reading.files), &wanted)
+    })
+}
+
+/// A `Reply<RunAnswer>` to the bytes of a run's records and a
+/// `Folder<Definitions>`, which has the prices.
+#[wasm_bindgen]
+pub fn comes_to(records: &[u8], root: &str) -> String {
+    let root = match serde_json::from_str::<Folder<Definitions>>(root) {
+        Ok(root) => question::definitions(root),
+        Err(error) => return written(Reply::<()>::Refused(misread(&error))),
+    };
+    let prices = repository::prices(&root);
+    written(match run_rules::comes_to(records, &prices) {
+        Ok(answer) => Reply::Answer(answer),
+        Err(sentence) => Reply::Refused(sentence),
+    })
+}
+
 /// The SHA-256 of a file's content, in hexadecimal.
 #[wasm_bindgen]
 pub fn file_hash(content: &[u8]) -> String {
@@ -146,8 +175,12 @@ pub fn file_hash(content: &[u8]) -> String {
 fn answered<Q: DeserializeOwned, A: Serialize>(question: &str, answer: impl Fn(Q) -> A) -> String {
     written(match serde_json::from_str(question) {
         Ok(question) => Reply::Answer(answer(question)),
-        Err(error) => Reply::Refused(format!("Sonometer misread its own question: {error}.")),
+        Err(error) => Reply::Refused(misread(&error)),
     })
+}
+
+fn misread(error: &serde_json::Error) -> String {
+    format!("Sonometer misread its own question: {error}.")
 }
 
 /// JSON text with the fields in the order the types give them. `json!` alone

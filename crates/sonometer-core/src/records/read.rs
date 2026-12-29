@@ -86,7 +86,11 @@ impl Records {
 }
 
 /// The records so far with one more, which has to have its place there.
-fn add(records: Option<Records>, record: Record, line: usize) -> Result<Records, Unreadable> {
+pub(crate) fn add(
+    records: Option<Records>,
+    record: Record,
+    line: usize,
+) -> Result<Records, Unreadable> {
     refuse_after_the_end(records.as_ref(), line)?;
     let Some(mut records) = records else {
         return match record {

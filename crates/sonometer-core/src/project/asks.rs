@@ -4,7 +4,7 @@ use super::assertions::{self, Scoring};
 use super::judge::{self, JUDGE};
 use super::roles;
 use super::{Known, cases, digested, eval};
-use crate::catalogue::Role;
+use crate::catalogue::{Metric, Role};
 use crate::fields::{Table, sound, sound_name};
 use crate::records::{Budget, Model};
 use serde_json::Value;
@@ -18,6 +18,7 @@ pub struct Asks {
     /// `None` when they can't be told.
     pub roles: Option<BTreeMap<Role, Model>>,
     pub budget: Option<Budget>,
+    pub metric: Option<Metric>,
     /// The selected assertions that nothing says how to score.
     pub without_scorer: Vec<String>,
 }
@@ -30,6 +31,7 @@ pub fn asks(eval: &Table, known: &Known) -> Asks {
         has_private_validation_set: table(JUDGE.name).is_some_and(judge::is_private),
         roles: models(eval, known),
         budget: table(eval::BUDGET.name).and_then(budget),
+        metric: eval::metric(eval),
         without_scorer: without_scorer(eval),
     }
 }

@@ -206,7 +206,7 @@ fn models(repository: &Repository, asks: &Asks, wanted: &Wanted) -> Vec<String> 
     let Some(roles) = &asks.roles else {
         return Vec::new();
     };
-    match with_models(roles, wanted) {
+    match models_of(roles, wanted) {
         Err(faults) => faults,
         Ok(roles) => {
             let start = asks
@@ -218,7 +218,7 @@ fn models(repository: &Repository, asks: &Asks, wanted: &Wanted) -> Vec<String> 
     }
 }
 
-fn start(
+pub(super) fn start(
     repository: &Repository,
     roles: &BTreeMap<Role, Model>,
     budget: &Budget,
@@ -240,7 +240,7 @@ fn start(
 
 /// The models of a run: those of the definition, but for the ones that were
 /// asked for.
-fn with_models(
+pub(super) fn models_of(
     roles: &BTreeMap<Role, Model>,
     wanted: &Wanted,
 ) -> Result<BTreeMap<Role, Model>, Vec<String>> {

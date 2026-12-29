@@ -35,7 +35,7 @@ pub(crate) use configured::{Configured, configured};
 pub use definition::{Definition, Scoring, Unusable};
 pub use digested::{Digested, digested};
 pub use files::{FileKind, NamedFile, files_of, named_files};
-pub use filled::filled;
+pub use filled::{filled, places};
 use serde_json::Value;
 pub use shown::{ShownField, ShownTable, shown_tables};
 use std::collections::{BTreeMap, BTreeSet};

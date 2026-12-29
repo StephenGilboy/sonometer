@@ -1,0 +1,75 @@
+story = "CORE-0012"
+kind = "plan"
+round = 1
+pull_request = 74
+commit = "1350c9a7f864a4808878a55fafcb80f0c0184884"
+verdict = "changes"
+reviewed_on = 2026-12-29
+broke = []
+not_checked = [
+  "`pnpm verify`, because the plan changes no code, and the estimates of lines.",
+  "The time a step takes with 2,000 trials. The plan has a test for it.",
+  "What CLI-0007 changes. Its story was read, and not its branch.",
+]
+
+# Two findings block. Both are about what `Score` tells the caller, and one change to the plan settles them. The others can
+# be settled while building.
+
+[[finding]]
+blocking = true
+where = "development/plans/CORE-0012.md:85"
+what = "With a `stop`, `next` can still say that the judge has to be asked. Rule 3 comes before rule 4, and `ask_judge` is true when the judge passed, the trial finished with a turn and nothing has decided the score. A stop isn't among these. Take a finished trial with a judged assertion that has no score yet, and a Ctrl-C at that moment. The next step is `Score` with `ask_judge: true`, so a new call goes out after the interrupt, which CLI-0008 rules out. When the budget is what stops the run, the call is refused, no score is written, and `next` gives the same step again. The same happens when the judge's own call named another model: `verdict` says `Stop` each time. A caller can get out only with a rule of its own."
+fix = "Say that with a `stop` no new question goes to the judge. A verdict that the recorded calls already give still counts, because it was paid for. Without one the score is incomplete, and it is written. Test it with an interrupt, a spent budget and another model, each while a judged score is due: the next steps make no call, each score is written once, and then comes the end."
+
+[[finding]]
+blocking = true
+where = "development/plans/CORE-0012.md:88"
+what = "`ask_judge: false` stands for several cases that need different answers, and `score` gets the answer from the caller inside `Filled`. When the judge didn't pass, it has to be `JudgeNotValidated`, which leaves the assertion out. When the trial was cut, it is `NoVerdict`. The step doesn't say which. A caller that gives `NoVerdict` for a judge that missed an entry gets a score that counts, so a trial that passes on its other assertions reads as incomplete. To choose rightly, TypeScript would have to ask `judge_results` itself, and that is a rule outside the core. `What is left out stays left out` doesn't say who sees to it."
+fix = "Let `score` take from the records what they already tell: whether the judge passed, and for a `cost` the reference figure of the case that the run names. The caller then gives only the definition's inputs and a verdict, if there is one. Or let the step say why the judge isn't asked. Test a judge that missed an entry in a finished trial, a cut one and a control's: each score is left out, whatever the caller handed over."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0012.md:35"
+what = "`about` leaves out the entries for an assertion that isn't selected or that no judge scores. So entry 2 of the run may be entry 3 of the file. The records know an entry by its number, because two may share an id, and `Validate` gives only that number. Whoever carries it out has to find the text and the right verdict in the file, and would have to leave out the same entries again. Also, an entry may leave out `assertion` when only one is judged."
+fix = "Use the reading in `project/validation_set.rs`, which already has both rules. Let the core say which entry of the file a number stands for, or write a follow-up for CLI-0009. Test a file whose first entry isn't counted, and one whose only judged assertion isn't named in its entries."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0012.md:88"
+what = "It isn't said what a call to the target counts as when it was answered and its reply isn't recorded. `scoring::Call` has a plain number of tool calls, so the easy way is 0. With its tokens recorded, a `cost` would then pass on something nobody read."
+fix = "Make such a `cost` incomplete, unless something else in the trial already fails it, and test it."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0012.md:88"
+what = "A control trial may have an entry in `looked_for` for one covered case and none for another. `read` accepts that. The plan covers a text of which it isn't recorded whether it reached, and not one that is missing from the list."
+fix = "When the list isn't empty, treat a covered case that isn't in it as not recorded. An empty list means that the eval has no planted text."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0012.md:135"
+what = "When a case has two entries of one `cost` with different reference cases, `about` gives nothing, so the cost isn't recorded. No finding says anything about that case, and none of the reasons that `check` prints fits. A person would look for a fault in a price or a control."
+fix = "Name this reason in the sentence of `check` too, and in the follow-up."
+
+# What was looked at and found sound:
+#
+# - The order. I wrote the ten rules down as a small program of my own and played 60,000 invented runs: every stopping rule,
+#   one to four cases, up to two reference cases that aren't selected, several reference cases at once, named and generated
+#   controls, shared or not, waiting costs and trials that were cut or set aside. Judges and stops weren't in it. Every run
+#   ended. In each that ended as `done`, every control had exactly the trials that `missing` counts, every score was made, and
+#   no case or control had more than `most` allows.
+# - Lines 1, 2, 4, 10, 14 and 15, by hand. The control that all cases share has 4 trials when a reference case is played first.
+# - `first_success` with a waiting cost. A selected reference case whose own `cost` waits plays all its trials unless another
+#   assertion fails. That can't be avoided, and a cost that fails later takes away no trial that `missing` still wants.
+# - When a control is owed a trial. Under `until_reached` it needs `reached_trials`, and a case always has at least as many
+#   trials, so it is never left short.
+# - An assertion that a person scores keeps the run going. The transcripts are what that person scores, so ending the run would
+#   take them away. The Intent and line 5 still hold.
+# - No cost when a control has a fault or the validation set is private. The figure is called the most an eval could cost, so
+#   one with an unknown part left out would be wrong. A run can't start on either.
+# - Both points of the follow-up are settled, by rules 3 and 6, with lines 14 and 15.
+# - The sums of lines 8, 9 and 11. A judge's estimate is for a whole trial, so one judge for each covered case is right, and an
+#   entry at the same estimate isn't too low.
+# - `next` taking the records alone, and `about` shared by the estimate and the run. Both are simpler than what the story has.
+# - An assertion that isn't in `judge_results` hasn't passed.
+# - The picture of `main` is true. Nothing is there for a later step alone, and two pull requests are the right cut.

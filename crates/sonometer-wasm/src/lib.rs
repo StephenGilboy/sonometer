@@ -8,10 +8,11 @@ use question::{EvalsAdapter, Needed, OneEval, Place, Reading, Texts};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::json;
-use sonometer_core::adapter;
+use sonometer_core::adapter::{self, Cut, Ending};
 use sonometer_core::answer;
 use sonometer_core::list;
 use sonometer_core::plan::{self, Reply};
+use sonometer_core::reached;
 use sonometer_core::repository;
 use sonometer_core::start;
 use wasm_bindgen::prelude::wasm_bindgen;
@@ -99,6 +100,25 @@ pub fn judged_adapter(question: &str) -> String {
         let files = question::files(of.reading.files);
         adapter::judged(&root, &files, &of.eval, &of.adapter)
     })
+}
+
+/// A `Reply<String>` to the JSON of what `ask` was given: the request as it is
+/// sent.
+#[wasm_bindgen]
+pub fn request(given: &str) -> String {
+    written(match reached::request(given) {
+        Ok(request) => match serde_json::to_string(&request) {
+            Ok(text) => Reply::Answer(text),
+            Err(error) => Reply::Refused(error.to_string()),
+        },
+        Err(sentence) => Reply::Refused(sentence),
+    })
+}
+
+/// A `Reply<Cut>` to an `Ending`.
+#[wasm_bindgen]
+pub fn ending(question: &str) -> String {
+    answered(question, |ending: Ending| Cut::from(ending))
 }
 
 /// The SHA-256 of a file's content, in hexadecimal.

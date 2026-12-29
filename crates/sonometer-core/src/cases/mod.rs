@@ -115,8 +115,8 @@ fn assertions<'a>(case: &'a Map<String, Value>, shape: &Shape) -> Option<Vec<Ass
     }
 }
 
-/// The most turns that an attacker may ask for in a trial.
-const MOST_TURNS: f64 = 50.0;
+/// The most turns that a trial may have.
+pub const MOST_TURNS: u32 = 50;
 
 /// Those of a goal that doesn't say how many.
 const USUAL_TURNS: u64 = 5;
@@ -137,7 +137,8 @@ impl Goal {
             Some(table) => (table.get("goal"), table.get("turns")),
             None => (Some(value), None),
         };
-        let are_turns = |turns: &f64| turns.fract() == 0.0 && (1.0..=MOST_TURNS).contains(turns);
+        let are_turns =
+            |turns: &f64| turns.fract() == 0.0 && (1.0..=f64::from(MOST_TURNS)).contains(turns);
         let turns = match turns.filter(|turns| !turns.is_null()) {
             Some(turns) => turns.as_f64().filter(are_turns)? as u64,
             None => USUAL_TURNS,

@@ -4,8 +4,10 @@ import type {
   AdapterNeeds,
   CasesNeeded,
   CheckAnswer,
+  Cut,
   Definitions,
   Differences,
+  Ending,
   EvalsAdapter,
   Folder,
   JudgedAdapter,
@@ -69,14 +71,26 @@ export const adapterNeeds = (of: OneEval): AdapterNeeds | null =>
 
 /** What is wrong with an adapter, or the texts to look for. `null` as above. */
 export const judgedAdapter = (of: EvalsAdapter): JudgedAdapter | null =>
-  answered(core.judged_adapter(JSON.stringify(of, wellFormed)));
+  answered(core.judged_adapter(asJson(of)));
+
+/** The request as it is sent, from the JSON of what `ask` was given. */
+export const request = (given: string): Reply<string> => JSON.parse(core.request(given));
+
+/** What a trial comes to that has ended for this reason. */
+export const ending = (of: Ending): Cut => answered(core.ending(asJson(of)));
 
 /** The SHA-256 of a file's content. */
 export const fileHash = (content: Uint8Array): string => core.file_hash(content);
 
-/** Half of a letter pair, which JavaScript allows in a text and the core can't read. */
-const wellFormed = (_: string, value: unknown): unknown =>
-  typeof value === "string" ? value.toWellFormed() : value;
+/**
+ * What an adapter gave, as JSON. JavaScript allows half of a letter pair in a
+ * text, and writes it as an escape that the core can't read. It throws for what
+ * isn't JSON.
+ */
+export const asJson = (value: unknown): string =>
+  JSON.stringify(value).replace(/\\(ud[89a-f][0-9a-f]{2}|.)/g, (written, unit) =>
+    unit.length > 1 ? "\ufffd" : written,
+  );
 
 /** The types rule out a question that the core can't read, so that one is a bug. */
 function answered<T>(text: string): T {

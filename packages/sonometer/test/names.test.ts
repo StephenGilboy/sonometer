@@ -27,7 +27,7 @@ const NAMES: [kind: string, exists: string[], wrong: string[]][] = [
     "a command",
     ["sonometer check", "node_modules/.bin/sonometer plan", "sonometer --help"],
     [
-      "sonometer run",
+      "sonometer report",
       "sonometer check now",
       "sonometer check 25",
       "sonometer --wide",
@@ -141,9 +141,9 @@ test("a name that exists is accepted, and one that doesn't is caught", () => {
 test("the names in a block are held to the table they are in", () => {
   const caught = (language: string, text: string) => wrongNames(block(language, text), names);
   assert.deepEqual(caught("sh", "sonometer plan --width 25\nsonometer check"), []);
-  assert.deepEqual(caught("sh", "sonometer check\nsonometer run"), ["sonometer run"]);
-  const inside = "1. Do it.\n\n   ```sh\n   sonometer run\n   ```\n";
-  assert.deepEqual(wrongNames(inside, names), ["sonometer run"]);
+  assert.deepEqual(caught("sh", "sonometer check\nsonometer report"), ["sonometer report"]);
+  const inside = "1. Do it.\n\n   ```sh\n   sonometer report\n   ```\n";
+  assert.deepEqual(wrongNames(inside, names), ["sonometer report"]);
   const judge = '[eval.roles.judge]\nmodel = "a"\n\n[[eval.control]]\nkind = "argued"';
   assert.deepEqual(caught("toml", judge), []);
   assert.deepEqual(caught("toml", judge.replace("model", "kind")), ['kind = "a"']);
@@ -197,7 +197,7 @@ test("a block may have a comment after a header, and a list over several lines",
 });
 
 test("code formatting that the test doesn't read is refused", () => {
-  const run = "sonometer run";
+  const run = "sonometer report";
   for (const text of [
     `\`\`\`sh\n${run}\n\`\`\` \n`,
     `\`\`\`sh\r\n${run}\r\n\`\`\`\r\n`,

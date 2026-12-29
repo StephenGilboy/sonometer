@@ -216,6 +216,9 @@ test("a results folder hides no file that a run didn't write", (t) => {
     ["exp/a/1/run.jsonl", "bot/exp/a/1/run.jsonl"],
     [`${RUN}/run.jsonl`, `bot/${RUN}/run.jsonl`],
     [`a/b/${RUN}/cases.json`, `bot/a/b/${RUN}/cases.json`],
+    [`a/b/x${RUN}/run.jsonl`, `bot/a/b/x${RUN}/run.jsonl`],
+    [`a/b/${RUN}-old/run.jsonl`, `bot/a/b/${RUN}-old/run.jsonl`],
+    [`a/b/${RUN}/deeper/run.jsonl`, `bot/a/b/${RUN}/deeper/run.jsonl`],
     ["a/.gitignore", "bot/a/.gitignore"],
   ] as const) {
     const root = repository(t, { write: { [`bot/${file}`]: "" } });
@@ -306,12 +309,12 @@ test("git sees nothing of a run, or a person is told", (t) => {
 test("git's own word counts, also behind a link and in a repository further down", (t) => {
   // The results of this chat are somewhere else, where no `.gitignore` is.
   const linked = repository(t, { write: { "runs/.gitignore": "# mine\n*\n" } });
-  mkdirSync(join(linked, "elsewhere"));
-  symlinkSync("../elsewhere", join(linked, "runs/the-chat"));
+  mkdirSync(join(linked, "runs-2"));
+  symlinkSync("../runs-2", join(linked, "runs/the-chat"));
   inGit(linked);
   assert.equal(made(linked, RUN, "runs").isSeenByGit, true);
   const shown = git(linked, "status", "--porcelain", "--untracked-files=all");
-  assert.match(shown, new RegExp(`elsewhere/planted-text/${RUN}/run\\.jsonl`));
+  assert.match(shown, new RegExp(`runs-2/planted-text/${RUN}/run\\.jsonl`));
   const store = withoutGit(t, () => made(linked, ANOTHER, "runs"));
   assert.equal(store.isSeenByGit, true);
   // The results of this chat are a repository of their own.
@@ -483,11 +486,21 @@ test("the commit is the one that is checked out", (t) => {
   assert.deepEqual(has.recorded.uncommitted, { recorded: true });
   // A git hook names its own repository.
   const other = inGit(repository(t, { write: { "other.txt": "" } }));
-  process.env.GIT_DIR = join(other, ".git");
-  try {
-    assert.deepEqual(commitOf(root), { recorded: { id, uncommitted: { recorded: true } } });
-  } finally {
-    delete process.env.GIT_DIR;
+  const clean = inGit(repository(t));
+  const right = commitOf(clean);
+  assert.ok(typeof right === "object");
+  assert.deepEqual(right.recorded.uncommitted, { recorded: false });
+  for (const [name, value] of [
+    ["GIT_DIR", join(other, ".git")],
+    ["GIT_WORK_TREE", other],
+    ["GIT_INDEX_FILE", join(other, ".git/index")],
+  ] as const) {
+    process.env[name] = value;
+    try {
+      assert.deepEqual(commitOf(clean), right, name);
+    } finally {
+      delete process.env[name];
+    }
   }
   // It is the whole repository's, also from a folder in it.
   const inside = commitOf(join(root, ".sonometer"));

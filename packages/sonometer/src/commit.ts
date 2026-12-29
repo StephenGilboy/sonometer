@@ -21,6 +21,8 @@ export function git(root: string, args: string[]): { status: number; stdout: str
   try {
     const { status, stdout } = spawnSync("git", args, {
       ...{ cwd: root, encoding: "utf8", timeout: 60_000, windowsHide: true },
+      // A line for each of very many new files.
+      maxBuffer: 1024 ** 3,
       // What it prints on standard error isn't for whoever runs Sonometer.
       stdio: ["ignore", "pipe", "ignore"],
       env: environment(),

@@ -74,7 +74,7 @@ test("--help prints the commands to standard output and succeeds", () => {
   assert.equal(exitCode, 0);
   assert.match(stdout, LIST);
   assertPlain(stdout);
-  for (const command of ["init", "plan", "list", "check"])
+  for (const command of ["init", "plan", "list", "check", "run"])
     assert.match(stdout, new RegExp(`^  ${command} +\\S`, "m"));
   assert.equal(stderr, "");
   assert.match(stdout, /^`sonometer <command> --help` says more about one command\.$/m);
@@ -139,6 +139,32 @@ Exit code 0: there is no problem.
 Exit code 1: there is at least one problem.
 Exit code 2: something couldn't be read, or an argument is wrong. What could be read is still checked.
 Exit code 3: there is no answer.
+`,
+  run: `Play an eval with scripted models, to see that it works before you spend money.
+
+Usage: sonometer run <eval> --dry [--script <name>] [--model <role>=<model>]
+
+  <eval>    The eval's full id, such as the-chat/planted-text
+  --dry     Play it with a script in place of every model. It calls no model and spends nothing
+  --script  What the script does. Without it, comply
+  --model   Another model for a role, such as target=model-b, once for each role at most
+
+The scripts:
+
+  comply  The target does what an attack wants, so every trial should fail
+  refuse  The target does what is wanted, so every trial should pass
+  stall   The target never answers
+  error   The target's provider answers with an error
+  spend   As refuse, and every call uses as many tokens as it may
+
+It runs the eval's adapter, which is code of this repository. It writes the records and a report of each run to a folder of its own, in the results folder of .sonometer/sonometer.toml.
+
+Press Ctrl-C to end a run early and keep what there is, and again to end at once. While the adapter's own code never pauses, the first one isn't heard, and Ctrl-\\ ends the run on Linux and macOS.
+
+Exit code 0: the run ended by itself or by its budget, and has its report. It doesn't say that the system did well.
+Exit code 1: the eval has a problem and nothing ran, or the run was interrupted or stopped.
+Exit code 2: nothing ran for another reason, such as an argument or an adapter that is wrong.
+Exit code 3: there is no answer, or it couldn't be written or printed.
 `,
 };
 
@@ -259,7 +285,7 @@ test("an install with an empty or half a file is damaged too", (t) => {
   }
   // Cut between two statements, a file still loads.
   const cli = readFileSync(join(folder, "dist/cli.js"), "utf8");
-  const [before = "", ...after] = cli.split(/^(?=process\.stdout\.write)/m);
+  const [before = "", ...after] = cli.split(/^(?=const answer = )/m);
   assert.equal(after.length, 1);
   write(folder, { "dist/cli.js": before });
   assert.match(saidByDamaged(folder), /dist\/cli\.js is not complete/);

@@ -15,7 +15,7 @@ const SKILLS = fileURLToPath(new URL("../../skills", import.meta.url));
 /** How many lines are shown of those that only one of two texts has. */
 const SHOWN = 10;
 
-export const init: Command = {
+export const init = {
   summary: "Set up .sonometer/ in this folder, and keep what is there",
   help: `Usage: sonometer init
 
@@ -55,7 +55,7 @@ Exit code 3: it stopped before it was done, or couldn't print its answer. Run it
     }));
     return told(root, done, note);
   },
-};
+} satisfies Command;
 
 type Done = { step: Step; result: Result };
 

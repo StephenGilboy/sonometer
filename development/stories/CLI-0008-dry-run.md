@@ -1,7 +1,7 @@
 ---
 id: CLI-0008
 title: sonometer run, with scripted models
-status: ready
+status: done
 depends_on: [CORE-0012, CORE-0014, CLI-0007]
 paths:
   - packages/sonometer/src/**

@@ -88,7 +88,9 @@ export function look(
 /** What a system puts into any folder that a person opens. */
 const OF_THE_SYSTEM = [".DS_Store", "Thumbs.db", "desktop.ini"];
 
-/** The name of a run's folder: when it began, in UTC, and four letters. */
+/** The id of a run, which names its folder: when it began, and four letters. */
+export const idOf = (at: string, letters: string) => `${at.replace(/[-:]/g, "")}-${letters}`;
+// Without this one, a run would refuse the folder that holds the run before it.
 const RUN = /^\d{8}T\d{6}Z-[a-z]{4}$/;
 
 /** What stands in the way, with the names that lead to it. */

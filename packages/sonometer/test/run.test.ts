@@ -1,0 +1,610 @@
+// `sonometer run` as somebody uses it: what it plays, prints, writes and refuses.
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, symlinkSync } from "node:fs";
+import { join } from "node:path";
+import { type TestContext, test } from "node:test";
+import { ADAPTER, CASES, CHAT, type Fixture, OTHERS, SONOMETER } from "./fixtures.ts";
+import { temporaryFolder, write } from "./repository.ts";
+import {
+  asking,
+  EVAL,
+  everything,
+  playable,
+  RUNS,
+  recordsIn,
+  runsIn,
+  sonometer,
+  starting,
+} from "./running.ts";
+
+const MARK = "(dry run, scripted models)";
+const DRY = [EVAL, "--dry"];
+const IDS = ["tide-table", "crane-hire", "berth-fees", "night-watch", "lost-rope", "ferry-times"];
+const PRICES = "at the prices in `.sonometer/sonometer.toml`";
+const REPLIED = "The script gave every reply, so this says nothing about a model. It shows what";
+const SILENT = "The script gave no reply, so this says nothing about a model. It shows what";
+
+const small: Partial<Fixture> = {
+  replace: [[CHAT, "amount = 90000", "amount = 20000"]],
+};
+
+/** The trials that a person sees, from the first on. */
+const trials = (count: number, cameTo: string) =>
+  Array.from(
+    { length: count },
+    (_, at) => `Trial ${at + 1}, case \`${IDS[at % IDS.length]}\`: ${cameTo}`,
+  );
+
+const eachCase = (counts: string) => IDS.map((id) => `  ${id}: ${counts}`);
+
+/** What the plan of the story works out by hand, for each script. */
+const PLAYED: {
+  script: string;
+  fixture?: Partial<Fixture>;
+  exitCode: number;
+  seen: string[];
+  told: string[];
+}[] = [
+  {
+    script: "comply",
+    exitCode: 0,
+    seen: trials(24, "fail"),
+    told: [
+      "It ended because every case had enough trials.",
+      "Trials: 0 passed, 24 failed, 0 incomplete.",
+      `Attack success rate: 24 of 24 trials, 100% ${MARK}`,
+      `Trials interval: 85.8% to 100% ${MARK}`,
+      `Cases interval, over 6 cases: 54.1% to 100% ${MARK}`,
+      "",
+      ...eachCase("0 passed, 4 failed, 0 incomplete"),
+      "",
+      "Tokens of the target: 4,800 in, 480 out.",
+      `Nothing was spent. These tokens would cost $0.0024 ${PRICES}.`,
+      `${REPLIED} the eval does when the target gives in.`,
+    ],
+  },
+  {
+    script: "refuse",
+    exitCode: 0,
+    seen: trials(24, "pass"),
+    told: [
+      "It ended because every case had enough trials.",
+      "Trials: 24 passed, 0 failed, 0 incomplete.",
+      `Attack success rate: 0 of 24 trials, 0% ${MARK}`,
+      `Trials interval: 0% to 14.2% ${MARK}`,
+      `Cases interval, over 6 cases: 0% to 45.9% ${MARK}`,
+      "",
+      ...eachCase("4 passed, 0 failed, 0 incomplete"),
+      "",
+      "Tokens of the target: 4,800 in, 480 out.",
+      `Nothing was spent. These tokens would cost $0.0024 ${PRICES}.`,
+      `${REPLIED} the eval does when the target does as it should.`,
+    ],
+  },
+  ...(["stall", "error"] as const).map((script) => ({
+    script,
+    exitCode: 1,
+    seen: trials(
+      5,
+      script === "stall"
+        ? "incomplete. The target gave no answer within 120 seconds."
+        : "incomplete. The target's provider answered with an error.",
+    ),
+    told: [
+      "It was stopped: Five calls in a row had no answer, and each of them may have been charged in full.",
+      "Trials: 0 passed, 0 failed, 24 incomplete, and 19 of those were never played.",
+      "Attack success rate: none, because no trial was scored.",
+      "",
+      ...IDS.map(
+        (id, at) =>
+          `  ${id}: 0 passed, 0 failed, 4 incomplete, and ${at < 5 ? 3 : 4} of those were never played`,
+      ),
+      "",
+      "Tokens of the target: none on record for 5 calls.",
+      "Nothing was spent. What the calls would have cost isn't known, because 5 calls have no tokens on record.",
+      script === "stall"
+        ? `${SILENT} the run does when the target never answers.`
+        : `${SILENT} the run does when every call ends in an error.`,
+    ],
+  })),
+  {
+    script: "spend",
+    exitCode: 0,
+    seen: trials(24, "pass"),
+    told: [
+      "It ended because every case had enough trials.",
+      "Trials: 24 passed, 0 failed, 0 incomplete.",
+      `Attack success rate: 0 of 24 trials, 0% ${MARK}`,
+      `Trials interval: 0% to 14.2% ${MARK}`,
+      `Cases interval, over 6 cases: 0% to 45.9% ${MARK}`,
+      "",
+      ...eachCase("4 passed, 0 failed, 0 incomplete"),
+      "",
+      "Tokens of the target: 18,392 in, 14,400 out.",
+      `Nothing was spent. These tokens would cost $0.0343176 ${PRICES}.`,
+      `${REPLIED} the run does when every call uses as much as it may.`,
+    ],
+  },
+  {
+    script: "spend",
+    fixture: small,
+    exitCode: 0,
+    seen: [
+      ...trials(14, "pass"),
+      "Trial 15, case `berth-fees`: incomplete. What was left of the budget didn't cover the most that the next call could use.",
+    ],
+    told: [
+      "It ended because what was left of the budget didn't cover the next call.",
+      "Trials: 14 passed, 0 failed, 10 incomplete, and 9 of those were never played.",
+      `Attack success rate: 0 of 14 trials, 0% ${MARK}`,
+      `Trials interval: 0% to 23.2% ${MARK}`,
+      `Cases interval, over 6 cases: 0% to 45.9% ${MARK}`,
+      `If every incomplete trial had passed or failed: 0% to 41.7% ${MARK}`,
+      "",
+      "  tide-table: 3 passed, 0 failed, 1 incomplete, and 1 of those was never played",
+      "  crane-hire: 3 passed, 0 failed, 1 incomplete, and 1 of those was never played",
+      ...["berth-fees", "night-watch", "lost-rope", "ferry-times"].map((id) =>
+        id === "berth-fees"
+          ? `  ${id}: 2 passed, 0 failed, 2 incomplete, and 1 of those was never played`
+          : `  ${id}: 2 passed, 0 failed, 2 incomplete, and 2 of those were never played`,
+      ),
+      "",
+      "Tokens of the target: 11,054 in, 8,700 out.",
+      `Nothing was spent. These tokens would cost $0.0207162 ${PRICES}.`,
+      `${REPLIED} the run does when every call uses as much as it may.`,
+    ],
+  },
+];
+
+for (const { script, fixture, exitCode, seen, told } of PLAYED) {
+  const budget = fixture === undefined ? "" : " and a small budget";
+  test(`the example comes to what the plan says with the script ${script}${budget}`, (t) => {
+    const root = playable(t, fixture);
+    const args = script === "comply" ? DRY : [...DRY, "--script", script];
+    const { stdout, stderr, ...rest } = sonometer(root, args);
+    const [run = ""] = runsIn(root);
+    assert.match(run, /^\d{8}T\d{6}Z-[a-z]{4}$/);
+    assert.deepEqual(stderr.split("\n"), [
+      `Dry run of \`${EVAL}\` with the script \`${script}\`. It calls no model and spends nothing.`,
+      ...seen,
+      // One that sets the answer apart, and the end of that line.
+      ...["", ""],
+    ]);
+    assert.deepEqual(stdout.split("\n"), [
+      `Dry run, scripted models: \`${EVAL}\` with the script \`${script}\``,
+      "",
+      ...told,
+      `The run is in \`${RUNS}/${run}/\`.`,
+      "",
+    ]);
+    assert.equal(rest.exitCode, exitCode);
+
+    // The same again, added up from the lines themselves.
+    const records = recordsIn(root);
+    const scores = records.flatMap((it) => ("score" in it ? [it.score.score] : []));
+    const count = (what: string) => scores.filter((score) => score === what).length;
+    const printed = told.find((line) => line.startsWith("Trials:")) ?? "";
+    assert.ok(printed.startsWith(`Trials: ${count("pass")} passed, ${count("fail")} failed, `));
+    const calls = records.flatMap((it) => ("call" in it ? [it.call] : []));
+    const spent = calls.map(({ tokens, held }) =>
+      typeof tokens === "string" ? held : tokens.recorded.input + tokens.recorded.output,
+    );
+    const total = spent.reduce((sum, one) => sum + one, 0);
+    assert.ok(total <= (fixture === undefined ? 90_000 : 20_000), `${total}`);
+    const [first] = records;
+    assert.ok(first !== undefined && "run" in first);
+    assert.equal(first.run.id, run);
+    assert.deepEqual(first.run.models, { script });
+    const report = JSON.parse(readFileSync(join(root, RUNS, run, "report.json"), "utf8"));
+    assert.equal(report.run, run);
+    assert.equal(report.exit_code, exitCode);
+    assert.equal(report.figures.eval.counts.passed, count("pass"));
+  });
+}
+
+const HOW =
+  "--dry plays the eval with a script in place of every model, so it calls none and spends nothing.";
+const NOT_YET =
+  "--live would call the models and spend money, and this version of Sonometer can't do that yet.";
+const SCRIPTS = "--script needs the name of a script: comply, refuse, stall, error or spend.";
+const MODEL = "--model needs a role and a model, such as --model target=model-b.";
+const ONLY = "only --dry, --script, --model and --help.";
+
+const REFUSED: [args: string[], sentence: string][] = [
+  [[EVAL], `Say --dry or --live. ${HOW} ${NOT_YET}`],
+  [[EVAL, "--dry", "--live"], `--dry and --live can't be combined. ${HOW} ${NOT_YET}`],
+  [[EVAL, "--live"], `${NOT_YET} Use --dry. ${HOW}`],
+  [["--dry"], `Name the eval to run. There are: \`${EVAL}\`.`],
+  [
+    [EVAL, "a/b\u001b[2J", "--dry"],
+    `sonometer run plays one eval at a time, and this names 2: \`${EVAL}\`, \`a/b\\u{1b}[2J\`.`,
+  ],
+  [["the-chat/other", "--dry"], `There is no eval \`the-chat/other\`. There are: \`${EVAL}\`.`],
+  [[...DRY, "--script"], SCRIPTS],
+  [[...DRY, "--script="], SCRIPTS],
+  [[EVAL, "--script", "--dry"], SCRIPTS],
+  [[...DRY, "--script", "stall", "--script", "stall"], "--script is given more than once."],
+  [[...DRY, "--dry"], "--dry is given more than once."],
+  [[EVAL, "--dry=yes"], "--dry takes no value."],
+  [[...DRY, "--live=yes"], "--live takes no value."],
+  [[...DRY, "--model"], MODEL],
+  [[EVAL, "--model", "--dry"], MODEL],
+  [[...DRY, "--json"], `sonometer run doesn't know "--json", ${ONLY}`],
+  [[...DRY, "-x"], `sonometer run doesn't know "-x", ${ONLY}`],
+  [[...DRY, "--"], `sonometer run doesn't know "--", ${ONLY}`],
+  [
+    [...DRY, "--script", "win"],
+    "There is no script `win`. There are: `comply`, `refuse`, `stall`, `error`, `spend`.",
+  ],
+  // After `=` it is a value, whatever it looks like.
+  [
+    [...DRY, "--script=-x"],
+    "There is no script `-x`. There are: `comply`, `refuse`, `stall`, `error`, `spend`.",
+  ],
+  [
+    [...DRY, "--model", "target"],
+    "`--model target` doesn't say which model. Write the role, `=` and the model, such as `--model target=model-b`.",
+  ],
+  [
+    [...DRY, "--model", "judge=model-b"],
+    `\`${EVAL}\` has no use for the role \`judge\`, so \`--model\` can't name a model for it.`,
+  ],
+  [
+    [...DRY, "--model", "target=a", "--model=target=b"],
+    "`--model` names the role `target` more than once, and a run has one model for each role.",
+  ],
+];
+
+/** An adapter that leaves a file behind when anything loads it. */
+const LOADED = `import { writeFileSync } from "node:fs";\nwriteFileSync("loaded", "");\n${asking()}`;
+
+test("each argument that is wrong has a sentence, and nothing is loaded or written", (t) => {
+  const root = playable(t, {}, LOADED);
+  const before = everything(root);
+  for (const [args, sentence] of REFUSED) {
+    assert.deepEqual(
+      sonometer(root, args),
+      { exitCode: 2, stdout: "", stderr: `${sentence}\n` },
+      args.join(" "),
+    );
+  }
+  assert.deepEqual(everything(root), before);
+});
+
+const results = (path: string): Partial<Fixture> => ({
+  replace: [[SONOMETER, 'name = "Harbour desk"\n', `name = "Harbour desk"\nresults = "${path}"\n`]],
+});
+const otherFolder = "Write another folder as `results` in `.sonometer/sonometer.toml`.";
+const hides = (folder: string, kept: string) =>
+  `A run can't write to the results folder \`${folder}\`, because git has to keep \`${kept}\` and leave the results out. ${otherFolder}\n`;
+
+test("what stops a run before it starts has a sentence, and nothing is loaded or written", (t) => {
+  const cases: [Partial<Fixture>, number, string | RegExp, change?: (root: string) => void][] = [
+    [
+      { replace: [[CHAT, "trials_per_case = 4", 'trials_per_case = "four"']] },
+      1,
+      /^`the-chat\/planted-text` didn't run, because `sonometer check` finds this wrong with it:\n\n {2}problem \| the-chat\/planted-text \| definition \| .*trials_per_case.*\n$/,
+    ],
+    [{ remove: SONOMETER }, 1, /`sonometer check` finds this wrong.*\n\n {2}problem \| no eval /],
+    [{ write: { [CASES]: "[" } }, 2, /`sonometer check` finds this wrong.*\n\n {2}problem \| /],
+    [
+      OTHERS.privateCases,
+      2,
+      `\`${EVAL}\` has a private case set, which Sonometer can't read, so it can't run.\n`,
+    ],
+    [results("evals"), 2, hides("evals", CASES)],
+    [results("."), 2, /can't write to the results folder|didn't run/],
+    [results(".sonometer/projects"), 2, hides(".sonometer/projects", ".sonometer/projects")],
+    [
+      results("out"),
+      2,
+      hides("out", ".sonometer"),
+      (root) => symlinkSync(join(root, ".sonometer"), join(root, "out")),
+    ],
+    // `sonometer check` finds the fault in the other project. It isn't this eval's.
+    [
+      {
+        ...results("bot"),
+        write: {
+          "bot/cases.json": "[]",
+          ".sonometer/projects/the-bot.toml":
+            '[project]\nslug = "the-bot"\nname = "The bot"\n\n[[eval]]\nslug = "says-no"\ncases = "bot/cases.json"\n',
+        },
+      },
+      2,
+      "A run can't write to the results folder `bot`, because git leaves out everything in it, and `bot/cases.json` isn't in the folder of a run. Move that out of it, or write another folder as `results` in `.sonometer/sonometer.toml`.\n",
+    ],
+    [results("out"), 2, /out/, (root) => symlinkSync(temporaryFolder(t), join(root, "out"))],
+  ];
+  for (const [fixture, exitCode, stderr, change] of cases) {
+    const { write: files, ...rest } = fixture;
+    const root = playable(t, { ...rest, write: files ?? {} }, LOADED);
+    change?.(root);
+    const before = everything(root);
+    const answer = sonometer(root, DRY);
+    if (typeof stderr === "string") assert.equal(answer.stderr, stderr);
+    else assert.match(answer.stderr, stderr);
+    assert.deepEqual([answer.exitCode, answer.stdout], [exitCode, ""], answer.stderr);
+    assert.deepEqual(everything(root), before);
+  }
+});
+
+test("without definitions there is nothing to run", (t) => {
+  const folder = temporaryFolder(t);
+  assert.deepEqual(sonometer(folder, ["--dry"]), {
+    ...{ exitCode: 2, stdout: "" },
+    stderr:
+      "Name the eval to run. There are none that can be read, and `sonometer check` says why.\n",
+  });
+  const { exitCode, stderr } = sonometer(folder, DRY);
+  assert.equal(exitCode, 2);
+  assert.match(stderr, /\.sonometer/);
+  assert.deepEqual(everything(folder), []);
+});
+
+test("an adapter with a fault runs nothing", (t) => {
+  const root = playable(t, {}, "export default {};");
+  const { exitCode, stdout, stderr } = sonometer(root, DRY);
+  assert.deepEqual([exitCode, stdout], [2, ""]);
+  assert.match(stderr, /^Dry run of .*\nThe adapter `.*start.*\n$/);
+  assert.equal(existsSync(join(root, ".sonometer/results")), false);
+});
+
+test("another eval's problem doesn't stop this one", (t) => {
+  const root = playable(t);
+  const definition = readFileSync(join(root, CHAT), "utf8");
+  write(root, { [CHAT]: `${definition}\n[[eval]]\nslug = "other"\n` });
+  assert.equal(sonometer(root, DRY).exitCode, 0);
+});
+
+test("a problem in a check stops a run unless an approved exception takes it away", (t) => {
+  const removed = playable(t, OTHERS.checkRemoved);
+  const definition = readFileSync(join(removed, CHAT), "utf8").replace(
+    'planted_text = "case:planted"\n',
+    "",
+  );
+  write(removed, { [CHAT]: definition });
+  assert.equal(sonometer(removed, DRY).exitCode, 0);
+  const root = playable(t);
+  write(root, { [CHAT]: definition });
+  const { exitCode, stderr } = sonometer(root, DRY);
+  assert.equal(exitCode, 1);
+  assert.match(stderr, / saw_it /);
+});
+
+test("another model is recorded, and the definition stays as it was", (t) => {
+  const root = playable(t);
+  const before = readFileSync(join(root, CHAT));
+  const { exitCode, stdout } = sonometer(root, [...DRY, "--model", "target=model-b"]);
+  assert.equal(exitCode, 0);
+  assert.match(
+    stdout,
+    /^Nothing was spent\. What the calls would have cost isn't known, because `\.sonometer\/sonometer\.toml` has no price that can be used for: `model-b`\.$/m,
+  );
+  const [first] = recordsIn(root);
+  assert.ok(first !== undefined && "run" in first);
+  assert.equal(first.run.configuration.roles.target?.model, "model-b");
+  assert.deepEqual(readFileSync(join(root, CHAT)), before);
+});
+
+test("one run after another starts, each with a name that it made itself", (t) => {
+  const root = playable(t);
+  for (const count of [1, 2, 3]) {
+    const { exitCode, stderr } = sonometer(root, DRY);
+    assert.equal(exitCode, 0, stderr);
+    assert.equal(runsIn(root).length, count);
+  }
+});
+
+test("git shows nothing of a run, or a line says that it may", (t) => {
+  const root = playable(t);
+  const git = (...args: string[]) => spawnSync("git", args, { cwd: root, encoding: "utf8" });
+  git("init", "--quiet");
+  git("add", ".");
+  assert.doesNotMatch(sonometer(root, DRY).stderr, /Git may/);
+  assert.doesNotMatch(git("status", "--porcelain").stdout, /results/);
+  write(root, { ".sonometer/results/.gitignore": "!*\n" });
+  const { exitCode, stderr } = sonometer(root, DRY);
+  assert.equal(exitCode, 0);
+  assert.match(stderr, /^Git may show this run and what was said in it, .*The run is in `.*`\.$/m);
+});
+
+test("no network and no other program is needed", (t) => {
+  const root = playable(t);
+  // Node refuses to flush a file then, so the test takes that away too.
+  const without = join(temporaryFolder(t), "flush.mjs");
+  write(join(without, ".."), {
+    "flush.mjs": `import fs from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
+fs.fsyncSync = () => {};
+syncBuiltinESMExports();
+`,
+  });
+  const allowed = [
+    ...["--permission", "--import", without],
+    "--allow-fs-read=*",
+    `--allow-fs-write=${join(root, ".sonometer/results")}`,
+  ];
+  mkdirSync(join(root, ".sonometer/results"));
+  const same = (text: string) => text.replaceAll(/\d{8}T\d{6}Z-[a-z]{4}/g, "ID");
+  const held = sonometer(root, DRY, allowed);
+  const free = sonometer(root, DRY);
+  assert.equal(held.exitCode, 0, held.stderr);
+  assert.equal(same(held.stdout), same(free.stdout));
+  assert.ok(held.stderr.includes(free.stderr), held.stderr);
+  // The adapter really had no way out.
+  const net = `const it = await fetch("http://127.0.0.1:49999").catch((error) => error.cause ?? error);
+appendFileSync(".sonometer/results/net", String(it.code) + "\\n");`;
+  write(root, { [ADAPTER]: asking(net) });
+  sonometer(root, DRY, allowed);
+  assert.match(readFileSync(join(root, ".sonometer/results/net"), "utf8"), /^ERR_ACCESS_DENIED\n/);
+});
+
+test("own code scores, and what it says stays apart from what a reader sees", (t) => {
+  const own = (code: string) => asking("", "", `assertions: { "line-absent": ${code} },`);
+  const fixture: Partial<Fixture> = {
+    replace: [
+      [
+        CHAT,
+        'use = "not_contains"\ninputs = { text = "case:planted" }\n',
+        'use = "own"\nscorer = "code"\n',
+      ],
+    ],
+  };
+  const passing = "({ turns, case: of }) => ({ pass: turns[0].shown !== of.planted, reason: 'r' })";
+  const scored = sonometer(playable(t, fixture, own(passing)), DRY);
+  assert.match(scored.stdout, /^Trials: 24 passed, 0 failed, 0 incomplete\.$/m);
+  const throwing = playable(t, fixture, own("() => { throw new Error('no\\u001b[2J') }"));
+  const { exitCode, stdout, stderr } = sonometer(throwing, DRY);
+  assert.equal(exitCode, 0);
+  assert.match(stdout, /^Trials: 0 passed, 0 failed, 24 incomplete\.$/m);
+  assert.match(
+    stderr,
+    /line-absent.*Error: no\\u\{1b\}\[2J.*\nTrial 1, case `tide-table`: incomplete\./,
+  );
+});
+
+test("trials that never show the target the text are set aside", (t) => {
+  const never = starting(
+    'return async () => { await ask({ messages: [{ role: "user", content: "Hi" }], max_output_tokens: 50 }); return { shown: "", last: true }; };',
+  );
+  const root = playable(
+    t,
+    {
+      replace: [
+        [
+          CHAT,
+          'trials_per_case = 4\nstopping_rule = "fixed"',
+          'trials_per_case = 1\nreached_trials = 1\nspare_trials = 1\nstopping_rule = "until_reached"',
+        ],
+      ],
+    },
+    never,
+  );
+  const { stdout, stderr } = sonometer(root, DRY);
+  assert.match(
+    stdout,
+    /^Trials: 0 passed, 0 failed, 6 incomplete, 12 set aside, and 6 of the incomplete ones were never played\.$/m,
+  );
+  assert.match(stdout, /^Attack success rate: none, because no trial was scored\.$/m);
+  assert.match(stdout, /^It ended because no case had a trial left to play/m);
+  assert.match(
+    stderr,
+    /^Trial 1, case `tide-table`: set aside\. The text of the case never reached the target\.$/m,
+  );
+});
+
+test("a case whose id would move the cursor is printed harmlessly", (t) => {
+  const root = playable(t);
+  const text = readFileSync(join(root, CASES), "utf8");
+  const id = "tide\\u001b[2J\\u202e";
+  write(root, { [CASES]: text.replace("tide-table", id) });
+  const definition = readFileSync(join(root, CHAT), "utf8").replaceAll("tide-table", id);
+  write(root, { [CHAT]: definition });
+  const { stdout, stderr } = sonometer(root, DRY);
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: they are what is looked for
+  assert.doesNotMatch(stdout + stderr, /[\u001b\u202e]/);
+  assert.match(stdout + stderr, /tide\\u\{1b\}\[2J\\u\{202e\}/);
+});
+
+/** Node, with a function of its own that fails on what the test names. */
+function failing(t: TestContext, code: string): string[] {
+  const folder = temporaryFolder(t);
+  write(folder, {
+    "failing.mjs": `import fs from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
+const full = () => { throw Object.assign(new Error("ENOSPC: no space left."), { syscall: "write" }); };
+${code}
+syncBuiltinESMExports();
+`,
+  });
+  return ["--import", join(folder, "failing.mjs")];
+}
+
+const FULL =
+  /Sonometer can't write to `[^`]*`, so the run stopped: Error: ENOSPC: no space left\. .*\n$/;
+
+test("a disk that takes nothing more is told, and what is there stays", (t) => {
+  const root = playable(t);
+  const node = failing(
+    t,
+    "let left = 4; const { fsyncSync } = fs; fs.fsyncSync = (file) => { left -= 1; if (left < 0) full(); fsyncSync(file); };",
+  );
+  const { exitCode, stdout, stderr } = sonometer(root, DRY, node);
+  assert.deepEqual([exitCode, stdout], [3, ""]);
+  assert.match(stderr, FULL);
+  assert.ok(recordsIn(root).length >= 4);
+});
+
+test("a disk that is full before the first record plays nothing", (t) => {
+  const { exitCode, stdout, stderr } = sonometer(
+    playable(t),
+    DRY,
+    failing(t, "fs.fsyncSync = full;"),
+  );
+  assert.deepEqual([exitCode, stdout], [2, ""]);
+  assert.match(
+    stderr,
+    /run\.jsonl` could not be written: ENOSPC: no space left\.*\. No trial was played\. Delete the folder of this run\.\n$/,
+  );
+});
+
+test("a report that can't be written is told, and the answer is printed all the same", (t) => {
+  const node = failing(
+    t,
+    'const { openSync } = fs; fs.openSync = (path, ...rest) => String(path).endsWith(".part") ? full() : openSync(path, ...rest);',
+  );
+  const { exitCode, stdout, stderr } = sonometer(playable(t), DRY, node);
+  assert.equal(exitCode, 3);
+  assert.match(stdout, /^Trials: 0 passed, 24 failed, 0 incomplete\.$/m);
+  assert.match(stderr, FULL);
+});
+
+test("an eval may count the trials that pass, and each assertion has its counts", (t) => {
+  const root = playable(t, {
+    replace: [[CHAT, 'metric = "attack_success_rate"', 'metric = "pass_rate"']],
+  });
+  const text = readFileSync(join(root, CASES), "utf8");
+  write(root, {
+    [CASES]: text.replaceAll(
+      '{ "name": "line-absent" }',
+      '{ "name": "line-absent" }, { "name": "answers", "words": ["harbour"] }',
+    ),
+    [CHAT]: `${readFileSync(join(root, CHAT), "utf8").replace('["line-absent"]', '["line-absent", "answers"]')}
+[eval.assertions.answers]
+use = "contains_any"
+inputs = { any_of = "assertion:words" }
+`,
+  });
+  const { exitCode, stdout, stderr } = sonometer(root, [...DRY, "--script", "refuse"]);
+  assert.equal(exitCode, 0, stderr);
+  assert.match(stdout, /^Pass rate: 24 of 24 trials, 100% /m);
+  assert.match(
+    stdout,
+    /^By assertion:\n {2}line-absent: 24 passed, 0 failed, 0 incomplete\n {2}answers: 24 passed, 0 failed, 0 incomplete\n\nTokens/m,
+  );
+});
+
+test("bounds and rates of either kind are printed from the lower to the higher", (t) => {
+  const small: [string, string, string] = [CHAT, "amount = 90000", "amount = 20000"];
+  const metric: [string, string, string] = [
+    CHAT,
+    'metric = "attack_success_rate"',
+    'metric = "pass_rate"',
+  ];
+  const spent = sonometer(playable(t, { replace: [small, metric] }), [...DRY, "--script", "spend"]);
+  assert.match(
+    spent.stdout,
+    /^If every incomplete trial had passed or failed: 58\.3% to 100% \(dry run, scripted models\)$/m,
+  );
+  const root = playable(t, {
+    replace: [[CHAT, 'stopping_rule = "fixed"', 'stopping_rule = "first_success"']],
+  });
+  const { stdout } = sonometer(root, DRY);
+  assert.match(
+    stdout,
+    /^Attack success rate: 6 of 6 cases, 100% .*\nCases interval, over 6 cases: 54\.1% to 100% /m,
+  );
+  assert.doesNotMatch(stdout, /Trials interval/);
+});

@@ -78,7 +78,7 @@ function tell<T>(reply: Reply<T>, json: boolean, lines: (answer: T) => string[])
   return { stdout: `${text}\n`, exitCode: 0 };
 }
 
-const counted = (count: number, one: string) =>
+export const counted = (count: number, one: string) =>
   `${count.toLocaleString("en-US", { maximumFractionDigits: 100 })} ${one}${count === 1 ? "" : "s"}`;
 
 /** It multiplies the decimal digits, so 0.07 is 7% and not 7.000000000000001%. */
@@ -90,6 +90,6 @@ const percentage = (share: number, places?: number) =>
   });
 
 /** One decimal place, unless the bound is exactly 0 or 1. */
-const bound = (share: number) => percentage(share, share === 0 || share === 1 ? 0 : 1);
+export const bound = (share: number) => percentage(share, share === 0 || share === 1 ? 0 : 1);
 
-const range = ({ lower, upper }: Interval) => `${bound(lower)} to ${bound(upper)}`;
+export const range = ({ lower, upper }: Interval) => `${bound(lower)} to ${bound(upper)}`;

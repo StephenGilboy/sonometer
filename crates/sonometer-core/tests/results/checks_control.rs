@@ -439,6 +439,10 @@ fn cases_that_a_spent_budget_left_out_are_never_fine() {
         beside(fixed(1), 40, first(40), control).done()
     };
     assert_is(&with_errors(1), Fine, &["it is 0% (0 of 39", gaps]);
+    // Nor does one make a run careful that a spent budget ended.
+    let control = |at| vec![if at == 0 { I } else { P }];
+    let spent = beside(budget, 40, first(40), control).ended(Why::Budget);
+    assert_is(&spent, Fine, &["it is 0% (0 of 39", gaps]);
     let says = ["(0 of 10", "could change that", "side in 30 cases."];
     assert_is(&with_errors(30), Careful, &says);
     let shows = beside(budget, 40, first(40), |at| vec![F; usize::from(at > 0)]);

@@ -21,7 +21,7 @@ use crate::fields::{
 };
 use crate::finding::Finding;
 use crate::repository::{DataFile, Exception};
-pub use assertions::{own_assertions, use_advice};
+pub use assertions::{names_in_braces, own_assertions, use_advice};
 pub use case_file::{Cases, SelectedCase};
 pub use definition::{Definition, Scoring, Unusable};
 pub use digested::{Digested, digested};

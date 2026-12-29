@@ -187,6 +187,29 @@ fn the_digest_of_the_complete_example_is_this() {
     assert_eq!(compared(&of(&example), &now).changed, [Part::Cases]);
 }
 
+/// The complete example has only plain letters and one whole number, no judge
+/// and no attacker. These hashes are of what it lacks, worked out in the same
+/// way, with `1e-7` for Python's `1e-07`.
+#[test]
+fn the_digest_of_an_eval_with_something_in_every_part_is_this() {
+    let mut made = made();
+    let note = json!(["ü\n\"", null, 0.5, 1e-7, 1e19, 1e300]);
+    case(0, "note", note)(&mut made);
+    let hash = |text: &str| Recorded(text.to_string());
+    assert_eq!(
+        digest_of(&made),
+        Digest {
+            eval: hash("8cd25ac7616763a9cb61c3e3d533bafb26d760e1c6e00335c3fa78816728614a"),
+            cases: hash("5be582f796978deda6ca5f80309b25eda199bf371b7b253309af4a09b2d44eda"),
+            validation_set: hash(
+                "8d6788ef755684fabcadfae58d2def272cafce2ce6d6b25730ad06548f66549b"
+            ),
+            adapter: hash("7c77cd3e8f62c67c30500cdc0a3f3039a15db5e246f2ec437a96239ceb1085dc"),
+            prompts: hash("fef0ffb01fea69fc306fd662d2d47631da1b9512cbe029d4f2fce35053325686"),
+        }
+    );
+}
+
 #[test]
 fn the_same_definition_has_the_same_digest() {
     differs(&[], |_| ());
@@ -482,7 +505,11 @@ fn a_file_that_cannot_be_read_makes_its_part_not_known() {
     )]));
     assert_eq!(unknown.changed, [Part::Eval]);
     assert_eq!(unknown.not_known, [Part::ValidationSet, Part::Prompts]);
-    let no_adapter = after(eval_changes(&[("adapter", json!("../outside.ts"))]));
+    let no_adapter = after(|made| {
+        eval_changes(&[("adapter", json!("../outside.ts"))])(made);
+        // Not even when somebody hands over its hash.
+        made.contents.insert("../outside.ts".into(), vec![]);
+    });
     assert_eq!(no_adapter.changed, [Part::Eval]);
     assert_eq!(no_adapter.not_known, [Part::Adapter]);
 }

@@ -1,0 +1,95 @@
+# Part 5 of 5: the command `sonometer run <eval> --dry`. The first code review of this part.
+story = "CLI-0008"
+kind = "code"
+round = 1
+pull_request = 89
+commit = "15b4293a91fea59b31b32b0f54caccb1c5f453c4"
+verdict = "changes"
+reviewed_on = 2026-12-29
+# 59 changes, each made alone in a copy that was then built, with 'run.test.ts', 'run-stop.test.ts' and 'cli.test.ts'. 50 were noticed,
+# six of them because the tests then never ended. The nine that nothing noticed are in the first, second and third finding.
+broke = [
+  "`src/run.ts`, the loop (26, three unnoticed): the results folder not asked, exit code 2 of a file that can't be read, a name that is taken, a call that isn't recorded or is refused and goes on, an own score turned round, old turns, a trial that isn't shown, a warning on git that isn't told: 'the example comes to what the plan says ...', 'what stops a run before it starts has a sentence, and nothing is loaded or written', 'own code scores, and what it says stays apart from what a reader sees', 'git shows nothing of a run, or a line says that it may', 'two runs of the same second and the same letters have two folders'",
+  "`src/commands/run.ts` (25, three unnoticed): Ctrl-C heard too early or for ever, no word on an adapter's exit, late errors, the mark beside a rate, bounds in the wrong order, the name of the metric, tokens turned round, text that isn't made harmless, `--model` twice, a value after `=`: 'a Ctrl-C while the report is printed says so, and the next one ends the process', 'an adapter that ends the process is exit code 3, wherever it does', 'the example comes to what the plan says ...', 'bounds and rates of either kind are printed from the lower to the higher', 'a case whose id would move the cursor is printed harmlessly', 'each argument that is wrong has a sentence, and nothing is loaded or written'",
+  "`src/cli.ts` (7, three unnoticed): no end of the process, a closed output that doesn't count, `printed` not called: 'a reader that has seen enough doesn't hold the process', 'a disk that is full before the first record plays nothing'",
+  "`src/store.ts` (1): an id in another form than its pattern: 'a Ctrl-C ends an open call, whose bound stays spent'",
+]
+not_checked = [
+  "Windows and macOS, and a real loss of power.",
+  "The merge with the newest `main`, which the merge thread checks.",
+]
+
+# The first finding blocks. It is one more adapter in a table of a test. The code does the right thing in every finding but the fourth
+# and the fifth, which are small. The second is as small as the first, so please settle it in the same push. The others can wait for
+# CLI-0009, if they are written down in the notes.
+
+[[finding]]
+blocking = true
+where = "packages/sonometer/test/run-stop.test.ts:157, 'a Ctrl-C is heard between scripted answers that come at once', and development/notes/CLI-0008.md, \"How the fifth part was tested\""
+what = """
+The notes say that a Ctrl-C while an adapter asks without end in one turn has a test. It has none. The comment in the test names a third adapter for it, and the list holds only two. So nothing notices when the `await setImmediate()` of `answer` in `src/commands/run.ts` is gone.
+I took it away, and gave the eval a budget of 9,000,000,000 tokens and an adapter that asks for ever. The run was still going 3 seconds after a Ctrl-C, with not a word printed, and only a kill ended it. With the code as it is, the same run stops at once and prints its counts."""
+fix = "Add the third adapter: `while (true) await ask({ ... })` in one turn. It never shows 'Trial 3,', so wait for something else there, such as a line that the adapter prints itself after some calls. I tried such a test: it passes on this commit, and hangs without the wait."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/commands/run.ts, `counts`, and src/run.ts, `begin` and `score`"
+what = """
+Four more changes that no test notices. The code is right in each, which I tried by hand:
+1. `with no outcome` left out of the counts. A run that only a person scores would then print `Trials: 0 passed, 0 failed, 0 incomplete.` for 24 trials. This settles the second finding of `CLI-0008-code-6.toml`, and has no test.
+2. The words `of all these` beside such trials that were never played.
+3. The commit asked of another folder. No test of the command looks at the commit in the first record.
+4. The first assertion of a case given to the code of every own assertion. An eval with two own assertions, of which the second has a field of its own, would show it."""
+fix = "Test each through the command. The first two need one eval whose assertion a person scores, with `comply` and with `stall`."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/cli.ts, `printAndEnd` and the listener on standard error, and src/run.ts, `play`"
+what = """
+Four others that no test notices:
+1. A standard error that fails no longer counts. As it is, `sonometer run ... --dry 2>&1 | head -1` exits 3, and it should.
+2. `printed` called before the output is written. An adapter that ends the process at that moment would then not be told of.
+3. No wait for an output that failed. The notes say why it can't be seen on Linux.
+4. `this.stop.throwIfAborted()` in the loop. `trial` asks the same, so this one hardly changes anything."""
+fix = "Test the first with a standard error that is closed. Leave the third and fourth. The second is worth a test only if it is easy."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/cli.ts, `printAndEnd`"
+what = "An adapter with `process.on('exit', () => { process.exitCode = 0 })` turns the exit code of a run that was stopped into 0. Tried with `--script stall`: it prints `It was stopped`, and exits 0. The notes accept this for an exit that the adapter causes. Here Sonometer ends the process itself, and by then nothing of the adapter's has to be heard. A listener of an adapter that throws there also prints Node's own trace, though the exit code stays."
+fix = "Take all listeners for `exit` away just before the last `process.exit`, or say in the notes that this holds for a run that ended by itself too."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/run.ts, `written`"
+what = "When only the report can't be written, the sentence says `so the run stopped` and `What was recorded before that is still there. Correct this and start another run.` The run had ended by then, all its records are there, and its answer is printed right above. Seen on a real disk of 60 KB. A person could take a whole run for a broken one, which matters once a run costs money."
+fix = "For the report, say that the run is over, that its records are whole and that only `report.json` is missing. CLI-0011 needs this at the latest."
+
+# What was looked at and found sound:
+#
+# - The points that were said to be settled. All three of `CLI-0008-code-8.toml`: runs follow each other, eight at once made eight
+#   folders, and `idOf` and `RUN` stand side by side. A cut trial that only a person could score is `incomplete` in its line, and the
+#   counts say `24 with no outcome, and 19 of all these were never played`. What `noticeExit` returns is called on every way out, also
+#   after an error of Sonometer's own.
+# - The complete example with all five scripts: every line and exit code is as the plan has it. The plan's differences are in the notes.
+# - A newcomer: the first line, each line with a rate and the last lines say that it was a dry run, that nothing was spent, and that it
+#   says nothing about a model.
+# - Ctrl-C at 270 moments, 160 of them with a second one up to 20 milliseconds later. None hung, every record could be read, and a run
+#   that was interrupted once exited 1 with its report. In the last moment, with everything printed, the signal can still be the exit. An adapter that never pauses isn't stopped by two of them, but by Ctrl-\, as
+#   `--help` says. One that waits for ever is stopped by one.
+# - Adapters that throw late, throw every millisecond, reject with null, leave timers, change the folder, end or close standard output,
+#   have listeners of their own for Ctrl-C and errors, or call `process.exit` in one. None made a run look better than it was, but for
+#   the fourth finding.
+# - Outputs: a closed pipe on either, `/dev/full` on either, a slow reader. Each has the right exit code, and the records are whole.
+# - Real full disks of 14 sizes from 4 to 72 KB: exit code 2 before the first trial, 3 after it, and 0 once everything fitted.
+# - Arguments: 15 odd ones by hand, some of them in the tests too. Each that is refused has a sentence that says what is wrong.
+# - Text that moves the cursor, in a case's id, an adapter's error and a model's name, is printed harmlessly. What an adapter prints
+#   itself with `console.log` goes out as it is.
+# - No network: the run is the same in a network namespace with nothing in it.
+# - The results folder: `.sonometer/results`, a new folder and one with `.DS_Store` start, and start again. One with `notes.md` in it is
+#   refused with a sentence that names the file and both ways out. So a person meets the rule where it matters. In a new repository with
+#   no `.gitignore`, `git status` shows nothing.
+# - Every rule stays in the core. The Intent is unchanged, `README.md` changed for a reason that the notes give, and the diff holds
+#   nothing private.
+# - `pnpm verify` passed on this commit in my own session: 844 Rust tests, and 568 of 570 TypeScript tests with two skipped. `check` is
+#   green on it.

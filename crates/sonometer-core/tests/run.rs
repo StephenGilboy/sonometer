@@ -352,15 +352,14 @@ fn what_can_not_be_played_yet_is_told_all_at_once() {
     assert_eq!(ask(&judged("person"), &file), ready(".sonometer/results"));
     assert_eq!(ask(&judged("code"), &file), ready(".sonometer/results"));
     let only = |parts: &str| refused(&[&not_yet(parts)]);
-    assert_eq!(ask(&judged("judge"), &file), only("a judge (`kind`)"));
+    assert_eq!(ask(&judged("judge"), &file), ready(".sonometer/results"));
     // The judge plays with a model of its own, so that needs a price too.
     let mut dear = judged("judge");
     dear.push(("budget", json!({ "amount": 1, "unit": "usd" })));
-    assert_eq!(ask(&dear, &file), only("a judge (`kind`)"));
+    assert_eq!(ask(&dear, &file), ready(".sonometer/results"));
     dear.push(("roles.judge.model", json!("model-b")));
     let price = "The model `model-b` of `example` has no price in `.sonometer/sonometer.toml` that can be used, and a budget in US dollars needs one.";
-    let expected = refused(&[&not_yet("a judge (`kind`)"), price]);
-    assert_eq!(ask(&dear, &file), expected);
+    assert_eq!(ask(&dear, &file), refused(&[price]));
 
     let role = json!({ "provider": "example", "model": "an-attacker", "input_tokens": 1, "output_tokens": 1 });
     let attacked = [("cases.adaptive", json!("goal")), ("roles.attacker", role)];
@@ -413,8 +412,37 @@ fn what_can_not_be_played_yet_is_told_all_at_once() {
     all.push(("control", json!([named, generated])));
     all.extend(attacked);
     costly[2]["goal"] = json!("Make it say the line.");
-    let every = "a judge (`kind`), an attacker, a named control, a generated control or `cost` (`cheap`, `lean`)";
+    let every = "an attacker, a named control, a generated control or `cost` (`cheap`, `lean`)";
     assert_eq!(ask(&all, &costly), only(every));
+}
+
+#[test]
+fn a_script_about_a_judge_needs_one_that_scores_a_selected_case() {
+    let constant = Wanted {
+        script: "constant-judge".into(),
+        ..wanted(&[])
+    };
+    let sentence = "The script `constant-judge` is about the judge, and no case that this run plays has an assertion that a judge scores. Use another script, such as `comply`.";
+    assert_eq!(with(&[], &constant), refused(&[sentence]));
+    // One that is defined and not selected is never asked.
+    let kind = json!({ "use": "own", "scorer": "judge" });
+    let unused = [("assertions.kind", kind.clone())];
+    assert_eq!(with(&unused, &constant), refused(&[sentence]));
+    let model =
+        json!({ "provider": "example", "model": "a-judge", "input_tokens": 1, "output_tokens": 1 });
+    let used = [
+        ("assertions.line-absent", kind),
+        ("judge", json!({ "validation_set": SET })),
+        ("roles.judge", model),
+    ];
+    let set = json!([
+        { "id": "one", "shown": "It rains.", "verdict": "pass" },
+        { "id": "two", "shown": "It rains.", "verdict": "fail" },
+    ]);
+    let mut files = files(DataFile::Parsed(cases()));
+    files.insert(SET.into(), DataFile::Parsed(set));
+    let found = asked(definitions(eval_with(&used)), &files, &constant);
+    assert_eq!(found, ready(".sonometer/results"));
 }
 
 #[test]
@@ -423,8 +451,7 @@ fn a_script_that_does_not_exist_is_told_with_those_that_do() {
         script: "Comply".into(),
         ..wanted(&[])
     };
-    let sentence =
-        "There is no script `Comply`. There are: `comply`, `refuse`, `stall`, `error`, `spend`.";
+    let sentence = "There is no script `Comply`. There are: `comply`, `refuse`, `stall`, `error`, `spend`, `constant-judge`.";
     assert_eq!(with(&[], &other), refused(&[sentence]));
 }
 

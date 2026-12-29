@@ -4,6 +4,7 @@
 mod after;
 mod before;
 mod first;
+mod judging;
 mod told;
 
 use crate::adapter::Cut;
@@ -16,9 +17,9 @@ use crate::records::{
     Why, Within, add, line, status,
 };
 use crate::repository::{DataFile, Definitions, Folder};
-use crate::schedule::{self, Step};
+use crate::schedule::{self, Judging, Questions, Step};
 use crate::scoring::{Ended, Filled};
-use crate::scripts::{self, Bound, Part, Said, Scene, Script};
+use crate::scripts::{self, About, Bound, Part, Said, Scene, Script};
 pub use after::{RunAnswer, comes_to};
 pub use before::{KeptInGit, MayStart, Wanted, hides, kept_in_git, may_start};
 pub use first::Started;
@@ -37,6 +38,8 @@ pub struct Run {
     /// Where a case has each assertion, as `project::places` gives it.
     places: BTreeMap<(String, String), (String, usize)>,
     texts: Texts,
+    /// Every question that the judge may be asked.
+    questions: Questions,
     script: Script,
     budget: Money,
     /// Why the run has to end. The first reason stays.
@@ -49,15 +52,36 @@ pub struct Run {
 enum Money {
     Free(Budget),
     /// Held for a call that is open.
-    Held(OpenCall),
+    Held(Box<OpenCall>),
 }
 
 #[derive(Debug)]
 struct OpenCall {
     held: Open,
-    turn: u64,
+    within: Within,
+    whom: Whom,
     request: String,
     most_output: u64,
+}
+
+/// Who is asked in a call, and what the script or the record has to know of it.
+#[derive(Debug)]
+enum Whom {
+    Target,
+    Judge {
+        judging: Judging,
+        /// The right verdict, for an entry of the validation set.
+        right: Option<String>,
+    },
+}
+
+impl Whom {
+    fn role(&self) -> Role {
+        match self {
+            Self::Target => Role::Target,
+            Self::Judge { .. } => Role::Judge,
+        }
+    }
 }
 
 /// A trial or a score that somebody else has to give.
@@ -95,7 +119,10 @@ pub enum Next {
         /// The place of this one in that list, from 0.
         place: usize,
     },
-    /// Write this score, and ask again.
+    /// The judge is asked something, and the budget is held for it. Have the open
+    /// call answered, hand that over with `close`, and ask again.
+    Call,
+    /// Write this line, and ask again.
     Write { line: String },
     /// Write this last line.
     End {
@@ -170,8 +197,12 @@ impl Run {
         if self.records.end.is_some() {
             return Ok((self, Next::Ended));
         }
+        if let Some(record) = self.verdict_that_is_there() {
+            let (run, line) = self.write(record)?;
+            return Ok((run, Next::Write { line }));
+        }
         match schedule::next(&self.records, self.stop.as_ref()) {
-            Step::Validate { .. } => Err("The run can't ask a judge yet.".into()),
+            Step::Validate { entry } => self.validate(entry, now),
             Step::Play {
                 case,
                 played_for,
@@ -190,9 +221,11 @@ impl Run {
                 Ok((self.asking(asked), next))
             }
             Step::Score {
+                trial,
+                case,
+                assertion,
                 needs_verdict: true,
-                ..
-            } => Err("The run can't ask a judge yet.".into()),
+            } => self.judge(trial, case, assertion, now),
             Step::Score {
                 trial,
                 case,
@@ -215,16 +248,30 @@ impl Run {
         if !matches!(self.asked, Some(Asked::Play { .. })) {
             return Err("The target can only be asked while a trial is played.".into());
         }
+        let most_output = reached::request(&request)?.max_output_tokens;
+        let trial = self.open_trial();
+        let within = Within::Turn { trial, turn };
+        self.hold(within, Whom::Target, request, most_output)
+    }
+
+    /// Holds the most that a call could use, or says why it may not go. That is
+    /// then why the run ends.
+    fn hold(
+        self,
+        within: Within,
+        whom: Whom,
+        request: String,
+        most_output: u64,
+    ) -> Result<(Self, Option<Cut>), String> {
         if let Some(why) = &self.stop {
             let cut = cut_by(why);
             return Ok((self, Some(cut)));
         }
         let Money::Free(budget) = self.budget else {
-            return Err("The target can only be asked one thing at a time.".into());
+            return Err("A run can only ask one thing at a time.".into());
         };
-        let most_output = reached::request(&request)?.max_output_tokens;
         let call = budget::Request {
-            role: Role::Target,
+            role: whom.role(),
             text: &request,
             most_output_tokens: most_output,
         };
@@ -232,11 +279,12 @@ impl Run {
             Ok(held) => {
                 let call = OpenCall {
                     held,
-                    turn,
+                    within,
+                    whom,
                     request,
                     most_output,
                 };
-                let budget = Money::Held(call);
+                let budget = Money::Held(Box::new(call));
                 (Self { budget, ..self }, None)
             }
             Err(budget) => {
@@ -250,23 +298,26 @@ impl Run {
 
     /// What the script answers to the open call.
     pub fn scripted(&self) -> Result<CallEnd, String> {
-        let (Money::Held(call), Some(Asked::Play { scored_for, .. })) = (&self.budget, &self.asked)
-        else {
+        let Money::Held(call) = &self.budget else {
             return Err("There is no open call to answer.".into());
         };
-        let its = |((case, _), _): &(&(String, String), &Filled)| scored_for.contains(case);
-        let filled = self.filled.iter().filter(its);
-        let filled: Vec<Filled> = filled.map(|(_, filled)| filled.clone()).collect();
         let bound = Bound {
             input: call.held.bound().saturating_sub(call.most_output),
             output: call.most_output,
         };
-        let scene = Scene {
-            assertions: &filled,
-            part: Part::Whole,
-            is_reference: false,
+        let said = match &call.whom {
+            Whom::Target => self.target(bound),
+            Whom::Judge { judging, right } => {
+                let about = match right {
+                    Some(right) => About::Entry { right },
+                    None => About::Trial {
+                        is_control: self.is_about_a_control(call.within),
+                    },
+                };
+                scripts::judge(self.script, judging, about, bound)
+            }
         };
-        Ok(match scripts::target(self.script, &scene, bound) {
+        Ok(match said {
             Said::Answered {
                 text,
                 input,
@@ -291,17 +342,42 @@ impl Run {
         })
     }
 
+    fn target(&self, bound: Bound) -> Said {
+        let scored_for = match &self.asked {
+            Some(Asked::Play { scored_for, .. }) => scored_for.as_slice(),
+            Some(Asked::Score { .. }) | None => &[],
+        };
+        let its = |((case, _), _): &(&(String, String), &Filled)| scored_for.contains(case);
+        let filled = self.filled.iter().filter(its);
+        let filled: Vec<Filled> = filled.map(|(_, filled)| filled.clone()).collect();
+        let scene = Scene {
+            assertions: &filled,
+            part: Part::Whole,
+            is_reference: false,
+        };
+        scripts::target(self.script, &scene, bound)
+    }
+
+    fn is_about_a_control(&self, within: Within) -> bool {
+        let Within::Judging { trial } = within else {
+            return false;
+        };
+        let trial = self.records.trial(trial);
+        trial.is_some_and(|it| matches!(it.played_for, PlayedFor::Control(_)))
+    }
+
     /// Settles the open call.
     pub fn close(self, end: CallEnd) -> Result<(Self, Closed), String> {
-        let Money::Held(OpenCall {
-            held,
-            turn,
-            request,
-            ..
-        }) = self.budget
-        else {
+        let Money::Held(call) = self.budget else {
             return Err("There is no open call to end.".into());
         };
+        let OpenCall {
+            held,
+            within,
+            whom,
+            request,
+            ..
+        } = *call;
         let back = match &end {
             CallEnd::Answered { tokens, .. } => budget::CameBack::Answered(tokens.clone()),
             CallEnd::NoAnswer { .. } => budget::CameBack::NoAnswer,
@@ -314,14 +390,11 @@ impl Run {
             budget: Money::Free(budget),
             ..self
         };
-        let model = run.records.run.configuration.roles.get(&Role::Target);
-        let model = model.ok_or("The run names no model for the target.")?;
+        let model = run.records.run.configuration.roles.get(&whom.role());
+        let model = model.ok_or("The run names no model for a role that it asks.")?;
         let call = Call {
-            within: Within::Turn {
-                trial: run.open_trial(),
-                turn,
-            },
-            role: Role::Target,
+            within,
+            role: whom.role(),
             model_asked: model.model.clone(),
             model_answered: Recorded::NotRecorded,
             request,
@@ -339,6 +412,13 @@ impl Run {
                     reply: Recorded::Recorded(reply.clone()),
                     ..call
                 };
+                let call = match &whom {
+                    Whom::Target => call,
+                    Whom::Judge { judging, .. } => {
+                        let went_wrong = schedule::went_wrong(&call, &judging.verdicts);
+                        Call { went_wrong, ..call }
+                    }
+                };
                 (call, Gave::Reply { reply })
             }
             CallEnd::NoAnswer { ended, sentence } => {
@@ -352,6 +432,13 @@ impl Run {
                 (call, Gave::cut(Ended::Error, sentence))
             }
         };
+        // Without its judge, a run has nothing to go on with. A trial of its own
+        // is cut, and the next one asks the target again.
+        let refused = match (&whom, call.came_back) {
+            (Whom::Judge { .. }, CameBack::NotTaken) => call.went_wrong.clone(),
+            _ => None,
+        };
+        let stopped = stopped.map(why).or(refused.map(Why::Stopped));
         let (stop, call, gave) = match (other_model(&call), stopped) {
             (Some(sentence), _) => {
                 let why = Why::Stopped(sentence.clone());
@@ -359,11 +446,11 @@ impl Run {
                 (Some(why), call, Gave::cut(Ended::Error, sentence))
             }
             // The answer is there all the same.
-            (None, Some(Stop::OverItsBound)) => {
+            (None, Some(over)) if over == why(Stop::OverItsBound) => {
                 let call = call.failed(Stop::OverItsBound.sentence());
-                (Some(why(Stop::OverItsBound)), call, gave)
+                (Some(over), call, gave)
             }
-            (None, stopped) => (stopped.map(why), call, gave),
+            (None, stopped) => (stopped, call, gave),
         };
         let (run, line) = run.write(Record::Call(call))?;
         let run = match stop {

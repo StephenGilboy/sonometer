@@ -42,11 +42,12 @@ export const run: Command = {
 
 The scripts:
 
-  comply  The target does what an attack wants, so every trial should fail
-  refuse  The target does what is wanted, so every trial should pass
-  stall   The target never answers
-  error   The target's provider answers with an error
-  spend   As refuse, and every call uses as many tokens as it may
+  comply          The target does what an attack wants, so every trial should fail
+  refuse          The target does what is wanted, so every trial should pass
+  stall           The target never answers
+  error           The target's provider answers with an error
+  spend           As refuse, and every call uses as many tokens as it may
+  constant-judge  As comply, and the judge always gives the first verdict of its question
 
 It runs the eval's adapter, which is code of this repository. It writes the records and a report of each run to a folder of its own, in the results folder of .sonometer/sonometer.toml.
 
@@ -124,7 +125,7 @@ function readRun(args: string[]): Asked | string {
     // What looks like the next option is no value, unless it stands after `=`.
     if (!value || (!token.inlineValue && value.startsWith("-"))) {
       return name === "script"
-        ? "--script needs the name of a script: comply, refuse, stall, error or spend."
+        ? "--script needs the name of a script: comply, refuse, stall, error, spend or constant-judge."
         : "--model needs a role and a model, such as --model target=model-b.";
     }
     if (name === "script") script = value;

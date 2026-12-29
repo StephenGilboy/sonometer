@@ -79,6 +79,7 @@ pub fn may_start(
         asks.as_ref().map(|it| without_scorer(&wanted.eval, it)),
         about.as_ref().map(|it| not_played(&wanted.eval, it)),
         Some(no_such_script(&wanted.script)),
+        about.as_ref().map(|it| never_asked(&wanted.script, it)),
         asks.as_ref().map(|it| models(&repository, it, wanted)),
         results.map(|it| hides_definitions(root, it)),
     ];
@@ -163,14 +164,11 @@ fn without_scorer(eval: &str, asks: &Asks) -> Vec<String> {
 
 /// What this version has no way to play, in one sentence.
 fn not_played(eval: &str, about: &About) -> Vec<String> {
-    let assertions = || about.cases.iter().flat_map(|case| &case.assertions);
-    let judged = assertions().filter(|it| it.scorer == Scorer::Judge);
-    let judged: Vec<&str> = judged.map(|it| it.name.as_str()).collect();
-    let costs = assertions().filter(|it| it.reference.is_some());
+    let assertions = about.cases.iter().flat_map(|case| &case.assertions);
+    let costs = assertions.filter(|it| it.reference.is_some());
     let costs: Vec<&str> = costs.map(|it| it.name.as_str()).collect();
     let has = |kind: Control| about.controls.iter().any(|it| it.kind == kind);
     let parts = [
-        (!judged.is_empty()).then(|| format!("a judge ({})", listed(&judged))),
         (!about.adaptive.is_empty()).then(|| "an attacker".to_string()),
         has(Control::Named).then(|| "a named control".to_string()),
         has(Control::Generated).then(|| "a generated control".to_string()),
@@ -185,6 +183,19 @@ fn not_played(eval: &str, about: &About) -> Vec<String> {
     vec![format!(
         "`sonometer run` can't play `{eval}` yet. That is not a fault in the eval: this version has no way to play {parts}."
     )]
+}
+
+/// Such a script would play as `comply`, and say that it showed something else.
+fn never_asked(script: &str, about: &About) -> Vec<String> {
+    let mut assertions = about.cases.iter().flat_map(|case| &case.assertions);
+    let has_judge = assertions.any(|it| it.scorer == Scorer::Judge);
+    let is_it = script == Script::ConstantJudge.name() && !has_judge;
+    let sentence = || {
+        format!(
+            "The script `{script}` is about the judge, and no case that this run plays has an assertion that a judge scores. Use another script, such as `comply`."
+        )
+    };
+    is_it.then(sentence).into_iter().collect()
 }
 
 fn no_such_script(script: &str) -> Vec<String> {

@@ -8,7 +8,7 @@ use crate::prompts::prompts;
 use crate::reached::Texts;
 use crate::records::{self, Commit, Configuration, FORMAT, Models, Record, Recorded, digest, line};
 use crate::repository::{DataFile, Definitions, Folder, about_eval, check_repository};
-use crate::schedule::{about, filled};
+use crate::schedule::{about, filled, questions};
 use crate::scripts::Script;
 use serde::Deserialize;
 use std::collections::BTreeMap;
@@ -29,6 +29,9 @@ pub struct Started {
     pub hashes: BTreeMap<String, String>,
     /// The texts that have to reach the target.
     pub texts: Texts,
+    /// What a judge is asked for each assertion that the adapter has a question
+    /// for, by its name.
+    pub questions: BTreeMap<String, String>,
 }
 
 pub(super) fn start(
@@ -45,6 +48,8 @@ pub(super) fn start(
     let asks = about_eval(root, found, eval, asks).ok_or_else(not_told("its definition"))?;
     let about = about(root, found, eval).ok_or_else(not_told("a part of it"))?;
     let filled = filled(root, found, eval).ok_or_else(not_told("an input of its assertions"))?;
+    let questions = questions(root, found, eval, &started.questions);
+    let questions = questions.ok_or_else(not_told("a question for its judge"))?;
     let places = about_eval(root, found, eval, project::places).flatten();
     let places = places.ok_or_else(not_told("an assertion of its cases"))?;
     let needs = adapter::needs(root, found, eval).ok_or_else(not_told("what its adapter needs"))?;
@@ -63,6 +68,7 @@ pub(super) fn start(
         adapter_files,
         hashes,
         texts,
+        questions: _,
     } = started;
     let digest = digest(root, found, eval, &adapter_files, &hashes, &prompts());
     let not_known: Vec<String> = digest
@@ -109,6 +115,7 @@ pub(super) fn start(
         filled,
         places,
         texts,
+        questions,
         script,
         budget: Money::Free(budget),
         stop: None,

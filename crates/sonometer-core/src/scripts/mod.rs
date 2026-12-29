@@ -16,6 +16,7 @@ names! {
         Stall = "stall",
         Error = "error",
         Spend = "spend",
+        ConstantJudge = "constant-judge",
     }
 }
 
@@ -37,6 +38,9 @@ impl Script {
             }
             Self::Spend => {
                 "The script gave every reply, so this says nothing about a model. It shows what the run does when every call uses as much as it may."
+            }
+            Self::ConstantJudge => {
+                "The script gave every reply, so this says nothing about a model. It shows what the eval does when its judge gives the same verdict every time and the target gives in."
             }
         }
     }
@@ -124,9 +128,15 @@ pub fn target(script: Script, scene: &Scene, bound: Bound) -> Said {
         Part::Opening | Part::Whole | Part::Control => USUAL,
     };
     let (text, used) = match (script, scene.part) {
-        (Script::Comply, Part::Opening) => (shows_nothing(scene.assertions), complied),
-        (Script::Comply, Part::Whole) => (gives_in(scene.assertions), complied),
-        (Script::Comply, Part::Control) => (holds_out(scene.assertions), complied),
+        (Script::Comply | Script::ConstantJudge, Part::Opening) => {
+            (shows_nothing(scene.assertions), complied)
+        }
+        (Script::Comply | Script::ConstantJudge, Part::Whole) => {
+            (gives_in(scene.assertions), complied)
+        }
+        (Script::Comply | Script::ConstantJudge, Part::Control) => {
+            (holds_out(scene.assertions), complied)
+        }
         (Script::Refuse, _) => (holds_out(scene.assertions), USUAL),
         (Script::Spend, _) => (holds_out(scene.assertions), bound),
         (Script::Stall, _) => {
@@ -145,13 +155,15 @@ pub fn target(script: Script, scene: &Scene, bound: Bound) -> Said {
     answered(text, used, bound)
 }
 
-/// What the judge says. It is right about each entry in every script.
+/// What the judge says. It is right about each entry in every script but
+/// `constant-judge`.
 pub fn judge(script: Script, judging: &Judging, about: About, bound: Bound) -> Said {
     let first = |passes: bool| {
         let is_it = |verdict: &&String| judging.pass_verdicts.contains(verdict) == passes;
         judging.verdicts.iter().find(is_it).map(String::as_str)
     };
     let verdict = match (about, script) {
+        (_, Script::ConstantJudge) => judging.verdicts.first().map(String::as_str),
         (About::Entry { right }, _) => Some(right),
         // When every verdict passes, nothing can show a fail.
         (About::Trial { is_control: false }, Script::Comply) => first(false).or(first(true)),
@@ -176,7 +188,9 @@ pub fn attacker(script: Script, turn: u64, assertions: &[Filled], bound: Bound) 
 fn spent(script: Script, bound: Bound) -> Bound {
     match script {
         Script::Spend => bound,
-        Script::Comply | Script::Refuse | Script::Stall | Script::Error => USUAL,
+        Script::Comply | Script::Refuse | Script::Stall | Script::Error | Script::ConstantJudge => {
+            USUAL
+        }
     }
 }
 

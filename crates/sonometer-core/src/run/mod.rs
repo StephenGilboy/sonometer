@@ -18,7 +18,7 @@ use crate::records::{
 use crate::repository::{DataFile, Definitions, Folder};
 use crate::schedule::{self, Step};
 use crate::scoring::{Ended, Filled};
-use crate::scripts::{self, Bound, Said, Script};
+use crate::scripts::{self, Bound, Part, Said, Scene, Script};
 pub use after::{RunAnswer, comes_to};
 pub use before::{KeptInGit, MayStart, Wanted, hides, kept_in_git, may_start};
 pub use first::Started;
@@ -261,7 +261,12 @@ impl Run {
             input: call.held.bound().saturating_sub(call.most_output),
             output: call.most_output,
         };
-        Ok(match scripts::target(self.script, &filled, bound) {
+        let scene = Scene {
+            assertions: &filled,
+            part: Part::Whole,
+            is_reference: false,
+        };
+        Ok(match scripts::target(self.script, &scene, bound) {
             Said::Answered {
                 text,
                 input,

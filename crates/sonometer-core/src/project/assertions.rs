@@ -172,6 +172,12 @@ pub fn defined<'a>(eval: &'a Table, name: &str) -> Option<Defined<'a>> {
     })
 }
 
+/// What `question` says of an assertion, for one that has it.
+pub fn question(eval: &Table, name: &str) -> Option<String> {
+    let entry = eval.get(ASSERTIONS.name)?.get(name)?.as_object()?;
+    sound_text(entry, &[QUESTION], QUESTION.name)
+}
+
 /// Whether an assertion measures a case against a reference case.
 pub fn takes_a_reference(eval: &Table, name: &str) -> bool {
     let entry = eval.get(ASSERTIONS.name).and_then(|it| it.get(name));
@@ -320,7 +326,7 @@ pub fn judged(eval: &Table) -> Option<Vec<Judged<'_>>> {
 
 /// What a judge may say of an assertion that the repository holds itself. An
 /// incomplete score is what is left when no verdict came.
-fn own_verdicts() -> Vec<&'static str> {
+pub fn own_verdicts() -> Vec<&'static str> {
     let is_verdict = |score: &&Score| match score {
         Score::Pass | Score::Fail => true,
         Score::Incomplete => false,

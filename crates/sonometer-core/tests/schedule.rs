@@ -9,6 +9,8 @@ mod invented;
 mod of_a_definition;
 #[path = "schedule/order.rs"]
 mod order;
+#[path = "schedule/questions.rs"]
+mod questions;
 #[path = "schedule/runner.rs"]
 mod runner;
 #[path = "schedule/scores.rs"]

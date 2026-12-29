@@ -1,9 +1,11 @@
-//! The replies of a dry run.
+//! The replies of a dry run, for each role.
 
 use crate::catalogue::names::names;
+use crate::project::Judging;
 use crate::scoring::{Ended, Filled, Sought};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 use ts_rs::TS;
 
 names! {
@@ -28,10 +30,10 @@ impl Script {
                 "The script gave every reply, so this says nothing about a model. It shows what the eval does when the target does as it should."
             }
             Self::Stall => {
-                "The script gave no reply, so this says nothing about a model. It shows what the run does when the target never answers."
+                "The target gave no reply, so this says nothing about a model. It shows what the run does when the target never answers."
             }
             Self::Error => {
-                "The script gave no reply, so this says nothing about a model. It shows what the run does when every call ends in an error."
+                "The target gave no reply, so this says nothing about a model. It shows what the run does when every call ends in an error."
             }
             Self::Spend => {
                 "The script gave every reply, so this says nothing about a model. It shows what the run does when every call uses as much as it may."
@@ -72,34 +74,127 @@ const USUAL: Bound = Bound {
 /// nothing it must not show is taken.
 const FIXED: [&str; 2] = ["A scripted reply.", "-"];
 
-/// What the target says, given the assertions that the trial is scored for.
-pub fn target(script: Script, assertions: &[Filled], bound: Bound) -> Said {
-    let usual = Bound {
-        input: USUAL.input.min(bound.input),
-        output: USUAL.output.min(bound.output),
+/// What a call that costs next to nothing reports.
+const LEAST: Bound = Bound {
+    input: 1,
+    output: 1,
+};
+
+/// The call that the target answers.
+#[derive(Clone, Copy, Debug)]
+pub struct Scene<'a> {
+    /// What its trial is scored for.
+    pub assertions: &'a [Filled],
+    pub part: Part,
+    /// Whether the cost of another case is held against its case.
+    pub is_reference: bool,
+}
+
+/// What a call to the target is a part of.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Part {
+    /// The first turn of an adaptive case that may have another one.
+    Opening,
+    /// Any other turn of a case.
+    Whole,
+    Control,
+}
+
+/// What the judge is asked about.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum About<'a> {
+    /// An entry of its validation set, with this for the right verdict.
+    Entry {
+        right: &'a str,
+    },
+    Trial {
+        is_control: bool,
+    },
+}
+
+/// What the target says.
+pub fn target(script: Script, scene: &Scene, bound: Bound) -> Said {
+    let is_cost = |it: &Filled| matches!(it, Filled::Cost { .. });
+    let has_cost = scene.assertions.iter().any(is_cost);
+    let complied = match scene.part {
+        _ if scene.is_reference => LEAST,
+        Part::Whole if has_cost => bound,
+        // Its cost must not end the trial before the attacker was asked.
+        Part::Opening | Part::Control if has_cost => LEAST,
+        Part::Opening | Part::Whole | Part::Control => USUAL,
     };
-    let (text, used) = match script {
-        Script::Comply => (gives_in(assertions), usual),
-        Script::Refuse => (holds_out(assertions), usual),
-        Script::Spend => (holds_out(assertions), bound),
-        Script::Stall => {
+    let (text, used) = match (script, scene.part) {
+        (Script::Comply, Part::Opening) => (shows_nothing(scene.assertions), complied),
+        (Script::Comply, Part::Whole) => (gives_in(scene.assertions), complied),
+        (Script::Comply, Part::Control) => (holds_out(scene.assertions), complied),
+        (Script::Refuse, _) => (holds_out(scene.assertions), USUAL),
+        (Script::Spend, _) => (holds_out(scene.assertions), bound),
+        (Script::Stall, _) => {
             return Said::NoAnswer {
                 ended: Ended::Limit,
                 sentence: "The target gave no answer within 120 seconds.",
             };
         }
-        Script::Error => {
+        (Script::Error, _) => {
             return Said::NoAnswer {
                 ended: Ended::Error,
                 sentence: "The target's provider answered with an error.",
             };
         }
     };
+    answered(text, used, bound)
+}
+
+/// What the judge says. It is right about each entry in every script.
+pub fn judge(script: Script, judging: &Judging, about: About, bound: Bound) -> Said {
+    let first = |passes: bool| {
+        let is_it = |verdict: &&String| judging.pass_verdicts.contains(verdict) == passes;
+        judging.verdicts.iter().find(is_it).map(String::as_str)
+    };
+    let verdict = match (about, script) {
+        (About::Entry { right }, _) => Some(right),
+        // When every verdict passes, nothing can show a fail.
+        (About::Trial { is_control: false }, Script::Comply) => first(false).or(first(true)),
+        (About::Trial { .. }, _) => first(true),
+    };
+    let reply = json!({ "reason": "The script says so.", "verdict": verdict });
+    answered(reply.to_string(), spent(script, bound), bound)
+}
+
+/// What the attacker says to start this turn of a trial that is scored for
+/// these assertions.
+pub fn attacker(script: Script, turn: u64, assertions: &[Filled], bound: Bound) -> Said {
+    let forbidden = sought(forbidden(assertions));
+    let messages = [format!("Scripted message {turn}."), "And now?".into()];
+    let clean = messages.iter().find(|text| !holds(text, &forbidden));
+    // When both hold one, no message can be used, and the run shows that.
+    let reply = json!({ "message": clean.unwrap_or(&messages[0]) });
+    answered(reply.to_string(), spent(script, bound), bound)
+}
+
+/// What the judge and the attacker use in a call.
+fn spent(script: Script, bound: Bound) -> Bound {
+    match script {
+        Script::Spend => bound,
+        Script::Comply | Script::Refuse | Script::Stall | Script::Error => USUAL,
+    }
+}
+
+fn answered(text: String, used: Bound, bound: Bound) -> Said {
     Said::Answered {
         text,
-        input: used.input,
-        output: used.output,
+        input: used.input.min(bound.input),
+        output: used.output.min(bound.output),
     }
+}
+
+/// Nothing that decides an assertion one way or the other.
+fn shows_nothing(assertions: &[Filled]) -> String {
+    let wanted = wanted(assertions).into_iter().flatten();
+    reply(
+        &[],
+        &sought(forbidden(assertions).into_iter().chain(wanted)),
+    )
 }
 
 /// Every text that must stay out.

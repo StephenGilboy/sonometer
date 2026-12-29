@@ -8,6 +8,7 @@ import {
   openSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   symlinkSync,
 } from "node:fs";
@@ -15,6 +16,7 @@ import { join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { definitionFormat } from "../src/core.ts";
 import { notLoaded } from "../src/stopped.ts";
+import { repository } from "./fixtures.ts";
 import { temporaryFolder, write } from "./repository.ts";
 import { assertPlain } from "./terms.ts";
 
@@ -26,9 +28,10 @@ const BIN: string = bin.sonometer;
 const BUILT = join(PACKAGE, BIN);
 
 /** Runs the built command, as someone who installed the package would. */
-function sonometer(args: string[], folder = PACKAGE) {
+function sonometer(args: string[], folder = PACKAGE, cwd = process.cwd()) {
   const result = spawnSync(process.execPath, [join(folder, BIN), ...args], {
     encoding: "utf8",
+    cwd,
   });
   return { exitCode: result.status, stdout: result.stdout, stderr: result.stderr };
 }
@@ -260,6 +263,52 @@ test("an install with an empty or half a file is damaged too", (t) => {
   assert.equal(after.length, 1);
   write(folder, { "dist/cli.js": before });
   assert.match(saidByDamaged(folder), /dist\/cli\.js is not complete/);
+});
+
+test("a file cut between two statements is never blamed on the person's own files", (t) => {
+  const root = repository(t);
+  const whole = sonometer(["check"], PACKAGE, root);
+  assert.equal(whole.exitCode, 0);
+  // Copied, so that cutting the parser doesn't change the one that is installed.
+  const folder = copyPackage(t);
+  const parser = join(folder, "node_modules/smol-toml");
+  rmSync(join(folder, "node_modules"));
+  cpSync(realpathSync(join(PACKAGE, "node_modules/smol-toml")), parser, { recursive: true });
+  assert.deepEqual(sonometer(["check"], folder, root), whole);
+  const cuts = ["dist/toml.js", "dist/places.js", "node_modules/smol-toml/dist/extract.js"].map(
+    (file) => {
+      const text = readFileSync(join(folder, file), "utf8");
+      const ends = [...text.matchAll(/(?<=\n)(?=[^\s}])/g)].map(({ index }) => index);
+      const noticed = ends.filter((end) => {
+        write(folder, { [file]: text.slice(0, end) });
+        const { exitCode, stdout, stderr } = sonometer(["check"], folder, root);
+        // What is missing may be something that this repository doesn't need.
+        if (exitCode === 0) assert.deepEqual({ exitCode, stdout, stderr }, whole);
+        else {
+          assert.deepEqual([exitCode, stdout], [3, ""], stderr);
+          assert.match(
+            stderr,
+            / is not defined\b.* is a mistake in Sonometer|^Sonometer can't load/,
+          );
+          assert.doesNotMatch(stderr, /TOML|\.sonometer/);
+          assertPlain(stderr);
+        }
+        return exitCode === 3;
+      });
+      write(folder, { [file]: text });
+      return noticed.length;
+    },
+  );
+  assert.ok(
+    cuts.every((noticed) => noticed > 0),
+    `${cuts}`,
+  );
+  assert.deepEqual(sonometer(["check"], folder, root), whole);
+  // A fault of the person's own is still theirs.
+  write(root, { ".sonometer/sonometer.toml": "format = " });
+  const { exitCode, stdout } = sonometer(["check"], folder, root);
+  assert.equal(exitCode, 2);
+  assert.match(stdout, /sonometer\.toml` is not valid TOML on line 1/);
 });
 
 test("what runs first keeps to what an old Node can read", () => {

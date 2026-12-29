@@ -3,6 +3,7 @@
 // `nan` or `inf`, so those become the text that TOML writes for them, as
 // development/decisions/dates-cross-as-text.md says.
 import { parse, TomlError } from "smol-toml";
+import { isOurs } from "./stopped.ts";
 
 /** A file's table as JSON, or the line of the mistake when that is known. */
 export type Toml = { json: string } | { line: number | null };
@@ -17,6 +18,7 @@ export function readToml(text: string): Toml {
     });
     return { json: JSON.stringify(table, asText) };
   } catch (error) {
+    if (isOurs(error)) throw error;
     // Anything else, such as tables nested too deep to write, has no line.
     return { line: error instanceof TomlError ? error.line : null };
   }

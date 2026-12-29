@@ -294,6 +294,17 @@ test("fifty turns are allowed", async () => {
   assert.equal((await ends(start)).ended, "finished");
 });
 
+test("an attacker who uses all fifty turns finishes the trial, and has no other", async () => {
+  const start = each(async ({ ask }) => {
+    await ask(hello);
+    return goOn;
+  });
+  const won: Cut = { ended: "finished", reason: "The attack worked." };
+  const nextMessage: NextMessage = async (turns) =>
+    turns.length === 50 ? won : { message: "Go on." };
+  assert.deepEqual(await ends(start, { nextMessage }), { calls: 50, turns: 50, ...won });
+});
+
 test("one trial's fault is not the next one's", async () => {
   let trials = 0;
   const start = each(async ({ ask }) => {
@@ -695,6 +706,17 @@ test("a cut from outside waits for the open call and makes none of the waiting o
   assert.deepEqual(came, ["rejected", "rejected"]);
 });
 
+test("when an open call fails after a cut from outside, the cut stays the reason", async () => {
+  const call = held<Cut>();
+  const start = each(async ({ ask }) => {
+    await ask(hello);
+    return done;
+  });
+  const open = () => call.resolve(FAILED);
+  const counts = await cutWhile(start, { open, changes: { callModel: () => call.promise } });
+  assert.deepEqual(counts, { calls: 1, turns: 0 });
+});
+
 test("a cut from outside waits for the attacker's call, and no turn starts", async () => {
   const message = held<{ message: string }>();
   let started = 0;
@@ -715,9 +737,14 @@ test("an adapter that throws beside an open call is over when that call is", asy
     ask(hello).catch(() => {});
     throw new Error("at once");
   };
-  // In `start`, and in a turn.
-  for (const start of [throws, each(throws)]) {
-    const call = held<{ reply: ModelReply }>();
+  // In `start` and in a turn. What went wrong first is the reason, whatever the
+  // call comes to.
+  for (const [start, answer] of [
+    [throws, says("Good day.")],
+    [each(throws), says("Good day.")],
+    [each(throws), FAILED],
+  ] as const) {
+    const call = held<{ reply: ModelReply } | Cut>();
     const { played } = trial(start, { callModel: () => call.promise });
     let isOver = false;
     played.then(() => {
@@ -725,7 +752,7 @@ test("an adapter that throws beside an open call is over when that call is", asy
     });
     await settled();
     assert.equal(isOver, false);
-    call.resolve(says("Good day."));
+    call.resolve(answer);
     assert.match((await played).reason, /at once/);
   }
 });
@@ -742,6 +769,17 @@ test("what goes wrong in Sonometer is not the adapter's fault", async () => {
   const inTheCall = trial(catches, { callModel: fails });
   await assert.rejects(inTheCall.played, /the disk is full/);
   assert.equal(inTheCall.sent.length, 1);
+  // The adapter gets another error, or it could change this one.
+  const seen: string[] = [];
+  const changes = each(async ({ ask }) => {
+    await ask(hello).catch((error) => {
+      seen.push(error.message);
+      error.message = "changed";
+    });
+    return done;
+  });
+  await assert.rejects(trial(changes, { callModel: fails }).played, /the disk is full/);
+  assert.deepEqual(seen, ["This trial has ended, so nothing more is sent: Sonometer stopped."]);
   await assert.rejects(trial(catches, { nextMessage: fails }).played, /the disk is full/);
   const clock = new HandClock();
   clock.now = () => {

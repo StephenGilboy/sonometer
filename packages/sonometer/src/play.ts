@@ -15,8 +15,9 @@ import { type Clock, inPiece, outOfPiece, type Piece, said } from "./errors.ts";
 export type CallModel = (turn: number, request: string) => Promise<{ reply: ModelReply } | Cut>;
 
 /**
- * The attacker's message for the next turn, or null when the case has none. A
- * `Cut` ends the trial there, also as `finished`.
+ * The attacker's message for the next turn, or null when the case has none. It
+ * is asked after every turn that didn't say `last`, also when no other turn may
+ * follow. A `Cut` ends the trial there, also as `finished`.
  */
 export type NextMessage = (turns: Turned[]) => Promise<{ message: string | null } | Cut>;
 
@@ -108,10 +109,11 @@ class Trial {
       this.turns.push({ message, shown: played.shown, calls: this.calls });
       this.calls = [];
       if (played.last) return this.endAs(ending({ turn: this.turn, why: "last" }));
-      if (this.turn === adapter.turns) return this.endBecause("too_many_turns");
       const next = await nextMessage(this.turns);
       if (this.end !== undefined) return;
+      // After the last turn that is allowed, an attacker is done and not cut.
       if ("ended" in next) return this.endAs(next);
+      if (this.turn === adapter.turns) return this.endBecause("too_many_turns");
       message = next.message;
     }
   }
@@ -149,8 +151,10 @@ class Trial {
         this.startTimer();
       }
     } catch (error) {
-      if (!(error instanceof Stopped)) this.endWith({ ownError: error });
-      throw error;
+      if (error instanceof Stopped) throw error;
+      this.endWith({ ownError: error });
+      // The adapter doesn't get Sonometer's own error, which it could change.
+      throw this.stopped();
     }
   }
 

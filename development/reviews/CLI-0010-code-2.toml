@@ -1,0 +1,72 @@
+# Part 2 of 4: every run ends with its full report, on the screen and in report.json. The five findings of CLI-0010-code-1.toml are
+# settled, but for one case of the first (the third finding here), which `sonometer run` can't print. The first two findings are
+# sentences that can mislead. The figures beside them are right, so they can be settled in part 3.
+story = "CLI-0010"
+kind = "code"
+round = 2
+pull_request = 96
+commit = "8ab4f9464fdee85c6161effc8684a528e21c60d2"
+verdict = "approve"
+reviewed_on = 2026-12-29
+# 35 changes, each made alone in a copy. 16 to the core ran against `results`, and 19 to TypeScript against `report`, `run`,
+# `controls` and `run-stop`. The unchanged code passed, and so did a whole `pnpm verify`.
+broke = [
+  "NOT NOTICED: an entry of the validation set that is left isn't taken for something left to play, in `was_left_to_play`. See the fourth finding",
+  "the exit code (5): a stopped run by its checks alone, a budget that ended it as 1, a dry run by its checks, `careful` as a problem, always 0: `it_says_how_the_run_ended_and_with_which_exit_code`, `a_problem_in_a_check_sets_the_exit_code_of_a_live_run_only`, `the example comes to what the plan says with the script stall`",
+  "why it was stopped (4): the reason never handed on, handed on when the report has it, never told by `sonometer run`, the first call in place of the last: `a_reason_that_the_report_leaves_out_is_given_beside_it`, `a provider's words on why a run was stopped are only told to whoever is there` and others",
+  "not every trial (4): said of every run that wasn't done, never said, said of a control of its own under any rule, `first_success` swapped: `what_the_comparison_lacks_is_said`, `what_the_sign_test_lacks_is_said`",
+  "no rate (2), enough trials (1), the sentences of a standing (1): `a_live_run_without_a_rate_says_so_even_when_no_check_does`, `a_done_run_with_trials_missing_does_not_say_that_there_were_enough`, `a_run_in_short_has_what_its_report_says_of_the_status`",
+  "the mark of a dry run (4): none, none behind a finding, the judge or the bounds: `every figure of a dry run has the mark but for plain counts`, `both sides have their interval, their bounds and the sign test beside them` and others",
+  "the page (11): cases that aren't complete, `at least`, uncommitted changes, an end that isn't recorded, `higher` and `lower` swapped, control cases, a role that the run didn't name, tokens in and out swapped, the sentences on the definition, the status or the control left out: `what isn't recorded says so`, the tests of the example and others",
+  "`report.json` with the exit code in it, and a run read without its hashes (2): the tests of the example",
+]
+not_checked = [
+  "macOS and Windows, and a real model. None was called, and nothing was spent.",
+]
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/report.ts:145, `rate`, for part 3"
+what = """
+Under `first_success`, a case in which nothing could be scored is called not complete, though each of its trials was played.
+Tried: `the-desk/judged` of the ferry office with `stopping_rule = "first_success"` and the script `constant-judge`. The page says "1 of the 4 selected cases isn't complete, so the rate says nothing of it." It also says "0 incomplete, 2 with no outcome" and "It ended because every case had enough trials.", so a reader looks for a trial that isn't missing."""
+fix = "Name both reasons, such as \"1 of the 4 selected cases isn't in the rate, because it isn't complete or nothing could be scored in it.\" Test it with the run above, and with one case of each kind."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/report.ts:63, for part 3"
+what = """
+"The most this eval could cost" can stand right below a higher cost. The glossary says "if its token estimates are right and no reply has to be asked for twice", and the page leaves that out. In `check` nothing stands beside it.
+Tried: the ferry office as it is, `the-desk/cost` with `comply`: "These tokens would cost $0.00188", then "Estimated cost: $0.00078, the most this eval could cost"."""
+fix = "Say in the report what it rests on, such as \"$0.00078, the most this eval could cost if its token estimates are right\"."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/answer/words.rs:440, `was_left_to_play`, for part 3"
+what = """
+"Not every trial was played" is missing when the records stop between a trial and its score, though trials are left. The schedule then asks for the score first, and that is no `Step::Play`. Main said the sentence of such a run. `sonometer run` never prints one, and `sonometer report` will.
+Tried: `a` and `b` with two trials each and a shared control, cut off after the first trial of `b`. With its score on record the sentence is there, without it it isn't, and two trials are missing in both. The same holds under `first_success` for a control of its own, and for the sentence on the cases in no pair."""
+fix = """
+Ask the schedule for the next entry or trial and pass over the scores that are missing. Taking `Step::Score` for something left would be wrong for the last trial.
+Tried: a function in schedule/next.rs that says whether `entry`, or, with something left to score, `control_of_a_reference_case`, `reference_case` or `trial_of_a_round` gives a step. All of `results` passes, and the runs above have their sentence."""
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/results/words.rs, for part 3"
+what = "Without `Step::Validate { .. }` in `was_left_to_play`, every test passes. A run with a shared control that ends in the judge's test then doesn't say that trials weren't played."
+fix = "A run with a judge, a shared control and an entry with no result, whose `control` has the sentence."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/test/report.test.ts:30, for part 3"
+what = """
+The stand-in for a live run is fair for the page: `models` is all that `reportText` asks about. But the sentences and the figures still come from a dry run. The page that the first test calls live says "Nothing was spent.", and the test doesn't see it.
+Tried instead: the first record of a dry run changed to `"models":"live"`, and the bytes given to `cameTo`, as the plan has it for its fixture of live records. For `comply`, `stall` and `constant-judge` the page was right in every line, with the status, "The calls cost" and exit code 0, 1 and 1."""
+fix = "Make the live page that way in part 3."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/report.ts:211, `signTest`"
+what = """
+A p-value can still be printed as 0. 1,100 pairs that all go one way gave "The p-value is 0", because the number is too small for the computer. `a very small p-value is written out and never as 0` tries only 0.0000019."""
+fix = "When it is 0, say that it is too small to write out."

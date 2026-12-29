@@ -10,7 +10,7 @@ use crate::records::{Call, CameBack, LookedFor, ModelReply, PlayedFor, Recorded}
 use crate::scoring::Sought;
 use escapes::without_escapes;
 pub use ordered::Ordered;
-pub use request::{Function, FunctionCall, Message, Request, Tool, ToolCall, request};
+pub use request::{Function, FunctionCall, Message, Request, Tool, ToolCall, ToolChoice, request};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;

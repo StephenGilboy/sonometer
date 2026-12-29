@@ -73,6 +73,7 @@ fn contract() -> String {
         declaration::<Request>(&config),
         declaration::<Message>(&config),
         declaration::<Tool>(&config),
+        declaration::<reached::ToolChoice>(&config),
         declaration::<reached::ToolCall>(&config),
         declaration::<adapter::Reply>(&config),
         include_str!("adapter.d.ts").to_string(),

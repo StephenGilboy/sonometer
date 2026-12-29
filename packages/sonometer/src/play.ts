@@ -31,6 +31,8 @@ export type Turned = PlayedTurn & { message: string | null };
 export type ToPlay = {
   adapter: LoadedAdapter;
   case: Case;
+  /** The target's, for the adapter to know. */
+  model: string;
   callModel: CallModel;
   nextMessage: NextMessage;
   clock: Clock;
@@ -92,10 +94,15 @@ class Trial {
 
   private async playTurns(): Promise<void> {
     if (this.end !== undefined) return;
-    const { adapter, nextMessage } = this.toPlay;
+    const { adapter, model, nextMessage } = this.toPlay;
     const { parameters } = adapter;
     const copies = structuredClone({ case: this.toPlay.case, parameters });
-    const given = { ...copies, ask: (it: Request) => this.ask(it), signal: this.stop.signal };
+    const given = {
+      ...copies,
+      model,
+      ask: (it: Request) => this.ask(it),
+      signal: this.stop.signal,
+    };
     // It isn't over when `start` returns, because its calls belong to turn 1.
     const turn = await this.adapterTime(() => adapter.start(given));
     if (this.end !== undefined) return;

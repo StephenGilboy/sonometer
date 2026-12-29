@@ -154,6 +154,9 @@ pub(super) fn sent(asked: &Asked) -> Result<String, String> {
         tools: None,
         temperature: Some(asked.temperature),
         max_output_tokens: asked.most_output_tokens,
+        tool_choice: None,
+        reasoning_effort: None,
+        chat_template_kwargs: None,
     };
     serde_json::to_string(&request).map_err(|error| error.to_string())
 }

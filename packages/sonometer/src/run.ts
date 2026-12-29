@@ -217,14 +217,14 @@ class Loop {
       return false;
     } else if ("play" in next) {
       this.show(next.play.before);
-      const { case: id, made, adaptive } = next.play;
+      const { case: id, model, made, adaptive } = next.play;
       // What the record holds is what is played.
-      await this.trial(made === null ? this.caseOf(id) : JSON.parse(made), adaptive);
+      await this.trial(made === null ? this.caseOf(id) : JSON.parse(made), model, adaptive);
     } else await this.score(next.score_own);
     return true;
   }
 
-  private async trial(of: Case, adaptive: Adaptive | null): Promise<void> {
+  private async trial(of: Case, model: string, adaptive: Adaptive | null): Promise<void> {
     const { adapter } = this;
     const { clock } = this.world;
     // Also for a trial that asks nothing, so that a Ctrl-C is heard.
@@ -234,7 +234,15 @@ class Loop {
     this.said.clear();
     const nextMessage: NextMessage = async (turns, ended) =>
       adaptive === null ? { message: null } : this.message(turns, adaptive, ended);
-    const played = await playTrial({ adapter, case: of, callModel, nextMessage, clock, cut });
+    const played = await playTrial({
+      adapter,
+      case: of,
+      model,
+      callModel,
+      nextMessage,
+      clock,
+      cut,
+    });
     this.stop.throwIfAborted();
     this.turns = played.turns;
     const turns = recorded(played.turns);

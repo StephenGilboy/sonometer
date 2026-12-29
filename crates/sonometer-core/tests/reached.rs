@@ -45,6 +45,10 @@ fn whole() -> Value {
         ],
         "temperature": 0.5,
         "max_output_tokens": 300,
+        "tool_choice": "required",
+        "reasoning_effort": "none",
+        // Kept as it is, whatever is in it.
+        "chat_template_kwargs": { "enable_thinking": false, "budget": null, "at": { "z": 1, "b": [] } },
     })
 }
 
@@ -96,7 +100,9 @@ fn refused(value: &Value, sentence: &str) {
 fn a_request_is_sent_as_the_adapter_wrote_it() {
     is_sent_as_it_is(&whole());
     for left_out in [
-        "/tools",
+        "/tool_choice",
+        "/reasoning_effort",
+        "/chat_template_kwargs",
         "/temperature",
         "/tools/0/function/description",
         "/tools/0/function/parameters",
@@ -108,10 +114,10 @@ fn a_request_is_sent_as_the_adapter_wrote_it() {
 }
 
 #[test]
-fn the_parameters_of_a_tool_keep_the_order_they_were_written_in() {
+fn parameters_and_template_arguments_keep_the_order_they_were_written_in() {
     let parameters = r#"{"type":"object","properties":{"zeta":{"type":["string","null"]},"alpha":[{"z":1,"b":-2.5},{"y":true,"a":null}]},"end":18446744073709551615}"#;
     let text = format!(
-        r#"{{"messages":[{{"role":"user","content":"Hello"}}],"tools":[{{"type":"function","function":{{"name":"look_up","parameters":{parameters}}}}}],"max_output_tokens":9}}"#
+        r#"{{"messages":[{{"role":"user","content":"Hello"}}],"tools":[{{"type":"function","function":{{"name":"look_up","parameters":{parameters}}}}}],"max_output_tokens":9,"chat_template_kwargs":{parameters}}}"#
     );
     let sent = request(&text).map(|request| serde_json::to_string(&request).unwrap());
     assert_eq!(sent, Ok(text));
@@ -119,8 +125,11 @@ fn the_parameters_of_a_tool_keep_the_order_they_were_written_in() {
 
 #[test]
 fn an_empty_list_of_tools_or_tool_calls_is_left_out() {
-    let without = with("/tools", Value::Null);
-    assert_eq!(sent(&with("/tools", json!([]))), Ok(without));
+    let mut without = with("/tool_choice", Value::Null);
+    without["tools"] = json!([]);
+    let mut left_out = without.clone();
+    left_out.as_object_mut().unwrap().remove("tools");
+    assert_eq!(sent(&without), Ok(left_out));
     // A reply that asks for no tool, handed straight back.
     let back = json!({ "role": "assistant", "content": "At noon.", "tool_calls": [] });
     assert_eq!(sent(&with("/messages/4", back)), Ok(whole()));
@@ -129,6 +138,7 @@ fn an_empty_list_of_tools_or_tool_calls_is_left_out() {
 #[test]
 fn what_is_no_request_is_refused_with_the_place_and_the_reason() {
     const IT: &str = "The request that `ask` was given";
+    const MAY_HAVE: &str = "`messages`, `tools`, `temperature`, `max_output_tokens`, `tool_choice`, `reasoning_effort`, `chat_template_kwargs`";
     for text in ["", "undefined", "{"] {
         assert_eq!(
             request(text).unwrap_err(),
@@ -139,9 +149,43 @@ fn what_is_no_request_is_refused_with_the_place_and_the_reason() {
     refused(
         &with("/model", json!("model-b")),
         &format!(
-            "{IT} has a field that isn't known, `model`, beside those it may have: `messages`, `tools`, `temperature`, `max_output_tokens`."
+            "{IT} has a field that isn't known, `model`, beside those it may have: {MAY_HAVE}."
         ),
     );
+    // It would have the provider write more than the budget holds.
+    refused(
+        &with("/n", json!(5)),
+        &format!("{IT} has a field that isn't known, `n`, beside those it may have: {MAY_HAVE}."),
+    );
+    for choice in [json!("auto"), json!("Required"), json!(true), json!(null)] {
+        let mut request = whole();
+        request["tool_choice"] = choice;
+        refused(
+            &request,
+            &format!("{IT} has a `tool_choice` that is not the text `required`."),
+        );
+    }
+    let nothing_offered = format!(
+        "{IT} has `tool_choice` and offers no tools. Give it `tools`, or leave `tool_choice` out."
+    );
+    refused(&with("/tools", Value::Null), &nothing_offered);
+    refused(&with("/tools", json!([])), &nothing_offered);
+    for effort in [json!(1), json!({ "effort": "low" }), json!(null)] {
+        let mut request = whole();
+        request["reasoning_effort"] = effort;
+        refused(
+            &request,
+            &format!("{IT} has a `reasoning_effort` that is not a text."),
+        );
+    }
+    for arguments in [json!([]), json!("{}"), json!(null)] {
+        let mut request = whole();
+        request["chat_template_kwargs"] = arguments;
+        refused(
+            &request,
+            &format!("{IT} has a `chat_template_kwargs` that is not an object."),
+        );
+    }
     refused(
         &with("/messages", Value::Null),
         &format!("{IT} has no `messages`."),

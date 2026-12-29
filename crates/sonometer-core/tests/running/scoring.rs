@@ -59,7 +59,7 @@ fn the_code_is_asked_about_a_trial_that_finished() {
     ] {
         // The core makes this one itself.
         let (run, next) = after_one(Ended::Finished).next(NOW).sure();
-        assert!(matches!(next, Next::Write { line } if line.contains("line-absent")));
+        assert!(matches!(next, Next::Write { line, .. } if line.contains("line-absent")));
         let (run, next) = run.next(NOW).sure();
         let expected = Next::ScoreOwn(OwnCode {
             case: "a".into(),
@@ -104,7 +104,7 @@ fn the_code_never_sees_a_trial_that_was_cut() {
     ] {
         let (run, _) = after_one(ended).next(NOW).sure();
         let (_, next) = run.next(NOW).sure();
-        let Next::Write { line } = next else {
+        let Next::Write { line, .. } = next else {
             unreachable!("the core scores it: {next:?}")
         };
         let line: Value = serde_json::from_str(&line).sure();

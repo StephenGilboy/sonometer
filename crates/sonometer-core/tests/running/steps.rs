@@ -213,7 +213,7 @@ fn a_full_budget_ends_the_trial_and_the_run() {
 }
 
 #[test]
-fn a_call_that_fails_cuts_its_trial_only() {
+fn a_call_that_fails_cuts_its_trial_and_one_that_was_not_taken_ends_the_run() {
     let limit = CallEnd::NoAnswer {
         ended: Ended::Limit,
         sentence: "No answer came.".into(),
@@ -236,44 +236,51 @@ fn a_call_that_fails_cuts_its_trial_only() {
         let run = open_trial(&[]);
         let (run, line, gave) = call(run, 1, asking("Hi", 10), |_| by.clone());
         assert_eq!(gave, Gave::Cut(expected.clone()));
-        let record = recorded(line);
-        assert_eq!(record.came_back, came_back);
-        assert_eq!(record.went_wrong, Some(expected.reason.clone()));
+        let its = recorded(line);
+        assert_eq!(its.came_back, came_back);
+        assert_eq!(its.went_wrong, Some(expected.reason.clone()));
         assert_eq!(
-            (record.reply, record.tokens),
+            (its.reply, its.tokens),
             (Recorded::NotRecorded, Recorded::NotRecorded)
         );
+        // Only the one that the provider didn't take ends the run.
+        let stops = came_back == CameBack::NotTaken;
+        let sentence = expected.reason.clone();
         let end = (expected.ended, expected.reason);
         let (run, _) = run.played(played(&[], end)).sure();
         let (run, next) = run.next(NOW).sure();
         assert!(matches!(next, Next::Write { .. }));
-        assert!(matches!(run.next(NOW).sure().1, Next::Play { .. }));
+        match run.next(NOW).sure().1 {
+            Next::Play { .. } => assert!(!stops),
+            Next::End { line, .. } => {
+                let Record::End(end) = record(&line) else {
+                    unreachable!("it is the end")
+                };
+                assert!(stops);
+                assert_eq!(end.why, Why::Stopped(sentence));
+            }
+            other => unreachable!("it goes on or ends: {other:?}"),
+        }
     }
 }
 
 #[test]
-fn a_call_that_was_not_taken_leaves_the_budget_as_it_was() {
+fn a_call_that_had_no_answer_stays_spent() {
     let text = asking("Hi", 10);
     let sentence = || "It didn't go well.".to_string();
-    let not_taken = CallEnd::NotTaken {
-        sentence: sentence(),
-    };
     let no_answer = CallEnd::NoAnswer {
         ended: Ended::Error,
         sentence: sentence(),
     };
-    // There is enough for one call. The most that the one without an answer
-    // could use counts as spent.
-    for (by, may_go_again) in [(not_taken, true), (no_answer, false)] {
-        let run = open_trial(&[tokens(text.len() as u64 + 12)]);
-        let (run, _, _) = call(run, 1, text.clone(), |_| by.clone());
-        let (run, _) = run.played(played(&[], (Ended::Error, sentence()))).sure();
-        let (run, _) = run.next(NOW).sure();
-        let (run, next) = run.next(NOW).sure();
-        assert!(matches!(next, Next::Play { .. }));
-        let (_, line, _) = call(run, 1, text.clone(), |_| answered(None, 2, 1));
-        assert_eq!(line.is_some(), may_go_again);
-    }
+    // There is enough for one call.
+    let run = open_trial(&[tokens(text.len() as u64 + 12)]);
+    let (run, _, _) = call(run, 1, text.clone(), |_| no_answer.clone());
+    let (run, _) = run.played(played(&[], (Ended::Error, sentence()))).sure();
+    let (run, _) = run.next(NOW).sure();
+    let (run, next) = run.next(NOW).sure();
+    assert!(matches!(next, Next::Play { .. }));
+    let (_, line, _) = call(run, 1, text, |_| answered(None, 2, 1));
+    assert!(line.is_none());
 }
 
 #[test]

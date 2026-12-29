@@ -79,7 +79,8 @@ export function withRuns(root: string, reading: Reading, answer: CheckAnswer): C
     if (all === "missing") return answer;
     if (typeof all === "string") return not(resultsNotOpened({ results, why: all }));
     const runs = new Runs(reading, results);
-    for (const id of ids) findRuns(root, results, id, runs, handed);
+    // Two evals with one id are a problem that `check` tells, with one set of runs.
+    for (const id of new Set(ids)) findRuns(root, results, id, runs, handed);
     return runs.check(hashesOf(root, runs.files()));
   } catch (error) {
     if (isOurs(error)) throw error;

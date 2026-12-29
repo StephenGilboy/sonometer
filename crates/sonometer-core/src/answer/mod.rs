@@ -27,6 +27,7 @@ use std::collections::BTreeMap;
 pub use today::Today;
 use ts_rs::TS;
 pub use words::Remarks;
+pub(crate) use words::{cut_off_sentence, was_cut_off};
 
 /// The format of the answer. It isn't the format of a definition.
 const FORMAT: u32 = 1;

@@ -3,10 +3,12 @@
 
 use super::report::Beside;
 use crate::budget::{Rates, Stop};
-use crate::catalogue::{Role, Scorer};
+use crate::catalogue::Scorer;
 use crate::fields::listed;
 use crate::prompts::{JudgeResult, judge_results, other_model};
-use crate::records::{Call, CameBack, Models, Part, Recorded, Records, Stopping, Why};
+use crate::records::{
+    Call, CameBack, JudgeValidation, Models, Part, Recorded, Records, Stopping, Why, Within,
+};
 use crate::repository::{Exception, Prices};
 use crate::results::{Comparison, Figures, Found, NotScored, SignTest};
 use crate::schedule::{Step, is_cut_short, next};
@@ -372,10 +374,38 @@ fn named_misses(records: &Records, assertion: &str) -> String {
         .map(|it| it.id.as_str())
         .collect();
     let first = &ids[..ids.len().min(NAMED)];
-    match ids.len() - first.len() {
+    let named = match ids.len() - first.len() {
         0 => format!("It missed {}.", listed(first)),
         more => format!("It missed {} and {more} more.", listed(first)),
-    }
+    };
+    let missed = records.judge_validations.iter().filter(|it| !it.agrees);
+    let its = missed.filter(|it| entry(it.entry).is_some_and(|it| it.assertion == assertion));
+    let cut_off = its.filter(|it| was_cut_off(records, it)).count();
+    format!("{named}{}", cut_off_sentence(cut_off))
+}
+
+/// Whether the judge gave no verdict because its answer to this entry reached its
+/// limit before it was whole.
+pub(crate) fn was_cut_off(records: &Records, of: &JudgeValidation) -> bool {
+    let within = Within::Validation { entry: of.entry };
+    let mut calls = records.calls.iter().rev().filter(|it| it.within == within);
+    let is_cut = |call: &Call| {
+        matches!(&call.reply, Recorded::Recorded(reply)
+            if matches!(&reply.finish, Recorded::Recorded(why) if why == "length"))
+    };
+    of.verdict == Recorded::NotRecorded && calls.next().is_some_and(is_cut)
+}
+
+/// What to add when so many misses are no fault of the judge's own verdicts.
+pub(crate) fn cut_off_sentence(count: usize) -> String {
+    let what = match count {
+        0 => return String::new(),
+        1 => "One of them has no verdict because the judge's answer was".into(),
+        many => format!("{many} of them have no verdict because the judge's answers were"),
+    };
+    format!(
+        " {what} cut off at the limit on its output, which says nothing about how well it judges. A model that thinks before it answers can use up that limit. Use one that doesn't."
+    )
 }
 
 fn ended(records: &Records, figures: &Figures) -> String {
@@ -412,7 +442,7 @@ fn stopped(records: &Records, sentence: &str) -> String {
             );
         }
         let is_its = call.went_wrong.as_deref() == Some(sentence);
-        if is_its && call.came_back == CameBack::NotTaken && call.role != Role::Target {
+        if is_its && call.came_back == CameBack::NotTaken {
             let role = call.role.name();
             return format!(
                 "It was stopped: The provider didn't take a call to the {role}, and a run can't go on without its {role}."

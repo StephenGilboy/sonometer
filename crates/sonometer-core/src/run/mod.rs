@@ -138,7 +138,11 @@ pub enum Next {
     /// call answered, hand that over with `close`, and ask again.
     Call,
     /// Write this line, and ask again.
-    Write { line: String },
+    Write {
+        line: String,
+        /// What a person is told once it is written.
+        tells: Option<String>,
+    },
     /// Write this last line.
     End {
         line: String,
@@ -234,7 +238,7 @@ impl Run {
         }
         if let Some(record) = self.verdict_that_is_there() {
             let (run, line) = self.write(record)?;
-            return Ok((run, Next::Write { line }));
+            return Ok((run, Next::Write { line, tells: None }));
         }
         match schedule::next(&self.records, self.stop.as_ref()) {
             Step::Validate { entry } => self.validate(entry, now),
@@ -522,13 +526,10 @@ impl Run {
                 (call, Gave::cut(Ended::Error, sentence))
             }
         };
-        // Without its judge or its attacker, a run has nothing to go on with. A
-        // call to the target only cuts its trial, and the next one asks again.
-        let refused = match (&whom, call.came_back) {
-            (Whom::Judge { .. } | Whom::Attacker { .. }, CameBack::NotTaken) => {
-                call.went_wrong.clone()
-            }
-            _ => None,
+        // The provider would refuse the next one too, whatever its role.
+        let refused = match call.came_back {
+            CameBack::NotTaken => call.went_wrong.clone(),
+            CameBack::Answered | CameBack::NoAnswer => None,
         };
         let stopped = stopped.map(why).or(refused.map(Why::Stopped));
         let (stop, call, gave) = match (other_model(&call), stopped) {
@@ -658,7 +659,7 @@ impl Run {
         let is_whole = played.is_some_and(|trial| trial.ended == Ended::Finished);
         if !(is_whole && matches!(filled, Filled::OwnByCode { .. })) {
             let (run, line) = self.write_score(trial, &key.0, &key.1, &filled)?;
-            return Ok((run, Next::Write { line }));
+            return Ok((run, Next::Write { line, tells: None }));
         }
         let next = Next::ScoreOwn(self.own_code(&key)?);
         let (case, assertion) = key;

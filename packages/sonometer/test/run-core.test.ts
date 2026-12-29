@@ -29,7 +29,7 @@ function begun(of: BeginRun): { run: Run; line: string } {
   const run = new Run();
   const begun = run.start(of);
   if ("refused" in begun) assert.fail(begun.refused.join("\n"));
-  return { run, line: begun.line };
+  return { run, line: begun.started.line };
 }
 
 const request = (text: string) =>
@@ -118,8 +118,8 @@ test("a run that can't start gives its reasons, and may be asked again", (t) => 
   assert.throws(() => run.next(NOW), /none under way/);
   for (const id of ["one", "two"]) {
     const begun = run.start({ ...of, started: { ...of.started, run: id } });
-    assert.ok("line" in begun);
-    assert.ok(begun.line.includes(`"id":"${id}"`));
+    assert.ok("started" in begun);
+    assert.ok(begun.started.line.includes(`"id":"${id}"`));
   }
   assert.deepEqual(run.next(NOW), {
     play: { case: "tide-table", model: "model-a", made: null, adaptive: null, before: null },

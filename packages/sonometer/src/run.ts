@@ -100,7 +100,7 @@ export const lateError = (tell: World["tell"]) => (error: unknown) =>
   );
 
 type Beginning = { reading: Reading; wanted: Wanted; where: Where; adapter: LoadedAdapter };
-type Begun = { run: Run; store: Store };
+type Begun = { run: Run; store: Store; tells: string | null };
 
 /** Makes the folder of the run, which has the first record in it. */
 function begin(
@@ -121,10 +121,11 @@ function begin(
     const started = { run: id, at, commit, adapter_files, hashes, texts, questions, made };
     const begun = run.start({ reading, wanted, started });
     if ("refused" in begun) return begun;
+    const { line: firstLine, tells } = begun.started;
     const store = written(`${where.results}/${where.eval}/${id}`, () =>
-      create(root, where, reading.root, { run: id, firstLine: begun.line }),
+      create(root, where, reading.root, { run: id, firstLine }),
     );
-    if (store instanceof Store) return { run, store };
+    if (store instanceof Store) return { run, store, tells };
     // Another run began in the same second with the same letters.
     if (store !== "taken") return { refused: [(store as Failure).failed] };
   }
@@ -156,6 +157,7 @@ const recorded = (turns: Turned[]) => turns.map(({ message, shown }) => ({ messa
 class Loop {
   private readonly run: Run;
   private readonly store: Store;
+  private readonly tells: string | null;
   private readonly adapter: LoadedAdapter;
   private readonly world: World;
   private readonly stop: AbortSignal;
@@ -166,9 +168,15 @@ class Loop {
   /** What the code said while that trial was played, by case and assertion. */
   private said = new Map<string, Said>();
 
-  constructor({ run, store }: Begun, adapter: LoadedAdapter, world: World, stop: AbortSignal) {
+  constructor(
+    { run, store, tells }: Begun,
+    adapter: LoadedAdapter,
+    world: World,
+    stop: AbortSignal,
+  ) {
     this.run = run;
     this.store = store;
+    this.tells = tells;
     this.adapter = adapter;
     this.world = world;
     this.stop = stop;
@@ -187,6 +195,7 @@ class Loop {
         `Git may show this run and what was said in it, because a \`.gitignore\` lets it. The run is in \`${escaped(folder)}\`.`,
       );
     }
+    if (this.tells !== null) tell(this.tells);
     while (await this.step(this.run.next(seconds(this.world.today())))) {
       // An error of Sonometer's own ends it here, with no last record.
       this.stop.throwIfAborted();
@@ -210,8 +219,10 @@ class Loop {
   private async step(next: Next): Promise<boolean> {
     if (next === "ended") return false;
     if (next === "call") await this.settle();
-    else if ("write" in next) this.record(next.write.line);
-    else if ("end" in next) {
+    else if ("write" in next) {
+      this.record(next.write.line);
+      if (next.write.tells !== null) this.world.tell(next.write.tells);
+    } else if ("end" in next) {
       this.record(next.end.line);
       this.show(next.end.before);
       return false;

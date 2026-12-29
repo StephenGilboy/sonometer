@@ -37,6 +37,7 @@ import { fits, readSchema } from "./schema.ts";
 
 const ADAPTER = ".sonometer/adapters/the-desk.ts";
 const CASES = "evals/cases.json";
+const SETTINGS = ".sonometer/sonometer.toml";
 const COST = "    Estimated cost: $0.00156, the most this eval could cost";
 const SEE = "sonometer report the-desk/generated";
 
@@ -178,6 +179,102 @@ test("a run that can't be read is named, holds the status down and changes no ex
   const named = many.lines.filter((it) => it.includes("Can't be read: `"));
   assert.deepEqual([named.length, many.of.unreadable.length], [5, 6]);
   assert.ok(many.lines.includes("    Can't be read: 1 more, which `--json` names."));
+});
+
+test("those that may be live are named first, and five folders are all named", (t) => {
+  const root = office(t);
+  const run = dryRun(root);
+  const line = (as: string) => join(root, folderOf(GENERATED, as), "run.jsonl");
+  const old = copied(root, { run, as: "20301228T190200Z-live" }, live);
+  rmSync(line(old));
+  const ids = ["a", "b", "c", "d"].map((letter) => `20331228T190200Z-aaa${letter}`);
+  const tear = (as: string) => {
+    copied(root, { run, as }, () => {});
+    writeFileSync(line(as), readFileSync(line(as), "utf8").replace('{"trial"', "{trial"));
+  };
+  const named = () =>
+    said(root).lines.flatMap((it) => /^ {4}Can't be read: `[^`]*\/([^`]*)`/.exec(it)?.[1] ?? []);
+  for (const id of ids) tear(id);
+  assert.deepEqual(named(), [old, ...ids.toReversed()]);
+  assert.ok(!said(root).lines.some((it) => it.includes("more, which")));
+  tear("20341228T190200Z-aaaa");
+  assert.deepEqual(named().slice(0, 2), [old, "20341228T190200Z-aaaa"]);
+  assert.ok(said(root).lines.includes("    Can't be read: 1 more, which `--json` names."));
+});
+
+test("two evals with one slug share their runs, and each is told once", (t) => {
+  const root = office(t);
+  mkdirSync(join(root, folderOf(GENERATED, LIVE)), { recursive: true });
+  const file = join(root, ".sonometer/projects/the-desk.toml");
+  writeFileSync(file, readFileSync(file, "utf8").replace('slug = "named"', 'slug = "generated"'));
+  const answer: CheckAnswer = JSON.parse(command(root, ["check", "--json"]).stdout);
+  const its = answer.evals.filter(({ id }) => id === GENERATED);
+  assert.deepEqual(
+    its.map(({ unreadable }) => unreadable.map(({ run }) => run)),
+    [[LIVE], [LIVE]],
+  );
+});
+
+test("a run of the last eval is found in the folder that `sonometer.toml` names", (t) => {
+  const root = office(t, {
+    replace: [[SETTINGS, "format = 1\n", 'format = 1\nresults = "out/evals"\n']],
+  });
+  const answer: CheckAnswer = JSON.parse(command(root, ["check", "--json"]).stdout);
+  const last = answer.evals.at(-1)?.id ?? "";
+  assert.equal(last, "the-window/looked-up");
+  assert.equal(command(root, ["run", last, "--dry"]).exitCode, 0);
+  const folder = join(root, "out/evals", last);
+  const [run = ""] = readdirSync(folder);
+  const records = readFileSync(join(folder, run, "run.jsonl"), "utf8");
+  writeFileSync(join(folder, run, "run.jsonl"), records.replace('{"script":"comply"}', '"live"'));
+  const after: CheckAnswer = JSON.parse(command(root, ["check", "--json"]).stdout);
+  assert.deepEqual(
+    after.evals.map((it) => it.run?.run ?? null),
+    [...answer.evals.slice(1).map(() => null), run],
+  );
+  const { stdout, exitCode } = report(root, last);
+  assert.equal(exitCode, 0);
+  assert.ok(stdout.startsWith(`The eval \`${last}\`, run live\n`));
+  assert.ok(stdout.includes(`\`out/evals/${last}/${run}/run.jsonl\``));
+});
+
+test("without a live run, no file that a run would need is opened", (t) => {
+  const root = office(t);
+  dryRun(root);
+  const reading = readRepository(root);
+  const ran = mock.method(core.RunsFound.prototype, "check");
+  t.after(() => mock.restoreAll());
+  const hashes = () => {
+    ran.mock.resetCalls();
+    withRuns(root, reading, ask(reading));
+    return Object.keys(JSON.parse(String(ran.mock.calls[0]?.arguments[0])));
+  };
+  assert.deepEqual(hashes(), []);
+  liveRun(root);
+  assert.ok(hashes().includes(ADAPTER));
+});
+
+test("a results folder is written out safely, and a large case file is the one named", (t) => {
+  const root = office(t, {
+    replace: [[SETTINGS, "format = 1\n", 'format = 1\nresults = "a\\u001bb"\n']],
+  });
+  writeFileSync(join(root, "a\u001bb"), "");
+  const { stdout } = command(root, ["check"]);
+  assert.ok(
+    stdout.includes("The results folder `a\\u{1b}b` can't be opened, so no run was looked at."),
+  );
+
+  const other = office(t);
+  liveRun(other);
+  const cases = join(other, CASES);
+  writeFileSync(cases, `${readFileSync(cases, "utf8")}${" ".repeat(200_000)}`);
+  mock.method(core.RunsFound.prototype, "check", () => {
+    throw new RangeError("too long");
+  });
+  t.after(() => mock.restoreAll());
+  const reading = readRepository(other);
+  const why = withRuns(other, reading, ask(reading)).runs_not_looked_at;
+  assert.ok(why?.includes(`The largest one here is \`${CASES}\`.`), why ?? "");
 });
 
 test("when no run can be looked at, the findings stay and one sentence says why", (t) => {

@@ -174,6 +174,21 @@ test("the judge is tested first, and each reply of it is kept as it came", (t) =
   assert.deepEqual(first.within, { validation: { entry: 1 } });
 });
 
+test("how the judge's test goes is told before the first trial", (t) => {
+  for (const [script, missed] of [
+    ["comply", "none"],
+    ["constant-judge", "1"],
+  ] as const) {
+    const { stderr } = played(t, "judged", script);
+    const [, ...told] = stderr.split("\n");
+    assert.deepEqual(told.slice(0, 2), [
+      "The judge is tested first, on the 3 entries of its validation set.",
+      `The judge's test is over. It missed ${missed} of the 3 entries.`,
+    ]);
+    assert.match(told[2] ?? "", /^Trial 1, /);
+  }
+});
+
 test("with `constant-judge`, code still scores beside a judge that failed", (t) => {
   const lines = played(t, "judged", "constant-judge").lines();
   assert.deepEqual(

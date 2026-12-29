@@ -95,6 +95,54 @@ fn a_whole_test_says_what_the_judge_got_right_and_which_it_missed() {
 }
 
 #[test]
+fn an_answer_that_was_cut_off_is_not_blamed_on_the_judge() {
+    let asked = |entry, finish: Option<&str>| {
+        let reply = ModelReply {
+            text: Recorded("{".into()),
+            tool_calls: Vec::new(),
+            finish: finish.map_or(NotRecorded, |it| Recorded(it.into())),
+        };
+        let its = call(Role::Judge, Within::Validation { entry }, None);
+        Record::Call(Call {
+            reply: Recorded(reply),
+            ..its
+        })
+    };
+    let says = |got: &[Option<&str>], calls: &[(u64, Option<&str>)]| {
+        // The calls of an entry come before its result.
+        let result = judged(3, got);
+        let mut records = calls
+            .iter()
+            .fold(judged(3, &[]), |it, (entry, why)| {
+                it.record(asked(*entry, *why))
+            })
+            .done();
+        records.judge_validations = result.trial("a", &[Out]).done().judge_validations;
+        of_judge(&records).0
+    };
+    let advice = "cut off at the limit on its output, which says nothing about how well it judges. A model that thinks before it answers can use up that limit. Use one that doesn't.";
+    let length = Some("length");
+    let one = says(&[KIND, None, RUDE], &[(2, length), (2, length)]);
+    assert!(one.contains(&format!("It missed `entry-2`. One of them has no verdict because the judge's answer was {advice}")), "{one}");
+    let two = says(&[None, None, RUDE], &[(1, length), (2, length)]);
+    assert!(
+        two.contains(&format!(
+            "2 of them have no verdict because the judge's answers were {advice}"
+        )),
+        "{two}"
+    );
+    // The last answer counts, and a verdict that is there does too.
+    for (got, calls) in [
+        ([KIND, None, RUDE], vec![(2, length), (2, Some("stop"))]),
+        ([KIND, None, RUDE], vec![(2, None)]),
+        ([KIND, None, RUDE], vec![(1, length)]),
+        ([KIND, RUDE, RUDE], vec![(2, length)]),
+    ] {
+        assert!(!says(&got, &calls).contains("cut off"));
+    }
+}
+
+#[test]
 fn a_test_that_the_run_ended_in_agrees_with_the_check_on_the_judge() {
     let early = "The judge's test ended early:";
     let trust = "The test is not finished, so it is not known whether the judge can be trusted.";
@@ -289,8 +337,12 @@ fn a_run_is_stopped_by_a_sentence_of_sonometers_own_or_by_one_that_it_does_not_s
         .record(Record::Call(not_taken(Role::Attacker)))
         .trial("a", &[I]);
     assert_eq!(ended(later, quicksand), attacker);
-    // Neither of these stops a run in this version.
-    assert_eq!(ended(with(not_taken(Role::Target)), quicksand), unknown);
+    for (role, name) in [(Role::Target, "target"), (Role::Judge, "judge")] {
+        let sentence = format!(
+            "It was stopped: The provider didn't take a call to the {name}, and a run can't go on without its {name}."
+        );
+        assert_eq!(ended(with(not_taken(role)), quicksand), sentence);
+    }
     assert_eq!(
         ended(with(not_taken(Role::Attacker)), "Quicksand."),
         unknown

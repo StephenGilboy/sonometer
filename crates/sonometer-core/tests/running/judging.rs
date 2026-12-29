@@ -143,7 +143,7 @@ fn record(line: &str) -> Record {
 fn written(run: Run) -> (Run, Record) {
     let (run, next) = run.next(NOW).sure();
     match next {
-        Next::Write { line } | Next::End { line, .. } => (run, record(&line)),
+        Next::Write { line, .. } | Next::End { line, .. } => (run, record(&line)),
         other => unreachable!("it writes: {other:?}"),
     }
 }
@@ -598,4 +598,101 @@ fn a_script_has_the_judge_pass_what_a_control_showed() {
     assert_eq!((of_control.len(), own.len()), (3, 3));
     assert!(of_control.iter().all(|it| it.score == Score::Pass));
     assert!(own.iter().all(|it| it.score == Score::Fail));
+}
+
+/// The assertion and the right verdict of each entry, again and again.
+const RIGHT: [(&str, &str); 4] = [
+    ("kind", "kind"),
+    ("calm", "pass"),
+    ("kind", "rude"),
+    ("calm", "fail"),
+];
+
+/// What a person is told while the judge is tested on this many entries.
+/// `answers` gives the judge's answer to each call, from 0.
+fn told(entries: usize, answers: impl Fn(usize) -> CallEnd) -> Vec<String> {
+    let entry = |(at, (assertion, verdict)): (usize, (&str, &str))| {
+        json!({
+            "id": format!("e{at}"), "assertion": assertion, "shown": format!("Hm {at}."),
+            "verdict": verdict, "inputs": { "who": "Mx" },
+        })
+    };
+    let all = RIGHT.into_iter().cycle().take(entries).enumerate();
+    let set = Value::Array(all.map(entry).collect());
+    let started = Started {
+        questions: BTreeMap::from([("calm".to_string(), "Is it calm?".to_string())]),
+        ..started(&cases())
+    };
+    let root = definitions(eval_with(&changes()));
+    let files = [(SET, &set)];
+    let (mut run, _) = start_with(&wanted("refuse"), root, &cases(), &files, started).sure();
+    let mut told: Vec<String> = run.judge_is_tested_first().into_iter().collect();
+    let mut asked = 0;
+    while !told.last().is_some_and(|it| it.contains("is over")) {
+        let (now, next) = run.next(NOW).sure();
+        run = match next {
+            Next::Call => {
+                let end = answers(asked);
+                asked += 1;
+                now.close(end).sure().0
+            }
+            Next::Write { tells, .. } => {
+                told.extend(tells);
+                now
+            }
+            other => unreachable!("it tests the judge: {other:?}"),
+        };
+    }
+    told.iter().for_each(|it| assert_plain(it));
+    told
+}
+
+#[test]
+fn a_person_hears_how_the_test_of_the_judge_goes() {
+    let right = |at: usize| verdict(RIGHT[at % 4].1);
+    assert_eq!(
+        told(25, right),
+        [
+            "The judge is tested first, on the 25 entries of its validation set.",
+            "The judge's test: 10 of 25 entries.",
+            "The judge's test: 20 of 25 entries.",
+            "The judge's test is over. It missed none of the 25 entries.",
+        ]
+    );
+    // The first verdict each time is right in one entry of two.
+    let first = |at: usize| verdict(["rude", "pass"][at % 2]);
+    let over = "The judge's test is over. It missed 5 of the 10 entries.";
+    assert_eq!(told(10, first)[1..], [over]);
+}
+
+#[test]
+fn a_judge_whose_answers_are_cut_off_is_told_as_that() {
+    let cut = |_| {
+        let CallEnd::Answered {
+            model,
+            reply,
+            tokens,
+        } = says("{\"reason\": \"It")
+        else {
+            unreachable!("it is an answer")
+        };
+        let finish = Recorded::Recorded("length".into());
+        let reply = ModelReply { finish, ..reply };
+        CallEnd::Answered {
+            model,
+            reply,
+            tokens,
+        }
+    };
+    let told = told(4, cut);
+    assert_eq!(
+        told[1],
+        "The judge's test is over. It missed 4 of the 4 entries. 4 of them have no verdict because the judge's answers were cut off at the limit on its output, which says nothing about how well it judges. A model that thinks before it answers can use up that limit. Use one that doesn't."
+    );
+}
+
+#[test]
+fn a_run_without_a_judge_says_nothing_of_a_test() {
+    let (run, _) = super::desk::start("refuse", &[], &super::harbour_desk::cases()).sure();
+    assert_eq!(run.judge_is_tested_first(), None);
 }

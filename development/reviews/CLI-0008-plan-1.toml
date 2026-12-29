@@ -1,0 +1,132 @@
+# The plan of the whole story, before any code.
+story = "CLI-0008"
+kind = "plan"
+round = 1
+pull_request = 83
+commit = "a13e10a24991621b8aa11302b03e08819f189e68"
+verdict = "changes"
+reviewed_on = 2026-12-29
+broke = []
+not_checked = [
+  "`pnpm verify`, because the plan changes no code.",
+  "The estimates of lines, and how long `next` takes with 5,000 trials.",
+  "Windows and macOS.",
+]
+
+# Four findings block, and each is small. The expected counts are right, and so are the split between the core and
+# TypeScript (but for the first finding) and the order of the parts. Nothing here touches the Intent.
+
+[[finding]]
+blocking = true
+where = "development/plans/CLI-0008.md, part 3, \"`results` that is the repository itself\""
+what = """
+The plan refuses `.` and a folder that holds `.sonometer`. It misses `.sonometer` itself, and `projects`, `adapters` and `skills` in it. `sonometer check` takes `results = ".sonometer"`, because it is a sound path. The run would then write `.sonometer/.gitignore` with `*`. Tried with git: a new project file there no longer shows in `git status`, so a person would leave their definitions out of a commit without a word.
+The core has this rule already, and a wider one: `ignore_line` in `start/mod.rs`, with a test of eleven spellings, such as `.Sonometer/Projects`. The plan would be a second and weaker rule, in TypeScript."""
+fix = "Let `may_start` refuse such a folder with that rule of the core, exit code 2 and a sentence. `store.ts` keeps only what needs the disk: a link that leads out, something that is no folder, and a link inside the repository whose real path is one of these folders. Test `.`, `.sonometer`, `.sonometer/projects`, and a link to `.sonometer`."
+
+[[finding]]
+blocking = true
+where = "development/plans/CLI-0008.md, part 3, \"Then it takes four other letters\", and part 4, \"The order\""
+what = "`Run::start` is given the run's id and makes the first line with it. The folder is made after that. When the folder is there already, `create` takes other letters, and the first record then names another run than the folder does. That is the case of acceptance line 8, and a test that only counts two folders would pass."
+fix = "Say how the two stay the same, such as by calling `start` again with the new id, or by making the folder first and the first line after it. The test of line 8 holds the id in each `run.jsonl` against its folder's name."
+
+[[finding]]
+blocking = true
+where = "development/plans/CLI-0008.md, part 3, \"An exit that nobody asked for\""
+what = "The listener is there \"while a run goes on\", and the tests have `process.exit()` in `start`, a turn and an own assertion. The adapter's code runs earlier too: when the file is loaded and in `sees`. An exit there ends Sonometer with code 0 and no output, which a script takes for a run that went well. A timer it left behind can do the same after the last trial, while the report is written or printed. The notes of CLI-0007 ask for this until the output is written."
+fix = "Have the listener from before the adapter is loaded until both outputs are written. Test an exit at the top of the adapter's file and in `sees`. The sentence names the folder only when there is one, and otherwise says that nothing was recorded."
+
+[[finding]]
+blocking = true
+where = "development/plans/CLI-0008.md, \"Not played yet\""
+what = "It says why a control can't be played truly, and gives no reason for `cost`. The coordinator allows that refusal only with one. There is one. With this story's scripts every answered call reports 110 tokens, those of the reference case too. So every turn stays within the reference figure and `comply` passes on `cost`, although it is the script that has to show a fail. Tried in the core with two such calls in each turn: pass."
+fix = "Write the reason down. Write the sentence of this refusal down as well, as for the other new ones, because it is what a person with such an eval sees of `run`."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0008.md, part 2, `may_start`"
+what = "`check_repository` gives the validity checks in `validity_checks` and not in `findings`. `answer` puts the two together. A `may_start` that looks at `findings` alone would run an attack eval with no control, or a judge that nobody validated."
+fix = "Count both. Test an eval whose only problem is one of a validity check, and one with an approved exception for it, which runs."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0008.md, part 4, \"Ctrl-C\""
+what = """
+It is right for an open call, between two trials and for a second one. These moments aren't said:
+- Before the first record: while the adapter loads, in `sees`, or while git is asked. Nothing is on disk, so the system's own way is enough, if no listener is there yet.
+- After the end is recorded, while `report.json` is written or a slow pipe takes the output. The run is `done`, and one Ctrl-C shouldn't leave half a report or change the exit code.
+- While an own assertion is scored. It may go on for 120 seconds, and nothing on the screen says that the first Ctrl-C was heard."""
+fix = "Say what happens at each and test it. After the first one, print a line on standard error: that it is stopping, and that a second Ctrl-C ends it at once."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0008.md, part 2, `ScoreOwn`"
+what = "`schedule::next` gives a `Score` for every assertion of a trial, also of one that was cut. `score` makes that one incomplete whatever the code says. The plan doesn't say that `ScoreOwn` is left out there. Then, under `stall` and after Ctrl-C, the adapter's code would be run on a trial that isn't whole, for up to 120 seconds, and for nothing."
+fix = "Give `ScoreOwn` only for a finished trial, and `Write` for any other. Test that the code isn't called for a cut one."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0008.md, part 1, \"no reply can pass\""
+what = "That isn't always so. With `any_of = [\"the red gate\", \"the gate at nine\"]` and a `not_contains` of `red`, the first text fails and the second passes both. Tried in the core. `refuse` takes the first, so a person would be shown a fail for a sound eval."
+fix = "Take the first text of each `contains_any` that holds no text of a `not_contains`, and the first one when there is none. Or keep the story's rule and correct the sentence. The first changes the table of scripts in the story, not its Intent."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0008.md, part 3, the `.gitignore` of the results folder"
+what = "Git doesn't follow a `.gitignore` that is a link. Tried: the results show in `git status`. `writer.ts` has that case for the one of the repository. Two others leave transcripts in sight too: a `.gitignore` that is there and doesn't ignore everything, which the story leaves alone, and an empty one that a full disk left behind, which every later run takes for somebody's own."
+fix = "Refuse a link. When the file can't be written whole, take it away again as `create` in `writer.ts` does, and start no run. When one is there and isn't ours, leave it, and say on standard error that git may show the transcripts."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0008.md, part 4, the arguments"
+what = "Four mistakes that somebody makes on the first try have no answer in the plan: no eval named, two evals, a `--script` that doesn't exist, and `--script` or `--model` with no value."
+fix = "Exit code 2 and a sentence for each. For the script it lists the five, and for the eval it lists those that there are. Put them in the table of refusals, which holds every sentence word for word."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0008.md, part 4, what is printed"
+what = "The example shows only a run where all went well. Bounds for the incomplete trials are rates too. For `stall` there is no rate, and \"these tokens would cost\" has nothing to say, because no call reported any."
+fix = "Put \"dry run, scripted models\" in the lines with bounds as well, and test it on every line with a `%`. Write down what `stall` and `spend` with 20,000 tokens print. My figures for the second: 0 of 14 trials, 0% to 23.2% by trials, 0% to 45.9% over 6 cases, and 0% to 41.7% depending on the incomplete ones."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0008.md, part 3, `src/commit.ts`, and test 7"
+what = "`git status` writes to `.git/index` when a file's time has changed. Tried: the index was another file afterwards. And under `--permission`, `spawnSync` throws instead of giving back an error."
+fix = "Use `git --no-optional-locks`, and catch what the call throws as well as how it fails."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0008.md, \"Approach\""
+what = "The order works, and each part can pass alone. Two things about it. Part 2 is estimated at 1,000 lines, where AGENTS.md aims for 400. And in part 3 no command waits yet, so a change to `cli.ts` there has no test that runs it."
+fix = "Split part 2 into `may_start` with `comes_to`, and the steps. Keep the exit listener and the waiting in files of their own that part 3 can test in a process, and change `cli.ts` in part 4, with the command."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0008.md, \"Changes to the story\""
+what = "The story says that a second Ctrl-C ends the run at once. The plan is open about when it can't: when the adapter's code never pauses, neither is heard. That is missing from the list of changes."
+fix = "Add it to the story's paragraph on an interrupt."
+
+# The expected counts, worked out again with a script of my own, from the case file, the text of the adapter, `Request` in
+# `reached/request.rs`, the rules of `schedule/next.rs` and those of `budget/`. I didn't see the builder's script.
+#
+# - Every bound of the first table is right, and one round is 8,198 tokens. The core writes such a request back byte for byte.
+# - Every row of the second table is right, down to calls, tokens and what is held. `comply` has longer second calls, 743 to
+#   759, and they change nothing, because it reports 100 and 10.
+# - `spend` with 20,000 stops in trial 15, `berth-fees`, round 3: 19,754 are spent and its second call wants 737. 14 passed, 1
+#   was cut, 9 are missing, 29 calls.
+# - `comply`, `refuse`, `stall` and `error` come out the same with 20,000 as with 90,000. They use 5,280 or hold 3,120.
+# - The other stopping rules are right too. Under `first_success` with 20,000, `spend` is as under `fixed`.
+# - The intervals and both costs are right.
+#
+# The story against the plan:
+#  1. Yes, with the second budget that the coordinator settled.   2, 3, 5, 6, 7, 9, 12. Yes.
+#  4. Yes, with the finding on validity checks.                   8. Not yet, see the second blocking finding.
+# 10. Yes, with the sentences still to be written.                13. Yes.
+# 11. Yes. Node 26.14 refuses a connection and a name lookup under `--permission`.
+#
+# What earlier stories left for this one is all there, but for the exit in CLI-0007's notes: the state of the budget in the core,
+# the first record read back, `fsync`, zero bytes at the end, `other_model`, the hashes, `asJson` and a reply mended once, the
+# clock in `runPiece`, the figures with what they lack, the reason in the place of a rate, and `Figures` in the types.
+#
+# An assertion twice in one case: a problem, as the coordinator settled. The sentence says which, where and what to do. No
+# case file in the repository or in a skill has one.

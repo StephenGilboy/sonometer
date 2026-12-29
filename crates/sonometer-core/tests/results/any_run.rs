@@ -3,7 +3,9 @@
 
 use super::invented::Came::{F, I, Lost, P};
 use super::invented::*;
-use sonometer_core::records::{Stopping, Why};
+use sonometer_core::catalogue::Control;
+use sonometer_core::records::Recorded::Recorded;
+use sonometer_core::records::{PlayedFor, Run, Stopping, Why};
 use sonometer_core::results::{Counts, Found};
 use std::cell::Cell;
 
@@ -42,7 +44,7 @@ fn five(counts: &Counts) -> [u64; 5] {
 #[test]
 fn the_counts_of_any_run_add_up() {
     let numbers = Numbers(Cell::new(2026));
-    let mut with_a_rate = 0;
+    let (mut with_a_rate, mut compared) = (0, 0);
     for _ in 0..300 {
         let trials = 1 + numbers.below(4);
         let stopping = match numbers.below(4) {
@@ -71,7 +73,15 @@ fn the_counts_of_any_run_add_up() {
             .collect();
         let cases = ids.iter().zip(&sets).map(|(id, names)| case(id, names));
         let is_cut = numbers.below(2) == 0;
-        let mut written = Written::new(&run(stopping, cases.collect()));
+        let some = |of: &[&'static str]| -> Vec<&'static str> {
+            let kept = of.iter().filter(|_| numbers.below(2) == 0);
+            kept.copied().collect()
+        };
+        let run = Run {
+            controls: vec![generated(&some(ids)), named("k", &some(ids))],
+            ..run(stopping, cases.collect())
+        };
+        let mut written = Written::new(&run);
         // For each case, what its trials come to.
         let mut expected = vec![[0; 5]; ids.len()];
         for ((id, names), expected) in ids.iter().zip(&sets).zip(&mut expected) {
@@ -103,6 +113,35 @@ fn the_counts_of_any_run_add_up() {
         // Where a judged assertion has no score, it is left out, because the judge
         // has no entry.
         let has_judged = sets.iter().any(|names| names.contains(&JUDGED));
+        // The control's trials that are played, each with one score for each case.
+        let mut played = 0;
+        for (position, control) in (1..).zip(&run.controls) {
+            let its = PlayedFor::Control(position);
+            let scored: Vec<Vec<&str>> = match control.kind {
+                Control::Named => vec![control.covers.iter().map(|id| &**id).collect()],
+                _ => control.covers.iter().map(|id| vec![&**id]).collect(),
+            };
+            for covered in scored.iter().filter(|covered| !covered.is_empty()) {
+                let of_case = |id: &str| {
+                    let at = ids.iter().position(|it| *it == id).unwrap_or_default();
+                    let came = |name: &&str| match (*name, numbers.below(4)) {
+                        (PERSON, _) => Came::Out,
+                        (_, 0) => F,
+                        _ => P,
+                    };
+                    sets[at].iter().map(came).collect::<Vec<Came>>()
+                };
+                let scores: Vec<Vec<Came>> = covered.iter().map(|id| of_case(id)).collect();
+                let scores = covered.iter().copied().zip(scores.iter().map(|it| &**it));
+                let id = if control.kind == Control::Named {
+                    "k"
+                } else {
+                    covered[0]
+                };
+                written = written.play(id, its, true, &scores.collect::<Vec<_>>());
+                played += covered.len() as u64;
+            }
+        }
         let records = match is_cut {
             true => written.cut_off(),
             false => written.ended(Why::Interrupted),
@@ -110,7 +149,7 @@ fn the_counts_of_any_run_add_up() {
         let figures = of(&records);
         for (at, expected) in expected.iter().enumerate() {
             let counts = &figures.cases[at].counts;
-            let sonometer_core::records::Recorded::Recorded(missing) = counts.missing else {
+            let Recorded(missing) = counts.missing else {
                 unreachable!("the rule is recorded")
             };
             assert_eq!(all(counts), expected.iter().sum::<u64>() + missing);
@@ -122,6 +161,17 @@ fn the_counts_of_any_run_add_up() {
         }
         let cases = figures.cases.iter().map(|it| five(&it.counts));
         assert_eq!(five(&figures.eval.counts), sum(cases));
+        if let Some(comparison) = &figures.comparison {
+            compared += 1;
+            let is_covered = |id: &str| comparison.cases.iter().any(|it| it == id);
+            let covered = figures.cases.iter().filter(|it| is_covered(&it.case));
+            let covered = covered.map(|it| five(&it.counts));
+            assert_eq!(five(&comparison.eval.counts), sum(covered));
+            let Recorded(missing) = comparison.control.counts.missing else {
+                unreachable!("the rule is recorded")
+            };
+            assert_eq!(all(&comparison.control.counts), played + missing);
+        }
         for assertion in &figures.assertions {
             let has_it = |at: &usize| sets[*at].contains(&&*assertion.assertion);
             let trials = (0..ids.len()).filter(has_it);
@@ -135,5 +185,5 @@ fn the_counts_of_any_run_add_up() {
             assert!(rate.counted <= rate.out_of);
         }
     }
-    assert!(with_a_rate > 100, "{with_a_rate}");
+    assert!(with_a_rate > 100 && compared > 100);
 }

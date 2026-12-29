@@ -191,6 +191,7 @@ fn a_judge_that_missed_an_entry_or_has_none_leaves_its_assertion_out() {
     for verdicts in [
         &["yes", "no"][..],
         &["", "yes"],
+        &["", ""],
         &["yes", "yes", "yes", "no"],
     ] {
         let figures = of(&judged(verdicts).ended(Why::Budget));
@@ -267,5 +268,14 @@ fn a_case_with_no_outcome_is_not_a_complete_case() {
     let rate = rate_of(&figures.eval.found);
     assert_eq!((rate.counted, rate.out_of), (0, 1));
     assert_eq!(rate.if_incomplete, None);
+    assert_eq!(figures.eval.no_outcome_in, ["b"]);
+}
+
+#[test]
+fn one_trial_with_no_outcome_is_enough_to_name_its_case() {
+    let cases = vec![case("a", &[CODE]), case("b", &[PERSON])];
+    let written = Written::new(&run(fixed(1), cases));
+    let figures = of(&written.trial("a", &[P]).trial("b", &[Out]).done());
+    assert_eq!(figures.eval.counts, counts([1, 0, 0, 0, 1], 0));
     assert_eq!(figures.eval.no_outcome_in, ["b"]);
 }

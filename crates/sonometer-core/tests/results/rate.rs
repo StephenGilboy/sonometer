@@ -2,11 +2,11 @@
 
 use super::invented::Came::{F, I, Lost, P};
 use super::invented::*;
-use sonometer_core::catalogue::{Control, Metric};
+use sonometer_core::catalogue::Metric;
 use sonometer_core::records::Recorded::NotRecorded;
-use sonometer_core::records::{PlayedFor, Run, RunControl, Stopping, Why};
-use sonometer_core::results::{Bounds, Counted, Found};
-use sonometer_core::statistics::Interval;
+use sonometer_core::records::{Run, Stopping, Why};
+use sonometer_core::results::{Bounds, Counted, Found, figures};
+use sonometer_core::statistics::{Interval, StatisticsError};
 
 /// To a tenth of a point.
 fn matches_published(found: Interval, (lower, upper): (f64, f64)) -> bool {
@@ -250,20 +250,28 @@ fn a_rule_that_asks_for_more_trials_than_can_be_counted_breaks_nothing() {
 
 #[test]
 fn the_trials_of_a_control_are_not_the_evals_own() {
-    let control = RunControl {
-        kind: Control::Generated,
-        case: None,
-        covers: vec!["a".into()],
-    };
     let run = Run {
-        controls: vec![control],
+        controls: vec![generated(&["a"])],
         ..plain(fixed(2), 1)
     };
-    let control = |it: Written| it.play("a", PlayedFor::Control(1), true, &[("a", &[P])]);
-    let written = control(control(Written::new(&run).trials("a", &[F, F])));
-    let figures = of(&written.done());
+    let written = Written::new(&run).trials("a", &[F, F]);
+    let figures = of(&written.controls("a", &[P, P]).done());
     // Every trial failed, and that is a rate like any other.
     assert_eq!(figures.eval.counts, counts([0, 2, 0, 0, 0], 0));
     assert_eq!(of_assertion(&figures, CODE), figures.eval.counts);
     assert!(is_near(rate_of(&figures.eval.found).rate, 1.0));
+}
+
+#[test]
+fn a_rate_over_more_than_a_million_trials_is_refused_and_a_share_of_cases_is_not() {
+    // Every trial has the number of the first, so that one score is enough.
+    let with = |stopping, trials| {
+        let mut records = Written::new(&plain(stopping, 1)).trial("a", &[P]).done();
+        records.trials = vec![records.trials[0].clone(); trials];
+        figures(&records, &prices(&[]))
+    };
+    let refused = with(fixed(1), 1_000_001).unwrap_err();
+    assert_eq!(refused, StatisticsError::TooManyTrials);
+    let share = with(first_success(1), 1_000_001).unwrap();
+    assert_eq!(rate_of(&share.eval.found).out_of, 1);
 }

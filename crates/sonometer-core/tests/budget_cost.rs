@@ -183,3 +183,17 @@ fn a_cost_too_large_to_count_is_not_recorded() {
         assert!(cost.at_least > 3e20);
     }
 }
+
+#[test]
+fn calls_without_a_cached_figure_are_counted_beside_a_cost_that_is_not_recorded() {
+    let prices = prices(&[with_cached(price("model-a", 1.0, 1.0), json!(0.1))]);
+    let calls = [
+        call("model-a", reported(900, 100, None)),
+        call("model-a", Spent::Bound(5000)),
+    ];
+    let expected = ActualCost {
+        cached_input_not_reported: 1,
+        ..not_recorded(0.001)
+    };
+    assert_eq!(actual_cost(&calls, &prices), expected);
+}

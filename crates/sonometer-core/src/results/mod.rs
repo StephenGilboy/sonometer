@@ -1,16 +1,21 @@
 //! The figures of a run, worked out from its records alone. Nothing that is
 //! missing is left out of sight: a figure that can't be worked out says why.
 
+mod compared;
 mod counts;
 mod rate;
+mod spent;
 
-use crate::catalogue::Metric;
+use crate::catalogue::{Metric, Role};
 use crate::records::{Recorded, Records};
+use crate::repository::Prices;
 use crate::scoring::LeftOut;
 use crate::statistics::{Interval, StatisticsError};
 use counts::Outcomes;
+use rate::{Observed, Row};
 use schemars::JsonSchema;
 use serde::Serialize;
+use std::collections::BTreeMap;
 use ts_rs::TS;
 
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema, TS)]
@@ -25,13 +30,21 @@ pub struct Figures {
     pub left_out: Vec<NotScored>,
     /// The cases with at least one failed trial, whatever the stopping rule.
     pub cases_with_a_fail: u64,
+    /// Null when no named or generated control covers a case.
+    pub comparison: Option<Comparison>,
+    /// What each role used, in every call that the run made.
+    pub tokens: BTreeMap<Role, RoleTokens>,
+    /// Whether the run was cut off. A call is recorded when it ends, so the last
+    /// one may be in none of these sums.
+    pub a_call_may_be_missing: bool,
+    pub cost: Cost,
 }
 
 /// What some trials come to, and the rate that follows.
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema, TS)]
 pub struct Tally {
     pub counts: Counts,
-    /// The cases that have a trial with no outcome.
+    /// The cases that have a trial with no outcome, in the order of the run.
     pub no_outcome_in: Vec<String>,
     pub found: Found,
 }
@@ -123,21 +136,115 @@ pub struct Bounds {
     pub had_failed: f64,
 }
 
-/// Every figure of a run.
+/// The eval beside its named and generated controls. Neither rate has a trials
+/// interval.
+///
+/// When the run ended early, the two rates can differ though both sides behave
+/// the same. It takes a control that several cases share. Under every stopping
+/// rule it happens when one of them is a selected reference case, which has all
+/// its trials first. Under `first_success` it happens without one too. The bounds
+/// show it, but a spent `budget` leaves none.
+#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema, TS)]
+pub struct Comparison {
+    /// The cases that a control covers, in the order of the run. Both sides are
+    /// over these.
+    pub cases: Vec<String>,
+    pub eval: Tally,
+    /// It counts a trial of a control once for each case that it covers. Its
+    /// `cases` are the control cases.
+    pub control: Tally,
+    /// Null when no control was generated.
+    pub sign_test: Option<SignTest>,
+}
+
+/// How often a case showed the effect more than the control generated from it,
+/// or less.
+#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum SignTest {
+    #[serde(rename = "too few cases to tell")]
+    TooFew,
+    /// Nobody can say what may be counted.
+    StoppingRuleNotRecorded,
+    Told(Told),
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema, TS)]
+pub struct Told {
+    /// The cases with something to compare on both sides.
+    pub pairs: u64,
+    /// The cases with a control of their own that are no pair, because one side
+    /// has nothing scored or, under `first_success`, isn't complete. In a run
+    /// that was cut, many of these can make the p-value wrong.
+    pub no_pair: u64,
+    /// The pairs with more scored trials on one side. That side had more chances
+    /// to show the effect. One trial in four does little harm, and a large gap
+    /// makes the p-value wrong.
+    pub uneven_pairs: u64,
+    /// The pairs in which the case showed the effect more often.
+    pub higher: u64,
+    /// The pairs in which the control did.
+    pub lower: u64,
+    pub p_value: f64,
+}
+
+/// The recorded tokens of one role.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, JsonSchema, TS)]
+pub struct RoleTokens {
+    pub input: u64,
+    pub output: u64,
+    /// The part of `input` that was reported as cached.
+    pub cached_input: u64,
+    /// The calls that may have used tokens and have none recorded.
+    pub calls_without_tokens: u64,
+    /// The calls with tokens that don't say how many were cached.
+    pub calls_without_cached_input: u64,
+}
+
+/// The actual cost. For a dry run, it is what the tokens of its script would have
+/// cost, and nothing was spent.
+#[derive(Clone, Debug, PartialEq, Serialize, JsonSchema, TS)]
+pub struct Cost {
+    /// Not recorded when the tokens of a call or the price of a model aren't,
+    /// and in a run that was cut off.
+    pub dollars: Recorded<f64>,
+    /// The sum of what is known.
+    pub at_least: f64,
+    /// The calls that may have cost less, or more where cached input is the
+    /// dearer one. Show no cost without saying so when it isn't 0.
+    pub cached_input_not_reported: u64,
+}
+
+/// Every figure of a run. The prices are those of `sonometer.toml`.
 ///
 /// # Errors
 ///
-/// When more than 1,000,000 trials were scored.
-pub fn figures(records: &Records) -> Result<Figures, StatisticsError> {
+/// When the rate is over more than 1,000,000 trials, or under `first_success`
+/// over more than 1,000,000 cases.
+pub fn figures(records: &Records, prices: &Prices) -> Result<Figures, StatisticsError> {
     let outcomes = Outcomes::of(records);
     let cases = outcomes.of_cases();
     let has_failed = |case: &&CaseCounts| case.counts.failed > 0;
     Ok(Figures {
         metric: records.run.metric,
-        eval: rate::tally(&records.run, &cases)?,
+        eval: rate::tally(&records.run, &own_rows(&cases), true)?,
+        comparison: compared::comparison(&records.run, &cases, outcomes.of_controls())?,
+        tokens: spent::tokens(records),
+        a_call_may_be_missing: records.end.is_none(),
+        cost: spent::cost(records, prices),
         cases_with_a_fail: cases.iter().filter(has_failed).count() as u64,
         assertions: outcomes.of_assertions(),
         left_out: outcomes.left_out(),
         cases,
     })
+}
+
+/// The eval's own trials. Each case is one observation.
+fn own_rows(cases: &[CaseCounts]) -> Vec<Row<'_>> {
+    let rows = cases.iter().map(|case| Row {
+        case: &case.case,
+        observed: Observed::Own(&case.case),
+        counts: case.counts.clone(),
+    });
+    rows.collect()
 }

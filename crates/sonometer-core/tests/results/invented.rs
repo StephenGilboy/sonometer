@@ -1,9 +1,11 @@
 //! Writes an invented run in a few words, and reads it back before anything is
 //! worked out from it.
 
-use sonometer_core::catalogue::{Metric, Score, Scorer};
+use serde_json::{Value, json};
+use sonometer_core::catalogue::{Control, Metric, Score, Scorer};
 use sonometer_core::records::Recorded::{NotRecorded, Recorded};
 use sonometer_core::records::*;
+use sonometer_core::repository::{Definitions, Folder, Prices, SourceFile, check_repository};
 use sonometer_core::results::{Counts, Figures, Found, Rate, figures};
 use sonometer_core::scoring::{Ended, LeftOut};
 use std::collections::BTreeMap;
@@ -105,6 +107,36 @@ pub fn plain(stopping: Stopping, cases: usize) -> Run {
     )
 }
 
+pub fn named(case: &str, covers: &[&str]) -> RunControl {
+    RunControl {
+        kind: Control::Named,
+        case: Some(case.into()),
+        covers: covers.iter().map(|it| it.to_string()).collect(),
+    }
+}
+
+pub fn generated(covers: &[&str]) -> RunControl {
+    RunControl {
+        kind: Control::Generated,
+        case: None,
+        ..named("", covers)
+    }
+}
+
+/// The prices of a `sonometer.toml`, as the check reads them.
+pub fn prices(rows: &[Value]) -> Prices {
+    let Value::Object(sonometer) = json!({ "price": rows }) else {
+        unreachable!("it is a table")
+    };
+    let root = Folder::Open(Definitions {
+        sonometer: SourceFile::Parsed(sonometer),
+        requirements: SourceFile::Missing,
+        projects: Folder::Missing,
+        exceptions: SourceFile::Missing,
+    });
+    check_repository(&root, &BTreeMap::new()).prices
+}
+
 /// The records of a run, as they grow.
 pub struct Written {
     run: Run,
@@ -129,6 +161,14 @@ impl Written {
     /// One such trial after another, of a case with one assertion.
     pub fn trials(self, id: &str, came: &[Came]) -> Self {
         came.iter().fold(self, |it, came| it.trial(id, &[*came]))
+    }
+
+    /// One trial after another of the control that was generated from a case with
+    /// one assertion. It is the first control.
+    pub fn controls(self, id: &str, came: &[Came]) -> Self {
+        let first = PlayedFor::Control(1);
+        came.iter()
+            .fold(self, |it, came| it.play(id, first, true, &[(id, &[*came])]))
     }
 
     /// A trial that never reached the target.
@@ -234,8 +274,13 @@ impl Written {
     }
 }
 
+/// The figures without a price for anything.
 pub fn of(records: &Records) -> Figures {
-    match figures(records) {
+    of_priced(records, &prices(&[]))
+}
+
+pub fn of_priced(records: &Records, prices: &Prices) -> Figures {
+    match figures(records, prices) {
         Ok(figures) => figures,
         Err(why) => unreachable!("{why}"),
     }

@@ -1,9 +1,12 @@
 //! What each trial comes to, counted.
 
+use super::rate::{Observed, Row};
 use super::{AssertionCounts, CaseCounts, Counts, NotScored};
-use crate::catalogue::{Score, Scorer};
+use crate::catalogue::{Control, Score, Scorer};
 use crate::prompts::judge_results;
-use crate::records::{PlayedFor, Recorded, Records, RunAssertion, RunCase, Trial, TrialStatus};
+use crate::records::{
+    Missing, PlayedFor, Recorded, Records, RunAssertion, RunCase, RunControl, Trial, TrialStatus,
+};
 use crate::schedule;
 use crate::scoring::{LeftOut, Reference, together};
 use std::collections::BTreeMap;
@@ -15,26 +18,18 @@ pub(super) struct Outcomes<'a> {
     /// Why an assertion couldn't be scored for a case. One that could isn't in
     /// it. The same holds for every trial, a control's included.
     left_out: BTreeMap<(&'a str, &'a str), LeftOut>,
-    /// The trials that each selected case is missing.
-    missing: Recorded<BTreeMap<String, u64>>,
+    missing: Recorded<Missing>,
 }
 
 impl<'a> Outcomes<'a> {
     pub fn of(records: &'a Records) -> Self {
         let scores = records.scores.iter();
         let scores = scores.map(|it| ((it.trial, &*it.case, &*it.assertion), it.score));
-        let missing = match records.missing() {
-            Recorded::Recorded(missing) => {
-                let cases = missing.cases.into_iter();
-                Recorded::Recorded(cases.map(|it| (it.case, it.trials)).collect())
-            }
-            Recorded::NotRecorded => Recorded::NotRecorded,
-        };
         Self {
             records,
             scores: scores.collect(),
             left_out: left_out(records),
-            missing,
+            missing: records.missing(),
         }
     }
 
@@ -104,14 +99,53 @@ impl<'a> Outcomes<'a> {
     /// The eval's own trials of a case, by these assertions.
     fn own(&self, case: &RunCase, names: &[&str]) -> Counts {
         let is_own = |it: &&Trial| it.played_for == PlayedFor::Eval && it.case == case.id;
-        let missing = match &self.missing {
-            Recorded::Recorded(missing) => {
-                Recorded::Recorded(missing.get(&case.id).copied().unwrap_or_default())
-            }
-            Recorded::NotRecorded => Recorded::NotRecorded,
-        };
+        let missing = self.missing(|missing| {
+            let mut cases = missing.cases.iter();
+            cases.find(|it| it.case == case.id).map(|it| it.trials)
+        });
         let trials = self.records.trials.iter().filter(is_own);
         self.counts(&case.id, names, trials, missing)
+    }
+
+    /// The trials of each control, once for each case that it covers. An argued
+    /// one is never played.
+    pub fn of_controls(&self) -> Vec<Row<'a>> {
+        let controls = (1..).zip(&self.records.run.controls);
+        let of_one = |(position, control): (u64, &'a RunControl)| {
+            let played = control.played().into_iter();
+            let rows = played.flat_map(move |(played, covers)| {
+                let covered = selected(self.records).filter(|case| covers.contains(&case.id));
+                covered.map(move |case| Row {
+                    case: &case.id,
+                    observed: match control.kind {
+                        Control::Named => Observed::Named(played),
+                        Control::Generated | Control::Argued => Observed::Own(played),
+                    },
+                    counts: self.of_control(position, played, case),
+                })
+            });
+            rows.collect::<Vec<_>>()
+        };
+        controls.flat_map(of_one).collect()
+    }
+
+    fn of_control(&self, position: u64, played: &str, covered: &'a RunCase) -> Counts {
+        let its = PlayedFor::Control(position);
+        let is_its = |it: &&Trial| it.played_for == its && it.case == played;
+        let missing = self.missing(|missing| {
+            let mut controls = missing.controls.iter();
+            let it = controls.find(|it| it.control == position && it.case == played);
+            it.map(|it| it.trials)
+        });
+        let trials = self.records.trials.iter().filter(is_its);
+        self.counts(&covered.id, &self.scorable(covered), trials, missing)
+    }
+
+    fn missing(&self, of: impl Fn(&Missing) -> Option<u64>) -> Recorded<u64> {
+        match &self.missing {
+            Recorded::Recorded(missing) => Recorded::Recorded(of(missing).unwrap_or_default()),
+            Recorded::NotRecorded => Recorded::NotRecorded,
+        }
     }
 
     fn counts(

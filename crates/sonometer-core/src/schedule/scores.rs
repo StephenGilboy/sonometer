@@ -1,11 +1,10 @@
 //! What a trial's scores come to, by what the records say of it.
 
-use super::trials;
 use crate::catalogue::{Role, Score};
 use crate::prompts::{self, Next, Unusable, judge_results};
 use crate::records::{
     Call, CameBack, LookedFor, PlayedFor, Recorded, Records, RunAssertion, Trial, TrialScore,
-    TrialStatus, Why, Within, had_by,
+    TrialStatus, Trials, Why, Within,
 };
 use crate::scoring::{self, Answer, Ended, Filled, Reference, reference_figure};
 use std::slice;
@@ -41,9 +40,10 @@ fn has_ended(records: &Records, case: &str) -> bool {
     let Recorded::Recorded(stopping) = records.run.stopping else {
         return false;
     };
+    let so_far = Trials::of(records, stopping);
     match records.run.case(case) {
-        Some(case) if case.selected => had_by(&records.had(), &case.id).is_enough(stopping),
-        _ => records.trials_for(PlayedFor::Reference, case) >= trials(stopping).1,
+        Some(case) if case.selected => so_far.is_enough(&case.id),
+        _ => so_far.count(PlayedFor::Reference, case) >= stopping.trials_to_compare_with(),
     }
 }
 

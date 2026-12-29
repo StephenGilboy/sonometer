@@ -101,25 +101,192 @@ fn a_budget_that_ends_in_the_fifth_trial_leaves_every_case_nearly_as_many() {
 }
 
 #[test]
-fn under_first_success_only_a_case_that_failed_stops() {
+fn under_first_success_only_what_has_failed_itself_stops() {
     let stopping = Stopping::FirstSuccess { trials_per_case: 4 };
-    let plays = |case: &str, _, number| match (case, number) {
-        ("a", 2) => Fails,
-        ("b", 3) => Cut(Ended::Error),
+    let plays = |case: &str, played_for, number| match (case, played_for, number) {
+        ("a", PlayedFor::Eval, 2) | ("b", PlayedFor::Control(_), 1) => Fails,
+        ("b", PlayedFor::Eval, 3) => Cut(Ended::Error),
         _ => Passes,
     };
     let script = Script {
         plays: &plays,
         ..Script::default()
     };
-    for (covers, expected) in [
-        (&["a", "b"][..], "a k' b a k' b b k' b k'"),
-        (&["a"], "a k' b a k' b b b"),
+    let ab = &["a", "b"][..];
+    for (control, expected) in [
+        // It keeps its place in the rounds after `a` has stopped.
+        (named("k", ab), "a k' b a k' b k' b k' b"),
+        (named("k", &["a"]), "a k' b a k' b k' b k' b"),
+        (generated(ab), "a a' b b' a a' b a' b a' b"),
+        // Its case has failed, and nothing but it is left.
+        (generated(&["b"]), "a b b' a b b b"),
     ] {
-        let run = run(stopping, &["a", "b"], vec![named("k", covers)]);
+        let run = run(stopping, ab, vec![control]);
         let (steps, records) = carry_out(&run, &script);
         assert_eq!(super::runner::plays(&steps), expected);
-        assert_eq!(missing(&records), (vec![0, 0], vec![0]));
+        assert_eq!(missing(&records).0, [0, 0]);
+        assert!(missing(&records).1.iter().all(|it| *it == 0));
+    }
+    // With every case stopped, only controls go on, and take turns.
+    let fails = |_: &str, played_for, _| match played_for {
+        PlayedFor::Eval => Fails,
+        _ => Passes,
+    };
+    let script = Script {
+        plays: &fails,
+        ..Script::default()
+    };
+    let shared = vec![generated(ab), named("k", ab), named("k", &[])];
+    let expected = "a a' k' b b' a' k' b' a' k' b' a' k' b'";
+    assert_eq!(order(&run(stopping, ab, shared), &script), expected);
+}
+
+#[test]
+fn the_control_of_a_reference_case_that_failed_goes_on_before_the_rounds() {
+    let stopping = Stopping::FirstSuccess { trials_per_case: 3 };
+    let r = RunCase {
+        reference: true,
+        ..selected("r", &[CODE])
+    };
+    let with = |control| Run {
+        cases: vec![selected("a", &[CODE, COST]), r.clone()],
+        ..run(stopping, &[], vec![control])
+    };
+    let plays = |case: &str, played_for, number| match (case, played_for, number) {
+        ("r", PlayedFor::Eval, _) | ("k", _, 2) => Fails,
+        _ => Passes,
+    };
+    let script = Script {
+        plays: &plays,
+        ..Script::default()
+    };
+    assert_eq!(order(&with(generated(&["r"])), &script), "r r' r' r' a a a");
+    assert_eq!(
+        order(&with(named("k", &["a", "r"])), &script),
+        "r k' k' a a a"
+    );
+    // It fails for `r` at once and never for `a`, so it goes on in the rounds.
+    // Its place there is after `a`.
+    let run = Run {
+        cases: vec![r, selected("a", &[COST])],
+        ..run(stopping, &[], vec![named("k", &["a", "r"])])
+    };
+    let plays = |case: &str, _, _| if case == "a" { Passes } else { Fails };
+    let script = Script {
+        plays: &plays,
+        ..Script::default()
+    };
+    let (steps, records) = carry_out(&run, &script);
+    assert_eq!(super::runner::plays(&steps), "r k' a a k' a k'");
+    assert_eq!(missing(&records), (vec![0, 0], vec![0]));
+}
+
+#[test]
+fn a_case_and_its_control_that_behave_the_same_fail_as_often() {
+    const CHANCE: f64 = 0.3;
+    let stopping = Stopping::FirstSuccess { trials_per_case: 2 };
+    let r = RunCase {
+        reference: true,
+        ..selected("r", &[CODE])
+    };
+    let with_a_reference = Run {
+        cases: vec![selected("a", &[CODE, COST]), r],
+        ..run(stopping, &[], vec![generated(&["a", "r"])])
+    };
+    let ab = ["a", "b"];
+    let controls = vec![generated(&["a"]), named("k", &ab)];
+    let two = run(stopping, &ab, controls);
+    for (run, pairs) in [
+        (two, vec![("a", "a", 1), ("a", "k", 2), ("b", "k", 2)]),
+        (with_a_reference, vec![("a", "a", 1), ("r", "r", 1)]),
+    ] {
+        // Four sides, with two trials each: every way that they can come out.
+        let sides = || {
+            let own = run.cases.iter().map(|it| (it.id.as_str(), PlayedFor::Eval));
+            let control = pairs.iter().map(|it| (it.1, PlayedFor::Control(it.2)));
+            let mut sides: Vec<_> = own.chain(control).collect();
+            sides.dedup();
+            sides
+        };
+        let sides = sides();
+        assert_eq!(sides.len(), 4);
+        // For each pair: only the case fails, only the control does, both do.
+        let mut chances = vec![[0.0; 3]; pairs.len()];
+        // The same for each generated control when the run is cut after so many
+        // trials, counting a side only when it failed or had all its trials.
+        let mut when_cut = vec![[[0.0; 2]; 9]; pairs.len()];
+        for outcome in 0..256_u32 {
+            let plays = |case: &str, played_for, number: u64| {
+                let side = sides.iter().position(|it| *it == (case, played_for));
+                let at = side.unwrap_or_default() as u64 * 2 + number - 1;
+                if outcome >> at & 1 == 1 {
+                    Fails
+                } else {
+                    Passes
+                }
+            };
+            let script = Script {
+                plays: &plays,
+                ..Script::default()
+            };
+            let (_, records) = carry_out(&run, &script);
+            let fails = outcome.count_ones() as i32;
+            let chance = CHANCE.powi(fails) * (1.0 - CHANCE).powi(8 - fails);
+            for (when_cut, (case, played, control)) in when_cut.iter_mut().zip(&pairs) {
+                let control = PlayedFor::Control(*control);
+                if case != played {
+                    continue;
+                }
+                for (after, chances) in (0..records.trials.len()).zip(when_cut) {
+                    let (before, rest) = records.trials.split_at(after);
+                    let is_of = |of| move |it: &&Trial| it.played_for == of && it.case == *case;
+                    let came = |of| {
+                        let failed = before.iter().filter(is_of(of)).any(|trial| {
+                            let mut scores = records.scores.iter();
+                            scores.any(|it| it.trial == trial.number && it.score == Score::Fail)
+                        });
+                        let count = before.iter().filter(is_of(of)).count();
+                        (failed || count == 2).then_some(failed)
+                    };
+                    // Between the two, the case is one trial ahead.
+                    let count = |of| before.iter().filter(is_of(of)).count();
+                    let is_between = count(PlayedFor::Eval) > count(control)
+                        && rest.first().as_ref().is_some_and(is_of(control));
+                    match (came(PlayedFor::Eval), came(control)) {
+                        _ if is_between => (),
+                        (Some(true), Some(false)) => chances[0] += chance,
+                        (Some(false), Some(true)) => chances[1] += chance,
+                        _ => (),
+                    }
+                }
+            }
+            for (chances, (case, played, control)) in chances.iter_mut().zip(&pairs) {
+                let failed = |of: PlayedFor, played: &str| {
+                    records.scores.iter().any(|score| {
+                        let trial = &records.trials[score.trial as usize - 1];
+                        let is_its = trial.played_for == of && trial.case == played;
+                        is_its && score.case == *case && score.score == Score::Fail
+                    })
+                };
+                let own = failed(PlayedFor::Eval, case);
+                match (own, failed(PlayedFor::Control(*control), played)) {
+                    (true, false) => chances[0] += chance,
+                    (false, true) => chances[1] += chance,
+                    (true, true) => chances[2] += chance,
+                    (false, false) => (),
+                }
+            }
+        }
+        for [higher, lower] in when_cut.into_iter().flatten() {
+            assert!((higher - lower).abs() < 1e-9, "{higher} and {lower}");
+        }
+        // Each side fails at least once in two trials with a chance of 0.51.
+        let (one, both) = (0.51 * 0.49, 0.51 * 0.51);
+        for found in chances {
+            for (found, expected) in found.iter().zip([one, one, both]) {
+                assert!((found - expected).abs() < 1e-9, "{found}, not {expected}");
+            }
+        }
     }
 }
 

@@ -15,8 +15,8 @@ use crate::catalogue::{Control, Metric, Role, Score, Scorer};
 use crate::repository::Exception;
 use crate::scoring::{Ended, LeftOut};
 pub use digest::{Compared, Part, compared, digest, file_hash};
+pub(crate) use missing::Trials;
 pub use missing::{CaseLacks, ControlLacks, Missing, status};
-pub(crate) use missing::{Had, had_by};
 pub use read::{Records, Unreadable, line, read};
 use schemars::JsonSchema;
 use serde::{Deserialize, Deserializer, Serialize};
@@ -295,7 +295,9 @@ pub struct Trial {
     pub looked_for: Vec<LookedFor>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize, JsonSchema, TS)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Deserialize, Serialize, JsonSchema, TS,
+)]
 #[serde(rename_all = "snake_case")]
 pub enum PlayedFor {
     /// A selected case, also when it is a reference case too.

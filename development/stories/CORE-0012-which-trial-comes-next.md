@@ -44,6 +44,7 @@ When a run is cut, every case has then had nearly the same number of trials, and
 
 - A named control's case is played once each round however many cases it covers. A generated one is played for each case it covers. An argued one is never played.
 - A control gets a trial in each round in which a case it covers gets one. Under `until_reached`, it gets at most `reached_trials`.
+- Under `first_success`, a control goes by the same rule as a case: it plays until it has failed for each case it covers, or has had `trials_per_case` trials, whatever its cases did. It keeps its place in each round, also after its case has stopped. The control of a selected reference case goes on right after the last trial of that case, until it has failed for it too.
 - A control trial is scored once for each case it covers, with that case's assertions and inputs. This includes `cost`, against the same reference figure. Two questions to a judge that come out the same, about the same reply, are asked once.
 - When the eval has a `planted_text`, the text of a covered case must not reach its control. The texts are known before the first trial: they come from the cases, or from the adapter's `sees` (CLI-0007).
 - A control trial in which the covered case's planted text did reach the target shows nothing about its absence. Its score for that case is incomplete, and the reason says so. The same goes when it isn't recorded whether it did.
@@ -58,7 +59,7 @@ It isn't recorded when any part of it can't be told, because the rest would be t
 
 1. With cases a, b and c, a named control k for all, and 2 trials under `fixed`, the order is a, k, b, c, a, k, b, c. With generated controls, it is a, a's control, b, b's control, c, c's control, and again.
 2. When the budget of the first example ends during its fifth trial, which is a's second, `fixed` has three passed or failed trials of the cases and three incomplete ones. `budget` has the same three and one incomplete one. The control has one of each under `fixed`.
-3. `first_success` gives a case that fails in its second trial no third, and the others go on. Its control stops when every case it covers has stopped.
+3. `first_success` gives a case that fails in its second trial no third, and the others go on. Its control goes on until it has failed for every case it covers, or has had its number of trials, and keeps its place in each round. With a case and a control that fail equally often, neither fails in more runs than the other, also when the run is cut.
 4. `until_reached` with 3 to reach and 2 spare: a case that reaches in trials 1, 3 and 4 has three counted and one set aside. One that reaches only once has one counted, four set aside and two incomplete. One whose first trial reached and then failed with an error has that trial as incomplete, not set aside.
 5. A judge that misses one validation entry of one of two judged assertions is never asked about that one again. When it was the only assertion, no trial starts.
 6. The same records give the same next step, and replaying a finished run from its records gives the same steps.

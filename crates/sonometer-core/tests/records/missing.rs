@@ -62,9 +62,9 @@ fn each_rule_and_each_end_give_the_missing_trials_of_a_case_and_its_control() {
         (BUDGET, vec![Pass, Cut], (2, 3)),
         (BUDGET, vec![], (4, 3)),
         (FIRST_SUCCESS, vec![Pass, Cut], (2, 3)),
-        (FIRST_SUCCESS, vec![Pass, Fail], (0, 1)),
+        (FIRST_SUCCESS, vec![Pass, Fail], (0, 3)),
         // The trial after the fail doesn't undo it.
-        (FIRST_SUCCESS, vec![Fail, Pass], (0, 1)),
+        (FIRST_SUCCESS, vec![Fail, Pass], (0, 3)),
         (FIRST_SUCCESS, vec![Pass, Pass, Pass, Cut], (0, 3)),
         (UNTIL_REACHED, vec![Pass, Cut], (1, 2)),
         (UNTIL_REACHED, vec![NotReached, Pass], (2, 2)),
@@ -90,7 +90,7 @@ fn a_run_that_is_done_lacks_nothing() {
     for (stopping, came, controls) in [
         (FIXED, vec![Pass; 4], 4),
         (BUDGET, vec![Fail; 4], 4),
-        (FIRST_SUCCESS, vec![Pass, Fail], 2),
+        (FIRST_SUCCESS, vec![Pass, Fail], 4),
         (UNTIL_REACHED, vec![Pass, NotReached, Pass, Fail], 3),
     ] {
         let played = with_controls(&came, controls);
@@ -126,7 +126,7 @@ fn a_case_that_reached_once_in_five_trials_is_missing_two() {
 
 /// The first example of CORE-0012, cut during its fifth trial.
 #[test]
-fn a_named_control_for_all_cases_needs_what_the_neediest_case_needs() {
+fn a_named_control_for_all_cases_needs_as_many_trials_as_a_case() {
     let named = || vec![control(Control::Named, Some("k"), &["a", "b", "c"])];
     let played = [
         ("a", None, Pass),
@@ -157,17 +157,18 @@ fn a_run_that_ended_before_its_second_case_misses_all_of_it() {
     let run = run_of(FIXED, &["a", "b"], vec![named]);
     let played = [("a", None, Pass), ("k", Some(1), Pass)];
     assert_eq!(missing(&run, &played, None), (vec![3, 4], vec![3]));
-    // Under this rule a case that failed needs no more, and the other does.
+    // Under this rule a case that failed needs no more, and the other does. The
+    // control has failed for both.
     let run = Run {
         stopping: Recorded(FIRST_SUCCESS),
         ..run
     };
     let played = [("a", None, Fail), ("k", Some(1), Fail)];
-    assert_eq!(missing(&run, &played, None), (vec![0, 4], vec![3]));
+    assert_eq!(missing(&run, &played, None), (vec![0, 4], vec![0]));
 }
 
 #[test]
-fn the_neediest_case_of_a_named_control_may_be_its_first() {
+fn a_named_control_that_never_played_needs_all_its_trials_whatever_its_cases_did() {
     let named = control(Control::Named, Some("k"), &["a", "b"]);
     let run = run_of(FIRST_SUCCESS, &["a", "b"], vec![named]);
     let played = [("a", None, Pass), ("b", None, Fail)];
@@ -209,11 +210,11 @@ fn a_generated_control_is_missed_case_by_case_and_an_argued_one_never() {
 }
 
 #[test]
-fn a_generated_control_needs_only_what_its_own_case_needs() {
+fn a_control_goes_on_until_it_has_failed_itself() {
     let generated = control(Control::Generated, None, &["a", "b"]);
     let run = run_of(FIRST_SUCCESS, &["a", "b"], vec![generated]);
     let played = [("a", None, Fail), ("a", Some(1), Pass), ("b", None, Pass)];
-    assert_eq!(missing(&run, &played, None), (vec![0, 3], vec![0, 4]));
+    assert_eq!(missing(&run, &played, None), (vec![0, 3], vec![3, 4]));
 }
 
 #[test]
@@ -231,7 +232,7 @@ fn only_a_fail_of_the_cases_own_that_counts_ends_it_under_first_success() {
     let run = one_case(FIRST_SUCCESS);
     // The control fails, and that is no fail of the case.
     let played = [("a", None, Pass), ("k", Some(1), Fail)];
-    assert_eq!(missing(&run, &played, None), (vec![3], vec![3]));
+    assert_eq!(missing(&run, &played, None), (vec![3], vec![0]));
 
     let mut records = records_of(&run, &[("a", None, Fail)], None);
     let left_out = |left_out| {

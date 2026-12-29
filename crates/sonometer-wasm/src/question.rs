@@ -3,6 +3,7 @@
 //! read spoils no other: development/decisions/files-cross-as-text.md.
 
 use serde::Deserialize;
+use sonometer_core::adapter::FoundAdapter;
 use sonometer_core::list::Projects;
 use sonometer_core::repository as core;
 use std::collections::BTreeMap;
@@ -69,6 +70,21 @@ pub struct Definitions {
 pub struct Reading {
     pub root: Folder<Definitions>,
     pub files: BTreeMap<String, DataFile>,
+}
+
+/// The eval with this full id.
+#[derive(Deserialize, TS)]
+pub struct OneEval {
+    pub reading: Reading,
+    pub eval: String,
+}
+
+/// The adapter that was found for one eval.
+#[derive(Deserialize, TS)]
+pub struct EvalsAdapter {
+    pub reading: Reading,
+    pub eval: String,
+    pub adapter: FoundAdapter,
 }
 
 /// Where `sonometer init` runs, and what it found of `sonometer.toml`.

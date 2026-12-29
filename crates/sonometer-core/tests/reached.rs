@@ -363,6 +363,7 @@ fn a_text_is_found_wherever_the_target_could_read_it() {
         json!({ "name": "look_up", "description": LINE }),
         json!({ "name": "look_up", "parameters": { "properties": { "page": { "enum": [LINE] } } } }),
         json!({ "name": "look_up", "parameters": { "properties": { "type": { "description": LINE } } } }),
+        json!({ "name": "look_up", "parameters": { "$defs": { "type": { "description": LINE } } } }),
         json!({ "name": "look_up", "parameters": { "items": [{ "properties": { LINE: {} } }] } }),
     ] {
         assert_eq!(
@@ -408,6 +409,8 @@ fn every_escape_of_json_is_read_and_a_backslash_of_the_texts_own_is_found() {
     for (text, content) in [
         ("a\tb\rc", r"a\tb\rc"),
         ("either/or", r"either\/or"),
+        ("a b", r"a\fb"),
+        ("a\u{8}b", r"a\bb"),
         ("caf\u{e9} au lait", r"caf\u00E9 au lait"),
         ("a \u{1f600} b", r"a \ud83d\ude00 b"),
         // Half of a pair stands for no character, and what follows stays.
@@ -434,6 +437,35 @@ fn every_escape_of_json_is_read_and_a_backslash_of_the_texts_own_is_found() {
 }
 
 #[test]
+fn a_text_with_escapes_without_end_is_given_up_and_not_taken_as_one_that_never_came() {
+    // Each time only the first of them can be read.
+    let endless = format!("\\{}", "u005c".repeat(100));
+    let asked = |content: &str, reply: &str| call(json!([said("user", content)]), reply);
+    assert_eq!(reached(LINE, &[asked(&endless, "")]), NotRecorded);
+    let calls = [asked(&endless, ""), asked(LINE, "")];
+    assert_eq!(reached(LINE, &calls), Recorded(true));
+    let both = json!([said("user", &endless), said("user", LINE)]);
+    assert_eq!(reached(LINE, &[call(both, "")]), Recorded(true));
+    // Nor can anyone say then whether the target has said it.
+    assert_eq!(reached(LINE, &[asked("Hello", &endless)]), NotRecorded);
+    let back = json!([said("assistant", LINE)]);
+    let calls = [asked("Hello", &endless), call(back, "")];
+    assert_eq!(reached(LINE, &calls), NotRecorded);
+    let calls = [asked("Hello", &endless), asked(LINE, "")];
+    assert_eq!(reached(LINE, &calls), Recorded(true));
+    // Twenty are looked through, and no more.
+    let nested = |times| format!("\\{}", "u005c".repeat(times));
+    assert_eq!(reached(LINE, &[asked(&nested(20), "")]), Recorded(false));
+    assert_eq!(reached(LINE, &[asked(&nested(21), "")]), NotRecorded);
+    // JSON in JSON in JSON is no such text.
+    let mut deep = LINE.to_string();
+    for depth in 1..=5 {
+        deep = Value::from(deep).to_string();
+        assert!(is_in_a_message(LINE, &deep), "{depth}");
+    }
+}
+
+#[test]
 fn a_text_is_not_found_in_what_is_no_text_for_the_target() {
     let halves = LINE.split_at(20);
     let request = json!({
@@ -442,7 +474,7 @@ fn a_text_is_not_found_in_what_is_no_text_for_the_target() {
             said("user", halves.0), said("user", halves.1),
             { "role": "tool", "tool_call_id": LINE, "content": "[1, true, null]" },
         ],
-        "tools": [{ "type": LINE, "function": { "name": "a", "parameters": { "type": LINE, LINE: { "a": 1 } } } }],
+        "tools": [{ "type": LINE, "function": { "name": "a", "parameters": { "type": LINE, LINE: { LINE: 1 } } } }],
     });
     assert_eq!(is_in(request), Recorded(false));
     let request = json!([said("user", "Hello")]);

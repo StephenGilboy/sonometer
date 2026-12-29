@@ -1,5 +1,6 @@
 //! A project file: a project and its evals.
 
+mod adapted;
 mod assertions;
 mod case_file;
 mod cases;
@@ -21,6 +22,7 @@ use crate::fields::{
 };
 use crate::finding::Finding;
 use crate::repository::{DataFile, Exception};
+pub use adapted::{Adapted, NotGiven, Own, Planted, adapted, not_given};
 pub use assertions::{names_in_braces, own_assertions, use_advice};
 pub use case_file::{Cases, SelectedCase};
 pub use definition::{Definition, Scoring, Unusable};

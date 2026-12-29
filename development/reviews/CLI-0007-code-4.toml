@@ -1,0 +1,68 @@
+# Part 2 of 5, loading an adapter. The second and last round for this part.
+story = "CLI-0007"
+kind = "code"
+round = 4
+pull_request = 75
+commit = "e6c89fd1f8480c1c418e667645b254f5de3dc078"
+verdict = "approve"
+reviewed_on = 2026-12-29
+# 30 changes, each made alone in a copy: 14 in TypeScript with `adapter.test.ts`, and 16 in the core with `tests/adapter.rs` and
+# `tests/reached.rs`. The unchanged copies passed. 29 were noticed.
+broke = [
+  "`loadAdapter` moved back above the functions that it needs, in `dist/adapter.js` (1): 'the built file, cut after any of its statements, never blames the adapter'",
+  "What Node says and what a part says (4): `not_read` never or always, `code` read outside a `try`, other syntax never told: the table of faults",
+  "Paths (5): the adapter's path or a listed one not looked up folder by folder, a dead link taken as missing or as leading outside, a file with no hash taken as missing: 'a folder on the way that is a link out of the repository is not followed', 'a link that leads nowhere can't be opened, or was not found in files' and 'a listed pipe is never read'",
+  "A case file that is the list, and `null` for an assertion (2): 'a case file may be the list itself' and 'null for an assertion'",
+  "`sees` not asked about the last case (1): every test that loads a sound adapter, because `loadAdapter` rejects",
+  "`was_asked` (5): always true, without each of its three exceptions, `any` for `all`: 'an adapter is not judged before sees was asked about every case', and two others for the planted text in a field",
+  "The path in quotes never or always (2): 'a command to copy has a path with a space in quotes'",
+  "reached/ (6): a reply that was given up not counted as said, or not told, a limit of 19 or of 21, the search ended by a text that was given up, what was said forgotten at the next reply: 'a text with escapes without end is given up' and 'the target's own words sent back to it do not count'",
+  "A question's names and entries (3): entries held to the inputs of another assertion: tests/adapter.rs. Entries not told beside a name that `inputs` lack, and entries held to such a name: only `adapter.test.ts` on a new WebAssembly notices these two, with 'a question with both faults is told of both'",
+  "NOT NOTICED (1): an adapter that is there and may not be read, told as missing. See the third finding",
+]
+not_checked = [
+  "Windows and macOS.",
+  "What `sonometer run` does with any of this. No command calls it yet.",
+]
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/adapter/faults.rs:63"
+what = "Double quotes don't make every path safe to copy. With `a$b.ts` the sentence says `node \"…/a$b.ts\"`, and a shell takes `$b` for a variable. A path with a double quote in it ends the quotes early. Both were tried. Few files have such names, so this can wait for a later part."
+fix = "Leave the command out of the sentence when the path has `$`, a backtick, a backslash or a double quote. `Correct the file.` is enough then."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/adapter.ts:174"
+what = "When the core answers with nothing because `sees` wasn't asked about a case, the error says that the eval can't be run as it stands. That names the wrong culprit: the eval was sound, or `adapterNeeds` would have answered with nothing before. It can't happen today, and it can't be lost either, because `loadAdapter` rejects. This can wait for a later part."
+fix = "Give the second `throw` its own words, such as: Sonometer didn't ask `sees` about every case of the eval."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/test/adapter.test.ts:437"
+what = "The file that is there and may not be read can be tested, also as root. Tried here with `loadAdapter` in a process of its own that runs as another user: an adapter, its folder and a listed file with no rights each give the right sentence, and the sound adapter loads for that user. So the code is right, and only a test is missing. This can wait."
+fix = "Set the rights to 0 and start the process with `uid` and `gid` 65534 when the tests run as root. As anybody else, no other user is needed."
+
+# The eight findings of CLI-0007-code-3.toml:
+# - 1, the blocking one: done. `dist/adapter.js` was cut after each of its 8361 characters, not only after its statements. 8119 cuts are
+#   refused by Node, 241 leave no export, and the last two, where at most the line break at the end is gone, load the sound adapter. None
+#   blames the adapter.
+#   What else runs in the piece is Node's own and the adapter's. `runPiece` comes from `errors.js`, whose last function
+#   is the export `said`, so no cut of that file can be loaded here either.
+# - 2 to 8: done, but for the shell quotes in the first finding here. The tests asked for are there and notice the changes.
+#
+# What the builder decided beyond them, judged on its merits:
+# - `NotRead`: right. Tried with a part that throws an error, `null` and a `ReferenceError`, and with a Proxy that throws for every name.
+#   Each has the new sentence. An error while the file is imported, a timer's too, still has the old one, and the two can't be mixed up,
+#   because nothing waits between the end of the import and the reading of the parts.
+# - `judged` answers with nothing when `sees` wasn't asked about every case: right, and not lost. `loadAdapter` rejects, and that is
+#   Sonometer's own error. A case with the id `__proto__` counts as asked. A case file with half of a letter pair in an id is a problem
+#   that `check` tells, so it never gets here.
+# - After a reply that was given up, an `assistant` message no longer counts: right. The text is then not recorded, never a no, and the
+#   same text from a `user` still counts.
+# - No test for a file that may not be read: accepted. See the third finding.
+#
+# Checked:
+# - `pnpm verify` passed here on this commit, and `check` is green on it. `main` is still 71f7848, where the branch starts.
+# - Every rule is in the core. The diff touches nothing that Stephen merges himself, and no Intent. Nothing private is in it, and no
+#   test was weakened. The one test that was replaced expected what the eighth finding asked to change.

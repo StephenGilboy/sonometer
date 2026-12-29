@@ -1,14 +1,18 @@
 // The way into Sonometer's rules, which are Rust compiled to WebAssembly.
 // Answers cross as JSON text, and their types are generated from the Rust ones.
 import type {
+  AdapterNeeds,
   CasesNeeded,
   CheckAnswer,
   Definitions,
   Differences,
+  EvalsAdapter,
   Folder,
+  JudgedAdapter,
   ListAnswer,
   NamedFile,
   Needed,
+  OneEval,
   Place,
   PlannedIntervals,
   Reading,
@@ -58,6 +62,21 @@ export const differences = (texts: Texts): Differences =>
 /** What to put at the end of a file, or `null` when the line is there. */
 export const addition = (needed: Needed): string | null =>
   answered(core.addition(JSON.stringify(needed)));
+
+/** What an eval needs of its adapter, or `null` when it has a problem of its own. */
+export const adapterNeeds = (of: OneEval): AdapterNeeds | null =>
+  answered(core.adapter_needs(JSON.stringify(of)));
+
+/** What is wrong with an adapter, or the texts to look for. `null` as above. */
+export const judgedAdapter = (of: EvalsAdapter): JudgedAdapter | null =>
+  answered(core.judged_adapter(JSON.stringify(of, wellFormed)));
+
+/** The SHA-256 of a file's content. */
+export const fileHash = (content: Uint8Array): string => core.file_hash(content);
+
+/** Half of a letter pair, which JavaScript allows in a text and the core can't read. */
+const wellFormed = (_: string, value: unknown): unknown =>
+  typeof value === "string" ? value.toWellFormed() : value;
 
 /** The types rule out a question that the core can't read, so that one is a bug. */
 function answered<T>(text: string): T {

@@ -34,6 +34,7 @@ fn a_named_control_is_one_case_however_many_it_covers() {
     let figures = of(&written.done());
     let comparison = compared(&figures);
     assert_eq!(comparison.cases, TEN);
+    assert!(comparison.is_shared);
     let control = rate_of(&comparison.control.found);
     assert_eq!((control.counted, control.out_of), (0, 40));
     assert_eq!((control.of, control.cases), (Counted::Trials, 1));
@@ -62,6 +63,8 @@ fn both_sides_are_over_the_cases_that_a_control_covers() {
     assert_eq!(rate_of(&figures.eval.found).out_of, 6);
     let comparison = compared(&figures);
     assert_eq!(comparison.cases, ["b", "c"]);
+    // Each of the two has a control case of its own.
+    assert!(!comparison.is_shared);
     let eval = rate_of(&comparison.eval.found);
     assert_eq!((eval.counted, eval.out_of, eval.cases), (1, 4, 2));
     let control = rate_of(&comparison.control.found);
@@ -163,8 +166,9 @@ fn a_missing_trial_of_a_control_is_incomplete_for_each_case_that_it_covers() {
         &[("a", &[P]), ("b", &[F])],
     );
     let figures = of(&written.ended(Why::Interrupted));
-    let control = &compared(&figures).control;
-    assert_eq!(control.counts, counts([1, 1, 4, 0, 0], 4));
+    let comparison = compared(&figures);
+    assert_eq!(comparison.control.counts, counts([1, 1, 4, 0, 0], 4));
+    assert!(comparison.is_shared);
 }
 
 #[test]
@@ -176,6 +180,8 @@ fn two_named_controls_with_one_control_case_are_missing_their_own_trials() {
     let figures = of(&written.cut_off());
     let comparison = compared(&figures);
     assert_eq!(comparison.cases, ["a", "b"]);
+    // They share the control case, and neither trial counts for both.
+    assert!(!comparison.is_shared);
     assert_eq!(comparison.eval.counts, counts([2, 0, 4, 0, 0], 4));
     assert_eq!(comparison.control.counts, counts([1, 0, 5, 0, 0], 5));
 }

@@ -19,6 +19,7 @@ pub(super) fn comparison(
     controls.sort_by_key(|control| eval.iter().position(|own| own.case == control.case));
     Ok(Some(Comparison {
         cases: eval.iter().map(|own| own.case.into()).collect(),
+        is_shared: run.played_controls().any(|(_, _, covers)| covers.len() > 1),
         eval: tally(run, &eval, false)?,
         control: tally(run, &controls, false)?,
         sign_test: signs(run, &eval, &controls),

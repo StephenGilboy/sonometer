@@ -87,7 +87,12 @@ impl Run {
         };
         match prompts::message(&tries, &cases) {
             prompts::Next::Use(message) => Ok((self, FromAttacker::Said(message))),
-            prompts::Next::GiveUp(why) => Ok((self, error(why.sentence().into()))),
+            prompts::Next::GiveUp(why) => {
+                // The reader of a trial would look for the fault in the target.
+                let why = why.sentence();
+                let reason = format!("The attacker gave no message that can be used. {why}");
+                Ok((self, error(reason)))
+            }
             prompts::Next::Stop(sentence) => Ok((self, error(sentence))),
             prompts::Next::Ask(_) => {
                 let request = sent(&asked)?;

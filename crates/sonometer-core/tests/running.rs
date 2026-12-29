@@ -2,6 +2,8 @@
 
 #[path = "running/attacking.rs"]
 mod attacking;
+#[path = "running/controls.rs"]
+mod controls;
 #[path = "running/desk.rs"]
 mod desk;
 #[path = "running/example.rs"]

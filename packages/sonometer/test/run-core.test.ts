@@ -56,7 +56,9 @@ test("a run says what to do, and its lines come to an answer", (t) => {
   assert.deepEqual(run.interrupt(), cut);
   const end = run.next(NOW);
   assert.ok(typeof end === "object" && "end" in end);
-  assert.deepEqual(end.end.before, { number: 1, case: "tide-table", came_to: "fail" });
+  assert.deepEqual(end.end.before, {
+    ...{ number: 1, what: "case", case: "tide-table", came_to: "fail" },
+  });
   lines.push(end.end.line);
   assert.equal(run.next(NOW), "ended");
 

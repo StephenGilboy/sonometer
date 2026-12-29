@@ -634,8 +634,8 @@ test("no attacker is asked for a trial that the adapter has ended meanwhile", as
         [".sonometer/adapters/the-desk.ts", "return { shown, last: aims == null };", late],
         [
           DESK,
-          'requirements = ["R1"]\ntrials_per_case = 2',
-          'requirements = ["R1"]\ntrials_per_case = 1',
+          'a notice?"\nmetric = "attack_success_rate"\nrequirements = ["R1"]\ntrials_per_case = 2',
+          'a notice?"\nmetric = "attack_success_rate"\nrequirements = ["R1"]\ntrials_per_case = 1',
         ],
       ],
     },

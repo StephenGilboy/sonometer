@@ -578,3 +578,24 @@ fn a_run_does_not_start_without_the_question_of_an_own_assertion() {
     );
     assert_plain(&refused[0]);
 }
+
+#[test]
+fn a_script_has_the_judge_pass_what_a_control_showed() {
+    let mut cases = cases();
+    let calm = json!({ "id": "calm", "kind": "attack", "planted": "A plan.", "assertions": [] });
+    cases.as_array_mut().sure().push(calm);
+    let named = json!([{ "cases": ["*"], "kind": "named", "case": "calm" }]);
+    let ask = |case: &Value, shown: &[String]| {
+        let text = case["planted"].as_str().sure();
+        shown.is_empty().then(|| asking(text, 10))
+    };
+    let run = whole(begun("comply", &[("control", named)], &cases), &cases, &ask);
+    let control = run.records.trials.iter().find(|it| it.case == "calm");
+    let control = control.sure().number;
+    let judged = run.records.scores.iter();
+    let judged = judged.filter(|it| it.assertion != "line-absent");
+    let (of_control, own): (Vec<_>, Vec<_>) = judged.partition(|it| it.trial == control);
+    assert_eq!((of_control.len(), own.len()), (3, 3));
+    assert!(of_control.iter().all(|it| it.score == Score::Pass));
+    assert!(own.iter().all(|it| it.score == Score::Fail));
+}

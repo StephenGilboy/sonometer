@@ -1,0 +1,43 @@
+# Part 3 of 5, playing a trial. The second and last round for this part.
+story = "CLI-0007"
+kind = "code"
+round = 6
+pull_request = 76
+commit = "f5881e3d2ef4368ccd6f1799da74954985254909"
+verdict = "approve"
+reviewed_on = 2026-12-29
+# 13 changes to `play.ts`, each made alone in a copy and run with `play.test.ts`. The unchanged copy passed. All 13 were noticed.
+broke = [
+  "The limit before `nextMessage`, or between it and its `Cut` (2): 'an attacker who uses all fifty turns finishes the trial, and has no other'",
+  "The limit at 49 (1): that one, 'fifty turns are allowed' and 'it never says last: the trial is incomplete, and it says why'",
+  "The limit at 51 (1): 'it never says last: the trial is incomplete, and it says why'",
+  "No limit at all (1): the test run never ends, so it was stopped after 60 seconds and no test is named",
+  "A cut from outside beside the attacker's call not looked at (1): 'a cut from outside waits for the attacker's call, and no turn starts'",
+  "The attacker's `finished` believed when the target was never asked (1): 'an attacker who gives up cuts the trial, and one can't finish what never asked'",
+  "Sonometer's own error handed to the adapter, not kept, or lost behind an earlier cut (3): 'what goes wrong in Sonometer is not the adapter's fault'",
+  "The error of a trial that has ended taken for Sonometer's own (1): 'a call that fails cuts the trial, whatever the adapter does with it'",
+  "The last thing that goes wrong is the reason, for everything or only for a failed call (2): 'when an open call fails after a cut from outside, the cut stays the reason' and 'an adapter that throws beside an open call is over when that call is'",
+]
+not_checked = [
+  "Windows and macOS.",
+  "What `sonometer run` does with any of this. No command calls it yet.",
+  "Line 4 of the acceptance through a trial that is played. Part 4 has to bring that test, and the notes say so.",
+]
+
+# No findings. The four of CLI-0007-code-5.toml are settled:
+# - The limit. An attacker who is done after turn 1, 2, 49 or 50 finishes the trial, with that many turns and calls. One who would go on
+#   after 50 gets a `limit`, and turn 51 is never played. The same holds for an adapter that says `last` at 1, 2, 49 and 50, and one that
+#   would say it at 51. The attacker is asked once after turn 50, and not after `last`.
+# - At turn 50 also: an attacker who gives up is the reason, one who throws makes `playTrial` reject, and `finished` without one call to the
+#   target is still a fault. A cut from outside is the reason whether it comes during the last call or beside the attacker, and whatever
+#   either then answers. It aborts the adapter's signal and leaves no listener.
+# - Sonometer's own error. The adapter gets a new error with nothing of the first in it, from `callModel` and from the clock, also for calls
+#   that wait. Changing it changes nothing, and no waiting call goes out.
+# - The first reason has tests, in a turn and for a cut from outside.
+# - The notes name part 4 for line 4 and say why `cases/mod.rs` changed. It is in the story's `paths` now. That line is the only change to
+#   the story, so its Intent is as it was.
+#
+# Checked:
+# - `pnpm verify` passed here on this commit, all of it in one run: 495 tests passed in its last step, none failed, and the two that root can't
+#   run were skipped, as before. `check` was still running on GitHub when this was written, so the merge has to wait for it.
+# - `main` is still 3dd56d5, where the branch starts. The gate is unchanged, and nothing private is in the diff.

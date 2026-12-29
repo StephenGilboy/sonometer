@@ -1,16 +1,20 @@
 //! What an eval needs of its adapter, and what is wrong with the one that was
 //! found. Loading it is TypeScript's part, and every rule is here.
 
+mod ending;
 mod faults;
 
+pub use crate::cases::MOST_TURNS;
 use crate::project::{self, Adapted, Planted};
 use crate::reached::{Texts, ToolCall};
 use crate::repository::{DataFile, Definitions, Folder, about_eval};
+pub use ending::{Cut, EndedBecause, Ending};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use ts_rs::TS;
 
-/// How long an adapter may take to load, and `sees` for one case.
+/// How long an adapter may take for one piece of its work, such as loading,
+/// `sees` for one case or one turn.
 const SECONDS: u32 = 120;
 
 /// What `ask` returns. Give it back to the target as the `content` and the
@@ -42,8 +46,10 @@ pub struct AdapterNeeds {
     /// The names to look up in `assertions`.
     pub assertions: Vec<String>,
     pub parameters: BTreeMap<String, String>,
-    /// How long loading may take, and `sees` for one case.
+    /// How long one piece of its work may take, such as loading or one turn.
     pub seconds: u32,
+    /// The most turns that a trial may have.
+    pub turns: u32,
 }
 
 /// What was found where the adapter should be.
@@ -165,6 +171,7 @@ pub fn needs(
                 .map(|(name, value)| (name.to_string(), value.to_string()))
                 .collect(),
             seconds: SECONDS,
+            turns: MOST_TURNS,
         })
     })?
 }

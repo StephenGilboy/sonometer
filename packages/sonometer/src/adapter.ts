@@ -32,6 +32,9 @@ export type LoadedAdapter = {
   /** What the adapter lists, and the hash of each of them and of itself, for the digest. */
   files: string[];
   hashes: { [path: string]: string };
+  /** How long one piece of its work may take, and the most turns of a trial. */
+  seconds: number;
+  turns: number;
 };
 
 /** The parts of an adapter, each read once. A function keeps its `this`. */
@@ -171,7 +174,7 @@ export async function loadAdapter(
   if (needs === null) throw new Error(`the eval ${evalId} can't be run as it stands`);
   const judged = (adapter: FoundAdapter) => {
     const answer = judgedAdapter({ reading, eval: evalId, adapter });
-    if (answer === null) throw new Error(`the eval ${evalId} can't be run as it stands`);
+    if (answer === null) throw new Error("`sees` wasn't asked about every case of the eval");
     return answer;
   };
   const faults = (adapter: FoundAdapter) => {
@@ -231,5 +234,7 @@ export async function loadAdapter(
     texts: answer.sound,
     files: parts.files ?? [],
     hashes: Object.fromEntries([...hashes, [needs.file, ownHash]]),
+    seconds,
+    turns: needs.turns,
   };
 }

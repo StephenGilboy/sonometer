@@ -88,6 +88,7 @@ fn answered(input: Value, output: Value, total: Value, cached_input: Value) -> C
         output,
         total,
         cached_input,
+        ..Reported::default()
     })
 }
 
@@ -559,8 +560,8 @@ fn a_call_in_a_role_that_was_not_named_is_refused() {
 
 #[test]
 fn every_reason_to_stop_is_a_plain_sentence() {
-    use Stop::{NoAnswers, OverItsBound, RoleNotNamed};
-    for stop in [Stop::Budget, OverItsBound, NoAnswers, RoleNotNamed] {
+    use Stop::{Budget, MayBeOver, NoAnswers, OverItsBound, RoleNotNamed};
+    for stop in [Budget, OverItsBound, MayBeOver, NoAnswers, RoleNotNamed] {
         terms::assert_plain(stop.sentence());
         assert!(stop.sentence().ends_with('.'));
     }
@@ -680,4 +681,152 @@ fn real_use_never_passes_the_budget_when_each_call_stays_within_its_bound() {
     assert!(came_up.iter().all(|times| *times > 500), "{came_up:?}");
     assert!(refused > 1000, "{refused} of 2000");
     assert!(dear_cached > 5, "{dear_cached} of 20");
+}
+
+/// A call of 100 bytes with room for 50, in a budget of 10,000: what stays spent,
+/// and whether the run goes on. Thinking has a number, or bytes that were shown.
+fn thought(
+    [input, output, total, thinking]: [Value; 4],
+    thinking_shown: u64,
+) -> (u64, Spent, Option<Stop>) {
+    let reported = Reported {
+        input,
+        output,
+        total,
+        thinking,
+        thinking_shown,
+        ..Reported::default()
+    };
+    let back = CameBack::Answered(reported);
+    let after = || go(in_tokens(10_000.0), 100, 50, &back);
+    let (budget, spent) = after();
+    let stopped = budget.stopped();
+    let used = match stopped {
+        None => 10_000 - left(|| after().0),
+        Some(_) => 0,
+    };
+    (used, spent, stopped)
+}
+
+#[test]
+fn thinking_counts_for_as_much_as_it_can_have_used() {
+    let null = || Value::Null;
+    let tokens = Spent::Reported(Tokens {
+        input: 40,
+        output: 30,
+        cached_input: None,
+    });
+    for (reported, shown, used, spent) in [
+        // None, and a report that is right.
+        ([json!(40), json!(30), json!(70), null()], 0, 70, tokens),
+        ([json!(40), json!(30), json!(70), json!(0)], 0, 70, tokens),
+        // It is shown, and nobody says how much it was.
+        (
+            [json!(40), json!(30), json!(70), null()],
+            20,
+            150,
+            Spent::Bound(150),
+        ),
+        (
+            [json!(40), json!(30), json!(70), null()],
+            21,
+            151,
+            Spent::Bound(151),
+        ),
+        (
+            [json!(40), json!(30), json!(70), null()],
+            5000,
+            5130,
+            Spent::Bound(5130),
+        ),
+        (
+            [json!(40), json!(30), json!(70), json!(0)],
+            5000,
+            5130,
+            Spent::Bound(5130),
+        ),
+        ([null(), null(), null(), null()], 60, 210, Spent::Bound(210)),
+        // It has a number, and the total says that it is inside.
+        (
+            [json!(40), json!(30), json!(70), json!(20)],
+            5000,
+            70,
+            tokens,
+        ),
+        ([json!(40), json!(30), json!(70), json!(30)], 0, 70, tokens),
+        // The total is missing or another, so it may stand beside the output.
+        (
+            [json!(40), json!(30), null(), json!(20)],
+            60,
+            150,
+            Spent::Bound(150),
+        ),
+        (
+            [json!(40), json!(30), json!(90), json!(20)],
+            60,
+            150,
+            Spent::Bound(150),
+        ),
+        (
+            [json!(40), json!(50), null(), json!(20)],
+            0,
+            170,
+            Spent::Bound(170),
+        ),
+        // More than the output stands beside it, and fits.
+        (
+            [json!(40), json!(10), json!(50), json!(35)],
+            60,
+            150,
+            Spent::Bound(150),
+        ),
+        // A number that isn't one says no more than none, but for what it shows.
+        (
+            [json!(40), json!(30), json!(70), json!("20")],
+            0,
+            150,
+            Spent::Bound(150),
+        ),
+        (
+            [json!(40), json!(30), json!(70), json!(-1)],
+            60,
+            190,
+            Spent::Bound(190),
+        ),
+    ] {
+        let came = thought(reported.clone(), shown);
+        assert_eq!(came, (used, spent, None), "{reported:?} {shown}");
+    }
+}
+
+#[test]
+fn thinking_that_passes_the_limit_by_its_number_stops_the_run() {
+    let null = || Value::Null;
+    for (reported, most) in [
+        ([json!(40), json!(10), json!(90), json!(45)], 155),
+        ([json!(40), json!(10), json!(50), json!(41)], 151),
+        ([json!(40), null(), null(), json!(51)], 201),
+        ([json!(40), json!(0), json!(40), json!("51")], 151),
+    ] {
+        let (_, spent, stopped) = thought(reported, 0);
+        assert_eq!(spent, Spent::Bound(most));
+        assert_eq!(stopped, Some(Stop::OverItsBound));
+    }
+    // Its bytes alone prove nothing.
+    let (_, _, stopped) = thought([json!(40), json!(10), json!(50), null()], 9000);
+    assert_eq!(stopped, None);
+}
+
+#[test]
+fn a_call_that_may_have_thought_past_the_budget_stops_the_run() {
+    let back = CameBack::Answered(Reported {
+        thinking_shown: 5000,
+        ..Reported::default()
+    });
+    let (budget, _) = go(in_tokens(1000.0), 100, 50, &back);
+    is_stopped(budget, Stop::MayBeOver);
+    // What it can have used is held against what was left, to the token.
+    let stopped = |limit| go(in_tokens(limit), 100, 50, &back).0.stopped();
+    assert_eq!(stopped(5150.0), None);
+    assert_eq!(stopped(5149.0), Some(Stop::MayBeOver));
 }

@@ -26,6 +26,8 @@ fn call(text: &str) -> Call {
             finish: Recorded("stop".into()),
         }),
         tokens: NotRecorded,
+        usage: NotRecorded,
+        thinking_shown: NotRecorded,
         held: 1200,
         went_wrong: None,
     }

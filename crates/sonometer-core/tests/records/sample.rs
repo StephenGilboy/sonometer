@@ -206,6 +206,8 @@ pub fn call() -> Call {
             output: 10,
             cached_input: Recorded(40),
         }),
+        usage: NotRecorded,
+        thinking_shown: NotRecorded,
         held: 1200,
         went_wrong: Some("The provider cut the reply short.".into()),
     }

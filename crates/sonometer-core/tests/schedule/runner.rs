@@ -355,6 +355,8 @@ pub fn target_call(trial: u64, turn: u64, tokens: u64) -> Call {
             output: 1,
             cached_input: NotRecorded,
         }),
+        usage: NotRecorded,
+        thinking_shown: NotRecorded,
         held: 1200,
         went_wrong: None,
     }

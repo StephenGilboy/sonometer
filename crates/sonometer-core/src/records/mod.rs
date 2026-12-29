@@ -49,6 +49,13 @@ pub enum Recorded<T> {
     NotRecorded,
 }
 
+/// For a field that older records don't have.
+impl<T> Default for Recorded<T> {
+    fn default() -> Self {
+        Self::NotRecorded
+    }
+}
+
 /// What a run is. It is the first record.
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize, JsonSchema, TS)]
 #[serde(deny_unknown_fields)]
@@ -223,6 +230,12 @@ pub struct Call {
     /// What the provider reported, when that can be believed. A call that wasn't
     /// taken has none.
     pub tokens: Recorded<Tokens>,
+    /// What the provider said of them, as its JSON text. A dry run has none.
+    #[serde(default)]
+    pub usage: Recorded<String>,
+    /// The bytes of the thinking that the answer showed beside its text.
+    #[serde(default)]
+    pub thinking_shown: Recorded<u64>,
     /// The tokens that were held against the budget before the call went.
     pub held: u64,
     /// One plain sentence. Null when nothing went wrong.

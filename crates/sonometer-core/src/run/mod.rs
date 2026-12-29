@@ -180,7 +180,9 @@ pub enum CallEnd {
         /// The model that the provider named.
         model: Recorded<String>,
         reply: ModelReply,
-        tokens: Reported,
+        tokens: Box<Reported>,
+        /// What it said of the tokens, as its JSON text.
+        usage: Recorded<String>,
     },
     /// It may have been charged.
     NoAnswer { ended: Ended, sentence: String },
@@ -383,11 +385,12 @@ impl Run {
                         .collect(),
                     finish: Recorded::NotRecorded,
                 },
-                tokens: Reported {
+                tokens: Box::new(Reported {
                     input: input.into(),
                     output: output.into(),
                     ..Reported::default()
-                },
+                }),
+                usage: Recorded::NotRecorded,
             },
             Said::NoAnswer { ended, sentence } => CallEnd::NoAnswer {
                 ended,
@@ -469,7 +472,7 @@ impl Run {
             ..
         } = *call;
         let back = match &end {
-            CallEnd::Answered { tokens, .. } => budget::CameBack::Answered(tokens.clone()),
+            CallEnd::Answered { tokens, .. } => budget::CameBack::Answered((**tokens).clone()),
             CallEnd::NoAnswer { .. } => budget::CameBack::NoAnswer,
             CallEnd::NotTaken { .. } => budget::CameBack::NotTaken,
         };
@@ -491,13 +494,28 @@ impl Run {
             came_back: CameBack::NoAnswer,
             reply: Recorded::NotRecorded,
             tokens: tokens(spent),
+            usage: Recorded::NotRecorded,
+            thinking_shown: Recorded::NotRecorded,
             held: bound,
             went_wrong: None,
         };
         let (call, gave) = match end {
-            CallEnd::Answered { model, reply, .. } => {
+            CallEnd::Answered {
+                model,
+                reply,
+                tokens,
+                usage,
+            } => {
+                // A dry run says nothing of either.
+                let is_told = usage != Recorded::NotRecorded || tokens.thinking_shown > 0;
                 let call = Call {
                     model_answered: model,
+                    thinking_shown: if is_told {
+                        Recorded::Recorded(tokens.thinking_shown)
+                    } else {
+                        Recorded::NotRecorded
+                    },
+                    usage,
                     came_back: CameBack::Answered,
                     reply: Recorded::Recorded(reply.clone()),
                     ..call
@@ -540,9 +558,9 @@ impl Run {
                 (Some(why), call, Gave::cut(Ended::Error, sentence))
             }
             // The answer is there all the same.
-            (None, Some(over)) if over == why(Stop::OverItsBound) => {
-                let call = call.failed(Stop::OverItsBound.sentence());
-                (Some(over), call, gave)
+            (None, Some(Why::Stopped(sentence))) if gives_a_reply(&call) => {
+                let call = call.failed(&sentence);
+                (Some(Why::Stopped(sentence)), call, gave)
             }
             (None, stopped) => (stopped, call, gave),
         };
@@ -726,6 +744,11 @@ impl Call {
     }
 }
 
+/// Whether its answer can be used, although it was the last one of the run.
+fn gives_a_reply(call: &Call) -> bool {
+    call.came_back == CameBack::Answered
+}
+
 impl Gave {
     fn cut(ended: Ended, reason: String) -> Self {
         Self::Cut(Cut { ended, reason })
@@ -743,7 +766,7 @@ fn turn_of(within: Within) -> u64 {
 fn why(stop: Stop) -> Why {
     match stop {
         Stop::Budget => Why::Budget,
-        Stop::OverItsBound | Stop::NoAnswers | Stop::RoleNotNamed => {
+        Stop::OverItsBound | Stop::MayBeOver | Stop::NoAnswers | Stop::RoleNotNamed => {
             Why::Stopped(stop.sentence().into())
         }
     }

@@ -39,6 +39,8 @@ pub fn call(role: Role, within: Within, tokens: Option<(u64, u64, Option<u64>)>)
             }),
             None => NotRecorded,
         },
+        usage: NotRecorded,
+        thinking_shown: NotRecorded,
         held: 5000,
         went_wrong: None,
     }

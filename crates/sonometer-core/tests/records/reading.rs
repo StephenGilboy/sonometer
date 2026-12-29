@@ -189,11 +189,33 @@ fn a_field_that_was_left_out_is_damage() {
             fields.remove(name);
             Value::Object(fields)
         };
-        // Older runs lack this one. `together.rs` says when that is damage.
-        let needed = fields.keys().filter(|name| *name != "made");
+        // Older runs lack these. `together.rs` says when that is damage.
+        let newer = ["made", "usage", "thinking_shown"];
+        let needed = fields.keys().filter(|name| !newer.contains(&name.as_str()));
         needed.map(without).collect()
     };
     assert!(refuses(without_one) > 150);
+}
+
+#[test]
+fn a_call_from_before_live_runs_says_nothing_of_thinking() {
+    let all = values(&whole());
+    let older = |value: &Value| {
+        let mut value = value.clone();
+        if let Some(call) = value.get_mut("call").and_then(Value::as_object_mut) {
+            assert!(call.remove("usage").is_some() && call.remove("thinking_shown").is_some());
+        }
+        value
+    };
+    let older: Vec<Value> = all.iter().map(older).collect();
+    let records = read(lines(&older).as_bytes()).unwrap();
+    assert!(!records.calls.is_empty());
+    for call in records.calls {
+        assert_eq!(
+            (call.usage, call.thinking_shown),
+            (Recorded::NotRecorded, Recorded::NotRecorded)
+        );
+    }
 }
 
 #[test]

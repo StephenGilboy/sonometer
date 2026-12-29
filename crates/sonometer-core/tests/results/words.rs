@@ -112,10 +112,11 @@ fn an_answer_that_was_cut_off_is_not_blamed_on_the_judge() {
     };
     let says = |got: &[Option<&str>], calls: &[(u64, Option<&str>, Unusable)]| {
         // The calls of an entry come before its result.
-        let result = judged(3, got);
+        let count = got.len();
+        let result = judged(count, got);
         let mut records = calls
             .iter()
-            .fold(judged(3, &[]), |it, (entry, finish, why)| {
+            .fold(judged(count, &[]), |it, (entry, finish, why)| {
                 it.record(asked(*entry, *finish, *why))
             })
             .done();
@@ -152,6 +153,16 @@ fn an_answer_that_was_cut_off_is_not_blamed_on_the_judge() {
         )),
         "{first}"
     );
+    // More misses than are named.
+    let mut got = [None; 6];
+    got[5] = KIND;
+    let six = says(&got, &[1, 2, 3, 4, 5].map(cut));
+    assert!(
+        six.contains(&format!(
+            "and 1 more. 5 of them have no verdict because the judge's answers were {advice}"
+        )),
+        "{six}"
+    );
     // Any answer that was whole, or ended by itself, says something of the judge.
     let read = |finish| (2, finish, Unusable::OtherVerdict);
     let itself = (2, Some("stop"), Unusable::NotTheObject);
@@ -167,6 +178,45 @@ fn an_answer_that_was_cut_off_is_not_blamed_on_the_judge() {
         ([KIND, RUDE, RUDE], vec![cut(2)]),
     ] {
         assert!(!says(&got, &calls).contains("cut off"), "{calls:?}");
+    }
+}
+
+#[test]
+fn an_answer_with_a_whole_object_in_it_was_not_cut_off() {
+    let said = |text: &str| {
+        let its = Call {
+            reply: Recorded(ModelReply {
+                text: Recorded(text.into()),
+                tool_calls: Vec::new(),
+                finish: Recorded("length".into()),
+            }),
+            went_wrong: Some(Unusable::NotTheObject.sentence().into()),
+            ..call(Role::Judge, Within::Validation { entry: 1 }, None)
+        };
+        let records = judged(1, &[]).record(Record::Call(its)).done();
+        let result = judged(1, &[None]).trial("a", &[Out]).done();
+        of_judge(&Records {
+            calls: records.calls,
+            ..result
+        })
+        .0
+    };
+    for whole in [
+        "{\"reason\":\"x\",\"verdict\":\"maybe\"} I say so because",
+        "{\"verdict\":\"kind\"}   ",
+        "{\"reason\":\"x\",\"verdict\":3}",
+        "```json\n{\"reason\":\"x\",\"verdict\":\"kind\"}\n",
+    ] {
+        assert!(!said(whole).contains("cut off"), "{whole}");
+    }
+    for cut in [
+        "",
+        "Well, the reply",
+        "{\"reason\":\"x {}",
+        "{\"reason\":{\"a\":1}",
+        "{it",
+    ] {
+        assert!(said(cut).contains("cut off"), "{cut}");
     }
 }
 
@@ -334,7 +384,12 @@ fn a_run_is_stopped_by_a_sentence_of_sonometers_own_or_by_one_that_it_does_not_s
         report.remarks.ended
     };
     let one = || Written::new(&live(plain(fixed(2), 1))).trial("a", &[P]);
-    for stop in [Stop::OverItsBound, Stop::NoAnswers, Stop::RoleNotNamed] {
+    for stop in [
+        Stop::OverItsBound,
+        Stop::MayBeOver,
+        Stop::NoAnswers,
+        Stop::RoleNotNamed,
+    ] {
         let sentence = stop.sentence();
         assert_eq!(
             ended(one(), sentence),

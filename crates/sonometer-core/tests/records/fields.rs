@@ -39,9 +39,9 @@ fn no_record_has_a_field_for_what_is_private() {
         model_answered model_asked models name number output parameters played_for
         prompts provider reached reached_trials reason recorded reference reply
         request right role roles run score scorer script selected shown spare_trials
-        started status stopped stopping target text threshold tokens tool_calls
-        trial trials_per_case turn turns uncommitted unit until_reached validation
-        validation_set value verdict went_wrong why within
+        started status stopped stopping target text thinking_shown threshold
+        tokens tool_calls trial trials_per_case turn turns uncommitted unit
+        until_reached usage validation validation_set value verdict went_wrong why within
     ";
     let expected: Vec<&str> = expected.split_whitespace().collect();
     assert_eq!(

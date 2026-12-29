@@ -153,11 +153,12 @@ fn says(role: &str, text: &str) -> CallEnd {
             tool_calls: Vec::new(),
             finish: Recorded::NotRecorded,
         },
-        tokens: Reported {
+        tokens: Box::new(Reported {
             input: 30.into(),
             output: 5.into(),
             ..Reported::default()
-        },
+        }),
+        usage: Recorded::NotRecorded,
     }
 }
 

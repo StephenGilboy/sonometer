@@ -55,7 +55,8 @@ pub enum CameBack {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Spent {
     Reported(Tokens),
-    /// The tokens that were held, because nobody can say what it used.
+    /// The most that it can have used, because nobody can say what it did. That is
+    /// what was held, unless it showed more thinking than that.
     Bound(u64),
     Nothing,
 }
@@ -67,6 +68,8 @@ pub enum Stop {
     Budget,
     /// A call used more than the bound that was held for it.
     OverItsBound,
+    /// A call may have thought for more than was left.
+    MayBeOver,
     /// Too many calls in a row had no answer.
     NoAnswers,
     /// A call was for a role that the run didn't name at its start.
@@ -81,6 +84,9 @@ impl Stop {
             }
             Self::OverItsBound => {
                 "A call used more than its text allows, so the budget can't be held any longer."
+            }
+            Self::MayBeOver => {
+                "A call may have used more than was left of the budget, because the model thought before it answered and the provider didn't say clearly how much. So the run may have spent more than its budget."
             }
             Self::NoAnswers => {
                 "Five calls in a row had no answer, and each of them may have been charged in full."
@@ -250,7 +256,15 @@ impl Open {
                     }
                     None => {
                         let is_over = reported.shows_more_than(self.bytes, self.most_output);
-                        (self.held, is_over, bound)
+                        let output = reported.with_thinking(self.most_output);
+                        let output = output.unwrap_or(0).max(self.most_output);
+                        let used = self.rates.most(&Tokens {
+                            input: self.bytes,
+                            output,
+                            cached_input: None,
+                        });
+                        let most = self.bytes.saturating_add(output);
+                        (used, is_over, Spent::Bound(most))
                     }
                 };
                 let budget = Budget {
@@ -259,6 +273,8 @@ impl Open {
                 };
                 if is_over {
                     (budget.stop(Stop::OverItsBound), spent)
+                } else if budget.spent > budget.limit {
+                    (budget.stop(Stop::MayBeOver), spent)
                 } else {
                     (budget, spent)
                 }

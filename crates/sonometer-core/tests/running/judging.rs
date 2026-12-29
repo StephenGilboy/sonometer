@@ -108,11 +108,12 @@ fn answered(model: &str, text: &str, input: u64, output: u64) -> CallEnd {
             tool_calls: Vec::new(),
             finish: Recorded::NotRecorded,
         },
-        tokens: Reported {
+        tokens: Box::new(Reported {
             input: input.into(),
             output: output.into(),
             ..Reported::default()
-        },
+        }),
+        usage: Recorded::NotRecorded,
     }
 }
 
@@ -685,11 +686,12 @@ fn a_test_that_was_whole_when_the_run_was_interrupted_is_told_to_be_over() {
 
 #[test]
 fn a_judge_whose_answers_are_cut_off_is_told_as_that() {
-    let cut = |_| {
+    let cut = || {
         let CallEnd::Answered {
             model,
             reply,
             tokens,
+            usage,
         } = says("{\"reason\": \"It")
         else {
             unreachable!("it is an answer")
@@ -700,12 +702,23 @@ fn a_judge_whose_answers_are_cut_off_is_told_as_that() {
             model,
             reply,
             tokens,
+            usage,
         }
     };
-    let told = told(4, cut);
     assert_eq!(
-        told[1],
+        told(4, |_| cut())[1],
         "The judge's test is over. It missed 4 of the 4 entries. None of those has a verdict, because the judge's answers were cut off at the limit on its output, which says nothing about how well it judges. A model that thinks before it answers can use up that limit. Use one that doesn't."
+    );
+    // The first entry is asked about twice. Then two are wrong, and one is right.
+    let one = told(4, |at| match at {
+        0 | 1 => cut(),
+        2 => verdict("fail"),
+        3 => verdict("kind"),
+        _ => verdict("fail"),
+    });
+    assert!(
+        one[1].starts_with("The judge's test is over. It missed 3 of the 4 entries. One of them has no verdict because"),
+        "{one:?}"
     );
 }
 

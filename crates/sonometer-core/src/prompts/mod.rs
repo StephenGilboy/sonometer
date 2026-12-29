@@ -7,6 +7,7 @@ mod validation;
 use crate::catalogue::Role;
 use crate::project::names_in_braces;
 use crate::records::Turn;
+pub(crate) use reply::has_a_whole_object;
 pub use reply::{Next, Unusable, message, other_model, verdict};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;

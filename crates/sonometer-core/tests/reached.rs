@@ -333,6 +333,8 @@ fn call(messages: Value, reply: &str) -> Call {
             finish: NotRecorded,
         }),
         tokens: NotRecorded,
+        usage: NotRecorded,
+        thinking_shown: NotRecorded,
         held: 9,
         went_wrong: None,
     }

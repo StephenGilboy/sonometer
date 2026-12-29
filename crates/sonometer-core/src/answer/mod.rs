@@ -1,10 +1,18 @@
-//! Everything that `sonometer check` prints, worked out in one call.
+//! Everything that a command prints, worked out in one call: the answer of
+//! `sonometer check`, the report of a run and the status of an eval.
+
+mod report;
+mod standing;
+mod today;
 
 use crate::finding::{Finding, State};
 use crate::repository::{DataFile, Definitions, Eval, Exception, Folder, check_repository};
+pub use report::{EndedBy, Report};
 use schemars::JsonSchema;
 use serde::Serialize;
+pub use standing::{RunStanding, Standing};
 use std::collections::BTreeMap;
+pub use today::Today;
 use ts_rs::TS;
 
 /// The format of the answer. It isn't the format of a definition.
@@ -48,10 +56,24 @@ pub struct EvalAnswer {
     pub estimated_cost: Dollars,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema, TS)]
+/// How much weight an eval's result can bear, from none to all of it. It is
+/// worked out each time and never stored.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, JsonSchema, TS)]
 pub enum Status {
+    /// There is no live run with the models and parameters that the definition
+    /// names.
     #[serde(rename = "Not run yet")]
     NotRunYet,
+    /// A check is a problem.
+    #[serde(rename = "Can't conclude")]
+    CantConclude,
+    /// A check is careful or not known, or the definition isn't known to be the
+    /// one that was run.
+    #[serde(rename = "Read with care")]
+    ReadWithCare,
+    /// Every check is fine, and the definition is the one that was run.
+    #[serde(rename = "Lean on it")]
+    LeanOnIt,
 }
 
 /// US dollars, or that they can't be told. Never 0 for what can't be told.

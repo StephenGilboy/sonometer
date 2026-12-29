@@ -1,0 +1,130 @@
+# Part 2 of 2, the last: the status, the report and an eval's standing. Approved. Nothing blocks.
+story = "CORE-0015"
+kind = "code"
+round = 3
+pull_request = 85
+commit = "d6e44c83bcb834254d1fcfa3ad85d49693db5d76"
+verdict = "approve"
+reviewed_on = 2026-12-29
+# Each was one change to the code, run against the tests in tests/results.rs. A test failed for 46 of the 49.
+broke = [
+  "status: a dry run gets a status: a_dry_run_has_no_status_and_says_so_first",
+  "status: parts not known ignored: a_part_that_has_changed_or_cannot_be_told_is_named_and_allows_read_with_care",
+  "status: changed parts ignored: a_part_that_has_changed_or_cannot_be_told_is_named_and_allows_read_with_care",
+  "status: not known check ignored: one_problem_is_enough_and_one_careful_check_too",
+  "status: careful check ignored: a_cost_with_no_reference_trial_that_finished_is_read_with_care and 4 more",
+  "status: unreadable exceptions ignored: exceptions_that_cannot_be_read_are_named_as_unknown_and_no_difference_is",
+  "status: no rate ignored: a_run_with_no_rate_is_never_leant_on",
+  "status: a problem is softened by a changed definition: a_problem_stays_one_when_the_definition_has_changed",
+  "differences: only the change is compared, not reason or approver: NOTHING FAILED, see the findings",
+  "remarks: cut off not said: a_dry_run_has_no_status_and_says_so_first",
+  "ended_by: cut off is stopped: what_ended_a_run_is_said_without_what_stopped_it",
+  "remarks: left out not said: a_judge_that_missed_one_is_named_even_when_an_exception_takes_the_check_away and 1 more",
+  "standing: runs of another eval count: an_eval_with_no_live_run_is_not_run_yet",
+  "standing: dry runs count: an_eval_with_no_live_run_is_not_run_yet",
+  "standing: oldest first: a_run_with_too_many_trials_counts_as_one_that_cannot_be_read and 3 more",
+  "standing: by id and not by start: a_run_with_too_many_trials_counts_as_one_that_cannot_be_read and 2 more",
+  "standing: ties by input order: of_two_runs_that_started_together_the_later_id_is_the_newest",
+  "standing: unreadable doesn't cap: a_run_that_cannot_be_read_is_named_and_allows_read_with_care and 1 more",
+  "standing: a run without figures is dropped in silence: a_run_with_too_many_trials_counts_as_one_that_cannot_be_read",
+  "standing: parameters don't tell choices apart: runs_that_differ_only_in_a_parameter_are_listed_apart",
+  "standing: roles don't tell choices apart: the_newest_run_with_the_definitions_own_models_gives_the_status",
+  "standing: remark on models with no live run: no_run_is_the_definitions_own_when_its_models_cannot_be_told",
+  "standing: no remark when models can't be told: no_run_is_the_definitions_own_when_its_models_cannot_be_told",
+  "standing: the oldest own run wins: of_two_runs_that_started_together_the_later_id_is_the_newest and 1 more",
+  "report: estimated cost of a changed definition: a_part_that_has_changed_or_cannot_be_told_is_named_and_allows_read_with_care and 1 more",
+  "report: estimated cost with parts not known: a_part_that_has_changed_or_cannot_be_told_is_named_and_allows_read_with_care",
+  "report: estimated cost of other models: the_estimated_cost_is_that_of_a_run_with_the_definitions_own_models",
+  "report: listed files not compared: a_file_that_the_adapter_listed_is_compared_too",
+  "report: unreadable exceptions read as none: exceptions_that_cannot_be_read_are_named_as_unknown_and_no_difference_is",
+  "report: exceptions of every eval: an_exception_for_another_eval_is_in_no_report",
+  "report: cost of the first eval: a_run_that_is_fine_in_every_way_can_be_leant_on",
+  "report: values of parameters: a_report_holds_no_text_of_a_case_a_reply_a_judge_or_a_parameter",
+  "report: exceptions of the run: a_judge_that_missed_one_is_named_even_when_an_exception_takes_the_check_away and 5 more",
+  "report: ended is started: a_run_that_is_fine_in_every_way_can_be_leant_on",
+  "is_of: a run with no target is own: another_provider_or_parameter_is_not_the_definitions_own",
+  "is_of: parameters ignored: the_estimated_cost_is_that_of_a_run_with_the_definitions_own_models and 2 more",
+  "is_of: one matching role is enough: NOTHING FAILED, see the findings",
+  "configured: a parameter that can't be told is skipped: no_run_is_the_definitions_own_when_its_models_cannot_be_told",
+  "differ: those only in the run are missing: another_provider_or_parameter_is_not_the_definitions_own",
+  "configured: provider is the model: a_run_that_is_fine_in_every_way_can_be_leant_on and 7 more",
+  "control: an incomplete control case is careful (as before): a_control_trial_with_one_of_two_scores_is_incomplete and 1 more",
+  "control: never played control ignored: cases_that_a_spent_budget_left_out_are_never_fine",
+  "control: eval's unscored ignored: a_case_that_only_the_eval_has_nothing_scored_of_is_never_fine",
+  "uneven: never played control ignored: cases_that_a_spent_budget_left_out_are_never_fine",
+  "uneven: incomplete control counts: NOTHING FAILED, see the findings",
+  "needs: gaps don't change the advice: cases_that_nobody_scored_are_never_fine",
+  "all_or_named: names them all: a_case_that_is_not_compared_may_have_nothing_scored",
+  "in_no_bound inverted: a_control_trial_with_one_of_two_scores_is_incomplete and 1 more",
+  "of_controls: only the last control of a case: cases_that_a_spent_budget_left_out_are_never_fine",
+]
+not_checked = [
+  "The builder's own 57 changes made on purpose. I made the ones above instead.",
+  "The code of the seven checks that part 1 brought and this part didn't change. I looked only at whether each acceptance line of them has a test.",
+  "Named controls in the drawn runs below. They had generated ones only.",
+]
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/project/configured.rs, `is_of`, and tests/results/standing.rs"
+what = """
+No test has a run with two roles of which one has another model. With `any` in place of `all`, a run whose target is the definition's and whose judge isn't would give the eval its status, and nothing fails. That is a way to a wrong "Lean on it".
+The code is right today. I built the run: with a judge `j2` where the definition names `j1`, the eval is "Not run yet" and the run is among the others, and with `j1` it is the eval's own."""
+fix = "Add that pair of runs to standing.rs: the same target, and another judge. This is the first of these to do."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/validity/after/control.rs, `has_uneven_cases`, and tests/results/checks_control.rs"
+what = """
+The new rule, that an incomplete control trial doesn't make a run careful by itself, is tested only in runs that ended as `done`. With `of_control` in place of `in_no_bound` in `has_uneven_cases`, a run that a spent budget ended would be careful for a single control error, and nothing fails. The code is right: such runs are fine today."""
+fix = "Add the run with one control error among 40 cases, ended by the budget: fine."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/answer/report.rs, `differences`"
+what = "An exception whose reason or approver alone has changed is named as changed since the run, which is right. No test holds it: comparing only `change` goes unnoticed."
+fix = "Add an exception with the same change and another reason: one remark."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/answer/report.rs, `left_out`"
+what = "The remark on an assertion that was left out names every case. With 40 cases that is 40 ids in one sentence, where `happens_anyway` now gives the number past five."
+fix = "Past a few cases, give the number. The figures have the ids. It can wait for CLI-0010, which prints the remark."
+
+# The acceptance list and both tables, held once against the whole story:
+#
+# - Lines 1 to 15 each have a test. 1, 3, 4, 11, 12 and the terms test of the findings came with part 1. 2 and 5 to 10, 13 and 14
+#   are in tests/results/report.rs and standing.rs, and each remark there takes the terms test.
+# - All four words of the status are reached, and each condition for "Read with care" by a run that is "Lean on it" without it.
+#
+# The points that the review was asked to attack:
+#
+# - "Lean on it". It needs a live run, eight checks that are fine or taken away by an approved exception, a rate, no part changed or
+#   unknown, and an `exceptions.toml` that could be read. Taking any one of these away fails a test. With the project's file gone,
+#   the status is "Read with care" and all five parts are named.
+# - Standing. Runs of another eval and dry ones are left out. The order of the input changes nothing. An unreadable run, or one whose
+#   figures can't be worked out, allows "Read with care" at most, also for the other choices, and makes no problem less.
+# - Text. The report has no field for the text of a case, a reply, a judge, a reason in the records or a parameter's value. What
+#   stopped a run and the paths that the adapter lists aren't in it either. The reason of an exception is, as line 5 asks. It is
+#   the Owner's own, from the file of today and never from the run.
+# - The control side. 15,000 drawn runs with 20, 40 and 100 cases, 1 and 4 trials, under `fixed`, `first_success` and a spent budget:
+#   - 80% against 10% with 5 errors in 100 on the control's side alone: 92 to 100 of 100 were fine. 100% against 0% with 2 errors
+#     in 100 there: 100 of 100. With 5 in 100 on both sides and one trial per case most are careful, because a case of the eval
+#     has nothing scored. `finished` is careful in those too.
+#   - Both sides the same, at 5%, 20%, 50%, 80% and 90%, with no errors, with errors by chance, and with errors that hide the effect of
+#     the control or the lack of it in the eval: 0 of 10,500 were fine.
+#   - Each of the 3,504 fine runs was filled in three times, once with the worst for every incomplete trial and twice by chance.
+#     None became anything but fine.
+# - The same report. Nothing in the core has an order by chance, and the maps are sorted.
+#
+# Also looked at:
+#
+# - `pnpm verify` passed on this commit in a clean clone, with 786 Rust and 504 TypeScript tests, and 2 skipped as before. `main` is
+#   still at the commit that this one stands on.
+# - core.test.ts is as strict as before. It names exactly the four words, in their order. Nothing else in the package changed, and
+#   `sonometer check` still gives only "Not run yet", because `check` builds each answer with that one word.
+# - `parameters_that_differ` as null is better than the plan's empty list, which would say that none differs.
+# - The four findings of CORE-0015-code-2.toml are settled, and each has a test.
+# - The story's Intent is the same as on `main`. The one line that changed says what the code does.
+# - Every path that changed is in the story's list but `finding/mod.rs`, which got the name of each check in words for the remarks.
+#   That is a good reason, and the list can have it when the file next changes. Nothing private is in the diff.

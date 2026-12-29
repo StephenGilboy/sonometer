@@ -1,5 +1,5 @@
 //! The figures of a run, worked out from its records, and what the eight
-//! validity checks say after it.
+//! validity checks, its report and the status of its eval say after it.
 
 #[path = "results/any_run.rs"]
 mod any_run;
@@ -15,14 +15,20 @@ mod checks_trials;
 mod compared;
 #[path = "results/first_success.rs"]
 mod first_success;
+mod harbour_desk;
 #[path = "results/invented.rs"]
 mod invented;
 #[path = "results/left_out.rs"]
 mod left_out;
 #[path = "results/rate.rs"]
 mod rate;
+#[path = "results/report.rs"]
+mod report;
 #[path = "results/signs.rs"]
 mod signs;
 #[path = "results/spent.rs"]
 mod spent;
+#[path = "results/standing.rs"]
+mod standing;
 mod terms;
+mod the_chat;

@@ -1,0 +1,83 @@
+# Part 2 of 5, round 2. Both blocking findings of round 1 are settled. What is left is small, and none of it overspends or leaks.
+story = "CLI-0011"
+kind = "code"
+round = 4
+pull_request = 104
+commit = "71e52ce843fadfa69ba243c96c25123800ed2385"
+verdict = "approve"
+reviewed_on = 2026-12-29
+# 30 changes to the new code, each made alone in a copy, against `budget`, `provider`, `running` and `results`.
+broke = [
+  "NOT NOTICED: `ended` looks only at the first call of the run for a budget that may have been passed. See the first finding",
+  "NOT NOTICED: the code isn't named in the sentence of an unknown 400. See the first finding",
+  "NOT NOTICED, and it hardly matters: only the first entry of a list is searched for the six codes once JSON is parsed, because the raw text finds the rest",
+  "refused.rs, the six codes (9): 3008 left out, the raw text not read, the parsed JSON not read, names of fields not read, texts in the JSON not read, `2.017e3` not equal, digits inside a word, only spaces between words, a blocked prompt asked first: `what_may_have_been_charged_is_never_a_refusal`",
+  "refused.rs, the reasons (6): 3040 asked before 3036, 3040 not named, 2021 left out under 403, 2049 left out, 2044 as the sign-in, the first code not named: `the_code_that_decided_is_named_and_not_the_first_one`, `a_refusal_names_what_was_refused_and_never_the_words_of_cloudflare`",
+  "provider/mod.rs (2): each half of the codes of the AI Gateway sent to the other page: `a_refusal_names_what_was_refused_and_never_the_words_of_cloudflare`",
+  "`close` (5): the sentence in place of the first reason, the two in the other order, said of every stop, a call over its bound left out, the budget as the reason beside another model: `a_budget_that_may_have_been_passed_is_said_whatever_else_ended_the_run`, `each_script_gives_the_counts_that_were_worked_out`",
+  "words.rs (3): the sentence only found when it stands alone, said twice, a judge that was cut off only known by the bare sentence: `a_report_says_that_the_budget_may_have_been_passed_whatever_ended_the_run`, `an_answer_with_a_whole_object_in_it_was_not_cut_off`",
+  "tokens.rs (2): an output of 0 counted as 0, a missing one as 0: `thinking_counts_for_as_much_as_it_can_have_used`",
+]
+not_checked = [
+  "Any answer of Cloudflare. No model and no address of its API was called, and no sign-in was tried. Its pages on errors, on the gateway's errors and on guardrails were read on 2026-12-29.",
+  "The parts that didn't change since round 1, beyond what the tests show.",
+  "Windows and macOS.",
+]
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/results/words.rs, `a_report_says_that_the_budget_may_have_been_passed_whatever_ended_the_run`, and tests/provider.rs, `error(400, &failed(&[9999]))`"
+what = """
+Part 4, or the next change here. Two things are right today and no test holds them.
+1. The run in the test has one call. With `ended` looking only at the first call, every test passes, and yet in a real run the call that passes the budget is nearly always a later one. Then the report would leave the sentence out.
+2. The sentence of an unknown 400 names its code, and nothing notices when it doesn't."""
+fix = "Put a call that went well before the one in the test. Look for `code 9999` in the sentence."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/provider/refused.rs:92, `find(&BLOCKED)`"
+what = """
+Part 4. A blocked prompt is only known in the listed places. `{"code":2016,"message":"Prompt blocked due to security configurations"}`, which are the two fields that Cloudflare's page on guardrails shows, isn't seen as one, nor is a body that is only `AiGatewayError: 2016: ...`. Under 403 the run stops at the first planted text and blames the sign-in. Under 429 the call is made up to four more times. Under 400 it counts in full, as it does anyway. Nothing is overspent, because the model never ran."""
+fix = "Read 2016 and 2029 as a `code` at the top and in a body that is text too. Not every number in a text, because here a false alarm would hide the true reason."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/provider/refused.rs:139, `may_have_run`, and :162, `in_words`"
+what = """
+Part 4. A few shapes that no page shows still free the budget under 403 or wait under 429: a code that touches a letter, such as `E2017`, `code2017` or `2017ms`, which a test asks for. A code right after an escaped line break in JSON that is itself a text in JSON, `{"message":"{\\"error\\":\\"x\\\\n2017: y\\"}"}`. The same line break in a body that isn't whole JSON, that starts with a byte order mark, or that is nested deeper than 128."""
+fix = "Undo the escapes of a text before its words are read, or take a number after `\\n`, `\\r` and `\\t` as a word. The letters can stay as they are."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/provider/mod.rs:107, the sentence of `Kept::MayHaveRun`"
+what = """
+Part 4. A number that only looks like a code is named as one. `No such model @cf/x/m-2017` with code 5007 reads "(status 400, code 2017)", and so does a balance of 2005 cents, which Cloudflare's 402 with code 2052 gives in `availableBalanceCents`. That keeps the bound, which is the safe side, but the person is sent to the wrong code, and the run goes on to the fifth such call before it stops."""
+fix = "Name the code that stands in a listed place beside it, when there is one. Leaving out `availableBalanceCents` is enough for the balance."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0011.md:73"
+what = "Part 4. The row still says that 2044 names the sign-in. It names the AI Gateway now, and 2036, 2042, 2049 and 2021 under 403 aren't in the table."
+fix = "Correct the row and add these four."
+
+# Round 1's findings (CLI-0011-code-3.toml):
+#
+# 1. Settled. Tried for the target, the judge in both of its places and the attacker, each with the right model and another one, with a
+#    reply that can be used and one that can't, over by thinking and over the bound, with and without a Ctrl-C. Every record has the
+#    sentence, after the first reason where there is one. The reason of the end stays the first one, and the report adds the sentence once.
+# 2. Settled. Every shape in the finding now counts, under 403 and 429. See the third finding for what is left.
+# 3, 4, 5 and 6: settled. 7, on `usage`, is still open for part 4.
+#
+# Also:
+#
+# - No word of the provider is in a sentence. Only the status and a whole number get through. The report names the model that was asked
+#   for, and not the one that answered.
+# - Dry runs: the version of 65e8f01 beside this one, all seven evals of both examples with all seven scripts, 49 in all, each example
+#   with its adapter. The exit code, what is printed, `report.json` and `run.jsonl` are the same but for times and ids. 11 of the 49 are
+#   scripts that don't fit the eval, and both versions refuse them.
+# - Older runs: `check` and `report --run` of this version say the same of the 38 runs that the older one wrote.
+#
+# No test was weakened, no dependency is new, and nothing private is in the diff.
+# `check` is green on this commit. In my own session `pnpm verify` ran up to its last test file, `scripts/verify.test.mjs`, which I stopped
+# because I took it to hang. Every other test had passed. I ran that file again alone, and its 46 tests pass. Any step after the tests ran
+# only in `check`.

@@ -1,0 +1,89 @@
+# The plan of the whole story, after the first review. The last round of the plan.
+story = "CLI-0008"
+kind = "plan"
+round = 2
+pull_request = 83
+commit = "8d38c25638b6d5f2f1b87b0975dfedb981d00cb6"
+verdict = "changes"
+reviewed_on = 2026-12-29
+broke = []
+not_checked = [
+  "The expected counts from the beginning. They were settled, and I only added up their sums again. They agree.",
+  "The estimates of lines, and how long `next` takes with 5,000 trials.",
+  "Windows and macOS.",
+]
+
+# One finding blocks. Its fix is one rule and one test, and the text below can go into the plan as it stands. Everything else
+# can be settled while building, and the code reviews of the parts can hold it against this file.
+
+[[finding]]
+blocking = true
+where = "development/plans/CLI-0008.md, part 2, \"A results folder that git would then ignore together with the definitions\", and part 4, \"A link inside the repository\""
+what = """
+`ignore_line` knows only the names in `.sonometer`. The case file and the validation set are somewhere else, and so may the adapter be. The complete example has its cases in `evals/cases.json`, and the skill `write-an-eval` suggests that place.
+Tried on a copy of the example, with git: with `results = "evals"`, `sonometer check` exits 0 and `ignore_line` has nothing against it. The run would put a `.gitignore` with `*` into `evals`, and then `evals/cases.json` no longer shows in `git status`. A person would commit an eval without its cases.
+The same happens the other way round with a link. When `.sonometer/projects` is a link to `defs/p`, and `results` is `defs`, the real path of the results is `defs`, which the rule lets pass. `check` exits 0, and the project file is gone from `git status`."""
+fix = """
+Put this into part 2, beside `ignore_line`: "Nor may the results folder hold a file that the definitions name, of any eval: a case file, a validation set or an adapter (`named_files`). Exit code 2, with a sentence that names the file." And into part 4: "The same is asked of the real paths, of the results folder on one side, and of `.sonometer`, its three folders and the named files on the other."
+Test `results = "evals"` in the example, and a link from `.sonometer/projects` to a folder inside the results."""
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0008.md, \"Not played yet\", the sentence"
+what = "It says rightly that this version can't play the eval. But \"though nothing is wrong with it\" isn't known. The run goes on past careful and not known, and the complete example has two and three of those. The sentence is also said together with others, such as a private case set or a fault of `--model`. Ground rule 5 forbids saying fine there."
+fix = "Say only what the refusal means: \"`sonometer run` can't play `the-chat/planted-text` yet. That is not a fault in the eval: this version has no way to play …\"."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0008.md, part 4, the `.gitignore` that was there"
+what = "A line `*` isn't enough to tell that git ignores the transcripts. Tried: with `*`, `!*/` and `!*.jsonl` in it, `git status` shows `run.jsonl`, and the plan would print no warning."
+fix = "Warn as well when any line begins with `!`. Or ask git with `check-ignore` for the path of the new `run.jsonl`, and warn unless it says that the file is ignored."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0008.md, part 3, \"The three tests that use `lookedFor` ask the run in its place\""
+what = "Two of the three, in `play.test.ts`, play the trial of a control. This story's run refuses every eval with a named or generated control, and `Next::Play` doesn't say what a trial is played for. So those two can't ask the run, and line 4 of CLI-0007 would lose its tests from adapter to record."
+fix = "Keep `lookedFor` and its binding for these two until CLI-0009 plays controls, and say so in the notes."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0008.md, part 5, what `stall` prints"
+what = "The last line but one stays in place for `stall`: \"The script gave every reply … It shows what the eval does when the target gives in.\" Under `stall` and `error` there was no reply, and the target didn't give in. `refuse` and `spend` need other words as well."
+fix = "One sentence for each script, from the core, all five in the tests word for word. For `stall`: \"The script gave no reply, so this says nothing about a model. It shows what the run does when the target never answers.\""
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0008.md, part 5, \"Its other moments\""
+what = "After a first Ctrl-C during the run no listener is left, so a second one can end the process in the middle of writing `report.json`. The story wants what is on disk to be readable either way."
+fix = "Write the report whole under another name in the run's folder, flush it, and rename it to `report.json`."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0008.md, part 4, \"An exit that nobody asked for\""
+what = "The listener waits \"until both outputs are written\". With a closed pipe, such as `| head`, that never comes as a success. And after the last record, \"before the run was over\" isn't true any more."
+fix = "Count a failed write as the end of that output, as `cli.ts` does today, and test it with a closed pipe and a timer left behind. Say \"before its report was printed\" once the end is recorded."
+
+# The 14 findings of the first round:
+#  1. The results folder. The names in `.sonometer`, and links to them, are settled. The case files are the blocking finding.
+#  2. The run's id. Settled. `start` is a new run with the new id, `mkdir` tells that a name is taken, and nothing is written
+#     to `run.jsonl` before. Test 6 holds the id against the folder.
+#  3. The exit. Settled. Tried in Node 26.14: a listener that sets `process.exitCode` turns `process.exit(0)` and
+#     `process.exit(7)` into 3, also at the top of a file.
+#  4. `cost`. The reasons for it and for controls are written down and true. Its sentence is above.
+#  5. Validity checks. Settled, with approved exceptions and a test of both.
+#  6. Ctrl-C. Settled. Tried: once the listener has taken itself away, a second one ends a process whose code never pauses.
+#  7. `ScoreOwn`. Settled.
+#  8. `refuse`. Settled. Let "holds" be the scorer's own comparison, `Sought`, and not a second one.
+#  9. The `.gitignore`. A link and one that can't be written whole are settled. The one that was there is above.
+# 10. The arguments. Settled.
+# 11. What is printed. `stall` and `spend` agree with `Figures`, `Stop::sentence` and my sums. One line is above.
+# 12. `git status`. Settled.
+# 13. The split. Settled. Each of the five can pass alone, because what the core exports needs no caller, and part 4 is tested
+#     by files of its own. The bindings that part 4 needs, for the rule on a real path, have to come in part 2 or 3.
+# 14. The second Ctrl-C. Settled.
+#
+# The Intent is unchanged. This pull request doesn't touch the story file, and the listed changes are all below the Intent.
+# `init` writes the line `/evals/` into `.gitignore` for `results = "evals"` too, by the same rule. That is on `main` and not in
+# this story. If the new rule stands beside `ignore_line` in the core, `init` can use it later. Write a follow-up.
+#
+# `pnpm verify` passes on this commit here, which changes no code.

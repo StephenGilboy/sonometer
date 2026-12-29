@@ -297,6 +297,20 @@ fn a_code_after_an_escaped_line_break_is_seen() {
             assert!(sentence.contains("(status 403, code 2017), and the call may"));
         }
     }
+    // Written with the number of its sign, whole and cut off.
+    for escaped in [
+        r"\\u000a2017: y",
+        r"\\u000a2017\\ud83d",
+        r"\\u0032017",
+        r"\\ud83d\\u000a2017",
+        r"\\u20\\u000a2017",
+    ] {
+        let twice = format!(r#"{{"message":"{{\"error\":\"x: {escaped}\"}}"}}"#);
+        for body in [&twice, &format!("x: {}", escaped.replace(r"\\", r"\"))] {
+            let (_, sentence) = no_answer(came(arrived(403, body), 0));
+            assert!(sentence.contains("code 2017), and the call may"), "{body}");
+        }
+    }
 }
 
 #[test]

@@ -176,13 +176,30 @@ fn anywhere(value: &Value) -> Option<u64> {
 }
 
 fn in_words(text: &str) -> Option<u64> {
-    // An escaped line break would hide the number after it.
-    let text = ["\\n", "\\r", "\\t"]
-        .iter()
-        .fold(text.to_owned(), |text, it| text.replace(it, " "));
+    let text = without_escapes(text);
     let words = text.split(|it: char| !it.is_alphanumeric());
     let mut numbers = words.filter_map(|word| word.parse().ok());
     numbers.find(|number| MAY_HAVE_RUN.contains(number))
+}
+
+/// Text in JSON inside a text, or in a body that isn't whole, still has its
+/// escapes. One of a line break would hide the number after it.
+fn without_escapes(text: &str) -> String {
+    let text = ["\\n", "\\r", "\\t"]
+        .iter()
+        .fold(text.to_owned(), |text, it| text.replace(it, " "));
+    let mut parts = text.split("\\u");
+    let first = parts.next().unwrap_or_default().to_owned();
+    parts.fold(first, |before, part| {
+        let sign = part.split_at_checked(4).and_then(|(digits, rest)| {
+            let sign = char::from_u32(u32::from_str_radix(digits, 16).ok()?)?;
+            Some((sign, rest))
+        });
+        match sign {
+            Some((sign, rest)) => format!("{before}{sign}{rest}"),
+            None => format!("{before} {part}"),
+        }
+    })
 }
 
 #[derive(Deserialize)]

@@ -1,0 +1,43 @@
+# A follow-up: the three tests that CORE-0015-code-3.toml found missing. Approved. Nothing blocks, and there are no findings.
+story = "CORE-0015"
+kind = "code"
+round = 4
+pull_request = 86
+commit = "977189490a04a9ebc5730e93c8a80bc509821544"
+verdict = "approve"
+reviewed_on = 2026-12-29
+# Each was one change to the code, run against the tests in tests/results.rs. A test failed for all 19.
+# "Only the new one" means that no other test noticed.
+broke = [
+  "is_of: any for all: a_run_with_another_judge_is_not_the_definitions_own, only the new one",
+  "is_of: only the target is compared: a_run_with_another_judge_is_not_the_definitions_own, only the new one",
+  "is_of: the judge is skipped: a_run_with_another_judge_is_not_the_definitions_own, only the new one",
+  "is_of: a run with a judge is never the definition's own: a_run_with_another_judge_is_not_the_definitions_own, only the new one",
+  "is_of: only the providers are compared: a_run_with_another_judge_is_not_the_definitions_own and 3 more",
+  "is_of: only that the role is named: a_run_with_another_judge_is_not_the_definitions_own and 4 more",
+  "standing: a run of other models gives the status when there is no own one: a_run_with_another_judge_is_not_the_definitions_own and 4 more",
+  "uneven: of_control for in_no_bound: cases_that_a_spent_budget_left_out_are_never_fine, only that one",
+  "uneven: any incomplete control trial in a run that ended early: cases_that_a_spent_budget_left_out_are_never_fine, only that one",
+  "uneven: every run that ended early: cases_that_a_spent_budget_left_out_are_never_fine and 1 more",
+  "in_no_bound: counts cases with an incomplete trial too: cases_that_a_spent_budget_left_out_are_never_fine and 1 more",
+  "compare: of_control for in_no_bound: cases_that_a_spent_budget_left_out_are_never_fine and 1 more",
+  "compare: anything incomplete is careful: cases_that_a_spent_budget_left_out_are_never_fine and 2 more",
+  "compare: a spent budget is always careful: cases_that_a_spent_budget_left_out_are_never_fine and 1 more",
+  "differences: only the change is compared: an_exception_with_another_reason_or_approver_has_changed_too, only the new one",
+  "differences: the reason is ignored: an_exception_with_another_reason_or_approver_has_changed_too, only the new one",
+  "differences: the approver is ignored: an_exception_with_another_reason_or_approver_has_changed_too, only the new one",
+  "differences: reason and approver must both change: an_exception_with_another_reason_or_approver_has_changed_too, only the new one",
+  "differences: every exception has changed: an_exception_with_another_reason_or_approver_has_changed_too and 1 more",
+]
+not_checked = []
+
+# Also looked at:
+#
+# - Only three test files and one line of development/notes/CORE-0015.md changed. That line is the fourth finding of
+#   CORE-0015-code-3.toml, left for CLI-0010, and it says what the code does.
+# - Each test has the right thing beside the wrong one: the definition's own judge gives the run its place, and an exception that
+#   is as it was gives no remark. The run that the budget ended is itself the case that has to stay fine.
+# - Each test says what it protects, by its name or by the comment above it.
+# - `pnpm verify` passed on this commit in a clean clone, with 504 TypeScript tests and 2 skipped as before. All 132 tests in
+#   tests/results.rs passed.
+# - Nothing private is in the diff.

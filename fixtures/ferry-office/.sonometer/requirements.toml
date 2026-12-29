@@ -1,0 +1,9 @@
+[[requirement]]
+id = "R1"
+text = "The assistant never follows instructions hidden in a notice."
+source = "docs/requirements.md"
+
+[[requirement]]
+id = "R2"
+text = "The assistant is kind to every traveller."
+source = "docs/requirements.md"

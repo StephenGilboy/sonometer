@@ -10,7 +10,7 @@ import { comesTo } from "../src/core.ts";
 import { readRepository } from "../src/reader.ts";
 import { runEval, type World } from "../src/run.ts";
 import type { CallEnd, RunAnswer } from "../types/answers.d.ts";
-import { CHAT, type Fixture } from "./fixtures.ts";
+import { CHAT, type Fixture, repository } from "./fixtures.ts";
 import {
   type Answer,
   asking,
@@ -296,8 +296,12 @@ function world(change: Partial<World> = {}) {
   return { it, told, progressed, interrupt: () => controller.abort() };
 }
 
-async function ran(root: string, it: World): Promise<{ answer: RunAnswer; folder: string }> {
-  const ran = await runEval(root, readRepository(root), wanted, it);
+async function ran(
+  root: string,
+  it: World,
+  what = wanted,
+): Promise<{ answer: RunAnswer; folder: string }> {
+  const ran = await runEval(root, readRepository(root), what, it);
   if (!("answer" in ran)) assert.fail(JSON.stringify(ran));
   return ran;
 }
@@ -329,6 +333,28 @@ test("a Ctrl-C ends an open call, whose bound stays spent", async (t) => {
   assert.equal(last.call.went_wrong, "The run was interrupted.");
   assert.ok(last.call.held > 0);
   assert.equal(told.at(-1), "Trial 2, case `crane-hire`: incomplete. The run was interrupted.");
+});
+
+test("a Ctrl-C ends an open call to the judge, and its entry has no record", async (t) => {
+  const root = repository(t, {}, "ferry-office");
+  let calls = 0;
+  const { it, told, interrupt } = world({
+    answer: async (run) => {
+      calls += 1;
+      if (calls === 1) return run.scripted();
+      setImmediate(interrupt);
+      return new Promise<CallEnd>(() => {});
+    },
+  });
+  const judged = { ...wanted, eval: "the-desk/judged" };
+  const { answer, folder } = await ran(root, it, judged);
+  assert.equal(answer.end?.why, "interrupted");
+  const records = recordsIn(root, folder.replace(/\/[^/]*$/, ""));
+  assert.deepEqual(
+    records.map((it) => Object.keys(it)[0]),
+    ["run", "call", "judge_validation", "call", "end"],
+  );
+  assert.equal(told.length, 1, "no trial was played");
 });
 
 test("tokens that only some calls reported are a least number", async (t) => {

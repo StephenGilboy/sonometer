@@ -62,13 +62,13 @@ export function sonometer(root: string, args: string[], node: string[] = []): An
 }
 
 /** The names of the runs' folders. */
-export const runsIn = (root: string): string[] => readdirSync(join(root, RUNS)).sort();
+export const runsIn = (root: string, runs = RUNS): string[] => readdirSync(join(root, runs)).sort();
 
 /** The records of the only run. */
-export function recordsIn(root: string): Record[] {
-  const [run = "", ...others] = runsIn(root);
+export function recordsIn(root: string, runs = RUNS): Record[] {
+  const [run = "", ...others] = runsIn(root, runs);
   assert.deepEqual(others, []);
-  const text = readFileSync(join(root, RUNS, run, "run.jsonl"), "utf8");
+  const text = readFileSync(join(root, runs, run, "run.jsonl"), "utf8");
   assert.ok(text.endsWith("\n"));
   return text
     .trimEnd()

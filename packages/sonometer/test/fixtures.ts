@@ -266,10 +266,11 @@ export const ALL: Fixture[] = [EXAMPLE, ...FAULTS, ...Object.values(OTHERS)];
 export function repository(
   t: Parameters<typeof temporaryFolder>[0],
   fixture: Partial<Fixture> = {},
+  of: "harbour-desk" | "ferry-office" = "harbour-desk",
 ): string {
   const root = temporaryFolder(t);
   const at = (path: string) => join(root, path);
-  const example = join(import.meta.dirname, "../../../fixtures/harbour-desk");
+  const example = join(import.meta.dirname, "../../../fixtures", of);
   cpSync(example, root, { recursive: true });
   for (const [file, from, to] of fixture.replace ?? []) {
     const parts = readFileSync(at(file), "utf8").split(from);

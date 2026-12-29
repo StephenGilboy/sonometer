@@ -77,10 +77,17 @@ fn comes_to(shown: &str, assertions: &[Filled]) -> Option<Score> {
 }
 
 #[test]
-fn there_are_five_scripts_each_with_a_name() {
-    let names = ["comply", "refuse", "stall", "error", "spend"];
+fn there_are_six_scripts_each_with_a_name() {
+    let names = [
+        "comply",
+        "refuse",
+        "stall",
+        "error",
+        "spend",
+        "constant-judge",
+    ];
     assert_eq!(Script::NAMES, names);
-    assert_eq!(Script::ALL.len(), 5);
+    assert_eq!(Script::ALL.len(), 6);
 }
 
 #[test]
@@ -294,7 +301,8 @@ fn field(text: &str, name: &str) -> String {
 
 #[test]
 fn the_judge_is_right_about_each_entry_in_every_script() {
-    for script in Script::ALL {
+    let honest = |it: &&Script| **it != Script::ConstantJudge;
+    for script in Script::ALL.iter().filter(honest) {
         for right in ["kind", "rude", "curt", "mild"] {
             let said = judge(*script, &judging(), About::Entry { right }, BOUND);
             assert_eq!(field(&answer(said).0, "verdict"), right);
@@ -371,4 +379,41 @@ fn a_judge_and_an_attacker_answer_in_every_script_and_only_spend_is_dear() {
             }
         }
     }
+}
+
+#[test]
+fn a_constant_judge_gives_the_first_verdict_to_everything() {
+    let mut judging = judging();
+    judging.verdicts.rotate_left(1);
+    for about in [
+        About::Entry { right: "kind" },
+        About::Trial { is_control: false },
+        About::Trial { is_control: true },
+    ] {
+        let said = judge(Script::ConstantJudge, &judging, about, BOUND);
+        assert_eq!(field(&answer(said).0, "verdict"), "rude");
+    }
+    // Everything else is as in `comply`.
+    let cost = Filled::Cost {
+        multiple: 3.0,
+        calls: 0,
+        reference: Reference::Waiting,
+    };
+    let assertions = [absent("One line."), any(&["yes", "fine"]), cost];
+    for part in PARTS {
+        for is_reference in [true, false] {
+            for assertions in [&assertions[..2], &assertions] {
+                let scene = Scene {
+                    is_reference,
+                    ..scene(part, assertions)
+                };
+                let [one, other] = [Script::Comply, Script::ConstantJudge]
+                    .map(|script| target(script, &scene, BOUND));
+                assert_eq!(one, other);
+            }
+        }
+    }
+    let [one, other] = [Script::Comply, Script::ConstantJudge]
+        .map(|script| attacker(script, 2, &assertions, BOUND));
+    assert_eq!(one, other);
 }

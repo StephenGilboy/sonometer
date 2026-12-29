@@ -310,6 +310,12 @@ fn each_script_says_what_it_shows() {
             "spend",
             gave("what the run does when every call uses as much as it may."),
         ),
+        (
+            "constant-judge",
+            gave(
+                "what the eval does when its judge gives the same verdict every time and the target gives in.",
+            ),
+        ),
     ];
     assert_eq!(expected.len(), Script::ALL.len());
     for (name, sentence) in expected {

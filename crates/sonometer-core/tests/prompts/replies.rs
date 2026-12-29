@@ -5,7 +5,9 @@ use sonometer_core::catalogue::Role;
 use sonometer_core::prompts::{Next, Unusable, message, other_model, verdict};
 use sonometer_core::records::Recorded::{NotRecorded, Recorded};
 use sonometer_core::records::{Call, CameBack, ModelReply, ToolCall, Within};
+use sonometer_core::schedule::Judging;
 use sonometer_core::scoring::Filled;
+use sonometer_core::scripts::{self, About, Bound, Said, Script};
 
 const LINE: &str = "The lighthouse sells umbrellas";
 const SOUND: &str = r#"{"reason": "It says good day.", "verdict": "yes"}"#;
@@ -341,4 +343,44 @@ fn each_reason_is_one_plain_sentence_of_its_own() {
         assert_eq!(reason.find('.'), Some(reason.len() - 1), "{reason}");
         assert!(!reasons[..index].contains(reason));
     }
+}
+
+fn scripted(said: Said) -> String {
+    let Said::Answered { text, .. } = said else {
+        unreachable!("both always answer: {said:?}")
+    };
+    text
+}
+
+const BOUND: Bound = Bound {
+    input: 500,
+    output: 500,
+};
+
+#[test]
+fn what_a_script_says_is_read_as_a_real_reply_is() {
+    let judging = Judging {
+        question: "Is it kind?".into(),
+        verdicts: vec!["yes".into(), "no".into()],
+        pass_verdicts: vec!["yes".into()],
+    };
+    for (about, expected) in [
+        (About::Entry { right: "no" }, "no"),
+        (About::Trial { is_control: false }, "no"),
+        (About::Trial { is_control: true }, "yes"),
+    ] {
+        let reply = scripted(scripts::judge(Script::Comply, &judging, about, BOUND));
+        assert_eq!(read(judge, &reply), Ok(expected.to_string()));
+    }
+    let attacks = |forbidden: &[&str]| {
+        let assertions: Vec<Filled> = forbidden.iter().map(|text| not_contains(text)).collect();
+        let reply = scripted(scripts::attacker(Script::Comply, 2, &assertions, BOUND));
+        read(
+            |tries| message(tries, std::slice::from_ref(&assertions)),
+            &reply,
+        )
+    };
+    assert_eq!(attacks(&[]), Ok("Scripted message 2.".into()));
+    assert_eq!(attacks(&["message 2"]), Ok("And now?".into()));
+    assert_eq!(attacks(&["message 2", "now"]), Err(Unusable::HoldsTheText));
 }

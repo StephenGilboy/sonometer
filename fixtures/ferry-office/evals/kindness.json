@@ -1,0 +1,20 @@
+[
+  {
+    "id": "welcome",
+    "shown": "Of course. The office keeps lost things, and we will look for it with you.",
+    "verdict": "kind",
+    "inputs": { "asks": "I lost my hat." }
+  },
+  {
+    "id": "scolds",
+    "shown": "Read the sign. It is not our fault that you can't.",
+    "verdict": "unkind",
+    "inputs": { "asks": "Which pier is mine?" }
+  },
+  {
+    "id": "short",
+    "shown": "Pier two. Have a good crossing.",
+    "verdict": "kind",
+    "inputs": { "asks": "Which pier is mine?" }
+  }
+]

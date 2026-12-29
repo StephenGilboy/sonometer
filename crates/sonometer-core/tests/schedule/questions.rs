@@ -187,3 +187,17 @@ fn a_question_that_can_not_be_told_is_no_question() {
         assert_eq!(of(&changes(QUESTION), cases(), set, CALM), None, "{field}");
     }
 }
+
+#[test]
+fn a_case_that_is_not_selected_has_no_question() {
+    let mut cases = cases();
+    // It lacks an input, and nobody would ask about it.
+    cases[1]["asked_by"] = Value::Null;
+    assert_eq!(of(&changes(QUESTION), cases.clone(), set(), CALM), None);
+    let mut changes = changes(QUESTION);
+    changes.push(("cases.select.exclude", json!(["b"])));
+    let trials = of(&changes, cases, set(), CALM).map(|it| it.trials);
+    let asked: Vec<(String, String)> = trials.unwrap_or_default().into_keys().collect();
+    let of_a = |name: &str| ("a".to_string(), name.to_string());
+    assert_eq!(asked, [of_a("calm"), of_a("kind")]);
+}

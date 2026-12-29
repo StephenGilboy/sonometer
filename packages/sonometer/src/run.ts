@@ -4,6 +4,7 @@ import { setImmediate } from "node:timers/promises";
 import type { Case } from "../types/adapter.d.ts";
 import type {
   CallEnd,
+  Closed,
   Cut,
   Finding,
   Next,
@@ -103,11 +104,15 @@ function begin(
 ): Begun | { refused: string[] } {
   const commit = commitOf(root);
   const at = seconds(today());
+  const own = [...adapter.assertions].flatMap(([name, it]) =>
+    typeof it === "function" ? [] : [[name, it.question]],
+  );
+  const questions = Object.fromEntries(own);
   const run = new Run();
   while (true) {
     const id = idOf(at, letters());
     const { files: adapter_files, hashes, texts } = adapter;
-    const started = { run: id, at, commit, adapter_files, hashes, texts };
+    const started = { run: id, at, commit, adapter_files, hashes, texts, questions };
     const begun = run.start({ reading, wanted, started });
     if ("refused" in begun) return begun;
     const store = written(`${where.results}/${where.eval}/${id}`, () =>
@@ -190,7 +195,8 @@ class Loop {
   /** Does one step, and says whether another one follows. */
   private async step(next: Next): Promise<boolean> {
     if (next === "ended") return false;
-    if ("write" in next) this.record(next.write.line);
+    if (next === "call") await this.settle();
+    else if ("write" in next) this.record(next.write.line);
     else if ("end" in next) {
       this.record(next.end.line);
       this.show(next.end.before);
@@ -220,6 +226,11 @@ class Loop {
   private async call(turn: number, request: string): ReturnType<CallModel> {
     const refused = this.run.open({ turn, request });
     if (refused !== null) return refused;
+    return await this.settle();
+  }
+
+  /** Has the open call answered, and records it. */
+  private async settle(): Promise<Closed["gave"]> {
     const { line, gave } = this.run.close(await this.answered());
     this.record(line);
     return gave;

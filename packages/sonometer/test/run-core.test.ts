@@ -20,6 +20,7 @@ function asked(root: string): BeginRun {
       ...{ run: "20261228T190200Z-kqzm", at: "2026-12-28T19:02:00Z", commit: "not recorded" },
       ...{ adapter_files: [], hashes: { [ADAPTER]: fileHash(Buffer.from("the adapter")) } },
       texts: { by_case: { "tide-table": PLANTED }, stay_out_of_controls: true },
+      questions: {},
     },
   };
 }

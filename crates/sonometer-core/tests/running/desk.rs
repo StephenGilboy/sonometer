@@ -60,6 +60,7 @@ pub fn started(cases: &Value) -> Started {
             by_case: cases.as_array().sure().iter().filter_map(text).collect(),
             stay_out_of_controls: true,
         },
+        questions: BTreeMap::new(),
     }
 }
 
@@ -83,7 +84,20 @@ pub fn start_as(
     cases: &Value,
     started: Started,
 ) -> Result<(Run, String), Vec<String>> {
-    let files = files(DataFile::Parsed(cases.clone()));
+    start_with(wanted, root, cases, &[], started)
+}
+
+/// With these files beside the case file.
+pub fn start_with(
+    wanted: &Wanted,
+    root: Definitions,
+    cases: &Value,
+    others: &[(&str, &Value)],
+    started: Started,
+) -> Result<(Run, String), Vec<String>> {
+    let mut files = files(DataFile::Parsed(cases.clone()));
+    let others = others.iter();
+    files.extend(others.map(|(path, file)| (path.to_string(), DataFile::Parsed((*file).clone()))));
     Run::start(&Folder::Open(root), &files, wanted, started)
 }
 
@@ -165,6 +179,12 @@ pub fn whole(started: (Run, String), cases: &Value, asks: Asks) -> Whole {
                 lines.push(line);
             }
             Next::Write { line } => lines.push(line),
+            Next::Call => {
+                let end = run.scripted().sure();
+                let (now, closed) = run.close(end).sure();
+                run = now;
+                lines.push(closed.line);
+            }
             Next::End { line, before } => {
                 told.extend(before);
                 lines.push(line);

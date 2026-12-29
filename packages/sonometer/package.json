@@ -16,8 +16,14 @@
     "dist",
     "notices",
     "skills",
+    "types/adapter.d.ts",
     "wasm"
   ],
+  "exports": {
+    ".": {
+      "types": "./types/adapter.d.ts"
+    }
+  },
   "dependencies": {
     "smol-toml": "1.9.1"
   },

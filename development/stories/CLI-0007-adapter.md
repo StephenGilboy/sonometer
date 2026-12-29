@@ -1,7 +1,7 @@
 ---
 id: CLI-0007
 title: The adapter
-status: ready
+status: done
 depends_on: [CORE-0009, CORE-0010, CORE-0011]
 paths:
   - packages/sonometer/src/**

@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, before, describe, test } from "node:test";
@@ -47,8 +55,33 @@ describe("the packed file", () => {
   test("it holds these at its top, and nothing else", () => {
     assert.deepEqual(readdirSync(packed).sort(), [
       ...["LICENSE", "LICENSE-CONTENT", "dist", "node_modules", "notices"],
-      ...["package.json", "skills", "wasm"],
+      ...["package.json", "skills", "types", "wasm"],
     ]);
+  });
+
+  test("it holds the types of an adapter, and they check one as it is written", (t) => {
+    assert.deepEqual(below("types"), ["adapter.d.ts"]);
+    const folder = temporaryFolder(t);
+    cpSync(packed, join(folder, "node_modules/sonometer"), { recursive: true });
+    const adapter = readFileSync(join(REPOSITORY, "fixtures/adapters/the-chat.ts"), "utf8");
+    /** @param {string} from @param {string} to what is wrong with it then */
+    const mistakes = (from, to) => {
+      assert.ok(adapter.includes(from));
+      writeFileSync(join(folder, "the-chat.ts"), adapter.replace(from, to));
+      // As a new project has it, and the packages of this one are not there.
+      const options = ["--noEmit", "--strict", "--module", "nodenext", "--types", ""];
+      const tsc = join(REPOSITORY, "node_modules/.bin/tsc");
+      const { stdout } = spawnSync(tsc, [...options, "the-chat.ts"], {
+        cwd: folder,
+        encoding: "utf8",
+      });
+      return stdout;
+    };
+    assert.equal(mistakes("start(", "start("), "");
+    assert.match(mistakes("start(", "begin("), /'begin' does not exist in type 'Adapter'/);
+    const model = 'ask({ model: "model-b", messages';
+    assert.match(mistakes("ask({ messages", model), /'model' does not exist in type 'Request'/);
+    assert.match(mistakes("last: asked", "end: asked"), /'last' is missing in type/);
   });
 
   test("it holds one built file for each source file that isn't a test", () => {
@@ -276,6 +309,7 @@ test("neither the packed file nor the kit takes a file that git doesn't know", (
   const root = repositoryWith(t, {
     [`${own}/package.json`]: '{ "bundledDependencies": [] }',
     ...{ [`${own}/dist/a.js`]: "", [`${own}/wasm/a.js`]: "", [`${own}/skills/a.md`]: "" },
+    [`${own}/types/adapter.d.ts`]: "",
     "fixtures/cold-agent/a.md": "",
   });
   writeFileSync(join(root, own, "skills/draft.md"), "");

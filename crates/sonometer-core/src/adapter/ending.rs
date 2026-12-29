@@ -1,4 +1,5 @@
-//! What a trial comes to when something goes wrong while it is played.
+//! What a trial comes to when something goes wrong while it is played, and an
+//! assertion when the code that scores it does.
 
 use super::faults::kept;
 use super::{MOST_TURNS, SECONDS};
@@ -90,5 +91,38 @@ impl From<Ending> for Cut {
             ),
         };
         Cut { ended, reason }
+    }
+}
+
+/// An own assertion for which its code gave no verdict.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, TS)]
+pub struct Unscored {
+    pub assertion: String,
+    pub why: NoVerdict,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum NoVerdict {
+    Threw(String),
+    /// It returned something else than `{ pass, reason }`.
+    NothingScored,
+    TooLong,
+}
+
+impl Unscored {
+    pub fn reason(&self) -> String {
+        let why = match &self.why {
+            NoVerdict::Threw(said) => format!("it threw an error: `{}`", kept(said)),
+            NoVerdict::NothingScored => {
+                "it returned something else than `{ pass, reason }`, with true or false and a text"
+                    .into()
+            }
+            NoVerdict::TooLong => format!("it was not done after {SECONDS} seconds"),
+        };
+        format!(
+            "The adapter's function for `{}` gave no verdict: {why}.",
+            self.assertion
+        )
     }
 }

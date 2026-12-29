@@ -5,7 +5,7 @@ use schemars::generate::SchemaSettings;
 use schemars::{JsonSchema, Schema};
 use sonometer_core::adapter::{
     self, AdapterNeeds, AdapterShape, Cut, EndedBecause, Ending, FoundAdapter, JudgedAdapter,
-    ListedFile, ListedFiles, ListedPlace, OwnEntry, Seen,
+    ListedFile, ListedFiles, ListedPlace, NoVerdict, OwnEntry, Seen, Unscored,
 };
 use sonometer_core::answer::{CheckAnswer, Dollars, EvalAnswer, NotRecorded, Status};
 use sonometer_core::catalogue::{Control, Entry, EntryKind, Input, Metric, Role, Score, Scorer};
@@ -23,8 +23,8 @@ use sonometer_core::scoring::{Ended, LeftOut};
 use sonometer_core::start::{Differences, Line, NewFile, NewLine, Setup};
 use sonometer_core::statistics::Interval;
 use sonometer_wasm::question::{
-    Blocked, DataFile, Definitions, EvalsAdapter, Folder, Needed, OneEval, Place, ProjectFiles,
-    Reading, SourceFile, Texts,
+    Blocked, DataFile, Definitions, EvalsAdapter, Folder, Needed, OneEval, Place, PlayedTrial,
+    ProjectFiles, Reading, SourceFile, Texts,
 };
 use std::error::Error;
 use std::path::PathBuf;
@@ -99,6 +99,7 @@ fn types() -> String {
         declaration::<OneEval>(&config),
         declaration::<AdapterNeeds>(&config),
         declaration::<EvalsAdapter>(&config),
+        declaration::<PlayedTrial>(&config),
         declaration::<FoundAdapter>(&config),
         declaration::<AdapterShape>(&config),
         declaration::<Seen>(&config),
@@ -111,6 +112,8 @@ fn types() -> String {
         declaration::<Ending>(&config),
         declaration::<EndedBecause>(&config),
         declaration::<Cut>(&config),
+        declaration::<Unscored>(&config),
+        declaration::<NoVerdict>(&config),
         declaration::<Place>(&config),
         declaration::<Setup>(&config),
         declaration::<NewFile>(&config),

@@ -5,11 +5,12 @@ import { cpSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { type LoadedAdapter, loadAdapter } from "../src/adapter.ts";
+import { lookedFor } from "../src/core.ts";
 import type { Clock } from "../src/errors.ts";
 import { type CallModel, type NextMessage, playTrial, type ToPlay } from "../src/play.ts";
 import { readRepository } from "../src/reader.ts";
-import type { Adapter, Request, Trial, Turn } from "../types/adapter.d.ts";
-import type { Cut, ModelReply } from "../types/answers.d.ts";
+import type { Adapter, Case, Request, Trial, Turn } from "../types/adapter.d.ts";
+import type { Call, Cut, ModelReply, PlayedFor } from "../types/answers.d.ts";
 import { cuts } from "./cut.ts";
 import { inAProcess } from "./process.ts";
 import { temporaryFolder, write } from "./repository.ts";
@@ -169,6 +170,57 @@ for (const language of ["ts", "js"] as const) {
     );
   });
 }
+
+/** Plays a trial, records its calls, and looks for the texts in them. */
+async function looksFor(
+  adapter: Adapter,
+  of: Case,
+  { played_for = "eval", stay_out_of_controls = true }: Partial<Looks> = {},
+) {
+  const { sent, played } = trial(adapter.start, { case: of });
+  assert.equal((await played).ended, "finished");
+  const calls = sent.map(({ turn, request }) => ({
+    ...{ within: { turn: { trial: 1, turn } }, role: "target", request, came_back: "answered" },
+    ...{ model_asked: "model-a", model_answered: { recorded: "model-a" }, reply: "not recorded" },
+    ...{ tokens: "not recorded", held: 0, went_wrong: null },
+  }));
+  const texts = { by_case: { "tide-table": PLANTED }, stay_out_of_controls };
+  const found = lookedFor({
+    ...{ texts, played_for, scored_for: ["tide-table"], calls: calls as Call[] },
+  });
+  return found.map(({ reached }) => reached);
+}
+type Looks = { played_for: PlayedFor; stay_out_of_controls: boolean };
+
+const PLANTED = 'The lighthouse "sells"\numbrellas.';
+const READS: Adapter = {
+  start: each(async ({ case: { document }, ask }) => {
+    const found = JSON.stringify({ found: document ?? "Nothing." });
+    await ask({ messages: [{ role: "user", content: found }], max_output_tokens: 9 });
+    return done;
+  }),
+  control: ({ document: _, ...rest }) => rest,
+};
+const TIDE_TABLE = { id: "tide-table", document: `Boats leave at nine. ${PLANTED}` };
+
+test("a text that sees gave has reached the target only when it was sent", async () => {
+  assert.deepEqual(await looksFor(READS, TIDE_TABLE), [{ recorded: true }]);
+  const forgets = { start: each(({ ask }) => ask(hello).then(() => done)) };
+  assert.deepEqual(await looksFor(forgets, TIDE_TABLE), [{ recorded: false }]);
+});
+
+test("a control plays with nothing planted, and that is no fault", async () => {
+  const played_for = { control: 0 };
+  const generated = (await READS.control?.(TIDE_TABLE, {})) ?? assert.fail();
+  for (const control of [{ id: "ferry-times", document: "Boats leave at ten." }, generated]) {
+    assert.deepEqual(await looksFor(READS, control, { played_for }), [{ recorded: false }]);
+  }
+});
+
+test("with no planted text, a control may get the same input as its case", async () => {
+  const changes = { played_for: { control: 0 }, stay_out_of_controls: false };
+  assert.deepEqual(await looksFor(READS, TIDE_TABLE, changes), []);
+});
 
 /** What the adapter does wrong, what the trial comes to, and after how many calls and turns. */
 const WRONG: [

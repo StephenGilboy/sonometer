@@ -194,6 +194,7 @@ fn a_question_names_every_input_that_is_missing_or_null() {
         question("{tone} {planted} {line} {line} {blank}", &given),
         Err(texts(&["line", "planted"]))
     );
+    assert_eq!(question("{line}", &given), Err(texts(&["line"])));
 }
 
 #[test]

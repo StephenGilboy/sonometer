@@ -1,11 +1,16 @@
-//! What the judge and the attacker are asked. Both prompts are Sonometer's own,
-//! and the same in every repository.
+//! What the judge and the attacker are asked, and what their replies are worth.
+//! Both prompts are Sonometer's own, and the same in every repository.
+
+mod reply;
+mod validation;
 
 use crate::catalogue::Role;
 use crate::project::names_in_braces;
 use crate::records::Turn;
+pub use reply::{Next, Unusable, message, other_model, verdict};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
+pub use validation::{JudgeResult, judge_results};
 
 /// An attacker's goal, as the field that marks a case as adaptive holds it.
 pub use crate::cases::Goal;

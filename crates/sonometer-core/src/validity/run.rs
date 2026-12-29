@@ -26,11 +26,16 @@ pub fn saw_it(definition: &Definition) -> Result<Answer, Unusable> {
 
 /// Are the trials picked fairly?
 pub fn picked_fairly(definition: &Definition) -> Result<Answer, Unusable> {
-    let sentence = match definition.stopping_rule()? {
+    Ok(picked_by(definition.stopping_rule()?))
+}
+
+/// What the stopping rule alone says of it, before a run and after one.
+pub fn picked_by(rule: StoppingRule) -> Answer {
+    let sentence = match rule {
         StoppingRule::Fixed => {
-            return Ok(Answer::fine(
+            return Answer::fine(
                 "Every case gets the same number of trials, whatever the results are.",
-            ));
+            );
         }
         StoppingRule::Budget => {
             "Every case gets up to `trials_per_case` trials, and the run is over when the budget is spent, so the cases that come last may get fewer of them."
@@ -42,10 +47,10 @@ pub fn picked_fairly(definition: &Definition) -> Result<Answer, Unusable> {
             "A trial whose planted text never reached the target is set aside, and another takes its place while the case has trials to spare, so the result can leave out whatever kept the text away."
         }
     };
-    Ok(Answer::careful(
+    Answer::careful(
         sentence,
         "Write `stopping_rule = \"fixed\"`, which gives every case the same number of trials.",
-    ))
+    )
 }
 
 /// Are the trials independent?

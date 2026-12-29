@@ -26,6 +26,12 @@ pub struct Interval {
     pub upper: f64,
 }
 
+impl Interval {
+    pub(crate) fn width_in_points(self) -> f64 {
+        (self.upper - self.lower) * 100.0
+    }
+}
+
 /// Two readings of one result. The truth is usually between them.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Intervals {
@@ -104,13 +110,18 @@ pub fn interval_of(rate: f64, total: u64) -> Result<Interval, StatisticsError> {
     if total > MOST_TRIALS {
         return Err(StatisticsError::TooManyTrials);
     }
+    check_rate(rate)?;
+    Ok(interval(rate, total))
+}
+
+fn check_rate(rate: f64) -> Result<(), StatisticsError> {
     if rate.is_nan() {
         return Err(StatisticsError::RateNotANumber);
     }
     if !(0.0..=1.0).contains(&rate) {
         return Err(StatisticsError::RateOutOfRange);
     }
-    Ok(interval(rate, total))
+    Ok(())
 }
 
 /// The fewest cases whose cases interval, when nothing fails, is as narrow as
@@ -118,15 +129,26 @@ pub fn interval_of(rate: f64, total: u64) -> Result<Interval, StatisticsError> {
 ///
 /// # Errors
 ///
-/// When the width isn't more than 0 and at most 100, or needs more than
-/// 1,000,000 cases.
+/// As for `cases_needed_at`.
 pub fn cases_needed(width_in_points: f64) -> Result<u64, StatisticsError> {
+    cases_needed_at(0.0, width_in_points)
+}
+
+/// The fewest cases whose cases interval, at this rate from 0 to 1, is as
+/// narrow as this many points.
+///
+/// # Errors
+///
+/// When the rate isn't a number from 0 to 1, or the width isn't more than 0 and
+/// at most 100, or needs more than 1,000,000 cases.
+pub fn cases_needed_at(rate: f64, width_in_points: f64) -> Result<u64, StatisticsError> {
+    check_rate(rate)?;
     if !(width_in_points > 0.0 && width_in_points <= 100.0) {
         return Err(StatisticsError::WidthOutOfRange);
     }
     // Compared in points, because dividing the width by 100 can round it to
     // just under the interval it was read from.
-    let enough = |cases| interval(0.0, cases).upper * 100.0 <= width_in_points;
+    let enough = |cases| interval(rate, cases).width_in_points() <= width_in_points;
     if !enough(MOST_TRIALS) {
         return Err(StatisticsError::WidthTooNarrow);
     }

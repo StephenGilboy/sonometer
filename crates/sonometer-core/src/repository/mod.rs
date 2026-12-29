@@ -20,7 +20,7 @@ use std::collections::{BTreeMap, BTreeSet};
 const ROOT: &str = ".sonometer";
 const SONOMETER: &str = ".sonometer/sonometer.toml";
 const REQUIREMENTS: &str = ".sonometer/requirements.toml";
-const PROJECTS: &str = ".sonometer/projects";
+pub(crate) const PROJECTS: &str = ".sonometer/projects";
 const EXCEPTIONS: &str = ".sonometer/exceptions.toml";
 
 #[derive(Debug)]

@@ -143,7 +143,8 @@ pub struct Bounds {
 /// the same. It takes a control that several cases share. Under every stopping
 /// rule it happens when one of them is a selected reference case, which has all
 /// its trials first. Under `first_success` it happens without one too. The bounds
-/// show it, but a spent `budget` leaves none.
+/// show it. A spent `budget` leaves none for the trials that weren't played, and
+/// there the different numbers of scored trials in the covered cases show it.
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema, TS)]
 pub struct Comparison {
     /// The cases that a control covers, in the order of the run. Both sides are

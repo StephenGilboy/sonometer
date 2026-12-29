@@ -18,7 +18,7 @@ pub struct Today<'a> {
     pub(super) root: &'a Folder<Definitions>,
     pub(super) found: &'a BTreeMap<String, DataFile>,
     hashes: &'a BTreeMap<String, String>,
-    repository: Repository,
+    pub(super) repository: Repository,
 }
 
 impl<'a> Today<'a> {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { appendFileSync, cpSync, readdirSync, readFileSync, symlinkSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { dollars } from "../src/commands/check.ts";
@@ -17,7 +17,8 @@ import {
   repository,
   SONOMETER,
 } from "./fixtures.ts";
-import { type Files, temporaryFolder, write } from "./repository.ts";
+import { type Files, write } from "./repository.ts";
+import { withCore } from "./running.ts";
 import { assertPlain } from "./terms.ts";
 
 const PACKAGE = join(import.meta.dirname, "..");
@@ -136,7 +137,10 @@ test("what follows the findings is said in the words that fit", (t) => {
   const rows: [Partial<Fixture>, string][] = [
     [OTHERS.generatedControl, `${evals("$0.06336, the most this eval could cost")}${NONE}`],
     [OTHERS.noPrice, unrecorded + NONE],
-    [{ write: { [SONOMETER]: "not TOML" } }, unrecorded + NONE],
+    [
+      { write: { [SONOMETER]: "not TOML" } },
+      `Evals\n\n${EVAL}not recorded\n\nThe results folder can't be told, because \`results\` in \`.sonometer/sonometer.toml\` can't be read, so no run was looked at.\n\n${NOT_RECORDED}\n\n${NONE}`,
+    ],
     [OTHERS.privateCases, unrecorded + NONE],
     [OTHERS.checkRemoved, excepted("saw_it | does_not_apply")],
     [OTHERS.widthChanged, excepted("enough | fine_width = 50")],
@@ -299,16 +303,8 @@ approved_by = ${quoted}
 });
 
 /** The built package, where the core does this instead of answering. */
-function withCore(t: TestContext, body: string): string {
-  const folder = temporaryFolder(t);
-  for (const part of ["package.json", "dist", "wasm"]) {
-    cpSync(join(PACKAGE, part), join(folder, part), { recursive: true });
-  }
-  symlinkSync(join(PACKAGE, "node_modules"), join(folder, "node_modules"));
-  const script = `\nconst real = exports.check;\nexports.check = (question) => { ${body} };\n`;
-  appendFileSync(join(folder, "wasm/sonometer_wasm.js"), script);
-  return join(folder, "dist/cli.js");
-}
+const withCheck = (t: TestContext, body: string): string =>
+  withCore(t, `const real = exports.check;\nexports.check = (question) => { ${body} };`);
 
 test("when the core stops, there is no answer, and the exit code is one that no answer has", (t) => {
   const advice =
@@ -335,7 +331,7 @@ test("when the core stops, there is no answer, and the exit code is one that no 
     Error: 'throw new Error("Sonometer misread\\nits own question.")',
   };
   for (const [folder, kind, said] of rows) {
-    const cli = withCore(t, throws[kind] ?? "");
+    const cli = withCheck(t, throws[kind] ?? "");
     for (const args of [[], ["--json"]]) {
       assert.deepEqual(check(folder, args, cli), {
         exitCode: 3,
@@ -344,7 +340,7 @@ test("when the core stops, there is no answer, and the exit code is one that no 
       });
     }
   }
-  const { exitCode, stdout } = check(root, [], withCore(t, "return real(question);"));
+  const { exitCode, stdout } = check(root, [], withCheck(t, "return real(question);"));
   assert.deepEqual([exitCode, stdout], [0, check(root).stdout]);
 });
 
@@ -365,7 +361,7 @@ test("the largest of several files is the one named", (t) => {
     [CHAT]: `${chat}\n${chat.slice(chat.indexOf("[[eval]]")).replace(CASES, "evals/\\u001bother.json")}`,
   };
   write(root, name);
-  const { stderr } = check(root, [], withCore(t, 'throw new RangeError("too long")'));
+  const { stderr } = check(root, [], withCheck(t, 'throw new RangeError("too long")'));
   assert.match(stderr, /The largest one here is `evals\/\\u\{1b\}other\.json`\./);
 });
 

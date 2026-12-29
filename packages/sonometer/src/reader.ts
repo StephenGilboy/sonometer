@@ -92,7 +92,7 @@ function dataFiles(root: string, definitions: Folder<Definitions>): Reading["fil
   return Object.fromEntries(files);
 }
 
-/** An adapter is never opened. When nobody can tell that it is there, it isn't found. */
+/** The reader never opens an adapter. `hashes.ts` does for its hash, and a run loads it. When nobody can tell that it is there, it isn't found. */
 function adapter(root: string, names: string[]): DataFile | undefined {
   const place = find(root, names);
   if (place === "missing") return undefined;

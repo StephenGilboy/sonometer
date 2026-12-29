@@ -16,7 +16,8 @@ pub struct NamedFile {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum FileKind {
-    /// Looked for, and never opened or loaded.
+    /// Looked for, and not opened with the others. It is only loaded for a run, and
+    /// read for its hash when a report needs that.
     Adapter,
     Cases,
     ValidationSet,

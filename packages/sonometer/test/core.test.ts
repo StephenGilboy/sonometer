@@ -225,10 +225,41 @@ test("the schema of the check has the fields of the answer, and only four may be
     ["field?", "string"],
     ["needs?", "string"],
   ];
+  const status = [["Not run yet"], ["Can't conclude"], ["Read with care"], ["Lean on it"]];
+  const sentences = ["array", "string"];
+  const role = [
+    ["provider", "string"],
+    ["model", "string"],
+  ];
+  const run = [
+    ["run", "string"],
+    ["started", "string"],
+    [
+      "roles",
+      [
+        ["attacker?", role],
+        ["judge?", role],
+        ["target?", role],
+      ],
+    ],
+    ["parameters_that_differ", [["array", "null"], "string"]],
+    ["status", status],
+    ["remarks", sentences],
+  ];
+  const unreadable = [
+    ["folder", "string"],
+    ["run", ["string", "null"]],
+    ["sentence", "string"],
+    ["may_be_live", "boolean"],
+  ];
   const evals = [
     ["id", "string"],
     ["cases", ["string", "null"]],
-    ["status", [["Not run yet"], ["Can't conclude"], ["Read with care"], ["Lean on it"]]],
+    ["status", status],
+    ["run", [run, "null"]],
+    ["others", ["array", run]],
+    ["unreadable", ["array", unreadable]],
+    ["remarks", sentences],
     ["estimated_cost", ["number", ["not recorded"]]],
   ];
   const exception = [
@@ -248,6 +279,7 @@ test("the schema of the check has the fields of the answer, and only four may be
     ["exit_code", "integer"],
     ["findings", ["array", finding]],
     ["evals", ["array", evals]],
+    ["runs_not_looked_at", ["string", "null"]],
     ["files_hiding_evals", ["array", "string"]],
     ["requirements_not_tested", [["array", "null"], "string"]],
     ["files_hiding_requirements", ["array", "string"]],

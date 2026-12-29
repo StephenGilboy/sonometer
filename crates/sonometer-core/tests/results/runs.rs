@@ -408,7 +408,7 @@ fn a_results_folder_that_nobody_can_tell_is_refused() {
     };
     let inputs = with(json!("a/./b\\c"));
     assert_eq!(may(&inputs, EVAL, None), Ok("a/b/c".into()));
-    let sentence = "The results folder can't be told, because `results` in `.sonometer/sonometer.toml` can't be read. Run `sonometer check` to see why.";
+    let sentence = "The results folder can't be told, because `results` in `.sonometer/sonometer.toml` can't be read, so no run was looked at. Run `sonometer check` to see why.";
     assert_eq!(may(&with(json!(7)), EVAL, None), Err(sentence.into()));
     let (_, found, hashes) = now().inputs();
     let inputs = (Folder::Missing, found, hashes);
@@ -432,13 +432,19 @@ fn a_run_that_is_not_there_is_told_with_the_newest_that_are() {
         let runs: Vec<String> = (1..=count)
             .map(|day| format!("2026122{day}T190200Z-kqzm"))
             .collect();
-        let sentence = no_such_run(&root, &found, &asked(eval, Some(LIVE)), &runs);
+        let sentence = no_such_run(&root, &found, &asked(eval, Some(LIVE)), Some(&runs));
         assert_sentence(&sentence);
         sentence
     };
     let no = format!("There is no run `{LIVE}` of `{EVAL}`.");
     let none = format!("{no} It has none in the results folder.");
     assert_eq!(told(EVAL, 0), none);
+    let closed = no_such_run(&root, &found, &asked("the-chat/gone", Some(LIVE)), None);
+    assert_sentence(&closed);
+    assert!(
+        closed.ends_with("so nobody knows which others there are."),
+        "{closed}"
+    );
     let ids = |days: &[u8]| {
         let ids = days
             .iter()

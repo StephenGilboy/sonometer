@@ -184,6 +184,15 @@ pub fn may_report(question: &str) -> String {
     })
 }
 
+/// A `Reply<MayReport>` to a `Reading`: where the runs of every eval are.
+#[wasm_bindgen]
+pub fn may_look(question: &str) -> String {
+    answered(question, |reading: Reading| {
+        let root = question::definitions(reading.root);
+        answer::may_look(&root, &question::files(reading.files))
+    })
+}
+
 /// A `Reply<String>` to a `NotOpened`: why no run was looked at.
 #[wasm_bindgen]
 pub fn results_not_opened(question: &str) -> String {
@@ -198,7 +207,7 @@ pub fn no_such_run(question: &str) -> String {
     answered(question, |it: NoRun| {
         let root = question::definitions(it.reading.root);
         let found = question::files(it.reading.files);
-        answer::no_such_run(&root, &found, &it.asked, &it.runs)
+        answer::no_such_run(&root, &found, &it.asked, it.runs.as_deref())
     })
 }
 

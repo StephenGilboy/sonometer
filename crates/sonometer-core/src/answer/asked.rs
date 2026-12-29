@@ -61,11 +61,25 @@ pub fn may_report(
             "`{run}` is not the id of a run. One looks like `20261228T190200Z-kqzm`, and a run's folder has it as its name."
         ));
     }
-    match repository.results {
-        Some(results) => MayReport::Ready {
-            results: folder_parts(&results).join("/"),
-        },
-        None => MayReport::Refused("The results folder can't be told, because `results` in `.sonometer/sonometer.toml` can't be read. Run `sonometer check` to see why.".into()),
+    match results(&repository) {
+        MayReport::Refused(why) => {
+            MayReport::Refused(format!("{why} Run `sonometer check` to see why."))
+        }
+        ready => ready,
+    }
+}
+
+/// Where the runs of every eval are, or why no run can be looked at.
+pub fn may_look(root: &Folder<Definitions>, found: &BTreeMap<String, DataFile>) -> MayReport {
+    results(&check_repository(root, found))
+}
+
+fn results(repository: &Repository) -> MayReport {
+    let Some(results) = &repository.results else {
+        return MayReport::Refused("The results folder can't be told, because `results` in `.sonometer/sonometer.toml` can't be read, so no run was looked at.".into());
+    };
+    MayReport::Ready {
+        results: folder_parts(results).join("/"),
     }
 }
 
@@ -79,18 +93,24 @@ pub fn results_not_opened(results: &str, why: NoRecords) -> String {
 }
 
 /// Why there is no report of the run that was named. `runs` are the ids of those
-/// that are there. `root` and `found` are as in `check_repository`.
+/// that are there, or none when nobody could look. `root` and `found` are as in `check_repository`.
 pub fn no_such_run(
     root: &Folder<Definitions>,
     found: &BTreeMap<String, DataFile>,
     AskedReport { eval, run }: &AskedReport,
-    runs: &[String],
+    runs: Option<&[String]>,
 ) -> String {
     let repository = check_repository(root, found);
-    if runs.is_empty() && !is_defined(&repository, eval) {
+    if runs.is_some_and(<[_]>::is_empty) && !is_defined(&repository, eval) {
         return no_such_eval(&repository, eval);
     }
     let run = run.as_deref().unwrap_or_default();
+    let no = format!("There is no run `{run}` of `{eval}`.");
+    let Some(runs) = runs else {
+        return format!(
+            "{no} The folder of this eval's runs can't be opened, so nobody knows which others there are."
+        );
+    };
     // Each begins with the time when it started.
     let mut newest = runs.to_vec();
     newest.sort();
@@ -102,7 +122,7 @@ pub fn no_such_run(
         Some(names) if is_whole => format!("There are: {names}."),
         Some(names) => format!("The newest are: {names}."),
     };
-    format!("There is no run `{run}` of `{eval}`. {others}")
+    format!("{no} {others}")
 }
 
 /// The records of the run that was named, or why they can't be read. `results`

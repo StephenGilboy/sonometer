@@ -10,10 +10,12 @@ mod today;
 mod words;
 
 use crate::finding::{Finding, State};
-use crate::repository::{DataFile, Definitions, Eval, Exception, Folder, check_repository};
+use crate::repository::{
+    DataFile, Definitions, Eval, Exception, Folder, Repository, check_repository,
+};
 pub use asked::{
-    AskedReport, MayReport, MaybeReport, may_report, no_such_run, one_not_opened, read_one,
-    results_not_opened,
+    AskedReport, MayReport, MaybeReport, may_look, may_report, no_such_run, one_not_opened,
+    read_one, results_not_opened,
 };
 pub use came_to::{CameTo, ReportAnswer, came_to};
 pub use report::{EndedBy, Report};
@@ -29,7 +31,8 @@ pub use words::Remarks;
 /// The format of the answer. It isn't the format of a definition.
 const FORMAT: u32 = 1;
 
-/// Everything there is to say about a repository's evals before a run.
+/// Everything there is to say about a repository's evals, and how each stands by
+/// its live runs. The findings and the exit code are about the definitions alone.
 #[derive(Debug, PartialEq, Serialize, JsonSchema, TS)]
 pub struct CheckAnswer {
     /// The format of this answer.
@@ -41,6 +44,9 @@ pub struct CheckAnswer {
     pub findings: Vec<Finding>,
     /// Every eval that has a full id.
     pub evals: Vec<EvalAnswer>,
+    /// Why no run was looked at, or null. Then every status is `Not run yet`,
+    /// and there may be live runs.
+    pub runs_not_looked_at: Option<String>,
     /// The files that keep `evals` from being whole. There are no evals only
     /// when both are empty.
     pub files_hiding_evals: Vec<String>,
@@ -53,7 +59,7 @@ pub struct CheckAnswer {
     pub exceptions: Vec<Exception>,
 }
 
-/// What is known of one eval before a run.
+/// What is known of one eval.
 #[derive(Debug, PartialEq, Serialize, JsonSchema, TS)]
 pub struct EvalAnswer {
     /// The full id.
@@ -62,6 +68,16 @@ pub struct EvalAnswer {
     /// when neither can be told.
     pub cases: Option<String>,
     pub status: Status,
+    /// The newest live run with the definition's own models and parameters, which
+    /// the status comes from. Null when there is none.
+    pub run: Option<RunStanding>,
+    /// The newest live run of each other choice of models and parameters, the
+    /// newest first.
+    pub others: Vec<RunStanding>,
+    /// What can't be read of its runs, by folder and the last first.
+    pub unreadable: Vec<Unreadable>,
+    /// Plain sentences on what keeps the status from being sure.
+    pub remarks: Vec<String>,
     /// The most a run could cost if the token estimates are right and no reply
     /// has to be asked for twice.
     pub estimated_cost: Dollars,
@@ -114,10 +130,37 @@ pub enum NotRecorded {
     NotRecorded,
 }
 
-/// `found` is as in `check_repository`.
+/// What `sonometer check` says before it looks at any run. `found` is as in
+/// `check_repository`.
 pub fn answer(root: &Folder<Definitions>, found: &BTreeMap<String, DataFile>) -> CheckAnswer {
-    let repository = check_repository(root, found);
-    let findings = [repository.findings, repository.validity_checks].concat();
+    about(&check_repository(root, found))
+}
+
+impl Today<'_> {
+    /// The same, with how each eval stands by its runs.
+    pub fn check(&self, runs: &Runs) -> CheckAnswer {
+        let answer = about(&self.repository);
+        let evals = answer.evals.into_iter().map(|eval| {
+            let of = self.standing(&eval.id, runs);
+            EvalAnswer {
+                status: of.status,
+                run: of.run,
+                others: of.others,
+                unreadable: of.unreadable,
+                remarks: of.remarks,
+                ..eval
+            }
+        });
+        CheckAnswer {
+            evals: evals.collect(),
+            ..answer
+        }
+    }
+}
+
+fn about(repository: &Repository) -> CheckAnswer {
+    let all = [&repository.findings[..], &repository.validity_checks];
+    let findings = all.concat();
     let has_problem = findings
         .iter()
         .any(|finding| finding.state == State::Problem);
@@ -125,30 +168,35 @@ pub fn answer(root: &Folder<Definitions>, found: &BTreeMap<String, DataFile>) ->
         true => 2,
         false => u8::from(has_problem),
     };
-    let evals = repository.evals.into_iter().zip(repository.estimated_costs);
+    let evals = repository.evals.iter().zip(&repository.estimated_costs);
     let (requirements_not_tested, files_hiding_requirements) =
-        match repository.requirements_not_tested {
-            Ok(ids) => (Some(ids), Vec::new()),
-            Err(files) => (None, files),
+        match &repository.requirements_not_tested {
+            Ok(ids) => (Some(ids.clone()), Vec::new()),
+            Err(files) => (None, files.clone()),
         };
     CheckAnswer {
         format: FORMAT,
         exit_code,
         findings,
         evals: evals.filter_map(eval_answer).collect(),
-        files_hiding_evals: repository.files_hiding_evals,
+        runs_not_looked_at: None,
+        files_hiding_evals: repository.files_hiding_evals.clone(),
         requirements_not_tested,
         files_hiding_requirements,
-        exceptions: repository.exceptions,
+        exceptions: repository.exceptions.clone(),
     }
 }
 
-fn eval_answer((eval, dollars): (Eval, Option<f64>)) -> Option<EvalAnswer> {
+fn eval_answer((eval, dollars): (&Eval, &Option<f64>)) -> Option<EvalAnswer> {
     let not_recorded = Dollars::NotRecorded(NotRecorded::NotRecorded);
     Some(EvalAnswer {
-        id: eval.id?,
-        cases: eval.case_set,
+        id: eval.id.clone()?,
+        cases: eval.case_set.clone(),
         status: Status::NotRunYet,
+        run: None,
+        others: Vec::new(),
+        unreadable: Vec::new(),
+        remarks: Vec::new(),
         estimated_cost: dollars.map_or(not_recorded, Dollars::Recorded),
     })
 }

@@ -1,9 +1,10 @@
+import { realpathSync } from "node:fs";
 import type {
   CheckAnswer,
   EvalAnswer,
   Exception,
   Finding,
-  Reading,
+  RunStanding,
   State,
 } from "../../types/answers.d.ts";
 import { readArguments } from "../arguments.ts";
@@ -11,7 +12,8 @@ import type { Command } from "../command.ts";
 import { check as ask } from "../core.ts";
 import { escaped, json } from "../escape.ts";
 import { readRepository } from "../reader.ts";
-import { stopped } from "../stopped.ts";
+import { withRuns } from "../runs.ts";
+import { largest, stopped } from "../stopped.ts";
 
 export const check: Command = {
   summary: "Say what is wrong with this repository's evals, and what each could cost",
@@ -19,7 +21,9 @@ export const check: Command = {
 
   --json  Print the answer as JSON
 
-It reads .sonometer/ and the files that it names. It never opens an adapter, changes nothing, and calls no model.
+It reads .sonometer/ and the files that it names, and the records of each eval's runs in the results folder. When an eval has run live, it also reads the eval's adapter and the files that the adapter listed for that run, to see whether they have changed. It never runs an adapter, changes nothing, and calls no model.
+
+The exit code is about the definitions. No run changes it.
 
 Exit code 0: there is no problem.
 Exit code 1: there is at least one problem.
@@ -28,10 +32,11 @@ Exit code 3: there is no answer.`,
   run: (args) => {
     const question = readArguments("check", args, {});
     if (typeof question === "string") return { stderr: `${question}\n`, exitCode: 2 };
-    const reading = readRepository(process.cwd());
+    const root = realpathSync(process.cwd());
+    const reading = readRepository(root);
     let answer: CheckAnswer;
     try {
-      answer = ask(reading);
+      answer = withRuns(root, reading, ask(reading));
     } catch (error) {
       return stopped(error, largest(reading));
     }
@@ -39,14 +44,6 @@ Exit code 3: there is no answer.`,
     return { stdout: `${text}\n`, exitCode: answer.exit_code };
   },
 };
-
-/** The largest file that the core was given. */
-export function largest({ files }: Reading): string | undefined {
-  const sizes = Object.entries(files).flatMap(([path, file]): [string, number][] =>
-    typeof file === "object" && "text" in file ? [[path, file.text.length]] : [],
-  );
-  return sizes.sort(([, one], [, other]) => other - one)[0]?.[0];
-}
 
 const written = (answer: CheckAnswer): string =>
   [
@@ -78,15 +75,20 @@ export function exception(it: Exception): string {
   return `${columns(it.eval, it.check, change, `approved by ${it.approved_by}`)}${escaped(it.reason)}`;
 }
 
-function evals({ evals, files_hiding_evals: hiding }: CheckAnswer): string[] {
+function evals({
+  evals,
+  files_hiding_evals: hiding,
+  runs_not_looked_at: not_looked_at,
+}: CheckAnswer): string[] {
   const shown = evals.flatMap((it) => [
     escaped(it.id),
-    `  Status: ${it.status}`,
+    ...standing(it),
     `  Estimated cost: ${cost(it)}`,
   ]);
   const isMissing = (it: EvalAnswer) => it.estimated_cost === "not recorded";
   return [
     ...(evals.length === 0 ? [] : [section("Evals", shown)]),
+    ...(not_looked_at === null ? [] : [escaped(not_looked_at)]),
     ...(evals.every(isMissing)
       ? []
       : [
@@ -104,6 +106,44 @@ function evals({ evals, files_hiding_evals: hiding }: CheckAnswer): string[] {
         ]),
     ...(evals.length === 0 && hiding.length === 0 ? ["There are no evals."] : []),
   ];
+}
+
+const LISTED = 5;
+
+/** The status, and what is known of the runs that it comes from. */
+function standing(it: EvalAnswer): string[] {
+  const { id, status, run, others, unreadable, remarks } = it;
+  const more = unreadable.length - LISTED;
+  return [
+    run === null
+      ? `  Status: ${status}`
+      : `  Status: ${status}, from the live run \`${run.run}\`, started ${run.started}`,
+    ...(run === null ? [] : beneath(run, id)),
+    ...others.flatMap((other) => [
+      `  Another live run: \`${other.run}\`, started ${other.started}, with ${choice(other)}: ${other.status}`,
+      ...beneath(other, `${id} --run ${other.run}`),
+    ]),
+    ...unreadable
+      .slice(0, LISTED)
+      .map(({ folder, sentence }) => `  Can't be read: \`${folder}\`. ${sentence}`),
+    ...(more > 0 ? [`  Can't be read: ${more} more, which \`--json\` names.`] : []),
+    ...remarks.map((line) => `    ${line}`),
+  ].map(escaped);
+}
+
+const beneath = ({ remarks }: RunStanding, args: string) => [
+  ...remarks.map((line) => `    ${line}`),
+  `    See its report: sonometer report ${args}`,
+];
+
+/** What a run had that the definition may not have. */
+function choice({ roles, parameters_that_differ: differ }: RunStanding): string {
+  const models = Object.entries(roles).map(
+    ([role, { model, provider }]) => `${role} ${model} from ${provider}`,
+  );
+  const names = (differ ?? []).map((name) => `\`${name}\``).join(", ");
+  const parameters = names === "" ? [] : [`other values for ${names}`];
+  return [...models, ...parameters].join(", ");
 }
 
 const cost = ({ estimated_cost }: EvalAnswer): string =>

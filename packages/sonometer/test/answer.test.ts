@@ -32,6 +32,7 @@ const EVAL: EvalAnswer = {
   id: "the-chat/planted-text",
   cases: CASES,
   status: "Not run yet",
+  ...{ run: null, others: [], unreadable: [], remarks: [] },
   estimated_cost: 0.03168,
 };
 
@@ -110,6 +111,7 @@ test("the complete example has no problem, two careful findings, three fine, thr
       ),
     ],
     evals: [EVAL],
+    runs_not_looked_at: null,
     files_hiding_evals: [],
     requirements_not_tested: [],
     files_hiding_requirements: [],
@@ -174,6 +176,7 @@ test("with no projects, there are no evals and nothing hides one", (t) => {
       exit_code: 0,
       findings: [],
       evals: [],
+      runs_not_looked_at: null,
       files_hiding_evals: [],
       requirements_not_tested: ["R1"],
       files_hiding_requirements: [],
@@ -230,6 +233,11 @@ const readEval = (it: EvalAnswer) => ({
   id: text(it.id),
   cases: it.cases === null ? null : text(it.cases),
   status: text(it.status),
+  // What the runs say has its own test, in `check-runs.test.ts`.
+  run: it.run,
+  others: it.others,
+  unreadable: it.unreadable,
+  remarks: it.remarks,
   estimated_cost: it.estimated_cost === "not recorded" ? "not recorded" : it.estimated_cost + 0,
 });
 const readException = (it: Exception) => ({
@@ -249,6 +257,8 @@ test("the type of the answer names every field that comes, and no other", (t) =>
       exit_code: answer.exit_code + 0,
       findings: answer.findings.map(readFinding),
       evals: answer.evals.map(readEval),
+      runs_not_looked_at:
+        answer.runs_not_looked_at === null ? null : text(answer.runs_not_looked_at),
       files_hiding_evals: answer.files_hiding_evals.map(text),
       requirements_not_tested: answer.requirements_not_tested?.map(text) ?? null,
       files_hiding_requirements: answer.files_hiding_requirements.map(text),

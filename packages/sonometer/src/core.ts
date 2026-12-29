@@ -73,7 +73,7 @@ export const list = (root: Folder<Folder<ProjectFiles>>): ListAnswer =>
 export const namedFiles = (root: Folder<Definitions>): NamedFile[] =>
   answered(core.named_files(JSON.stringify(root)));
 
-/** Everything there is to say about a repository's evals before a run. */
+/** What there is to say about a repository's evals before any run is looked at. */
 export const check = (reading: Reading): CheckAnswer =>
   answered(core.check(JSON.stringify(reading)));
 
@@ -159,6 +159,10 @@ export class Run {
 export const mayReport = (wanted: WantedReport): MayReport =>
   answered(core.may_report(JSON.stringify(wanted)));
 
+/** Where the runs of every eval are, or why no run can be looked at. */
+export const mayLook = (reading: Reading): MayReport =>
+  answered(core.may_look(JSON.stringify(reading)));
+
 /** Why no run was looked at, in a results folder that is there. */
 export const resultsNotOpened = (it: NotOpened): string =>
   answered(core.results_not_opened(JSON.stringify(it)));
@@ -189,6 +193,9 @@ export class Runs {
   /** The report of the run that the eval's status comes from. */
   newest = (id: string, hashes: Hashes): MaybeReport =>
     answered(this.runs.newest(id, JSON.stringify(hashes)));
+
+  /** What `check` says, with how each eval stands by its runs. */
+  check = (hashes: Hashes): CheckAnswer => answered(this.runs.check(JSON.stringify(hashes)));
 
   /** The one run that was named. It is refused when it can't be read. */
   open = (id: string, run: string, records: Uint8Array): Reply<null> =>

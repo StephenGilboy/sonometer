@@ -13,8 +13,8 @@ export const GENERATED = "the-desk/generated";
 export const LIVE = "20301228T190200Z-live";
 
 /** A command of `sonometer` as it is built. */
-export function command(root: string, args: string[]): Answer {
-  const { status, stdout, stderr } = spawnSync(process.execPath, [BUILT, ...args], {
+export function command(root: string, args: string[], cli = BUILT): Answer {
+  const { status, stdout, stderr } = spawnSync(process.execPath, [cli, ...args], {
     ...{ cwd: root, encoding: "utf8", timeout: 60_000 },
   });
   assertPlain(stdout);

@@ -4,7 +4,7 @@ use super::checks::changed;
 use super::report::{EVAL, Now, assert_sentence, eval_now, now, of_cases, sound};
 use serde_json::json;
 use sonometer_core::answer::Status::{self, CantConclude, LeanOnIt, NotRunYet, ReadWithCare};
-use sonometer_core::answer::{NoRecords, Runs, Standing};
+use sonometer_core::answer::{NoRecords, Runs, Standing, answer};
 use sonometer_core::catalogue::Role;
 use sonometer_core::records::Recorded::Recorded;
 use sonometer_core::records::*;
@@ -40,12 +40,30 @@ fn standing_in(now: &Now, runs: &[Records], unreadable: &[&str]) -> Standing {
     let ids = unreadable.iter();
     ids.clone().for_each(|id| not_opened(&mut found[0], id));
     ids.rev().for_each(|id| not_opened(&mut found[1], id));
-    let [one, other] = now.read(|today| found.map(|runs| today.standing(EVAL, &runs)));
+    let [one, other] = now.read(|today| found.each_ref().map(|runs| today.standing(EVAL, runs)));
     assert_eq!(json!(one).to_string(), json!(other).to_string());
+    in_check(now, &found[0]);
     let all = one.run.iter().chain(&one.others);
     let remarks = all.flat_map(|it| &it.remarks).chain(&one.remarks);
     remarks.for_each(|it| assert_sentence(it));
     one
+}
+
+/// `sonometer check` says the same of the runs, and nothing else of the definitions.
+fn in_check(now: &Now, runs: &Runs) {
+    let (root, found, _) = now.inputs();
+    let mut expected = json!(answer(&root, &found));
+    let evals = expected["evals"].as_array_mut();
+    now.read(|today| {
+        for eval in evals.into_iter().flatten() {
+            let id = eval["id"].as_str().unwrap_or_default();
+            let mut standing = json!(today.standing(id, runs));
+            for field in ["status", "run", "others", "unreadable", "remarks"] {
+                eval[field] = standing[field].take();
+            }
+        }
+    });
+    assert_eq!(json!(now.read(|today| today.check(runs))), expected);
 }
 
 fn standing(runs: &[Records]) -> Standing {

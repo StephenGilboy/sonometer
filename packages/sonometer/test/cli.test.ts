@@ -133,7 +133,9 @@ Usage: sonometer check [--json]
 
   --json  Print the answer as JSON
 
-It reads .sonometer/ and the files that it names. It never opens an adapter, changes nothing, and calls no model.
+It reads .sonometer/ and the files that it names, and the records of each eval's runs in the results folder. When an eval has run live, it also reads the eval's adapter and the files that the adapter listed for that run, to see whether they have changed. It never runs an adapter, changes nothing, and calls no model.
+
+The exit code is about the definitions. No run changes it.
 
 Exit code 0: there is no problem.
 Exit code 1: there is at least one problem.

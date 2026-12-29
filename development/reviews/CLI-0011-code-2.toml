@@ -1,0 +1,65 @@
+# Part 1 of 5, round 2. The four findings of round 1 are settled, and nothing blocks. Two small findings stay open for a later part.
+story = "CLI-0011"
+kind = "code"
+round = 2
+pull_request = 103
+commit = "0672d1bc88fd7765f6e3532084b08732a6ee9ed4"
+verdict = "approve"
+reviewed_on = 2026-12-29
+# 20 changes to the core, each made alone in a copy, against `results` and `running`.
+broke = [
+  "NOT NOTICED: in `tested` of told.rs, the number of all entries, or of those cut off, given to `cut_off_sentence` in place of the misses. See the second finding",
+  "NOT NOTICED: in `named_misses`, the number of named entries given in place of all the misses. See the second finding",
+  "NOT NOTICED, and changes nothing that can be seen: in `tested`, cut-off answers counted among all entries and not only the missed ones, because an entry with no verdict is always a miss",
+  "`was_cut_off` (8): only the last call, only the first, any call in place of all, no call needed, a verdict that is there passed over, `went_wrong` not looked at, any `finish`, a call of any entry: `an_answer_that_was_cut_off_is_not_blamed_on_the_judge`",
+  "`named_misses` (3): the misses of every assertion: `an_answer_that_was_cut_off_excuses_no_other_assertion`. All entries with a result, or those cut off, in place of the misses: `an_answer_that_was_cut_off_is_not_blamed_on_the_judge`",
+  "`cut_off_sentence` (4): no words of its own for a single miss, or those words for one of several, none for when all were cut off, or those words always: `an_answer_that_was_cut_off_is_not_blamed_on_the_judge`",
+  "the last line after a Ctrl-C left out again: `a_test_that_was_whole_when_the_run_was_interrupted_is_told_to_be_over`",
+]
+not_checked = [
+  "A real model or Cloudflare. None was called. That a provider gives `length` for an answer that was cut off is taken from the plan.",
+  "A Ctrl-C at the keyboard during the judge's test. The interruptions were tried on the core.",
+  "Windows and macOS.",
+]
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/answer/words.rs:389, `was_cut_off`"
+what = """
+For part 2 or 5 of this story. `Unusable::NotTheObject` also covers an answer that does hold a whole object, so a narrow case of the first round's finding is left. Tried: the judge gives `{"reason":"x","verdict":"maybe"}`, goes on in prose and reaches its limit, both times. The same happens with an object without a `reason` and then blanks, with a verdict that is a number, and with a fence that is never closed. The report then says that there is no verdict "because the judge's answer was cut off", and advises a model that doesn't think. The judge had finished its object, and what was wrong with it was its own doing.
+It doesn't block: the rule is the one that round 1 asked for, both of its cases are settled, the entry still counts as missed, and no figure, status or exit code is wrong."""
+fix = """
+Don't excuse an answer when a whole JSON object can be read from its first `{` on. I tried it with a stream of `serde_json::Deserializer`: the four cases above lose the excuse, those with no text, with half an object or with prose alone keep it, and every test of `results` and `running` in the repository passes."""
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/running/judging.rs:687 and crates/sonometer-core/tests/results/words.rs:98"
+what = """
+For the next part that changes these tests. Two inputs of `cut_off_sentence` can be swapped with every test passing. The code is right today.
+1. The line after the judge's test is only tried with every entry missed and cut off. With one of several misses cut off, `cut_off_sentence(cut_off, cut_off)` would say "That one has no verdict".
+2. The report is only tried with a few misses. With six misses of which five were cut off, `first.len()` in place of `ids.len()` would say "None of those has a verdict"."""
+fix = "One case for each: `told` with a judge that is cut off in one entry and wrong in others, and a report with six misses of which five were cut off."
+
+# The four findings of round 1:
+#
+# 1. Settled. Both of its cases lose the excuse, and a judge whose answers are all cut off keeps it.
+# 2. Settled. The new test with two assertions fails when the assertion isn't looked at.
+# 3. Settled. "That one has no verdict", "One of them", "2 of them" and "None of those has a verdict" each come where they are true.
+# 4. Settled. The record that a Ctrl-C leaves for the last entry carries the last line of the test.
+#
+# The points to attack:
+#
+# 1. `was_cut_off` with fourteen mixes. Excused: both answers cut off, and no text at all with `length`, as from a model that spent its limit on
+#    thinking. Not excused: a whole answer before or after one that was cut off, a verdict that isn't allowed, an answer that a filter ended,
+#    a call with no answer, a call that wasn't taken, a call about a trial. The first finding is what is left.
+# 2. The wording is true and plain, but for the first finding. With misses of both kinds, only those cut off are counted.
+# 3. An interruption before each step of the test and in each open call, with a judge that is right, one that is cut off and one with a
+#    verdict that isn't allowed. The line that the test is over comes once and only when every entry has a result, never with entries left,
+#    and never again in the trials.
+# 4. The code that changed is `named_misses`, `was_cut_off`, `cut_off_sentence`, `tested` and one line of `next`, all for the findings.
+#    I built `main` at e80449d beside it and ran all seven evals of both examples with all seven scripts, 49 in all, those that are refused
+#    among them. The exit code, the report, `report.json` and `run.jsonl` are the same, but for times and ids. Standard error has the lines
+#    on the judge's test more and nothing less.
+#
+# The notes say what the code does. No test was weakened, no dependency is new, and nothing private is in the diff.
+# `pnpm verify` passed on this commit in my own session, with 681 of 683 TypeScript tests and two skipped. `check` is green on it.

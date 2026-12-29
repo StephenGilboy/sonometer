@@ -1,0 +1,103 @@
+# Part 2 of 5, round 1. Two findings block: a run can still pass its budget by Sonometer's own count without saying so, and a code for an
+# answer that was made is missed in some shapes, which frees the budget.
+story = "CLI-0011"
+kind = "code"
+round = 3
+pull_request = 104
+commit = "b1d4d6f161e476b35f5fc63bb548f23162ce7f20"
+verdict = "changes"
+reviewed_on = 2026-12-29
+# 30 changes to the core, each made alone in a copy, against `budget`, `provider`, `running`, `results` and `records`.
+broke = [
+  "NOT NOTICED: in `after`, input and output swapped where a report isn't believed. See the fourth finding",
+  "NOT NOTICED: `gives_a_reply` always true. A fifth call without an answer then has the reason of the stop in place of its own in its record. See the fourth finding",
+  "NOT NOTICED, and it hardly matters: a part of a token rounded down in `with_thinking`, and `error` read before `errors`, which only changes the code that is named",
+  "`after` (2): the limit left out beside a smaller output: `thinking_counts_for_as_much_as_it_can_have_used`. `MayBeOver` at exactly the budget: `a_call_that_may_have_thought_past_the_budget_stops_the_run`",
+  "tokens.rs (6): a 0 beside thinking that is shown, no total needed, more thinking than output believed, a missing output as 0, thinking inside the output counted twice, thinking above the limit passed over: the two tests on thinking in budget.rs",
+  "provider/mod.rs (3): a cached answer as no answer, 60 seconds as too long, 201 as a reply: a test in provider.rs for each",
+  "refused.rs (4): a blocked prompt as a refusal, any 402 as a refusal, all three codes needed, no codes in texts: `a_text_that_a_gateway_blocked_is_told_as_that`, `what_may_have_been_charged_is_never_a_refusal`",
+  "reply.rs (4): both names counted, cached input from another place, the total as the output, signs in place of bytes: a test in provider.rs for each",
+  "body.rs (2): no wish to be refused, another limit: `a_request_is_sent_with_the_model_the_limit_and_the_wish_to_be_refused`",
+  "records and reports (5): thinking not recorded without `usage`, `MayBeOver` not among the known reasons, a whole object excused, the last brace in place of the first, `usage` needed in old runs: a test for each in `running`, `results` and `records`",
+  "the two swaps of CLI-0011-code-2.toml, beside the 30: `a_judge_whose_answers_are_cut_off_is_told_as_that`, `an_answer_that_was_cut_off_is_not_blamed_on_the_judge`",
+]
+not_checked = [
+  "Any answer of Cloudflare. No model and no address of its API was called, and no sign-in was tried. Its documentation was read on 2026-12-29.",
+  "That the bytes held are the bytes sent. Nothing uses `body` for a call yet, so that is for the review of part 3.",
+  "Windows and macOS.",
+]
+
+[[finding]]
+blocking = true
+where = "crates/sonometer-core/src/run/mod.rs:555, `(Some(sentence), _)` in `close`, and `stopping`"
+what = """
+A run can still pass its budget by Sonometer's own count and not say so. Finding 2 of CLI-0011-plan-2.toml is only settled when nothing else ends the run.
+1. Another model in the answer. Tried: a budget that just covers one call, 9,000 bytes of thinking shown with no number, and `model-b` where `model-a` was asked for. The budget gives `MayBeOver`, and `close` drops it. The call, the end and so the report only name the other model. This isn't far-fetched: the page of `deepseek-v4.1-flash-1214` has an example that asks for one name and is answered under another, with thinking and no number for it. The plan lists a different name as something the first live run may meet.
+2. A Ctrl-C before the answer. The call then has the sentence, but the run ends as interrupted, and the report says only "It was interrupted."."""
+fix = "Say that the run may have spent more than its budget whatever ended it, in the record of the call and in the report. Keep the first reason as the reason. The report has to know the sentence when both stand together, so that it isn't \"a reason that this version of Sonometer doesn't know\". Test both cases, up to the words of the report."
+
+[[finding]]
+blocking = true
+where = "crates/sonometer-core/src/provider/refused.rs:94, `codes`"
+what = """
+2005, 2017 and 2030 say that the model may have run, and they are to win over everything. In these shapes they aren't seen. Each was tried with status 403 and gave `NotTaken`, which frees the budget:
+- `{"code":2017,"message":"Response blocked due to security configurations"}`, with the code at the top. Cloudflare's page on guardrails shows just these two fields and doesn't say what stands around them, nor which status comes with them
+- `{"errors":[{"code":10000,"error_chain":[{"code":2017}]}]}`, `{"error":{"error":{"code":2017}}}`, and one in `messages` or `result`
+- `2017.0`, and the field `errors` twice
+- the texts `AiGatewayError: 2017 Response blocked` without the second colon and `2017: Response blocked`, and a body that is only the text `AiGatewayError: 2017: Response blocked`
+A code that isn't seen under 429 is worse: the call counts as busy and is made up to four more times, and none of the tries is counted."""
+fix = "Look for these three in the whole body, and not in listed places: every `code` at any depth, and the three numbers as whole words in every text, also when the body isn't JSON. A false alarm only keeps a bound that could have been freed. The other codes can go on being read where they are now. Test each shape, one of them with 429."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/budget/tokens.rs:71, `with_thinking`"
+what = "Part 2. Finding 1 of CLI-0011-plan-2.toml asked for the limit in place of an output that can't be believed. That holds for one that is missing. An output of -1, and one of 0 beside an answer that has a text, count as 0. With 100 bytes, a limit of 50 and 5,000 bytes of thinking, 5,100 is spent, where an output of null gives 5,150."
+fix = "Take the limit when the output isn't a number above 0. Two rows in the table."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/budget.rs, `thinking_counts_for_as_much_as_it_can_have_used`"
+what = "Part 2. Thinking is only tested with a budget in tokens. With input and output swapped in the new `rates.most` of `after`, so that thinking is charged at the price of input, every test passes. Neither does a test notice when the fifth call without an answer loses its own reason in its record. The code is right today."
+fix = "One case with a budget in US dollars and an output that is dearer than the input, for what is spent and for `MayBeOver`. One look at `went_wrong` of the fifth call without an answer."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/provider/refused.rs:76, `why`"
+what = """
+Part 2. A status and a code that disagree are settled by the status. 3007 and 3008, a timeout and an aborted request, and 2002, a model that failed, free the budget under 403, and under 429 the call is made again. Beside 5004 in a 400 they free it too. Cloudflare's pages have them only with 408 and 500, which keep the bound, so this needs an answer that no page shows."""
+fix = "Let 2002, 3007 and 3008 keep the bound under any status, as the three codes do."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/provider/mod.rs:155, `named`, and refused.rs:80"
+what = """
+Part 2. Two sentences can send a person the wrong way.
+1. `named` gives the first code and not the one that decided. 3040 beside 3036 reads "has used up its allocation for the day (status 429, code 3040)", and 5004 beside 2017 names 5004.
+2. Every other 403 blames the sign-in. Cloudflare's page has 2042 and 2036, a gateway that is off or lacks a feature, and 2049, billing that isn't available, and says that a missing balance can come as 2021 there. None of them is cured by another token. The link leads to the codes of Workers AI, and these stand on the page of AI Gateway."""
+fix = "Name the code that decided. For these codes, name the AI Gateway or the credit, and link its page: https://developers.cloudflare.com/ai-gateway/reference/troubleshooting/."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/provider/reply.rs:67, `usage`"
+what = "Part 4. Of a reply that can be read, `usage` is kept whole, whatever it holds, beside the text, the tool calls, `finish_reason` and the model's name. Nothing in the core takes the token or the account out of it. In an error nothing but the status and whole numbers gets through, which holds."
+fix = "Part 4: the worker cuts both out of the body before the core sees it, as the plan says. Its test should have them in a text and in a field's name inside `usage` too."
+
+# The findings that this part was to settle:
+#
+# - CLI-0011-plan-2.toml 1: settled but for an output of 0 or below, the third finding. A 0 beside thinking that is shown counts as no
+#   number, and the same text under both names counts once.
+# - 2: settled for the last call and for one before it, but not beside another reason, the first finding.
+# - 3: settled. 4: the order and `HIT` are settled, the places aren't, the second finding. 5: settled.
+# - CLI-0011-code-2.toml 1 and 2: settled. Both swaps of the second are noticed now.
+#
+# The other points to attack:
+#
+# - Cached input is counted once and only inside the input. One above the input isn't believed.
+# - `body` carries every field of `Request`, in order.
+# - Dry runs: I built `main` at e13b222 beside this commit and ran all seven evals of both examples with all seven scripts, 49 in all, and
+#   the harbour desk again with its complete adapter. The exit code, what is printed, `report.json` and `run.jsonl` are the same, but for
+#   times, ids and the two new fields, which say "not recorded".
+# - Old runs: six runs recorded by `main` give the same `check` and `report` on this commit.
+#
+# No test was weakened, no dependency is new, and nothing private is in the diff.
+# `pnpm verify` passed on this commit in my own session, and `check` is green on it.

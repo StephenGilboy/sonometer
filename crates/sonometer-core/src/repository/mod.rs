@@ -2,6 +2,7 @@
 
 mod exceptions;
 mod hidden;
+mod ignored;
 mod input;
 mod requirements;
 mod sonometer;
@@ -13,6 +14,7 @@ use crate::project::{self, Definition, Known};
 pub use crate::project::{Cases, Eval, FileKind, NamedFile, SelectedCase};
 use crate::validity;
 pub use exceptions::{Change, Exception, Threshold};
+pub use ignored::{Placed, folder_parts, folders, hidden_by, hidden_folder};
 pub use input::{Blocked, DataFile, Definitions, Folder, SourceFile};
 pub use sonometer::{CachedInput, Price, Prices};
 use std::collections::{BTreeMap, BTreeSet};
@@ -47,6 +49,15 @@ pub struct Repository {
     /// The id of each requirement that no eval names, or, when they can't all
     /// be told, the files that are the reason.
     pub requirements_not_tested: Result<Vec<String>, Vec<String>>,
+}
+
+/// The prices in `sonometer.toml`. There are none when it can't be read.
+pub fn prices(root: &Folder<Definitions>) -> Prices {
+    let Folder::Open(definitions) = root else {
+        return Prices::default();
+    };
+    let table = definitions.sonometer.table(SONOMETER).ok();
+    table.map(sonometer::prices).unwrap_or_default()
 }
 
 /// The folder results are written to, from what was found of `sonometer.toml`,
@@ -170,6 +181,41 @@ fn has_unread(root: &Folder<Definitions>, found: &BTreeMap<String, DataFile>) ->
         || definitions.requirements.is_unread()
         || definitions.exceptions.is_unread()
         || !check_data_files(root, found).is_empty()
+}
+
+/// The files that a run of an eval needs, and whether one of them is there and
+/// can't be read.
+pub(crate) struct NeededFiles {
+    pub paths: BTreeSet<String>,
+    pub has_unread: bool,
+}
+
+/// `eval` is one that was read, so its project file was too.
+pub(crate) fn needed_files(
+    root: &Folder<Definitions>,
+    found: &BTreeMap<String, DataFile>,
+    eval: &Eval,
+) -> NeededFiles {
+    let id = eval.id.as_deref().unwrap_or_default();
+    let named = about_eval(root, found, id, |eval, _| project::files_of(eval));
+    let mut data = named.unwrap_or_default();
+    data.retain(|file| file.kind != FileKind::Adapter);
+    let is_unread = |path: &String| found.get(path).is_some_and(|it| it.value(path).is_err());
+    let own = match root {
+        Folder::Open(it) => [&it.sonometer, &it.requirements, &it.exceptions]
+            .into_iter()
+            .any(SourceFile::is_unread),
+        _ => true,
+    };
+    let data = data.into_iter().map(|file| file.path).collect::<Vec<_>>();
+    NeededFiles {
+        has_unread: own || data.iter().any(is_unread),
+        paths: [SONOMETER, REQUIREMENTS, EXCEPTIONS, &eval.file]
+            .into_iter()
+            .map(str::to_string)
+            .chain(data)
+            .collect(),
+    }
 }
 
 fn evals_with_cases<'a>(

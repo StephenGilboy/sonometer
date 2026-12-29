@@ -16,7 +16,7 @@ const STOPPING_RULE: Field = required(
     "Write `fixed`, `budget`, `first_success` or `until_reached`.",
 );
 
-const BUDGET: Field = required(
+pub const BUDGET: Field = required(
     "budget",
     Kind::Table,
     "Write `budget = { amount = 90000, unit = \"tokens\" }` with this eval's own amount.",

@@ -1,5 +1,7 @@
 //! The figures of a run, worked out from its records.
 
+#[path = "results/answer.rs"]
+mod answer;
 #[path = "results/any_run.rs"]
 mod any_run;
 #[path = "results/compared.rs"]
@@ -16,3 +18,4 @@ mod rate;
 mod signs;
 #[path = "results/spent.rs"]
 mod spent;
+mod terms;

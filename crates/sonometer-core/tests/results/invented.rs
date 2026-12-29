@@ -255,18 +255,26 @@ impl Written {
         self
     }
 
+    /// The records as they are written.
+    pub fn text(&self) -> String {
+        self.records.iter().flat_map(line).collect()
+    }
+
     /// The run as it is read back when it was cut off here.
     pub fn cut_off(self) -> Records {
-        let text: String = self.records.iter().flat_map(line).collect();
-        match read(text.as_bytes()) {
+        match read(self.text().as_bytes()) {
             Ok(records) => records,
             Err(why) => unreachable!("{}", why.sentence),
         }
     }
 
-    pub fn ended(self, why: Why) -> Records {
+    pub fn with_end(self, why: Why) -> Self {
         let at = "2026-12-28T19:04:59Z".into();
-        self.record(Record::End(End { at, why })).cut_off()
+        self.record(Record::End(End { at, why }))
+    }
+
+    pub fn ended(self, why: Why) -> Records {
+        self.with_end(why).cut_off()
     }
 
     pub fn done(self) -> Records {

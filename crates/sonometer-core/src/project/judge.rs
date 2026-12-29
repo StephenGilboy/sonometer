@@ -42,9 +42,12 @@ pub fn file(judge: &Table) -> Option<&str> {
     }
 }
 
+pub fn is_private(judge: &Table) -> bool {
+    matches!(validation_set(judge), Some(ValidationSet::Private))
+}
+
 pub fn check(place: &Place, judge: &Table, known: &Known) -> Vec<Finding> {
-    let is_private = matches!(validation_set(judge), Some(ValidationSet::Private));
-    let private = is_private.then(|| {
+    let private = is_private(judge).then(|| {
         place.not_known(
             VALIDATION_SET.name,
             "This validation set is private and cannot be read here.",

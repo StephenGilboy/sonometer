@@ -9,7 +9,7 @@ use sonometer_core::records::*;
 use sonometer_core::results::{Cost, RoleTokens};
 use std::collections::BTreeMap;
 
-fn price(model: &str, input: f64, output: f64) -> Value {
+pub fn price(model: &str, input: f64, output: f64) -> Value {
     json!({
         "provider": "example", "model": model,
         "input_per_million": input, "output_per_million": output,
@@ -17,7 +17,7 @@ fn price(model: &str, input: f64, output: f64) -> Value {
     })
 }
 
-fn call(role: Role, within: Within, tokens: Option<(u64, u64, Option<u64>)>) -> Call {
+pub fn call(role: Role, within: Within, tokens: Option<(u64, u64, Option<u64>)>) -> Call {
     let model = match role {
         Role::Target => "model-a",
         Role::Attacker => "an-attacker",
@@ -45,7 +45,7 @@ fn call(role: Role, within: Within, tokens: Option<(u64, u64, Option<u64>)>) -> 
 }
 
 /// It may have used tokens all the same.
-fn no_answer() -> Call {
+pub fn no_answer() -> Call {
     Call {
         came_back: CameBack::NoAnswer,
         ..call(Role::Target, turn(1), None)
@@ -54,7 +54,7 @@ fn no_answer() -> Call {
 
 /// A run of two trials with these calls in the first, and one call of the target
 /// in the second.
-fn written(calls: Vec<Call>) -> Written {
+pub fn written(calls: Vec<Call>) -> Written {
     let model = |model: &str| Model {
         provider: "example".into(),
         model: model.into(),
@@ -75,11 +75,11 @@ fn written(calls: Vec<Call>) -> Written {
     add(written.trials("a", &[P]), last).trials("a", &[P])
 }
 
-fn turn(trial: u64) -> Within {
+pub fn turn(trial: u64) -> Within {
     Within::Turn { trial, turn: 1 }
 }
 
-fn a_million_for_a_dollar() -> [Value; 2] {
+pub fn a_million_for_a_dollar() -> [Value; 2] {
     [price("model-a", 1.0, 1.0), price("a-judge", 2.0, 10.0)]
 }
 

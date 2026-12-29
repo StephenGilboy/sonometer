@@ -105,12 +105,13 @@ pub struct NotOpened {
     pub why: NoRecords,
 }
 
-/// The run that was named, and the ids of those that are there.
+/// The run that was named, and the ids of those that are there. They are null when
+/// nobody could look.
 #[derive(Deserialize, TS)]
 pub struct NoRun {
     pub reading: Reading,
     pub asked: AskedReport,
-    pub runs: Vec<String>,
+    pub runs: Option<Vec<String>>,
 }
 
 /// A run that somebody asks for.

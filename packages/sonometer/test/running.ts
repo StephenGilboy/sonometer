@@ -2,10 +2,11 @@
 // adapter can be played.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readdirSync, readFileSync } from "node:fs";
+import { appendFileSync, cpSync, readdirSync, readFileSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import type { Record } from "../types/answers.d.ts";
 import { ADAPTER, type Fixture, repository, THE_CHAT } from "./fixtures.ts";
+import { temporaryFolder } from "./repository.ts";
 import { assertPlain } from "./terms.ts";
 
 const PACKAGE = join(import.meta.dirname, "..");
@@ -13,6 +14,17 @@ export const BUILT: string = join(
   PACKAGE,
   JSON.parse(readFileSync(join(PACKAGE, "package.json"), "utf8")).bin.sonometer,
 );
+
+/** A copy of the built package with this at the end of its core. */
+export function withCore(t: Parameters<typeof temporaryFolder>[0], script: string): string {
+  const folder = temporaryFolder(t);
+  for (const part of ["package.json", "dist", "wasm"]) {
+    cpSync(join(PACKAGE, part), join(folder, part), { recursive: true });
+  }
+  symlinkSync(join(PACKAGE, "node_modules"), join(folder, "node_modules"));
+  appendFileSync(join(folder, "wasm/sonometer_wasm.js"), `\n${script}\n`);
+  return join(folder, "dist/cli.js");
+}
 
 export const EVAL = "the-chat/planted-text";
 export const RUNS = `.sonometer/results/${EVAL}`;

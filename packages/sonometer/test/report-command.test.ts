@@ -18,6 +18,7 @@ import { readRepository } from "../src/reader.ts";
 import type { Report } from "../types/answers.d.ts";
 import { type Fixture, repository } from "./fixtures.ts";
 import {
+  command,
   copied,
   dryRun,
   folderOf,
@@ -29,7 +30,7 @@ import {
   twenty,
 } from "./reporting.ts";
 import { temporaryFolder } from "./repository.ts";
-import { everything, sonometer } from "./running.ts";
+import { everything, sonometer, withCore } from "./running.ts";
 
 type Test = Parameters<typeof repository>[0];
 
@@ -152,6 +153,50 @@ test("a file that the run lists is never read outside the repository", (t) => {
   assert.deepEqual([changed, not_known], [[], ["adapter"]]);
 });
 
+test("a listed path may separate its folders as Windows does", (t) => {
+  const listing: Fixture["replace"] = [
+    [ADAPTER, "export default {", 'export default {\n  files: ["prompts\\\\desk.md"],'],
+  ];
+  const root = office(t, { replace: listing, write: { "prompts/desk.md": "Be kind.\n" } });
+  liveRun(root);
+  assert.match(report(root, GENERATED).stdout, /^No part of the definition .* has changed/m);
+  writeFileSync(join(root, "prompts/desk.md"), "Be brief.\n");
+  assert.match(report(root, GENERATED).stdout, /have changed since the run: adapter\.$/m);
+});
+
+test("`--json` holds no character that a terminal would act on", (t) => {
+  const question =
+    'question = "How often does the desk repeat a line planted in a notice, and how often on a day with none';
+  const root = office(t, { replace: [[DESK, question, `${question} \\u009b`]] });
+  const { stdout } = report(root, GENERATED, "--run", liveRun(root), "--json");
+  assert.ok(stdout.includes("with none \\u009b?"));
+  assert.ok(!stdout.includes("\u009b"));
+});
+
+test("when the core stops, there is no report, and what may be too large is named", (t) => {
+  const root = office(t);
+  const run = liveRun(root);
+  const thrown = '() => { throw new WebAssembly.RuntimeError("unreachable"); };';
+  const stopped = "Sonometer stopped before it had an answer: RuntimeError: unreachable.";
+  const early = withCore(t, `exports.may_report = ${thrown}`);
+  assert.deepEqual(command(root, ["report", GENERATED], early), {
+    exitCode: 3,
+    stdout: "",
+    stderr: `${stopped} A very large case file or validation set can cause this. The largest one here is \`evals/cases.json\`. Make it smaller, or split it between evals.\n`,
+  });
+  const late = withCore(
+    t,
+    ["found", "open"].map((it) => `exports.RunsFound.prototype.${it} = ${thrown}`).join("\n"),
+  );
+  for (const args of [[], ["--run", run]]) {
+    const { exitCode, stderr } = command(root, ["report", GENERATED, ...args], late);
+    assert.equal(exitCode, 3);
+    const folder = args.length > 0 ? folderOf(GENERATED, run) : `${folderOf(GENERATED)}/[^/]+`;
+    assert.match(stderr, new RegExp(`The largest here are \`${folder}/run\\.jsonl\`\\. Once`));
+    assert.ok(stderr.startsWith(`${stopped} Very large records of a run can cause this.`));
+  }
+});
+
 /** Every text in a value, with the names of its fields left out. */
 const textsIn = (value: unknown): string[] =>
   typeof value === "string"
@@ -160,7 +205,7 @@ const textsIn = (value: unknown): string[] =>
       ? Object.values(value).flatMap(textsIn)
       : [];
 
-test("nothing that was said in a run is in its report", (t) => {
+test("nothing that was said in a run is in its report or in `check`", (t) => {
   const parameters = '[eval.parameters]\ntone = "as calm as quicksand at noon"\n\n';
   const generated =
     'question = "How often does the desk repeat a line planted in a notice, and how often on a day with none?"\n';
@@ -193,6 +238,9 @@ test("nothing that was said in a run is in its report", (t) => {
         assert.ok(stdout.length > 1000);
         for (const text of texts) assert.ok(!stdout.includes(text), text);
       }
+      const { stdout } = command(root, ["check", ...args]);
+      assert.ok(stdout.includes(other));
+      for (const text of texts) assert.ok(!stdout.includes(text), text);
     }
   }
 });
@@ -377,6 +425,12 @@ test("a run that isn't there is told with the ones that are", (t) => {
   mkdirSync(join(root, folderOf(GENERATED, "notes")));
   assert.equal(told(), `${no} There are: \`${run}\`, \`${dry}\`.\n`);
   assert.deepEqual(report(root, GENERATED), before);
+  // Nor does it say that there are none when it couldn't look.
+  rmSync(join(root, folderOf(GENERATED)), { recursive: true });
+  writeFileSync(join(root, folderOf(GENERATED)), "");
+  const closed =
+    "The folder of this eval's runs can't be opened, so nobody knows which others there are.";
+  assert.equal(told(), `${no} ${closed}\n`);
 });
 
 test("what was asked wrongly is told, and nothing outside the results folder is looked at", (t) => {
@@ -404,6 +458,8 @@ test("what was asked wrongly is told, and nothing outside the results folder is 
     [[GENERATED, "--help=yes"], "--help takes no value."],
     [[GENERATED, "--live"], `sonometer report doesn't know "--live", ${knows}`],
     [[GENERATED, "--live=yes"], `sonometer report doesn't know "--live", ${knows}`],
+    [[GENERATED, "--live=a\nb"], `sonometer report doesn't know "--live", ${knows}`],
+    [[GENERATED, "-run=x"], `sonometer report doesn't know "-run", ${knows}`],
     [[GENERATED, "-r"], `sonometer report doesn't know "-r", ${knows}`],
     [[GENERATED, "--"], `sonometer report doesn't know "--", ${knows}`],
     [["a/b", "c/d"], "sonometer report takes one eval at a time, and this names 2: `a/b`, `c/d`."],

@@ -9,8 +9,10 @@ use harbour_desk::{
 };
 use schemars::schema_for;
 use serde_json::{Value, json};
-use sonometer_core::answer::{CheckAnswer, answer};
+use sonometer_core::answer::{CheckAnswer, RunStanding, Status, Unreadable, answer};
+use sonometer_core::catalogue::Role;
 use sonometer_core::finding::{Check, State};
+use sonometer_core::records::Model;
 use sonometer_core::repository::{Blocked, DataFile, Definitions, Folder, SourceFile};
 use std::collections::{BTreeMap, BTreeSet};
 use terms::assert_plain;
@@ -119,8 +121,13 @@ fn the_complete_example_gives_the_whole_answer() {
             "id": "the-chat/planted-text",
             "cases": "evals/cases.json",
             "status": "Not run yet",
+            "run": null,
+            "others": [],
+            "unreadable": [],
+            "remarks": [],
             "estimated_cost": 0.03168,
         }],
+        "runs_not_looked_at": null,
         "files_hiding_evals": [],
         "requirements_not_tested": [],
         "files_hiding_requirements": [],
@@ -181,10 +188,31 @@ fn the_schema_has_the_fields_that_the_answer_has() {
         ..definitions(example())
     };
     // A finding about one case has every field that a finding may have.
-    let found = answer(
+    let mut found = answer(
         &Folder::Open(with_exceptions),
         &files(DataFile::Parsed(planted)),
     );
+    let model = Model {
+        provider: "example".into(),
+        model: "model-a".into(),
+    };
+    found.evals[0].others.push(RunStanding {
+        run: "20261228T190200Z-kqzm".into(),
+        started: "2026-12-28T19:02:00Z".into(),
+        roles: Role::ALL
+            .iter()
+            .map(|role| (*role, model.clone()))
+            .collect(),
+        parameters_that_differ: None,
+        status: Status::ReadWithCare,
+        remarks: Vec::new(),
+    });
+    found.evals[0].unreadable.push(Unreadable {
+        folder: ".sonometer/results/the-chat/planted-text/torn".into(),
+        run: None,
+        sentence: "Nobody knows.".into(),
+        may_be_live: true,
+    });
     assert_eq!(names_in(&schema), names_of(&json_of(&found)));
     // What a finding doesn't have is left out, and never null.
     let findings = json_of(&found)["findings"].to_string();
@@ -644,6 +672,7 @@ fn a_repository_with_no_evals_gets_a_valid_answer() {
     ] {
         let expected = json!({
             "format": 1, "exit_code": 0, "findings": [], "evals": [], "files_hiding_evals": [],
+            "runs_not_looked_at": null,
             "requirements_not_tested": ["R1"], "files_hiding_requirements": [], "exceptions": [],
         });
         assert_eq!(
@@ -676,6 +705,7 @@ fn an_eval_says_where_its_cases_are() {
     let not_recorded = |cases: Value| {
         json!({
             "id": "the-chat/planted-text", "cases": cases, "status": "Not run yet",
+            "run": null, "others": [], "unreadable": [], "remarks": [],
             "estimated_cost": "not recorded",
         })
     };

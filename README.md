@@ -11,7 +11,7 @@ A repository adds Sonometer as a package and keeps its eval definitions in a `.s
 | `sonometer init` | Sets up `.sonometer/` in a repository, with skills that tell an agent how to write an eval |
 | `sonometer list` | Shows the building blocks an eval can use |
 | `sonometer plan` | Says how much a number of cases and trials can tell you |
-| `sonometer check` | Finds what is wrong with your evals before you spend money on them |
+| `sonometer check` | Finds what is wrong with your evals before you spend money on them, and says how each stands by its live runs |
 | `sonometer run <eval> --dry` | Plays an eval with a script in place of the model, and shows whether it can pass and fail |
 | `sonometer report <eval>` | Says what a run of an eval found, and how much weight it can bear |
 

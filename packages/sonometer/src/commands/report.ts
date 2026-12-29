@@ -6,9 +6,8 @@ import { mayReport } from "../core.ts";
 import { escaped, json } from "../escape.ts";
 import { readRepository } from "../reader.ts";
 import { reportText } from "../report.ts";
-import { type Asked, reportOf } from "../runs.ts";
-import { stopped } from "../stopped.ts";
-import { largest } from "./check.ts";
+import { type Asked, type Handed, reportOf } from "../runs.ts";
+import { largest, stopped } from "../stopped.ts";
 import { noEval } from "./run.ts";
 
 export const report: Command = {
@@ -30,12 +29,13 @@ Exit code 3: there is no answer.`,
     if (typeof asked === "string") return refuse([asked]);
     const root = realpathSync(process.cwd());
     const reading = readRepository(root);
+    const handed: Handed = {};
     try {
       const { id } = asked;
       if (id === undefined) return refuse([noEval(reading, "Name the eval to report on.")]);
-      return answer(root, reading, { ...asked, id }, asked.json);
+      return answer(root, reading, { ...asked, id }, asked.json, handed);
     } catch (error) {
-      return stopped(error, largest(reading));
+      return stopped(error, largest(reading, handed.largest));
     }
   },
 };
@@ -45,12 +45,18 @@ const refuse = (sentences: string[]): Outcome => ({
   exitCode: 2,
 });
 
-function answer(root: string, reading: Reading, asked: Asked, asJson: boolean): Outcome {
+function answer(
+  root: string,
+  reading: Reading,
+  asked: Asked,
+  asJson: boolean,
+  handed: Handed,
+): Outcome {
   const { id, run } = asked;
   const may = mayReport({ reading, asked: { eval: id, run: run ?? null } });
   if ("refused" in may) return refuse([may.refused]);
   const { results } = may.ready;
-  const came = reportOf(root, reading, results, asked);
+  const came = reportOf(root, reading, results, asked, handed);
   if ("none" in came) return refuse(came.none);
   const { report, exit_code: exitCode } = came.reported;
   const folder = `${results}/${id}/${report.run}`;

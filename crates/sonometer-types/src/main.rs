@@ -9,7 +9,7 @@ use sonometer_core::adapter::{
 };
 use sonometer_core::answer::{
     AskedReport, CameTo, CheckAnswer, Dollars, EndedBy, EvalAnswer, MayReport, MaybeReport,
-    NoRecords, NotRecorded, Remarks, Report, ReportAnswer, Status,
+    NoRecords, NotRecorded, Remarks, Report, ReportAnswer, RunStanding, Status, Unreadable,
 };
 use sonometer_core::budget::Reported;
 use sonometer_core::catalogue::{Control, Entry, EntryKind, Input, Metric, Role, Score, Scorer};
@@ -107,6 +107,8 @@ fn types() -> String {
         declaration::<NotRecorded>(&config),
         declaration::<Dollars>(&config),
         declaration::<EvalAnswer>(&config),
+        declaration::<RunStanding>(&config),
+        declaration::<Unreadable>(&config),
         declaration::<Threshold>(&config),
         declaration::<Change>(&config),
         declaration::<Exception>(&config),

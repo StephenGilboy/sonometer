@@ -71,6 +71,14 @@ impl RunsFound {
         }
     }
 
+    /// A `Reply<CheckAnswer>`, with how each eval stands by its runs.
+    pub fn check(&self, hashes: &str) -> String {
+        match read(hashes) {
+            Err(sentence) => written(Reply::<()>::Refused(sentence)),
+            Ok(hashes) => self.today(&hashes, |today| Ok(today.check(&self.runs))),
+        }
+    }
+
     /// A `Reply<null>`, which is refused when the run that was named can't be read.
     pub fn open(&mut self, eval: &str, run: &str, records: &[u8]) -> String {
         let read = answer::read_one(&self.results, eval, run, records);

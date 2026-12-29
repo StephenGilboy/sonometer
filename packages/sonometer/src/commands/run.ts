@@ -12,8 +12,8 @@ import { noticeExit } from "../exit.ts";
 import { readRepository } from "../reader.ts";
 import { reportText } from "../report.ts";
 import { lateError, type Ran, type Reported, runEval, type World } from "../run.ts";
-import { NO_ANSWER, stopped } from "../stopped.ts";
-import { finding, largest } from "./check.ts";
+import { largest, NO_ANSWER, stopped } from "../stopped.ts";
+import { finding } from "./check.ts";
 
 const DRY =
   "--dry plays the eval with a script in place of every model, so it calls none and spends nothing.";

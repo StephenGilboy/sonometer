@@ -31,6 +31,8 @@ const headers = {
   authorization: `Bearer ${token}`,
   "content-type": "application/json",
   accept: "application/json",
+  // Nobody here unpacks an answer, and an error's code has to be seen.
+  "accept-encoding": "identity",
   // An account can have a gateway, which could answer from its cache, ask again
   // by itself and keep a log.
   "cf-aig-skip-cache": "true",

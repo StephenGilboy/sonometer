@@ -95,14 +95,18 @@ pub fn may_start(
     };
     let needed = needed_files(root, found, eval);
     let findings = problems(&repository, &wanted.eval, &needed.paths);
+    let of_models = asks.as_ref().map(|it| models(&repository, it, wanted));
     if !findings.is_empty() {
+        // A dry run costs nothing to try again, so it tells its findings alone.
+        let is_live = matches!(wanted.plays, Plays::Live(_));
+        let of_models = of_models.filter(|_| is_live).unwrap_or_default();
         return MayStart::Problems {
             findings,
             exit_code: match wanted.plays {
                 Plays::Script(_) if !needed.has_unread => 1,
                 _ => 2,
             },
-            gaps,
+            gaps: [of_models, gaps].concat(),
         };
     }
     let about = about(root, found, &wanted.eval);
@@ -114,7 +118,7 @@ pub fn may_start(
         about
             .as_ref()
             .and_then(|it| Some(never_asked(wanted.plays.script()?, it))),
-        asks.as_ref().map(|it| models(&repository, it, wanted)),
+        of_models,
         results.map(|it| hides_definitions(root, it)),
     ];
     let reasons: Vec<String> = reasons.into_iter().flatten().flatten().collect();
@@ -206,21 +210,19 @@ fn no_such_script(script: &str) -> Vec<String> {
 }
 
 /// What is wrong with the models that were asked for, or else with the budget
-/// for them.
+/// for them. A live run is told both at once.
 fn models(repository: &Repository, asks: &Asks, wanted: &Wanted) -> Vec<String> {
     let Some(roles) = &asks.roles else {
         return Vec::new();
     };
-    match models_of(roles, wanted) {
-        Err(faults) => faults,
-        Ok(roles) => {
-            let start = asks
-                .budget
-                .as_ref()
-                .map(|budget| start(repository, &roles, budget));
-            start.and_then(Result::err).unwrap_or_default()
-        }
+    let Chosen { faults, sure, .. } = chosen(roles, wanted);
+    if !faults.is_empty() && matches!(wanted.plays, Plays::Script(_)) {
+        return faults;
     }
+    let budget = asks.budget.as_ref();
+    let started = budget.map(|budget| start(repository, &sure, budget));
+    let of_budget = started.and_then(Result::err).unwrap_or_default();
+    [faults, of_budget].concat()
 }
 
 pub(super) fn start(
@@ -249,10 +251,29 @@ pub(super) fn models_of(
     roles: &BTreeMap<Role, Model>,
     wanted: &Wanted,
 ) -> Result<BTreeMap<Role, Model>, Vec<String>> {
+    let Chosen { faults, sure, .. } = chosen(roles, wanted);
+    match faults.is_empty() {
+        true => Ok(sure),
+        false => Err(faults),
+    }
+}
+
+pub(super) struct Chosen {
+    /// What is wrong with a `--model`.
+    faults: Vec<String>,
+    /// The roles whose model is known. Without a fault, all of them.
+    pub sure: BTreeMap<Role, Model>,
+    /// The provider of every role, which `--model` never changes.
+    pub providers: BTreeMap<Role, String>,
+}
+
+pub(super) fn chosen(roles: &BTreeMap<Role, Model>, wanted: &Wanted) -> Chosen {
     let mut models = roles.clone();
     let mut named = BTreeSet::new();
     let mut faults = Vec::new();
+    let mut unsure = BTreeSet::<Role>::new();
     for typed in &wanted.models {
+        let before = faults.len();
         match one_model(typed) {
             Err(fault) => faults.push(fault),
             Ok((role, _)) if !named.insert(role) => faults.push(format!(
@@ -268,10 +289,17 @@ pub(super) fn models_of(
                 )),
             },
         }
+        if faults.len() > before {
+            let role = typed.split('=').next();
+            unsure.extend(Role::ALL.iter().filter(|it| Some(it.name()) == role));
+        }
     }
-    match faults.is_empty() {
-        true => Ok(models),
-        false => Err(faults),
+    models.retain(|role, _| !unsure.contains(role));
+    let provider = |(role, model): (&Role, &Model)| (*role, model.provider.clone());
+    Chosen {
+        faults,
+        sure: models,
+        providers: roles.iter().map(provider).collect(),
     }
 }
 

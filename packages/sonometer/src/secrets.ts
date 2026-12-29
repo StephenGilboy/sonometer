@@ -6,25 +6,37 @@ const REMOVED = "[removed]";
  * JSON without the secrets in its texts and names, however they are escaped, and
  * without halves of letter pairs. Numbers stay as they are. Of what isn't JSON
  * only the short numbers are left, because one may be the code of an error and
- * nobody could use the rest.
+ * nobody could use the rest. One that is written as a code still reads as one.
  */
-export const withoutSecrets = (text: string, secrets: readonly string[]): string =>
-  cutJson(text, secrets) ?? numbersOf(text);
-
-const numbersOf = (text: string) =>
-  text
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter((word) => /^\d{1,5}$/.test(word))
-    .join(" ");
-
-/** Nothing when it isn't JSON. */
-function cutJson(json: string, secrets: readonly string[]): string | undefined {
+export function withoutSecrets(text: string, secrets: readonly string[]): string {
   try {
-    JSON.parse(json);
+    JSON.parse(text);
   } catch {
-    return undefined;
+    return numbersOf(cutOut(text, secrets));
   }
-  return cutTexts(json, secrets);
+  return cutTexts(text, secrets);
+}
+
+/** An escaped line break would hide the number after it. */
+const numbersOf = (text: string) => {
+  const plain = text
+    .replace(/\\u([0-9a-f]{4})/gi, (_, code) => String.fromCharCode(Number.parseInt(code, 16)))
+    .replace(/\\[nrt]/g, " ");
+  const numbers = plain.matchAll(/(Error: )?(?<![\p{L}\p{N}])(\d{1,5})(?![\p{L}\p{N}])(:)?/gu);
+  return [...numbers].map(([, name = "", number, colon = ""]) => name + number + colon).join(" ");
+};
+
+/**
+ * Each sign of a secret may stand as itself or escaped, also more than
+ * once, such as in the arguments of a tool call, which are JSON inside JSON.
+ */
+function cutOut(text: string, secrets: readonly string[]): string {
+  const signOf = (sign: string) => {
+    const code = sign.charCodeAt(0).toString(16).padStart(2, "0");
+    return `\\\\{0,8}(?:\\x${code}|u00${code})`;
+  };
+  const patterns = secrets.map((it) => new RegExp([...it].map(signOf).join(""), "gi"));
+  return patterns.reduce((cut, pattern) => cut.replace(pattern, REMOVED), text);
 }
 
 /** Written by hand, because a pattern would fail on a text of some megabytes. */
@@ -43,11 +55,6 @@ function cutTexts(json: string, secrets: readonly string[]): string {
 
 function cutText(literal: string, secrets: readonly string[]): string {
   const text: string = JSON.parse(literal);
-  let cut = text.toWellFormed();
-  for (const secret of secrets) {
-    cut = cut.replace(new RegExp(secret.replace(/\W/g, "\\$&"), "gi"), REMOVED);
-  }
-  // The arguments of a tool call are JSON themselves, with escapes of their own.
-  if (cut.includes("\\")) cut = cutJson(cut, secrets) ?? cut;
+  const cut = cutOut(text.toWellFormed(), secrets);
   return cut === text ? literal : JSON.stringify(cut);
 }

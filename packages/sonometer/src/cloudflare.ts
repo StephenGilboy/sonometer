@@ -103,6 +103,9 @@ export class Cloudflare {
       const sentence = "The part of Sonometer that calls Cloudflare has ended, so no call can go.";
       return { not_taken: { sentence } };
     }
+    if (cut.aborted) {
+      return { not_taken: { sentence: "The run was cut before this call went out." } };
+    }
     const after = afterTry({ tried: await this.send(run.sending(), cut), refusals });
     return "end" in after ? after.end : after;
   };

@@ -77,6 +77,7 @@ test("one request goes out, with the texts of the run in its body alone", async 
   assert.deepEqual([method, path, sent], ["POST", PATH, body]);
   assert.deepEqual(headers, {
     accept: "application/json",
+    "accept-encoding": "identity",
     authorization: `Bearer ${SIGN_IN.token}`,
     "cf-aig-collect-log": "false",
     "cf-aig-max-attempts": "1",
@@ -178,6 +179,39 @@ test("a cut closes the request", async (t) => {
   await closed.promise;
 });
 
+test("nothing goes out once the run is cut", async (t) => {
+  const { address, received } = await standIn(t, (response) =>
+    json(response, 200, chat(MODEL, "Hm.")),
+  );
+  const { ask } = await connected(t, address);
+  const came = await ask("{}", 0, AbortSignal.abort());
+  assert.deepEqual(came, { not_taken: { sentence: "The run was cut before this call went out." } });
+  assert.equal(said(await ask()), "Hm.");
+  assert.equal(received.length, 1);
+});
+
+test("a call that was refused often enough is over", async (t) => {
+  const busy = { errors: [{ code: 3040, message: "" }] };
+  const { address } = await standIn(t, (response) => json(response, 429, busy));
+  const { ask } = await connected(t, address);
+  assert.ok("wait" in (await ask("{}", 3)));
+  const came = await ask("{}", 4);
+  assert.ok("not_taken" in came);
+  assert.match(came.not_taken.sentence, /too busy for the same call 5 times/);
+});
+
+test("an answer that is too long is not read on", async (t) => {
+  const closed = Promise.withResolvers<void>();
+  const { address } = await standIn(t, (response) => {
+    response.on("close", closed.resolve);
+    // It never ends.
+    response.writeHead(200).write("a".repeat(8 * 1024 * 1024 + 1));
+  });
+  const { ask } = await connected(t, address);
+  assert.equal(failed(await ask()), "The answer of Cloudflare was too long to be read.");
+  await closed.promise;
+});
+
 test("a worker that ends leaves an open request without an answer, and sends no other", async (t) => {
   const { address, received } = await standIn(t, () => void cloudflare.close());
   const { cloudflare, ask } = await connected(t, address);
@@ -235,13 +269,39 @@ test("neither secret comes back in an answer, however it is written", async (t) 
 });
 
 test("a code in an answer that isn't JSON is still seen", async (t) => {
-  const { address } = await standIn(t, (response) =>
-    json(response, 403, `AiGatewayError: 2017: No ${SIGN_IN.token}`),
-  );
+  const charged = /\(status \d+, code 2017\), and the call may have been/;
+  const blocked = /blocked the text of this call \(status \d+, code 2016\)/;
+  const answers: [string, RegExp][] = [
+    [`AiGatewayError: 2017: No ${SIGN_IN.token}`, charged],
+    ["AiGatewayError: 2016: Prompt blocked", blocked],
+    [String.raw`{"errors":[{"message":"x\n2017: blocked"`, charged],
+    [String.raw`{"errors":[{"message":"x\u000a2017: blocked"`, charged],
+  ];
+  const all = [403, 429].flatMap((status) => answers.map((it) => [status, ...it] as const));
+  const { address } = await standIn(t, (response, _, number) => {
+    const [status, body] = all[number - 1] ?? assert.fail();
+    json(response, status, body);
+  });
   const { ask } = await connected(t, address);
-  const came = await ask();
-  assert.ok("no_answer" in came);
-  assert.match(came.no_answer.sentence, /\(status 403, code 2017\), and the call may have been/);
+  for (const [, , expected] of all) assert.match(failed(await ask()), expected);
+});
+
+test("a secret is found with escapes in a text that isn't JSON as a whole", () => {
+  const { token } = SIGN_IN;
+  const coded = [...token].map((it) => `\\u00${it.charCodeAt(0).toString(16)}`).join("");
+  const slashed = token.replaceAll("/", "\\/");
+  assert.notEqual(slashed, token);
+  for (const written of [coded, coded.toUpperCase().replaceAll("U00", "u00"), slashed]) {
+    for (const text of [`{"t":"${written}`, `See {"t":"${written}"} there.`]) {
+      const json = JSON.stringify({ text, twice: JSON.stringify(text) });
+      const cut = text.replace(written, "[removed]");
+      const { text: once, twice } = JSON.parse(withoutSecrets(json, [token]));
+      assert.equal(once, cut);
+      assert.equal(twice, JSON.stringify(cut));
+    }
+  }
+  const digits = "tok-12345-tok-12345-tok";
+  assert.equal(withoutSecrets(`5007 ${digits}`, [digits]), "5007");
 });
 
 test("only texts are changed, and only for a reason", () => {
@@ -256,7 +316,7 @@ test("only texts are changed, and only for a reason", () => {
     assert.equal(withoutSecrets(broken, ["secret"]), "");
   }
   const text = "AiGatewayError: 2017: a 123456 b2030 {secret";
-  assert.equal(withoutSecrets(text, ["secret"]), "2017");
+  assert.equal(withoutSecrets(text, ["secret"]), "Error: 2017:");
 });
 
 test("both variables are taken out of the environment, and only told to be right or wrong", () => {

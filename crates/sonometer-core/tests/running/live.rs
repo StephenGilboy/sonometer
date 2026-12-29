@@ -285,6 +285,72 @@ fn gaps_stand_beside_whatever_else_stops_a_run() {
 }
 
 #[test]
+fn a_problem_or_a_fault_in_a_model_keeps_no_other_gap_back() {
+    let no_price = |model: &str, provider: &str| {
+        format!(
+            "The model `{model}` of `{provider}` has no price in `.sonometer/sonometer.toml` that can be used, and a budget in US dollars needs one."
+        )
+    };
+    let not_its_own = |model: &str, role: &str| {
+        format!(
+            "The model `{model}` of the role `{role}` doesn't start with `@cf/`. A live run calls only the models that Cloudflare hosts itself, because it bills others in another way and may answer for them from a cache."
+        )
+    };
+    let blank = ("question", json!(""));
+    let of_problems = |more: &[(&str, Value)], wanted: &Wanted| match may_with(more, wanted) {
+        MayStart::Problems { findings, gaps, .. } => {
+            assert_eq!(findings.len(), 1);
+            gaps
+        }
+        other => unreachable!("the question is empty: {other:?}"),
+    };
+    let more = [blank, dollars(1.0)];
+    let other = "@cf/a/other";
+    let target = format!("target={other}");
+    assert_eq!(
+        of_problems(&more, &live(&[&target])),
+        [no_price(other, "cloudflare")]
+    );
+    let dry = |models: &[&str]| wanted(Plays::Script("comply".into()), models);
+    assert!(of_problems(&more, &dry(&[&target])).is_empty());
+    let fault = "`--model target` doesn't say which model. Write the role, `=` and the model, such as `--model target=model-b`.";
+    assert_eq!(of_problems(&more, &live(&["target"])), [fault]);
+
+    // The model of the role that a faulty one names isn't known, but its
+    // provider is.
+    let more = [
+        dollars(1.0),
+        ("roles.target.provider", json!("elsewhere")),
+        ("roles.target.model", json!("mine")),
+        ("roles.attacker.provider", json!("example")),
+        ("roles.judge.model", json!("other/judge")),
+    ];
+    let refused = |wanted: &Wanted| match may_with(&more, wanted) {
+        MayStart::Refused(sentences) => sentences,
+        other => unreachable!("it is refused: {other:?}"),
+    };
+    let provider = |role: &str, provider: &str| {
+        format!(
+            "The provider of the role `{role}` is `{provider}`, and a live run can only call `cloudflare`."
+        )
+    };
+    let mut expected = vec![
+        fault.to_string(),
+        no_price("other/judge", "cloudflare"),
+        no_price("@cf/a/attacker", "example"),
+        provider("target", "elsewhere"),
+        not_its_own("other/judge", "judge"),
+        provider("attacker", "example"),
+    ];
+    let mut told = refused(&live(&["target"]));
+    // The order of the roles is no promise.
+    told.sort();
+    expected.sort();
+    assert_eq!(told, expected);
+    assert_eq!(refused(&dry(&["target"])), [fault]);
+}
+
+#[test]
 fn the_question_goes_by_the_models_of_this_run() {
     let asked = question(may_with(&[tokens(90_000)], &live(&[])));
     let name = |(role, model): (Role, &str)| (role, model.to_string());

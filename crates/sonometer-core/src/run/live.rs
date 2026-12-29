@@ -1,7 +1,7 @@
 //! What a live run needs beyond a dry one, and what a person is asked before it
 //! spends anything.
 
-use super::before::models_of;
+use super::before::{Chosen, chosen, models_of};
 use super::{Plays, Wanted};
 use crate::catalogue::Role;
 use crate::cost;
@@ -65,27 +65,24 @@ pub(super) fn gaps(asks: Option<&Asks>, wanted: &Wanted) -> Vec<String> {
     };
     // What is wrong with `--model` is told with the reasons of a dry run.
     let roles = asks.and_then(|it| it.roles.as_ref());
-    let roles = roles.and_then(|roles| models_of(roles, wanted).ok());
-    let of_models = roles.iter().flatten().flat_map(of_a_model);
+    let chosen = roles.map(|roles| chosen(roles, wanted));
+    let of_models = chosen.iter().flat_map(of_the_models);
     of_models.chain(around(outside)).collect()
 }
 
-fn of_a_model((role, model): (&Role, &Model)) -> Vec<String> {
-    let role = role.name();
-    let Model { provider, model } = model;
-    let other_provider = format!(
-        "The provider of the role `{role}` is `{provider}`, and a live run can only call `{CLOUDFLARE}`."
-    );
-    let not_its_own = format!(
-        "The model `{model}` of the role `{role}` doesn't start with `@cf/`. A live run calls only the models that Cloudflare hosts itself, because it bills others in another way and may answer for them from a cache."
-    );
-    [
-        (provider != CLOUDFLARE).then_some(other_provider),
-        (!is_its_own(model)).then_some(not_its_own),
-    ]
-    .into_iter()
-    .flatten()
-    .collect()
+fn of_the_models(chosen: &Chosen) -> Vec<String> {
+    let of_a_role = |(role, provider): (&Role, &String)| {
+        let name = role.name();
+        let other_provider = (provider != CLOUDFLARE).then(|| format!(
+            "The provider of the role `{name}` is `{provider}`, and a live run can only call `{CLOUDFLARE}`."
+        ));
+        let model = chosen.sure.get(role).map(|it| &it.model);
+        let not_its_own = model.filter(|it| !is_its_own(it)).map(|model| format!(
+            "The model `{model}` of the role `{name}` doesn't start with `@cf/`. A live run calls only the models that Cloudflare hosts itself, because it bills others in another way and may answer for them from a cache."
+        ));
+        [other_provider, not_its_own].into_iter().flatten()
+    };
+    chosen.providers.iter().flat_map(of_a_role).collect()
 }
 
 fn around(outside: &Outside) -> impl Iterator<Item = String> {

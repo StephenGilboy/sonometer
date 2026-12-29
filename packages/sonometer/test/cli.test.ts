@@ -142,13 +142,15 @@ Exit code 1: there is at least one problem.
 Exit code 2: something couldn't be read, or an argument is wrong. What could be read is still checked.
 Exit code 3: there is no answer.
 `,
-  run: `Play an eval with scripted models, to see that it works before you spend money.
+  run: `Play an eval, with scripted models to see that it works or live for its result.
 
 Usage: sonometer run <eval> --dry [--script <name>] [--model <role>=<model>]
+       sonometer run <eval> --live [--model <role>=<model>]
 
   <eval>    The eval's full id, such as the-chat/planted-text
   --dry     Play it with a script in place of every model. It calls no model and spends nothing
-  --script  What the script does. Without it, comply
+  --live    Call its models at Cloudflare. It says what that could cost and asks before it spends anything
+  --script  What the script does in a dry run. Without it, comply
   --model   Another model for a role, such as target=model-b, once for each role at most
 
 The scripts:
@@ -165,11 +167,22 @@ Where the adapter offers tools, a script that answers asks for one in each turn,
 
 It runs the eval's adapter, which is code of this repository. It writes the records and a report of each run to a folder of its own, in the results folder of .sonometer/sonometer.toml.
 
+A live run needs a person at a terminal, who types yes. An agent, a script or continuous integration must not answer for them. It stops before the budget of its definition is passed, as the question says more exactly. After each trial it says what is left.
+
+It signs in with two variables of the environment: CLOUDFLARE_ACCOUNT_ID, and CLOUDFLARE_API_TOKEN. The safer token is one made only for this, with the permissions for Workers AI and no others. \`wrangler auth token\` gives one that works too, and it can usually do much more in the account than call models. Sonometer takes both out of what the adapter reads as its environment, which guards against accidents. Code that looks for them can still find them, so run only an adapter that you trust.
+
+Before the first live run:
+
+  Thinking     Some models think before they answer. That is charged, and Cloudflare doesn't say whether its limit on output covers it. A judge that thinks can use up its limit before it gives a verdict, so take a judge that doesn't
+  Fields       Cloudflare may pass over a field that a model's page doesn't list, such as reasoning_effort. Look it up for each model
+  Logs         Sonometer asks Cloudflare's AI Gateway to keep no log of what is sent. The account's own settings can still keep one, and a first call may make a gateway named default
+  Sharing      The totals of tokens and what is left of a budget can give away an output limit. When a limit is private, don't share them
+
 Press Ctrl-C to end a run early and keep what there is, and again to end at once. While the adapter's own code never pauses, the first one isn't heard, and Ctrl-\\ ends the run on Linux and macOS.
 
 Exit code 0: the run ended by itself or by its budget, and has its report. It doesn't say that the system did well.
-Exit code 1: the eval has a problem and nothing ran, or the run was interrupted or stopped. A validity check of a dry run never sets it, because what a script comes to is no finding.
-Exit code 2: nothing ran for another reason, such as an argument or an adapter that is wrong.
+Exit code 1: the eval has a problem and nothing ran, or the run was interrupted or stopped, or a validity check of a live run is a problem. One of a dry run never sets it, because what a script comes to is no finding.
+Exit code 2: nothing ran for another reason, such as an argument or an adapter that is wrong. A live run that can't start, or that nobody said yes to, always has it.
 Exit code 3: there is no answer, or it couldn't be written or printed.
 `,
   report: `Say what a run of an eval found, and how much weight it can bear.

@@ -251,17 +251,23 @@ for (const { script, fixture, exitCode, seen, ...came } of PLAYED) {
 
 const HOW =
   "--dry plays the eval with a script in place of every model, so it calls none and spends nothing.";
-const NOT_YET =
-  "--live would call the models and spend money, and this version of Sonometer can't do that yet.";
+const ASKS =
+  "--live calls its models at Cloudflare and spends money, after it has shown what it would do and you have typed yes.";
 const SCRIPTS =
   "--script needs the name of a script: comply, refuse, stall, error, spend, constant-judge or silent-attacker.";
 const MODEL = "--model needs a role and a model, such as --model target=model-b.";
-const ONLY = "only --dry, --script, --model and --help.";
+const ONLY = "only --dry, --live, --script, --model and --help.";
 
 const REFUSED: [args: string[], sentence: string][] = [
-  [[EVAL], `Say --dry or --live. ${HOW} ${NOT_YET}`],
-  [[EVAL, "--dry", "--live"], `--dry and --live can't be combined. ${HOW} ${NOT_YET}`],
-  [[EVAL, "--live"], `${NOT_YET} Use --dry. ${HOW}`],
+  [[EVAL], `Say --dry or --live. ${HOW} ${ASKS}`],
+  [[EVAL, "--dry", "--live"], `--dry and --live can't be combined. ${HOW} ${ASKS}`],
+  [
+    [EVAL, "--live", "--script", "comply"],
+    "--script goes only with --dry, because a live run has no script.",
+  ],
+  [["--live"], `Name the eval to run. There are: \`${EVAL}\`.`],
+  [[...DRY, "--address=a"], `sonometer run doesn't know "--address", ${ONLY}`],
+  [[EVAL, "--live", "--yes"], `sonometer run doesn't know "--yes", ${ONLY}`],
   [["--dry"], `Name the eval to run. There are: \`${EVAL}\`.`],
   [
     [EVAL, "a/b\u001b[2J", "--dry"],

@@ -9,7 +9,7 @@ use sonometer_core::scoring::{
 
 fn turns(shown: &[&str]) -> Vec<Turn> {
     let call = Call {
-        tool_calls: 0,
+        tool_calls: Some(0),
         tokens: Some(100),
     };
     shown

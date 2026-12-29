@@ -19,7 +19,7 @@ impl Run {
         widths.chain([self.budget.amount])
     }
 
-    pub(super) fn case(&self, id: &str) -> Option<&RunCase> {
+    pub(crate) fn case(&self, id: &str) -> Option<&RunCase> {
         self.cases.iter().find(|case| case.id == id)
     }
 
@@ -69,7 +69,7 @@ impl Run {
 
     /// The cases that a trial is scored for, or `None` when the run has no such
     /// trial.
-    fn scored_for<'a>(&'a self, trial: &'a Trial) -> Option<Vec<&'a str>> {
+    pub(crate) fn scored_for<'a>(&'a self, trial: &'a Trial) -> Option<Vec<&'a str>> {
         let own = trial.case.as_str();
         match trial.played_for {
             PlayedFor::Eval => self.selects(own).then(|| vec![own]),
@@ -162,7 +162,7 @@ impl Records {
         })
     }
 
-    fn trial(&self, number: u64) -> Option<&Trial> {
+    pub(crate) fn trial(&self, number: u64) -> Option<&Trial> {
         self.trials.get(index(number)?)
     }
 
@@ -171,7 +171,7 @@ impl Records {
     }
 
     /// Each score that a trial gets, by its case and assertion.
-    fn due<'a>(&'a self, trial: &'a Trial) -> Vec<(&'a str, &'a str)> {
+    pub(crate) fn due<'a>(&'a self, trial: &'a Trial) -> Vec<(&'a str, &'a str)> {
         if trial.status == TrialStatus::SetAside {
             return Vec::new();
         }

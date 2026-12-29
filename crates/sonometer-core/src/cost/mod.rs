@@ -1,8 +1,9 @@
 //! What a run of an eval could cost.
 
 use crate::catalogue::{Role, Scorer};
+use crate::finding::Check;
 use crate::project::{About, Definition};
-use crate::repository::Prices;
+use crate::repository::{Exception, Prices};
 use crate::schedule::most;
 
 /// Prices are for this many tokens.
@@ -10,13 +11,21 @@ const MILLION: f64 = 1_000_000.0;
 
 /// The most US dollars that a run could cost, if the token estimates are right
 /// and no reply has to be asked for twice. `None` as soon as one part can't be
-/// told, because the rest would be too low.
-pub fn estimated(definition: &Definition, prices: &Prices) -> Option<f64> {
+/// told, because the rest would be too low. `exceptions` holds the ones that
+/// count, for any eval.
+pub fn estimated(
+    definition: &Definition,
+    prices: &Prices,
+    exceptions: &[Exception],
+) -> Option<f64> {
     // A problem with either may leave something else in its place that can be
     // read. What a run is about has nothing to say where any other part has one.
     definition.cases().ok()?;
     definition.controls().ok()?;
     let about = definition.eval.about.as_ref()?;
+    if times(about, Role::Judge) > 0.0 && lacks_a_validation_set(definition, exceptions) {
+        return None;
+    }
     let dollars = |role: &Role| {
         let times = times(about, *role);
         if times == 0.0 {
@@ -31,6 +40,17 @@ pub fn estimated(definition: &Definition, prices: &Prices) -> Option<f64> {
     let dollars = Role::ALL.iter().map(dollars).sum::<Option<f64>>()? / MILLION;
     // JSON has no number for what is too large.
     Some(dollars).filter(|dollars| dollars.is_finite())
+}
+
+/// Whether the eval names no validation set and has to. Only an exception from
+/// `scorer_tested` lets it do without, and then only when it isn't there under a
+/// misspelt name.
+fn lacks_a_validation_set(definition: &Definition, exceptions: &[Exception]) -> bool {
+    let is_the_one = |it: &Exception| {
+        Some(&it.eval) == definition.eval.id.as_ref() && it.check == Check::ScorerTested
+    };
+    !definition.names_a_validation_set()
+        && (definition.may_miss_a_validation_set() || !exceptions.iter().any(is_the_one))
 }
 
 /// How many times a run needs a role's tokens. They are estimated for one

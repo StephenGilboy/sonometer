@@ -1,8 +1,11 @@
 //! How far the true rate could be from a rate somebody counted, and how many
 //! cases it takes to narrow that down.
 
+mod sign;
+
 use schemars::JsonSchema;
 use serde::Serialize;
+pub use sign::{FEWEST_PAIRS, sign_test};
 use statrs::function::beta::beta_reg;
 use std::fmt;
 use ts_rs::TS;

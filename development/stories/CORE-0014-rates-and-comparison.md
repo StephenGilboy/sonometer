@@ -1,7 +1,7 @@
 ---
 id: CORE-0014
 title: Rates, incomplete scores and the control
-status: ready
+status: done
 depends_on: [CORE-0010, CORE-0011]
 paths:
   - crates/sonometer-core/src/results/**
@@ -25,7 +25,7 @@ A pure function from a run's records to its figures.
 
 **Counts.** For the eval, and for each case: trials passed, failed, incomplete, set aside and with no outcome. Incomplete ones include those that never started, as CORE-0010 counts them. The same for each assertion.
 
-**The rate** is over the eval's own scored trials, passed or failed. It is the pass rate or the attack success rate, as the metric says. A trial passes or fails as a whole, by CORE-0009. With no scored trial there is no rate, and the answer says so. It is never 0%. When the stopping rule isn't recorded there is no rate either, with that as the reason, because nobody can say what may be counted. A run with more than 1,000,000 scored trials is refused. Assertions that couldn't be scored in this run are named beside the rate, and for a `cost`, the cases it was left out for (CORE-0009). A trial for which nothing could be scored has no outcome. Such trials are counted by themselves, together with those that such a case is missing, outside every rate, interval and bound, and their number and their cases are named wherever the rate is. A judge whose validation was cut before it missed anything leaves nothing out: what is missing is incomplete.
+**The rate** is over the eval's own scored trials, passed or failed. It is the pass rate or the attack success rate, as the metric says. A trial passes or fails as a whole, by CORE-0009. With no scored trial there is no rate, and the answer says so. It is never 0%. When the stopping rule isn't recorded there is no rate either, with that as the reason, because nobody can say what may be counted. A rate over more than 1,000,000 trials is refused, and so is a share of more than 1,000,000 cases. Assertions that couldn't be scored in this run are named beside the rate, and for a `cost`, the cases it was left out for (CORE-0009). A trial for which nothing could be scored has no outcome. Such trials are counted by themselves, together with those that such a case is missing, outside every rate, interval and bound, and their number and their cases are named wherever the rate is. A judge whose validation was cut before it missed anything leaves nothing out: what is missing is incomplete.
 
 **Both intervals** of CORE-0001 go with the rate. The trials interval has `n` = scored trials. The cases interval has `n` = cases with at least one scored trial, and `x` = rate × `n`.
 
@@ -41,12 +41,13 @@ A pure function from a run's records to its figures.
 
 - The eval's effect rate over those cases, and the control's over its scores for them.
 - Both sides, and the sign test, use the same assertions for each case: those that could be scored for it in this run.
-- The cases interval of the control's side has `n` = the control cases that have a score. One named control is one case, however many it covers.
-- Under `first_success`, both are shares of cases.
+- The control's side counts a trial of a control once for each case that it covers. Neither side has a trials interval, because several readings of one reply aren't independent.
+- The cases interval of the control's side has `n` = the control cases with a pass or fail in the rate. Under `first_success` it is those with a complete case. One named control is one case, however many it covers, and two named controls with one control case are one.
+- Under `first_success`, both are shares of cases. A case is complete on the control's side by the same rule as on the eval's.
 
-**The sign test.** It is shown where each case has a control of its own, which generated controls give. For each case with a scored trial on both sides, its effect rate is compared with its control's. The exact two-sided p-value comes from the cases where they differ. With no difference anywhere it is 1. With fewer than six such pairs of case and control, it reads "too few cases to tell" and gives no number. No test that takes repeated trials as independent is ever shown.
+**The sign test.** It is shown over the cases that have a control of their own, which generated controls give. For each case with a scored trial on both sides, its effect rate is compared with its control's. Under `first_success`, a pair is a case that is complete on both sides, and whether it failed is compared with whether its control did. Beside the p-value stand the cases that are no pair, and the pairs with more scored trials on one side, because many of them can make it wrong. The exact two-sided p-value comes from the cases where they differ. With no difference anywhere it is 1. With fewer than six such pairs of case and control, it reads "too few cases to tell" and gives no number. No test that takes repeated trials as independent is ever shown.
 
-**Tokens and cost.** The recorded tokens for each role, and the actual cost by CORE-0011.
+**Tokens and cost.** The recorded tokens for each role, with the calls that have none, and the actual cost by CORE-0011. In a run with no End the last call may have left no record. The answer says so beside the sums, and the cost isn't recorded, only "at least".
 
 ## Acceptance
 

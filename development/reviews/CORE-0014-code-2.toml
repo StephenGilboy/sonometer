@@ -1,0 +1,86 @@
+# Part 2 of 2: the comparison with the control, the sign test, the tokens and the actual cost.
+story = "CORE-0014"
+kind = "code"
+round = 1
+pull_request = 81
+commit = "f63aeb7ee11753af0a8c386a1c46d253f232ad22"
+verdict = "changes"
+reviewed_on = 2026-12-29
+# 57 changes, each made alone in a copy, with `tests/results.rs`, `tests/statistics_sign.rs` and `tests/budget_cost.rs`. The
+# unchanged copy passed. A test failed for 56. The other one is the second finding.
+broke = [
+  "Which cases are compared (3): the uncovered ones only, all of them, and a named control taken as a case's own: 'both_sides_are_over_the_cases_that_a_control_covers', 'nothing_is_compared_where_no_control_is_played', 'only_the_cases_with_a_control_of_their_own_are_pairs'",
+  "The two sides (7): a trials interval on either or always, the eval's figures as the control's, the eval over cases without a control, a named control as one case for each it covers or as a generated one: 'a_named_control_is_one_case_however_many_it_covers', 'each_control_case_counts_once_and_only_when_it_has_something_in_the_rate'",
+  "The control's counts (7): trials of another control or another case, what another control is missing, assertions that were left out, scores for the wrong case, trials set aside: 'the_counts_of_any_run_add_up', 'two_named_controls_with_one_control_case_are_missing_their_own_trials', 'what_one_side_left_out_is_left_out_of_the_other', 'trials_that_were_set_aside_are_outside_the_comparison_too'",
+  "The pairs (17): one side enough, no pairs counted among the six, the limit moved by one, fails compared without the number of trials, the two sides or the metrics swapped, equal pairs in the p-value, `no_pair` and `uneven_pairs` each wrong in several ways, one of two generated controls dropped, and no answer in place of a reason: 'a_case_with_nothing_scored_on_one_side_is_no_pair', 'rates_over_different_numbers_of_trials_are_compared_exactly', 'a_pass_rate_shows_its_effect_by_what_passed', 'six_cases_that_differ_one_way_have_a_p_value_of_0_03125', 'five_pairs_give_a_text_and_no_number'",
+  "The p-value (5): five pairs enough, one count off by one, one side only, no guard for as many each way, no limit of 1: 'the_p_value_matches_a_second_source_whichever_way_the_pairs_differ', 'as_many_each_way_or_none_at_all_gives_1'",
+  "`no_outcome_in` (2): a case named twice, one trial not enough: 'a_covered_case_with_no_outcome_is_named_on_both_sides', 'one_trial_with_no_outcome_is_enough_to_name_its_case'",
+  "`n` of the cases interval (1) with cases that have nothing in the rate: 'each_control_case_counts_once_and_only_when_it_has_something_in_the_rate'",
+  "Tokens and cost (15): calls without tokens or without a cached figure not counted, a call that wasn't taken counted, a known cost with no End, only a cut last record read as cut off (twice), the model asked in place of the one that answered, the role or its provider mixed up, output taken from input, no tokens read as no cost, no cached figure read as 0, and that count lost: a test in `results/spent.rs` or `budget_cost.rs` for each",
+  "NOT NOTICED, one of those 15: a call that got no answer taken as one that used nothing. See the second finding",
+]
+not_checked = [
+  "The builder's own 60 changes. Those above were chosen separately.",
+  "The JSON Schema and TypeScript form of `Figures`. Nothing exports them before CLI-0008.",
+  "A `cost` whose case was never played, against the second source. Those runs were skipped there. The first part's review had them.",
+]
+
+# Two findings block. Neither needs a change to what the code does: the first is about the comment on `Comparison` and the
+# notes, the second is a missing test.
+
+[[finding]]
+blocking = true
+where = "crates/sonometer-core/src/results/mod.rs:140, the comment on `Comparison`, and development/notes/CORE-0014.md, \"For CORE-0015, on the comparison\""
+what = """
+What they say of `first_success` is true, and it isn't enough. They tell CORE-0015 that a shared control leans only under `first_success`, and that the bounds show it. It happens under every stopping rule when the control covers a selected reference case and others, and under `budget` no bounds show it.
+A selected reference case has all its trials before the rounds. When the run then ends early, it has most of the eval's trials and so most of the eval's rate. A shared control has the same number of scores for every case, so on its side each case weighs the same.
+I had `schedule::next` play ten cases that share one named control, one of them a reference case, with 10 trials each. The reference case always shows the effect on both sides, and the other nine never do. The budget ends the run after the first round. The eval has 10 of 19, 53%, and the control 10 of 100, 10%, though both sides behave the same. After round 3 it is 27% against 10%, and in a whole run 10% on both.
+Under `fixed` and `until_reached` the eval's bounds show it (10% to 91%). Under `budget` a spent budget leaves nothing missing, so nothing is incomplete, `if_incomplete` is null on both sides, and the run ended as its rule says. `happens_anyway` would then say careful where a whole run gives a problem, so "Can't conclude" becomes "Read with care". The other way round, with a reference case that never shows it, the attack looks weaker than it is.
+Generated controls, and a named one for a single case, are even in all of these."""
+fix = "Say in both places that it holds under every stopping rule when a shared control covers a selected reference case, and that under a spent `budget` there are no bounds to show it. Tell CORE-0015 how to see it: the run didn't end as `done`, and the covered cases have different numbers of scored trials in `cases`. The sentence that a run played to its end is even for every kind of control should say that a spent budget isn't that. Nothing in the figures has to change."
+
+[[finding]]
+blocking = true
+where = "crates/sonometer-core/src/results/spent.rs:63"
+what = "Nothing tests a call that got no answer. With `CameBack::NotTaken` there replaced by `CameBack::NotTaken | CameBack::NoAnswer`, every test of the core passes. A run with an error or a cut connection would then have a known cost with that call as free, and `calls_without_tokens` wouldn't count it. That is a cost that looks surer and lower than it is. The code is right. All the calls without tokens in the tests of `spent.rs` are answered ones."
+fix = "Add a call with `CameBack::NoAnswer` and no tokens to 'every_call_counts_for_its_role' and to 'a_call_that_cannot_be_priced_leaves_the_cost_not_recorded'. It counts in `calls_without_tokens`, and the cost isn't recorded."
+
+[[finding]]
+blocking = false
+where = "development/notes/CORE-0014.md, \"For CLI-0008 and CLI-0010\""
+what = "`at_least` is to be shown with what it lacks, and three fields are named. A call whose model has no price is in none of them. A whole run with no price at all has a cost that isn't recorded, at least 0 dollars, and nothing that says why."
+fix = "Say in the notes that when none of the three explains it, a model has no price or the run names no such role, and that the report has to say so."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/statistics/sign.rs:18"
+what = "With very many pairs that differ almost evenly, the p-value is a little too low, because `beta_reg` stops before it is exact. One more on one side is exactly 1. It gives 0.99999999990 for 40,001 against 40,000, 0.99985 for 250,001 against 250,000, and 0.9976 for 500,000 against 499,999. Up to 60,000 pairs, and wherever the p-value is below 0.6, it is right to 1e-8 or better. No verdict could change by it."
+fix = "Give 1 when the two counts differ by one, which is exact, or leave it and say in the comment up to where it was checked."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/results/rate.rs:45, `no_outcome_in`"
+what = "On the control's side the cases are named in the order of the controls and not of the run. With two controls the same cases can stand in another order on the two sides."
+fix = "Sort them by the run's order, or say in the comment that the order is that of the controls."
+
+# What was looked at and found sound:
+#
+# - The figures against a second source. I wrote 21,000 invented runs in Python and worked out the eval, the cases, the
+#   comparison, the sign test, the tokens and the cost from the story's text alone, with SciPy 1.18.1 and exact fractions. They
+#   had every stopping rule or none, both metrics, up to 12 cases and three controls of every kind that could share cases,
+#   scores left out or lost, trials set aside, calls of every kind with and without tokens, cached figures, prices and roles,
+#   and runs with an End, without one and with a cut last record. 1,945 with a `cost` on a case that was never played were
+#   skipped. The other 19,055 came out the same, but for the order in the last finding. 13,104 had a comparison and 1,501 a
+#   p-value.
+# - The p-value for 3,010 pairs of counts up to a million, even and lopsided, against SciPy. The fourth finding is all there is.
+# - What the notes say of `first_success`, but for the first finding. The bounds always hold the figure that the whole run would
+#   have, as the first part's review found too, so looking at both sides' bounds is enough there.
+# - The cost. No run without an End has a known one, nor any with a call without tokens or a price, but for calls not taken.
+# - The acceptance lines. With part 1 each of the twelve has a test: 6 in `signs.rs` and `statistics_sign.rs`, 7 and 11 in
+#   `compared.rs`, and the control's side of 9 in `any_run.rs`.
+# - Both findings of CORE-0014-code-1.toml are settled, with tests, and so is the missing test of CORE-0011-code-2.toml. Of
+#   CORE-0014-plan-2.toml, `no_pair`, the size of the gap with a test of `uneven_pairs`, the dry run's cost and the four
+#   additions to the story are there.
+# - The Intent is the same as on `main`. Only the story's `paths` and its own files changed, and nothing private is in the diff.
+# - `pnpm verify` passed on this commit in my own session, with 504 of 506 TypeScript tests and two skipped. `check` is green on
+#   it, and `main` is still 879b108.

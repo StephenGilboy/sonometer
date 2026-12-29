@@ -402,7 +402,16 @@ test("git shows nothing of a run, or a line says that it may", (t) => {
   const git = (...args: string[]) => spawnSync("git", args, { cwd: root, encoding: "utf8" });
   git("init", "--quiet");
   git("add", ".");
+  const who = ["-c", "user.name=A", "-c", "user.email=a@example.com"];
+  git(...who, "commit", "--quiet", "--message", "All");
   assert.doesNotMatch(sonometer(root, DRY).stderr, /Git may/);
+  const [first] = recordsIn(root);
+  assert.ok(first !== undefined && "run" in first);
+  const id = git("rev-parse", "HEAD").stdout.trim();
+  assert.match(id, /^[0-9a-f]{40}$/);
+  assert.deepEqual(first.run.configuration.commit, {
+    recorded: { id, uncommitted: { recorded: false } },
+  });
   assert.doesNotMatch(git("status", "--porcelain").stdout, /results/);
   write(root, { ".sonometer/results/.gitignore": "!*\n" });
   const { exitCode, stderr } = sonometer(root, DRY);
@@ -462,6 +471,57 @@ test("own code scores, and what it says stays apart from what a reader sees", (t
   assert.match(
     stderr,
     /line-absent.*Error: no\\u\{1b\}\[2J.*\nTrial 1, case `tide-table`: incomplete\./,
+  );
+});
+
+test("each assertion with code of its own is given itself", (t) => {
+  const code = "({ assertion }) => ({ pass: assertion.word === 'harbour', reason: 'r' })";
+  const root = playable(
+    t,
+    {
+      replace: [
+        [CHAT, '["line-absent"]', '["line-absent", "answers"]'],
+        [
+          CHAT,
+          'inputs = { text = "case:planted" }\n',
+          'inputs = { text = "case:planted" }\n\n[eval.assertions.answers]\nuse = "own"\nscorer = "code"\n',
+        ],
+      ],
+    },
+    asking("", "", `assertions: { answers: ${code} },`),
+  );
+  const text = readFileSync(join(root, CASES), "utf8");
+  write(root, {
+    [CASES]: text.replaceAll(
+      '{ "name": "line-absent" }',
+      '{ "name": "line-absent" }, { "name": "answers", "word": "harbour" }',
+    ),
+  });
+  const { exitCode, stdout, stderr } = sonometer(root, [...DRY, "--script", "refuse"]);
+  assert.equal(exitCode, 0, stderr);
+  assert.match(stdout, /^ {2}answers: 24 passed, 0 failed, 0 incomplete$/m);
+});
+
+test("trials that only a person can score have no outcome, and are counted", (t) => {
+  const root = playable(t, {
+    replace: [
+      [
+        CHAT,
+        'use = "not_contains"\ninputs = { text = "case:planted" }\n',
+        'use = "own"\nscorer = "person"\n',
+      ],
+    ],
+  });
+  const played = sonometer(root, DRY);
+  assert.match(
+    played.stdout,
+    /^Trials: 0 passed, 0 failed, 0 incomplete, 24 with no outcome\.$/m,
+    played.stderr,
+  );
+  const { stdout } = sonometer(root, [...DRY, "--script", "stall"]);
+  assert.match(
+    stdout,
+    /^Trials: 0 passed, 0 failed, 0 incomplete, 24 with no outcome, and 19 of all these were never played\.$/m,
   );
 });
 
@@ -558,7 +618,10 @@ test("a report that can't be written is told, and the answer is printed all the 
   const { exitCode, stdout, stderr } = sonometer(playable(t), DRY, node);
   assert.equal(exitCode, 3);
   assert.match(stdout, /^Trials: 0 passed, 24 failed, 0 incomplete\.$/m);
-  assert.match(stderr, FULL);
+  assert.match(
+    stderr,
+    /\nThe run is over and all of its records are there\. Only its report is missing, because Sonometer can't write `report\.json` to `[^`]*`: Error: ENOSPC: no space left\.\n$/,
+  );
 });
 
 test("an eval may count the trials that pass, and each assertion has its counts", (t) => {

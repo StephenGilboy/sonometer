@@ -154,11 +154,24 @@ test("a Ctrl-C is heard between scripted answers that come at once", async (t) =
       [CHAT, "amount = 90000", "amount = 9000000000"],
     ],
   };
-  // The second one asks nothing at all, and the third asks without end in one turn.
-  for (const adapter of [undefined, starting("return async () => ({ shown: '', last: true });")]) {
+  for (const [adapter, waited] of [
+    [undefined, "Trial 3,"],
+    // It asks nothing at all.
+    [starting("return async () => ({ shown: '', last: true });"), "Trial 3,"],
+    // It asks without end in one turn.
+    [
+      starting(`return async () => {
+  for (let count = 1; ; count += 1) {
+    await ask({ messages: [{ role: "user", content: of.planted }], max_output_tokens: 50 });
+    if (count === 20) console.error("It goes on.");
+  }
+};`),
+      "It goes on.",
+    ],
+  ] as const) {
     const root = playable(t, definition, adapter);
     const running = new Running(t, root);
-    await running.said("Trial 3,");
+    await running.said(waited);
     running.child.kill("SIGINT");
     const { exitCode, stdout } = await running.end();
     assert.equal(exitCode, 1);
@@ -225,6 +238,28 @@ test("a reader that has seen enough doesn't hold the process", async (t) => {
   assert.equal(exitCode, 3);
   assert.doesNotMatch(stderr, /ended Sonometer/);
   assert.equal(cameTo(root).end?.why, "done");
+});
+
+test("nobody who reads what a run says while it goes on is exit code 3 too", async (t) => {
+  const root = playable(t);
+  const running = new Running(t, root);
+  running.child.stderr?.destroy();
+  const { exitCode, stdout } = await running.end();
+  assert.equal(exitCode, 3);
+  assert.match(stdout, /^Trials: 0 passed, 24 failed, 0 incomplete\.$/m);
+  assert.equal(cameTo(root).end?.why, "done");
+});
+
+test("an adapter has no say in the exit code of a run that is over", (t) => {
+  const adapter = `process.on("exit", () => { process.exitCode = 0; console.error("I was asked."); });\n${asking()}`;
+  const { exitCode, stdout, stderr } = sonometer(playable(t, {}, adapter), [
+    ...DRY,
+    "--script",
+    "stall",
+  ]);
+  assert.equal(exitCode, 1);
+  assert.match(stdout, /^It was stopped/m);
+  assert.doesNotMatch(stderr, /I was asked/);
 });
 
 test("half of a letter pair in what the adapter shows is mended in the records", (t) => {

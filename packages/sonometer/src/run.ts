@@ -122,12 +122,15 @@ function begin(
 /** In UTC, such as `2026-12-28T19:02:00Z`. */
 const seconds = (date: Date) => date.toISOString().replace(/\.\d+Z$/, "Z");
 
+/** Without the full stop, for a sentence that goes on or has its own. */
+const reason = (error: unknown) => escaped(said(error)).replace(/\.$/, "");
+
 function written<T>(folder: string, write: () => T): T {
   try {
     return write();
   } catch (error) {
     throw new NotWritten(
-      `Sonometer can't write to \`${escaped(folder)}\`, so the run stopped: ${escaped(said(error)).replace(/\.$/, "")}. What was recorded before that is still there. Correct this and start another run.`,
+      `Sonometer can't write to \`${escaped(folder)}\`, so the run stopped: ${reason(error)}. What was recorded before that is still there. Correct this and start another run.`,
     );
   }
 }
@@ -173,13 +176,14 @@ class Loop {
     const reply = comesTo(this.store.read(), root);
     if ("refused" in reply) throw new Error(reply.refused);
     const { answer } = reply;
+    const report = `${json(answer)}\n`;
     try {
-      written(folder, () => this.store.report(`${json(answer)}\n`));
-      this.store.close();
+      this.store.report(report);
     } catch (error) {
-      if (!(error instanceof NotWritten)) throw error;
-      return { notWritten: error.message, ran: { answer, folder } };
+      const notWritten = `The run is over and all of its records are there. Only its report is missing, because Sonometer can't write \`report.json\` to \`${escaped(folder)}\`: ${reason(error)}.`;
+      return { notWritten, ran: { answer, folder } };
     }
+    this.store.close();
     return { answer, folder };
   }
 

@@ -42,13 +42,13 @@ pub(super) fn tested(records: &Records) -> Option<String> {
     }
     let missed: Vec<_> = done.iter().filter(|it| !it.agrees).collect();
     let cut_off = missed.iter().filter(|it| was_cut_off(records, it)).count();
+    let sentence = cut_off_sentence(cut_off, missed.len());
     let missed = match missed.len() {
         0 => "none".into(),
         some => some.to_string(),
     };
     Some(format!(
-        "The judge's test is over. It missed {missed} of the {all} entries.{}",
-        cut_off_sentence(cut_off)
+        "The judge's test is over. It missed {missed} of the {all} entries.{sentence}"
     ))
 }
 

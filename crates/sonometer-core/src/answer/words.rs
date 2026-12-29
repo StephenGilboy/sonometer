@@ -5,7 +5,7 @@ use super::report::Beside;
 use crate::budget::{Rates, Stop};
 use crate::catalogue::Scorer;
 use crate::fields::listed;
-use crate::prompts::{JudgeResult, judge_results, other_model};
+use crate::prompts::{JudgeResult, Unusable, judge_results, other_model};
 use crate::records::{
     Call, CameBack, JudgeValidation, Models, Part, Recorded, Records, Stopping, Why, Within,
 };
@@ -381,26 +381,35 @@ fn named_misses(records: &Records, assertion: &str) -> String {
     let missed = records.judge_validations.iter().filter(|it| !it.agrees);
     let its = missed.filter(|it| entry(it.entry).is_some_and(|it| it.assertion == assertion));
     let cut_off = its.filter(|it| was_cut_off(records, it)).count();
-    format!("{named}{}", cut_off_sentence(cut_off))
+    format!("{named}{}", cut_off_sentence(cut_off, ids.len()))
 }
 
-/// Whether the judge gave no verdict because its answer to this entry reached its
-/// limit before it was whole.
+/// Whether the judge gave no verdict only because each of its answers to this
+/// entry reached its limit before it was whole. An answer that could be read, or
+/// that ended by itself, says something about the judge.
 pub(crate) fn was_cut_off(records: &Records, of: &JudgeValidation) -> bool {
     let within = Within::Validation { entry: of.entry };
-    let mut calls = records.calls.iter().rev().filter(|it| it.within == within);
+    let calls = records.calls.iter().filter(|it| it.within == within);
     let is_cut = |call: &Call| {
-        matches!(&call.reply, Recorded::Recorded(reply)
-            if matches!(&reply.finish, Recorded::Recorded(why) if why == "length"))
+        let is_whole = call.went_wrong.as_deref() != Some(Unusable::NotTheObject.sentence());
+        !is_whole
+            && matches!(&call.reply, Recorded::Recorded(reply)
+                if matches!(&reply.finish, Recorded::Recorded(why) if why == "length"))
     };
-    of.verdict == Recorded::NotRecorded && calls.next().is_some_and(is_cut)
+    let mut cut = calls.map(is_cut).peekable();
+    of.verdict == Recorded::NotRecorded && cut.peek().is_some() && cut.all(|is_cut| is_cut)
 }
 
-/// What to add when so many misses are no fault of the judge's own verdicts.
-pub(crate) fn cut_off_sentence(count: usize) -> String {
+/// What to add when so many of the misses are no fault of the judge's own
+/// verdicts.
+pub(crate) fn cut_off_sentence(count: usize, missed: usize) -> String {
     let what = match count {
         0 => return String::new(),
+        1 if missed == 1 => "That one has no verdict because the judge's answer was".into(),
         1 => "One of them has no verdict because the judge's answer was".into(),
+        all if all == missed => {
+            "None of those has a verdict, because the judge's answers were".into()
+        }
         many => format!("{many} of them have no verdict because the judge's answers were"),
     };
     format!(

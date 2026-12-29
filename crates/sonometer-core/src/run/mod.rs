@@ -238,7 +238,8 @@ impl Run {
         }
         if let Some(record) = self.verdict_that_is_there() {
             let (run, line) = self.write(record)?;
-            return Ok((run, Next::Write { line, tells: None }));
+            let tells = told::tested(&run.records);
+            return Ok((run, Next::Write { line, tells }));
         }
         match schedule::next(&self.records, self.stop.as_ref()) {
             Step::Validate { entry } => self.validate(entry, now),

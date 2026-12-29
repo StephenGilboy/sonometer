@@ -666,6 +666,24 @@ fn a_person_hears_how_the_test_of_the_judge_goes() {
 }
 
 #[test]
+fn a_test_that_was_whole_when_the_run_was_interrupted_is_told_to_be_over() {
+    let mut run = begin("refuse", &[]);
+    for (at, (_, right)) in RIGHT.into_iter().enumerate() {
+        (run, _) = answer(run, verdict(right));
+        if at + 1 < RIGHT.len() {
+            (run, _) = written(run);
+        }
+    }
+    let (run, _) = run.interrupt();
+    let (_, next) = run.next(NOW).sure();
+    let Next::Write { tells, .. } = next else {
+        unreachable!("the verdict is there")
+    };
+    let over = "The judge's test is over. It missed none of the 4 entries.";
+    assert_eq!(tells.as_deref(), Some(over));
+}
+
+#[test]
 fn a_judge_whose_answers_are_cut_off_is_told_as_that() {
     let cut = |_| {
         let CallEnd::Answered {
@@ -687,7 +705,7 @@ fn a_judge_whose_answers_are_cut_off_is_told_as_that() {
     let told = told(4, cut);
     assert_eq!(
         told[1],
-        "The judge's test is over. It missed 4 of the 4 entries. 4 of them have no verdict because the judge's answers were cut off at the limit on its output, which says nothing about how well it judges. A model that thinks before it answers can use up that limit. Use one that doesn't."
+        "The judge's test is over. It missed 4 of the 4 entries. None of those has a verdict, because the judge's answers were cut off at the limit on its output, which says nothing about how well it judges. A model that thinks before it answers can use up that limit. Use one that doesn't."
     );
 }
 

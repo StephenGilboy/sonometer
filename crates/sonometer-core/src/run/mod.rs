@@ -117,6 +117,8 @@ pub enum Next {
     /// Play a trial of this case, and hand it over with `played`.
     Play {
         case: String,
+        /// The target's model, as this run has it.
+        model: String,
         /// The case to play in its place, as JSON text, when this is a control
         /// that the adapter's `control` made from it.
         made: Option<String>,
@@ -239,6 +241,7 @@ impl Run {
             } => {
                 let next = Next::Play {
                     case: case.clone(),
+                    model: self.target_model()?,
                     made: self.made(&case, played_for).cloned(),
                     adaptive: self.adaptive(&case, played_for, &scored_for)?,
                     before: self.before(),
@@ -374,6 +377,13 @@ impl Run {
                 sentence: sentence.into(),
             },
         })
+    }
+
+    fn target_model(&self) -> Result<String, String> {
+        let roles = &self.records.run.configuration.roles;
+        let target = roles.get(&Role::Target);
+        let target = target.ok_or("The run names no model for its target.")?;
+        Ok(target.model.clone())
     }
 
     fn target(&self, within: Within, bound: Bound) -> Result<Said, String> {

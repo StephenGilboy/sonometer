@@ -72,7 +72,12 @@ function trial(start: Adapter["start"], { limits, ...changes }: Changes = {}) {
     ...limits,
   };
   const toPlay = {
-    ...{ adapter, case: { id: "tide-table" }, nextMessage: async () => ({ message: null }) },
+    ...{
+      adapter,
+      case: { id: "tide-table" },
+      model: "model-a",
+      nextMessage: async () => ({ message: null }),
+    },
     ...{ clock: new HandClock(), cut: new AbortController().signal, ...changes, callModel },
   };
   return { sent, played: playTrial(toPlay) };
@@ -239,7 +244,7 @@ const WRONG: [
       return done;
     }),
     "error",
-    "The request that `ask` was given has a field that isn't known, `model`, beside those it may have: `messages`, `tools`, `temperature`, `max_output_tokens`.",
+    "The request that `ask` was given has a field that isn't known, `model`, beside those it may have: `messages`, `tools`, `temperature`, `max_output_tokens`, `tool_choice`, `reasoning_effort`, `chat_template_kwargs`.",
   ],
   ...(
     [
@@ -807,7 +812,7 @@ test("start is handed four things, and a reply holds three", async () => {
   };
   await ends(start);
   assert.deepEqual(names, [
-    ["case", "parameters", "ask", "signal"],
+    ["case", "parameters", "model", "ask", "signal"],
     ["text", "tool_calls", "finish"],
   ]);
 });

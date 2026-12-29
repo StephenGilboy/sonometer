@@ -180,6 +180,26 @@ fn a_call_over_its_bound_stops_the_run_and_keeps_its_answer() {
 }
 
 #[test]
+fn thinking_beyond_the_limit_stops_the_run_only_when_the_call_used_more_than_was_held() {
+    let request = json!({
+        "messages": [{ "role": "user", "content": "Hi" }],
+        "max_output_tokens": 10, "reasoning_effort": "high",
+        "chat_template_kwargs": { "enable_thinking": true },
+    })
+    .to_string();
+    // Input is held at a token for each byte, these fields among them.
+    let held = request.len() as u64 + 10;
+    for (output, is_over) in [(held - 3, false), (held - 2, true)] {
+        let (_, line, _) = call(open_trial(&[]), 1, request.clone(), |_| {
+            answered(None, 3, output)
+        });
+        let call = recorded(line);
+        assert_eq!((&call.request, call.held), (&request, held));
+        assert_eq!(call.went_wrong.is_some(), is_over);
+    }
+}
+
+#[test]
 fn a_full_budget_ends_the_trial_and_the_run() {
     let text = asking("Hi", 10);
     let run = open_trial(&[tokens(text.len() as u64 + 12)]);

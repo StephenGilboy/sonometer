@@ -43,7 +43,7 @@ test("a run says what to do, and its lines come to an answer", (t) => {
   const { run, line } = begun(of);
   const lines = [line];
   assert.deepEqual(run.next(NOW), {
-    play: { case: "tide-table", made: null, adaptive: null, before: null },
+    play: { case: "tide-table", model: "model-a", made: null, adaptive: null, before: null },
   });
   assert.equal(run.open({ turn: 1, request: request(PLANTED) }), null);
   const closed = run.close(run.scripted());
@@ -122,7 +122,7 @@ test("a run that can't start gives its reasons, and may be asked again", (t) => 
     assert.ok(begun.line.includes(`"id":"${id}"`));
   }
   assert.deepEqual(run.next(NOW), {
-    play: { case: "tide-table", made: null, adaptive: null, before: null },
+    play: { case: "tide-table", model: "model-a", made: null, adaptive: null, before: null },
   });
 });
 

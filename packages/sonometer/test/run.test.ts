@@ -435,6 +435,57 @@ test("another model is recorded, and the definition stays as it was", (t) => {
   assert.deepEqual(readFileSync(join(root, CHAT)), before);
 });
 
+/** An adapter that says in each request which model it was told of. */
+const TELLS_ITS_MODEL = `import { EFFORT } from "../../settings.ts";
+export default {
+  start: ({ case: of, model, ask }) => async () => {
+    const { text } = await ask({
+      messages: [{ role: "user", content: of.planted }],
+      max_output_tokens: 50,
+      reasoning_effort: EFFORT,
+      chat_template_kwargs: { enable_thinking: false, model },
+    });
+    return { shown: text, last: true };
+  },
+  files: ["settings.ts"],
+};
+`;
+
+test("an adapter is told the target's model, and what it sends for it is on record", (t) => {
+  for (const [more, model] of [
+    [[], "model-a"],
+    [["--model", "target=model-b"], "model-b"],
+  ] as const) {
+    const settings = { write: { "settings.ts": 'export const EFFORT = "none";\n' } };
+    const root = playable(t, settings, TELLS_ITS_MODEL);
+    assert.equal(sonometer(root, [...DRY, ...more]).exitCode, 0);
+    const calls = recordsIn(root).flatMap((it) => ("call" in it ? [it.call] : []));
+    assert.ok(calls.length > 0);
+    for (const { request, model_asked } of calls) {
+      assert.equal(model_asked, model);
+      const end = `"max_output_tokens":50,"reasoning_effort":"none","chat_template_kwargs":{"enable_thinking":false,"model":"${model}"}}`;
+      assert.ok(request.endsWith(end), request);
+    }
+  }
+});
+
+test("a setting that is changed in a listed file changes the digest, and only the adapter's part", (t) => {
+  const digest = (effort: string) => {
+    const settings = { write: { "settings.ts": `export const EFFORT = "${effort}";\n` } };
+    const root = playable(t, settings, TELLS_ITS_MODEL);
+    assert.equal(sonometer(root, DRY).exitCode, 0);
+    const [first] = recordsIn(root);
+    assert.ok(first !== undefined && "run" in first);
+    return Object.entries(first.run.digest).map(([part, hash]) => [part, JSON.stringify(hash)]);
+  };
+  const [before, after] = [digest("none"), digest("high")];
+  const changed = before.filter(([, hash], at) => hash !== after[at]?.[1]);
+  assert.deepEqual(
+    changed.map(([part]) => part),
+    ["adapter"],
+  );
+});
+
 test("one run after another starts, each with a name that it made itself", (t) => {
   const root = playable(t);
   for (const count of [1, 2, 3]) {

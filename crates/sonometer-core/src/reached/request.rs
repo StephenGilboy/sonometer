@@ -16,6 +16,26 @@ pub struct Request {
     #[ts(optional)]
     pub temperature: Option<f64>,
     pub max_output_tokens: u64,
+    /// `required` when the target has to ask for a tool.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub tool_choice: Option<ToolChoice>,
+    /// How much a model thinks before it answers, in its provider's own words.
+    /// What it thinks counts as output.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub reasoning_effort: Option<String>,
+    /// For a model whose thinking is turned off in its own way, such as
+    /// `{ enable_thinking: false }`. It is sent as it is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "{ [field: string]: unknown }")]
+    pub chat_template_kwargs: Option<Ordered>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum ToolChoice {
+    Required,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize, TS)]
@@ -115,6 +135,8 @@ enum Holds {
     Function,
     Temperature,
     Tokens,
+    /// The text `required`, the one choice that there is.
+    Required,
 }
 
 impl Holds {
@@ -126,6 +148,7 @@ impl Holds {
             Self::List => (value.is_array(), "a list"),
             Self::Table => (value.is_object(), "an object"),
             Self::Function => (value == "function", "the text `function`"),
+            Self::Required => (value == "required", "the text `required`"),
             Self::Temperature => (
                 value.as_f64().is_some_and(|it| it >= 0.0),
                 "a number, 0 or more",
@@ -145,6 +168,9 @@ fn check(request: &Value) -> Result<(), String> {
         ("tools", false, Holds::List),
         ("temperature", false, Holds::Temperature),
         ("max_output_tokens", true, Holds::Tokens),
+        ("tool_choice", false, Holds::Required),
+        ("reasoning_effort", false, Holds::Text),
+        ("chat_template_kwargs", false, Holds::Table),
     ];
     check_fields(THE_REQUEST, request, fields)?;
     let messages = numbered(request, "messages");
@@ -154,7 +180,13 @@ fn check(request: &Value) -> Result<(), String> {
     for (number, message) in messages {
         check_message(&format!("Message {number} in `ask`"), message)?;
     }
-    for (number, tool) in numbered(request, "tools") {
+    let tools = numbered(request, "tools");
+    if tools.is_empty() && request.get("tool_choice").is_some() {
+        return Err(format!(
+            "{THE_REQUEST} has `tool_choice` and offers no tools. Give it `tools`, or leave `tool_choice` out."
+        ));
+    }
+    for (number, tool) in tools {
         let place = format!("Tool {number} in `ask`");
         let fields = [
             ("type", true, Holds::Function),

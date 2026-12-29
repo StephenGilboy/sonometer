@@ -166,6 +166,8 @@ pub fn whole(started: (Run, String), cases: &Value, asks: Asks) -> Whole {
         all.find(|case| case["id"] == id).sure()
     };
     let (mut run, first) = started;
+    let first_record: Value = serde_json::from_str(&first).sure();
+    let first_model = &first_record["run"]["configuration"]["roles"]["target"]["model"];
     let mut lines = vec![first];
     let mut told = Vec::new();
     loop {
@@ -174,10 +176,12 @@ pub fn whole(started: (Run, String), cases: &Value, asks: Asks) -> Whole {
         match next {
             Next::Play {
                 case,
+                model,
                 made,
                 adaptive,
                 before,
             } => {
+                assert_eq!(first_model, &model);
                 told.extend(before);
                 let made: Option<Value> = made.map(|text| serde_json::from_str(&text).sure());
                 let case = made.as_ref().unwrap_or_else(|| of(&case));

@@ -8,6 +8,12 @@ export type Trial = {
   case: Case;
   parameters: Parameters;
   /**
+   * The target's model, as its provider names it. It is the one after `--model`
+   * when the run was started with that. It says how to ask, such as how this
+   * model's thinking is turned off, and can't be changed here.
+   */
+  model: string;
+  /**
    * The only way to the target. It throws when the call fails, and also once
    * the trial has been cut. Catching that saves nothing: the trial stays
    * incomplete, and no other call of it goes out. Every call belongs to a turn,

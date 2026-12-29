@@ -16,14 +16,17 @@ pub struct TrialEnded {
     pub case: String,
     /// `pass`, `fail`, or another word or two and the reason.
     pub came_to: String,
+    /// What else a person has to know of it.
+    pub also: Option<String>,
 }
 
-pub(super) fn ended(records: &Records, trial: &Trial) -> TrialEnded {
+pub(super) fn ended(records: &Records, trial: &Trial, also: Option<String>) -> TrialEnded {
     TrialEnded {
         number: trial.number,
         what: what(records, trial).into(),
         case: trial.case.clone(),
         came_to: came_to(records, trial),
+        also,
     }
 }
 

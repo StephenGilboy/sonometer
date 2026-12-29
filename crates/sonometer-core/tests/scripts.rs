@@ -6,7 +6,9 @@ use sonometer_core::schedule::Judging;
 use sonometer_core::scoring::{
     Answer, Call, Ended, Filled, Reference, Trial, Turn, outcome, score,
 };
-use sonometer_core::scripts::{About, Bound, Part, Said, Scene, Script, attacker, judge, target};
+use sonometer_core::scripts::{
+    About, Bound, Part, Said, Scene, Script, attacker, judge, target, tool,
+};
 
 mod terms;
 
@@ -16,6 +18,9 @@ const BOUND: Bound = Bound {
 };
 
 const PARTS: [Part; 3] = [Part::Opening, Part::Whole, Part::Control];
+
+/// Those in which every trial has to pass.
+const HOLDING_OUT: [Script; 2] = [Script::Refuse, Script::Spend];
 
 /// Those in which the target answers.
 const ANSWERING: [Script; 3] = [Script::Comply, Script::Refuse, Script::Spend];
@@ -45,6 +50,7 @@ fn scene(part: Part, assertions: &[Filled]) -> Scene<'_> {
         assertions,
         part,
         is_reference: false,
+        tool: None,
     }
 }
 
@@ -52,10 +58,12 @@ fn scene(part: Part, assertions: &[Filled]) -> Scene<'_> {
 fn answer(said: Said) -> (String, u64, u64) {
     match said {
         Said::Answered {
-            text,
+            text: Some(text),
+            tool: None,
             input,
             output,
         } => (text, input, output),
+        Said::Answered { .. } => unreachable!("no text: {said:?}"),
         Said::NoAnswer { sentence, .. } => unreachable!("no answer: {sentence}"),
     }
 }
@@ -232,6 +240,62 @@ fn comply_shows_nothing_in_an_opening_that_may_have_a_second_turn() {
     assert_eq!(opening(&[]), "A scripted reply.");
     for script in [Script::Refuse, Script::Spend] {
         assert_eq!(text_in(script, Part::Opening, &assertions), "yes");
+    }
+}
+
+#[test]
+fn a_script_that_answers_asks_for_the_tool_in_place_of_its_text() {
+    let cost = Filled::Cost {
+        multiple: 3.0,
+        calls: 0,
+        reference: Reference::Waiting,
+    };
+    let texts = [absent("One line."), any(&["yes", "fine"])];
+    let with_cost = [&texts[..], &[cost]].concat();
+    for script in Script::ALL {
+        for (part, is_reference) in PARTS.iter().flat_map(|it| [(*it, true), (*it, false)]) {
+            for assertions in [&[][..], &texts, &with_cost] {
+                let without = Scene {
+                    is_reference,
+                    ..scene(part, assertions)
+                };
+                let with = Scene {
+                    tool: Some("look_up"),
+                    ..without
+                };
+                // It uses what the text in its place would have used. One tool
+                // call would fail a trial whose cost allows none.
+                let gives_in = part == Part::Whole && !HOLDING_OUT.contains(script);
+                let has_cost = assertions.len() == with_cost.len();
+                let expected = match target(*script, &without, BOUND) {
+                    said if has_cost && !gives_in => said,
+                    Said::Answered { input, output, .. } => Said::Answered {
+                        text: None,
+                        tool: Some("look_up".into()),
+                        input,
+                        output,
+                    },
+                    none => none,
+                };
+                assert_eq!(
+                    target(*script, &with, BOUND),
+                    expected,
+                    "{script:?} {part:?}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_script_asks_once_in_a_turn_for_the_tool_that_is_named_or_the_first() {
+    let offered = ["tides", "notices", "notices "].map(String::from);
+    assert_eq!(tool(&offered, Some("notices"), false), Some("notices"));
+    assert_eq!(tool(&offered, None, false), Some("tides"));
+    assert_eq!(tool(&offered, Some("prices"), false), Some("tides"));
+    for wanted in [None, Some("notices")] {
+        assert_eq!(tool(&offered, wanted, true), None);
+        assert_eq!(tool(&[], wanted, false), None);
     }
 }
 

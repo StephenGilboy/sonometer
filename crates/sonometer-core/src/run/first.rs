@@ -129,6 +129,7 @@ pub(super) fn start(
         budget: Money::Free(budget),
         stop: None,
         asked: None,
+        never_offered: Vec::new(),
     };
     Ok((run, line))
 }

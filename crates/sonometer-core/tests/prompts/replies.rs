@@ -346,8 +346,13 @@ fn each_reason_is_one_plain_sentence_of_its_own() {
 }
 
 fn scripted(said: Said) -> String {
-    let Said::Answered { text, .. } = said else {
-        unreachable!("both always answer: {said:?}")
+    let Said::Answered {
+        text: Some(text),
+        tool: None,
+        ..
+    } = said
+    else {
+        unreachable!("both always answer with a text: {said:?}")
     };
     text
 }

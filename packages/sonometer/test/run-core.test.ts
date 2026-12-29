@@ -19,7 +19,7 @@ function asked(root: string): BeginRun {
     started: {
       ...{ run: "20261228T190200Z-kqzm", at: "2026-12-28T19:02:00Z", commit: "not recorded" },
       ...{ adapter_files: [], hashes: { [ADAPTER]: fileHash(Buffer.from("the adapter")) } },
-      texts: { by_case: { "tide-table": PLANTED }, stay_out_of_controls: true },
+      texts: { by_case: { "tide-table": PLANTED }, stay_out_of_controls: true, tools: {} },
       ...{ questions: {}, made: {} },
     },
   };
@@ -59,7 +59,7 @@ test("a run says what to do, and its lines come to an answer", (t) => {
   const end = run.next(NOW);
   assert.ok(typeof end === "object" && "end" in end);
   assert.deepEqual(end.end.before, {
-    ...{ number: 1, what: "case", case: "tide-table", came_to: "fail" },
+    ...{ number: 1, what: "case", case: "tide-table", came_to: "fail", also: null },
   });
   lines.push(end.end.line);
   assert.equal(run.next(NOW), "ended");

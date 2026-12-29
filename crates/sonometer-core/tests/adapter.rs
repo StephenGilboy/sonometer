@@ -121,6 +121,8 @@ fn shape() -> AdapterShape {
         has_control: false,
         has_sees: true,
         seen: BTreeMap::new(),
+        has_looks_up: false,
+        tools: BTreeMap::new(),
         made: BTreeMap::new(),
         assertions: BTreeMap::new(),
         files: ListedFiles::Paths(Vec::new()),
@@ -281,6 +283,20 @@ fn an_adapter_is_not_judged_before_sees_was_asked_about_every_case() {
     };
     assert_eq!(texts.by_case.len(), all.len());
     assert_eq!(asked(gave(&all[1..])), None);
+    // So it is for `looks_up`, which is asked wherever the planted text stands.
+    let named = |ids: &[&str]| {
+        let shape = AdapterShape {
+            has_looks_up: true,
+            tools: gave(ids).seen,
+            ..shape()
+        };
+        said(&[], &FoundAdapter::Loaded(shape))
+    };
+    assert_eq!(named(&all[1..]), None);
+    let Some(JudgedAdapter::Sound(texts)) = named(&all) else {
+        unreachable!("nothing is wrong")
+    };
+    assert_eq!(texts.tools.len(), all.len());
     // After one that took too long, no other is asked.
     let mut late = gave(&[]);
     late.seen.insert(all[0].into(), Seen::TooLong);

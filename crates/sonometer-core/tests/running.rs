@@ -19,5 +19,7 @@ mod starting;
 mod steps;
 mod terms;
 mod the_chat;
+#[path = "running/tools.rs"]
+mod tools;
 #[path = "running/within_budget.rs"]
 mod within_budget;

@@ -4,6 +4,7 @@ use super::{AdapterShape, FoundAdapter, ListedFiles, ListedPlace, Made, OwnEntry
 use crate::fields::{Kind, listed};
 use crate::project::{Adapted, Faulty, NotGiven, Own, Planted, made_goal};
 use serde_json::Value;
+use std::collections::BTreeMap;
 
 pub fn of(
     adapted: &Adapted,
@@ -45,7 +46,12 @@ pub fn of(
         FoundAdapter::Loaded(shape) => {
             let faults = [
                 missing_parts(adapted, shape),
-                seen(adapted, shape),
+                gave_no_text(adapted, &shape.seen, |why, cases| {
+                    format!("has a `sees` that gave no text for {cases}: {why}. Return the text that has to reach the target when the case is played.")
+                }),
+                gave_no_text(adapted, &shape.tools, |why, cases| {
+                    format!("has a `looks_up` that gave no text for {cases}: {why}. Return the name of the tool whose answer holds the planted text.")
+                }),
                 made(adapted, shape),
                 own_assertions(adapted, shape, not_given),
                 files(shape),
@@ -91,11 +97,16 @@ fn missing_parts(adapted: &Adapted, shape: &AdapterShape) -> Vec<String> {
     parts.map(str::to_string).collect()
 }
 
-/// One for each way in which `sees` gave no text, with every case it was so in.
-fn seen(adapted: &Adapted, shape: &AdapterShape) -> Vec<String> {
+/// One for each way in which a function that has to give a text gave none, with
+/// every case it was so in.
+fn gave_no_text(
+    adapted: &Adapted,
+    gave: &BTreeMap<String, Seen>,
+    sentence: impl Fn(String, String) -> String,
+) -> Vec<String> {
     let mut ways = Ways::default();
     for (id, _) in &adapted.selected {
-        let why = match shape.seen.get(*id) {
+        let why = match gave.get(*id) {
             None => continue,
             Some(Seen::Text(text)) if !text.trim().is_empty() => continue,
             Some(Seen::Text(_)) => "it is blank".into(),
@@ -105,12 +116,8 @@ fn seen(adapted: &Adapted, shape: &AdapterShape) -> Vec<String> {
         };
         ways.add(why, id);
     }
-    let sentence = |(why, cases): (String, String)| {
-        format!(
-            "has a `sees` that gave no text for {cases}: {why}. Return the text that has to reach the target when the case is played."
-        )
-    };
-    ways.told().map(sentence).collect()
+    let told = ways.told();
+    told.map(|(why, cases)| sentence(why, cases)).collect()
 }
 
 /// The cases in which something went wrong, by why it did.

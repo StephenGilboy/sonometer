@@ -6,6 +6,7 @@ mod before;
 mod first;
 mod judging;
 mod told;
+mod tools;
 
 use crate::adapter::Cut;
 use crate::budget::{self, Budget, Open, Reported, Spent, Stop};
@@ -13,8 +14,8 @@ use crate::catalogue::Role;
 use crate::prompts::{self, Goal, other_model};
 use crate::reached::{self, Texts, looked_for};
 use crate::records::{
-    Call, CameBack, End, ModelReply, PlayedFor, Record, Recorded, Records, Tokens, Trial, Turn,
-    Why, Within, add, line, status,
+    Call, CameBack, End, ModelReply, PlayedFor, Record, Recorded, Records, Tokens, ToolCall, Trial,
+    Turn, Why, Within, add, line, status,
 };
 use crate::repository::{DataFile, Definitions, Folder};
 use crate::schedule::{self, Judging, Questions, Step};
@@ -52,6 +53,9 @@ pub struct Run {
     stop: Option<Why>,
     /// What was asked for last, until its record is there.
     asked: Option<Asked>,
+    /// Each tool that `looks_up` named and no call offered, with the trial after
+    /// which a person is told.
+    never_offered: Vec<(u64, String)>,
 }
 
 #[derive(Debug)]
@@ -96,7 +100,7 @@ impl Whom {
 }
 
 /// A trial or a score that somebody else has to give.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 enum Asked {
     Play {
         case: String,
@@ -339,7 +343,7 @@ impl Run {
             output: call.most_output,
         };
         let said = match &call.whom {
-            Whom::Target => self.target(call.within, bound)?,
+            Whom::Target => self.target(call, bound)?,
             Whom::Judge { judging, right } => {
                 let about = match right {
                     Some(right) => About::Entry { right },
@@ -357,13 +361,21 @@ impl Run {
         Ok(match said {
             Said::Answered {
                 text,
+                tool,
                 input,
                 output,
             } => CallEnd::Answered {
                 model: Recorded::NotRecorded,
                 reply: ModelReply {
-                    text: Recorded::Recorded(text),
-                    tool_calls: Vec::new(),
+                    text: text.map_or(Recorded::NotRecorded, Recorded::Recorded),
+                    // Arguments that fit the tool's schema can't be made up here.
+                    tool_calls: (tool.into_iter())
+                        .map(|name| ToolCall {
+                            id: format!("call-{}", turn_of(call.within)),
+                            name,
+                            arguments: "{}".into(),
+                        })
+                        .collect(),
                     finish: Recorded::NotRecorded,
                 },
                 tokens: Reported {
@@ -386,7 +398,7 @@ impl Run {
         Ok(target.model.clone())
     }
 
-    fn target(&self, within: Within, bound: Bound) -> Result<Said, String> {
+    fn target(&self, call: &OpenCall, bound: Bound) -> Result<Said, String> {
         let Some(Asked::Play {
             case,
             played_for,
@@ -400,7 +412,10 @@ impl Run {
         let its = |((case, _), _): &(&(String, String), &Filled)| scored_for.contains(case);
         let filled = self.filled.iter().filter(its);
         let filled: Vec<Filled> = filled.map(|(_, filled)| filled.clone()).collect();
+        let within = call.within;
+        let tool = self.tool(case, scored_for, within, &call.request)?;
         let scene = Scene {
+            tool: tool.as_deref(),
             assertions: &filled,
             part: match (played_for, turn_of(within)) {
                 (PlayedFor::Control(_), _) => Part::Control,
@@ -547,7 +562,7 @@ impl Run {
             case,
             played_for,
             scored_for,
-        }) = self.asked
+        }) = self.asked.clone()
         else {
             return Err("No trial was asked for.".into());
         };
@@ -558,6 +573,12 @@ impl Run {
             |call: &&Call| matches!(call.within, Within::Turn { trial, .. } if trial == number);
         let calls: Vec<Call> = self.records.calls.iter().filter(is_its).cloned().collect();
         let looked_for = looked_for(&self.texts, played_for, &scored_for, &calls);
+        // One that was cut may not have come to the call that offers it.
+        let never_offered = match played.ended {
+            Ended::Finished => self.never_offered(&case, &scored_for, &calls)?,
+            _ => None,
+        };
+        let never_offered = never_offered.map(|name| (number, name));
         let trial = Trial {
             number,
             case,
@@ -570,6 +591,11 @@ impl Run {
         };
         Self {
             asked: None,
+            never_offered: self
+                .never_offered
+                .into_iter()
+                .chain(never_offered)
+                .collect(),
             ..self
         }
         .write(Record::Trial(trial))
@@ -671,7 +697,12 @@ impl Run {
     /// or the end does.
     fn before(&self) -> Option<TrialEnded> {
         let last = self.records.trials.last();
-        last.map(|trial| told::ended(&self.records, trial))
+        last.map(|trial| {
+            let mut names = self.never_offered.iter();
+            let name = names.find(|(number, _)| *number == trial.number);
+            let also = name.map(|(_, name)| tools::sentence(name));
+            told::ended(&self.records, trial, also)
+        })
     }
 
     /// The line of a record, once it is seen to fit those before it. So nothing

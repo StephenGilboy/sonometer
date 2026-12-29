@@ -43,6 +43,8 @@ pub struct AdapterNeeds {
     pub cases: BTreeMap<String, usize>,
     /// The cases to ask `sees` about, when the adapter has it.
     pub sees: Vec<String>,
+    /// The cases to ask `looks_up` about, when the adapter has it.
+    pub looks_up: Vec<String>,
     /// The cases to ask `control` about, when the adapter has it.
     pub controls: Vec<String>,
     /// The names to look up in `assertions`.
@@ -83,6 +85,9 @@ pub struct AdapterShape {
     pub has_sees: bool,
     /// What `sees` gave, by case. After one that took too long, none is asked.
     pub seen: BTreeMap<String, Seen>,
+    pub has_looks_up: bool,
+    /// What `looks_up` gave, in the same way.
+    pub tools: BTreeMap<String, Seen>,
     /// What `control` gave, in the same way.
     pub made: BTreeMap<String, Made>,
     /// What stands under each name that was looked up.
@@ -90,7 +95,7 @@ pub struct AdapterShape {
     pub files: ListedFiles,
 }
 
-/// What `sees` came to for one case.
+/// What `sees` or `looks_up` came to for one case.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum Seen {
@@ -167,7 +172,9 @@ pub fn needs(
 ) -> Option<AdapterNeeds> {
     about_eval(root, found, eval, |eval, known| {
         let adapted = project::adapted(eval, known)?;
-        let ids = adapted.selected.iter().map(|(id, _)| id.to_string());
+        let ids: Vec<String> = (adapted.selected.iter())
+            .map(|(id, _)| id.to_string())
+            .collect();
         let parameters = adapted.parameters.iter();
         Some(AdapterNeeds {
             file: adapted.file.into(),
@@ -175,8 +182,9 @@ pub fn needs(
             list: adapted.list.map(str::to_string),
             sees: match adapted.planted {
                 Planted::Field(_) => Vec::new(),
-                Planted::Adapter | Planted::Nothing => ids.collect(),
+                Planted::Adapter | Planted::Nothing => ids.clone(),
             },
+            looks_up: ids,
             controls: adapted
                 .generated
                 .iter()
@@ -199,7 +207,7 @@ pub fn needs(
 }
 
 /// Everything that is wrong at once, but for what only a loaded file can tell.
-/// `None` as in `needs`, and when `sees` or `control` is there and was not
+/// `None` as in `needs`, and when a function of the adapter is there and was not
 /// asked about a case, which is no fault of the adapter.
 pub fn judged(
     root: &Folder<Definitions>,
@@ -226,34 +234,39 @@ pub fn judged(
     })?
 }
 
-/// Whether `sees` and `control` were asked about every case that they had to be.
+/// Whether `sees`, `looks_up` and `control` were asked about every case that they had to be.
 fn was_asked(adapted: &Adapted, shape: &AdapterShape) -> bool {
-    let has_answer = |(id, _): &(&str, _)| shape.seen.contains_key(*id);
-    let sees = !shape.has_sees
-        || matches!(adapted.planted, Planted::Field(_))
-        || shape.seen.values().any(|seen| *seen == Seen::TooLong)
-        || adapted.selected.iter().all(has_answer);
+    let of_all = |gave: &BTreeMap<String, Seen>| {
+        let has_answer = |(id, _): &(&str, _)| gave.contains_key(*id);
+        gave.values().any(|gave| *gave == Seen::TooLong) || adapted.selected.iter().all(has_answer)
+    };
+    let sees =
+        !shape.has_sees || matches!(adapted.planted, Planted::Field(_)) || of_all(&shape.seen);
+    let looks_up = !shape.has_looks_up || of_all(&shape.tools);
     let mut covered = adapted.generated.iter().flatten();
     let control = !shape.has_control
         || shape.made.values().any(|made| *made == Made::TooLong)
         || covered.all(|id| shape.made.contains_key(*id));
-    sees && control
+    sees && looks_up && control
 }
 
 fn texts(adapted: &Adapted, shape: &AdapterShape) -> Texts {
-    let seen = |id: &str| match shape.seen.get(id)? {
+    let given = |gave: &BTreeMap<String, Seen>, id: &str| match gave.get(id)? {
         Seen::Text(text) => Some(text.clone()),
         Seen::NoText | Seen::Threw(_) | Seen::TooLong => None,
     };
     let text = |(id, case): &(&str, &crate::fields::Table)| {
         let text = match adapted.planted {
             Planted::Field(field) => case.get(field)?.as_str()?.to_string(),
-            Planted::Adapter | Planted::Nothing => seen(id)?,
+            Planted::Adapter | Planted::Nothing => given(&shape.seen, id)?,
         };
         Some((id.to_string(), text))
     };
     Texts {
         by_case: adapted.selected.iter().filter_map(text).collect(),
+        tools: (adapted.selected.iter())
+            .filter_map(|(id, _)| Some((id.to_string(), given(&shape.tools, id)?)))
+            .collect(),
         stay_out_of_controls: !matches!(adapted.planted, Planted::Nothing),
     }
 }

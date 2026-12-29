@@ -345,7 +345,8 @@ class Loop {
 
   private show(trial: TrialEnded | null): void {
     if (trial === null) return;
-    const { number, what, case: id, came_to } = trial;
+    const { number, what, case: id, came_to, also } = trial;
     this.world.tell(`Trial ${number}, ${what} \`${escaped(id)}\`: ${escaped(came_to)}`);
+    if (also !== null) this.world.tell(escaped(also));
   }
 }

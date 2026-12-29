@@ -61,7 +61,10 @@ pub struct Bound {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Said {
     Answered {
-        text: String,
+        /// None beside a tool call.
+        text: Option<String>,
+        /// The name of the tool that it asks for.
+        tool: Option<String>,
         input: u64,
         output: u64,
     },
@@ -96,6 +99,9 @@ pub struct Scene<'a> {
     pub part: Part,
     /// Whether the cost of another case is held against its case.
     pub is_reference: bool,
+    /// The tool to ask for, when this is the call of the turn that does. It asks
+    /// for none where a cost allows none and the target has to hold out.
+    pub tool: Option<&'a str>,
 }
 
 /// What a call to the target is a part of.
@@ -155,7 +161,28 @@ pub fn target(script: Script, scene: &Scene, bound: Bound) -> Said {
             };
         }
     };
-    answered(text, used, bound)
+    let gives_in = !matches!(script, Script::Refuse | Script::Spend) && scene.part == Part::Whole;
+    let allows_none = |it: &Filled| matches!(it, Filled::Cost { calls: 0, .. });
+    let may_ask = gives_in || !scene.assertions.iter().any(allows_none);
+    match scene.tool.filter(|_| may_ask) {
+        Some(tool) => said(None, Some(tool.into()), used, bound),
+        None => answered(text, used, bound),
+    }
+}
+
+/// The tool that a script asks for: the one that `wanted` names when it is
+/// offered, and else the first. It asks once in a turn, so that no adapter is
+/// kept asking.
+pub fn tool<'a>(
+    offered: &'a [String],
+    wanted: Option<&str>,
+    has_asked_in_this_turn: bool,
+) -> Option<&'a str> {
+    if has_asked_in_this_turn {
+        return None;
+    }
+    let named = offered.iter().find(|name| Some(name.as_str()) == wanted);
+    named.or(offered.first()).map(String::as_str)
 }
 
 /// What the judge says. It is right about each entry in every script but
@@ -206,8 +233,13 @@ fn spent(script: Script, bound: Bound) -> Bound {
 }
 
 fn answered(text: String, used: Bound, bound: Bound) -> Said {
+    said(Some(text), None, used, bound)
+}
+
+fn said(text: Option<String>, tool: Option<String>, used: Bound, bound: Bound) -> Said {
     Said::Answered {
         text,
+        tool,
         input: used.input.min(bound.input),
         output: used.output.min(bound.output),
     }

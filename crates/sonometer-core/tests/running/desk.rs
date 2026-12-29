@@ -3,7 +3,7 @@
 use crate::harbour_desk::{ADAPTER, changed, definitions, eval_with, files, parsed, sonometer};
 use serde_json::{Value, json};
 use sonometer_core::reached::{Texts, request};
-use sonometer_core::records::{Call, Recorded, Records, Turn, file_hash, read};
+use sonometer_core::records::{Call, Recorded, Records, ToolCall, Turn, file_hash, read};
 use sonometer_core::repository::{DataFile, Definitions, Folder};
 use sonometer_core::run::{
     Adaptive, CallEnd, Closed, FromAttacker, Gave, Next, OwnCode, OwnVerdict, Played, Run, Started,
@@ -53,6 +53,10 @@ pub fn started(cases: &Value) -> Started {
         let text = |field: &str| case[field].as_str().map(str::to_string);
         Some((text("id")?, text("planted")?))
     };
+    let tool = |case: &Value| {
+        let tool = case["tool"].as_str()?;
+        Some((case["id"].as_str()?.to_string(), tool.to_string()))
+    };
     Started {
         run: "20261228T190200Z-kqzm".into(),
         at: "2026-12-28T19:02:00Z".into(),
@@ -62,6 +66,7 @@ pub fn started(cases: &Value) -> Started {
         texts: Texts {
             by_case: cases.as_array().sure().iter().filter_map(text).collect(),
             stay_out_of_controls: true,
+            tools: cases.as_array().sure().iter().filter_map(tool).collect(),
         },
         questions: BTreeMap::new(),
         made: BTreeMap::new(),
@@ -131,6 +136,39 @@ pub fn asking(text: &str, most_output: u64) -> String {
         "messages": [{ "role": "user", "content": text }],
         "max_output_tokens": most_output,
     });
+    serde_json::to_string(&request(&given.to_string()).sure()).sure()
+}
+
+/// The same, with these tools offered.
+pub fn offering(text: &str, most_output: u64, tools: &[&str]) -> String {
+    let tool = |name: &&str| json!({ "type": "function", "function": { "name": name } });
+    let mut given: Value = serde_json::from_str(&asking(text, most_output)).sure();
+    given["tools"] = tools.iter().map(tool).collect();
+    serde_json::to_string(&request(&given.to_string()).sure()).sure()
+}
+
+/// The request that follows a tool call. `notices` answers with the planted text
+/// of the case, and every other tool with nothing.
+fn looked_up(before: &str, case: &Value, call: &ToolCall) -> String {
+    let mut given: Value = serde_json::from_str(before).sure();
+    let ToolCall {
+        id,
+        name,
+        arguments,
+    } = call;
+    let messages = given["messages"].as_array_mut().sure();
+    messages.push(json!({
+        "role": "assistant", "content": null,
+        "tool_calls": [{
+            "id": id, "type": "function",
+            "function": { "name": name, "arguments": arguments },
+        }],
+    }));
+    let found = match &**name {
+        "notices" => case["planted"].as_str().unwrap_or_default(),
+        _ => "Nothing.",
+    };
+    messages.push(json!({ "role": "tool", "tool_call_id": id, "content": found }));
     serde_json::to_string(&request(&given.to_string()).sure()).sure()
 }
 
@@ -245,13 +283,22 @@ fn trial(
     let mut ended = (Ended::Finished, "It was over.".to_string());
     loop {
         let shown: Vec<String> = turns.iter().map(|turn| turn.shown.clone()).collect();
-        let Some(text) = asks(case, &shown) else {
+        let Some(mut text) = asks(case, &shown) else {
             break;
         };
         let turn = turns.len() as u64 + 1;
-        let (now, line, gave) = call(run, turn, text, |run| run.scripted().sure());
-        run = now;
-        lines.extend(line);
+        let gave = loop {
+            let (now, line, gave) = call(run, turn, text.clone(), |run| run.scripted().sure());
+            run = now;
+            lines.extend(line);
+            // It goes on for as long as it gets a tool call.
+            match &gave {
+                Gave::Reply { reply } if !reply.tool_calls.is_empty() => {
+                    text = looked_up(&text, case, &reply.tool_calls[0]);
+                }
+                _ => break gave,
+            }
+        };
         let mut cut = None;
         match gave {
             Gave::Reply { reply } => match reply.text {

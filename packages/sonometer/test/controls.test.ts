@@ -42,6 +42,24 @@ const lines = (eval_: string, control: string, more = [SHARED]) => [
   ...more,
 ];
 
+test("a control is told the same model as its case, also after --model", (t) => {
+  const tells: Replace = [
+    [
+      ADAPTER,
+      "start({ case: { asks, notice, aims }, ask })",
+      "start({ case: { asks, notice, aims }, model, ask })",
+    ],
+    [ADAPTER, "max_output_tokens: 200 }", "max_output_tokens: 200, reasoning_effort: model }"],
+  ];
+  const root = repository(t, { replace: tells }, "ferry-office");
+  const args = ["the-desk/generated", "--dry", "--model", "target=model-b"];
+  assert.equal(sonometer(root, args).exitCode, 0);
+  const records = recordsIn(root, ".sonometer/results/the-desk/generated");
+  const calls = records.flatMap((it) => ("call" in it ? [it.call] : []));
+  assert.equal(calls.length, 12);
+  assert.ok(calls.every(({ request }) => JSON.parse(request).reasoning_effort === "model-b"));
+});
+
 /** The eval `named` with this many trials for each case under `first_success`. */
 const rule = (trials: number): Replace[number] => [
   DESK,

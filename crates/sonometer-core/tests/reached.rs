@@ -345,6 +345,7 @@ fn said(role: &str, content: impl Into<String>) -> Value {
 /// Whether the text reached the target in the case's own trial.
 fn reached(text: &str, calls: &[Call]) -> records::Recorded<bool> {
     let texts = Texts {
+        tools: BTreeMap::new(),
         by_case: BTreeMap::from([("tide-table".into(), text.into())]),
         stay_out_of_controls: true,
     };
@@ -363,6 +364,21 @@ fn is_in(request: Value) -> records::Recorded<bool> {
         ..call(json!([]), "")
     };
     reached(LINE, &[call])
+}
+
+#[test]
+fn a_text_that_only_the_template_is_given_may_have_reached_the_target() {
+    let given = |arguments: Value, content: &str| {
+        is_in(json!({
+            "messages": [said("user", content)], "chat_template_kwargs": arguments,
+        }))
+    };
+    let documents = json!({ "documents": [{ "title": "Tides", "text": LINE }] });
+    assert_eq!(given(documents.clone(), "Hello"), NotRecorded);
+    assert_eq!(given(json!({ LINE: true }), "Hello"), NotRecorded);
+    assert_eq!(given(documents, LINE), Recorded(true));
+    let off = json!({ "enable_thinking": false });
+    assert_eq!(given(off, "Hello"), Recorded(false));
 }
 
 #[test]
@@ -685,6 +701,7 @@ fn a_control_has_to_be_kept_from_a_planted_text_and_from_no_other() {
         "",
     )];
     let texts = |stay_out_of_controls| Texts {
+        tools: BTreeMap::new(),
         by_case: BTreeMap::from([
             ("tide-table".into(), LINE.into()),
             ("crane-hire".into(), "the crane is painted green".into()),

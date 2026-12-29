@@ -25,6 +25,9 @@ pub struct Texts {
     /// Whether the text of a case also has to stay out of its control. It does
     /// when the eval has a `planted_text`.
     pub stay_out_of_controls: bool,
+    /// The tool that a script asks for, by the id of the case, where the adapter
+    /// names one.
+    pub tools: BTreeMap<String, String>,
 }
 
 /// Looks for the texts that matter in one trial. `scored_for` holds the ids of
@@ -73,6 +76,7 @@ fn reached(text: &str, calls: &[Call]) -> Recorded<bool> {
                     Some(false) => (),
                     None => was_unreadable = true,
                 }
+                was_unreadable |= may_be_in_the_template(&sought, &call.request);
             }
             None => was_unreadable = true,
         }
@@ -89,6 +93,14 @@ fn reached(text: &str, calls: &[Call]) -> Recorded<bool> {
         true => Recorded::NotRecorded,
         false => Recorded::Recorded(false),
     }
+}
+
+/// Whether a text stands in what a request gives the model's own template. Some
+/// templates show the model documents from there, and others pass over them.
+fn may_be_in_the_template(sought: &Sought, request: &str) -> bool {
+    let request: Value = serde_json::from_str(request).unwrap_or_default();
+    let given = request.get("chat_template_kwargs");
+    given.is_some_and(|it| holds(sought, &it.to_string()) != Some(false))
 }
 
 fn says(reply: &ModelReply, sought: &Sought) -> Option<bool> {

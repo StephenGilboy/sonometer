@@ -1,0 +1,58 @@
+# Part 1 of 2: the counts, the rate with its intervals and bounds, `first_success`, and what was left out.
+story = "CORE-0014"
+kind = "code"
+round = 1
+pull_request = 79
+commit = "86ca675dd91463450436ca888e84687673edc0e7"
+verdict = "approve"
+reviewed_on = 2026-12-29
+# 40 changes, each made alone in a copy, with `tests/results.rs`, `statistics.rs`, `scoring.rs` and `schedule.rs`. The unchanged
+# copy passed. A test failed for 38. The two that nothing noticed are the second finding.
+broke = [
+  "What a trial comes to (8): one set aside counted as incomplete, a lost score read as a pass, a control's trial counted as the eval's own, missing trials put in the wrong count, not added or not reported, cases that aren't selected, an unrecorded rule read as a recorded one: 'trials_that_were_set_aside_change_nothing_but_their_own_count', 'a_score_that_was_lost_when_the_run_was_cut_is_incomplete', 'the_trials_of_a_control_are_not_the_evals_own', 'the_counts_of_any_run_add_up', 'trials_with_no_outcome_are_in_no_rate_interval_or_bound', 'a_cost_of_a_case_that_was_never_played_goes_by_its_reference_trials', 'without_a_recorded_stopping_rule_there_are_counts_and_no_rate'",
+  "What was left out (11, one unnoticed): a judge not asked about every entry, one with no entry, a reference case with a figure or still waiting, the last score deciding or only all of them, the rules going before the scores, a person's assertion, reasons put together, an assertion's counts taken over all of them: 'a_judge_that_missed_nothing_yet_leaves_nothing_out', 'a_judge_that_missed_an_entry_or_has_none_leaves_its_assertion_out', 'a_cost_of_a_case_that_was_never_played_goes_by_its_reference_trials', 'an_assertion_that_one_score_left_out_is_left_out_of_every_trial_of_the_case', 'what_the_scores_say_goes_before_what_would_be_worked_out', 'each_assertion_and_each_reason_is_named_by_itself'",
+  "The rate (15, one unnoticed): the metrics swapped, the bounds swapped, the wrong `n` in the cases interval, a case with only incomplete trials in `n`, a run with no fail read as not scored, each part of the rule for a complete case, a rate over trials or a trials interval under `first_success`, each reason for no rate, and the count of cases with a fail: 'incomplete_trials_are_outside_the_rate_and_inside_its_bounds', 'the_published_rows_come_out_of_records_with_the_same_intervals', 'a_case_without_a_scored_trial_is_not_in_the_cases_interval', 'a_case_with_no_outcome_is_not_a_complete_case', 'a_case_that_failed_is_complete_whatever_else_is_incomplete', 'the_figure_is_the_share_of_cases_that_failed', 'with_no_complete_case_there_is_no_share'",
+  "The two refactors (6): incomplete before a fail, only the left-out scores counted, each limit of `interval_of` moved by one, a product that overflows, the two numbers swapped: 'a_trial_fails_on_one_fail_and_passes_only_when_all_pass', 'an_assertion_that_cannot_be_scored_leaves_the_others_to_decide', 'a_million_trials_in_total_are_accepted_and_more_are_refused', 'one_interval_is_the_same_as_in_a_pair_and_refuses_the_same'",
+]
+not_checked = [
+  "The control's side, the sign test, tokens and cost, which are part 2, and with them acceptance lines 6, 7 and 11.",
+  "The JSON Schema and TypeScript form of `Figures`. Nothing exports them before CLI-0008.",
+]
+
+# Approved. Neither finding blocks. No figure is wrong in either, and both can be settled in part 2.
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/results/mod.rs:126"
+what = "The comment on `figures`, the story and the notes say that a run with more than 1,000,000 scored trials is refused. Under `first_success` it isn't, because only the number of cases reaches `interval_of`. With 101 cases of 10,000 passed trials, `fixed` is refused and `first_success` gives 0 of 101 cases, at most 3.6%. That answer is right, so the words are wrong and not the figure. No test asks `figures` for the refusal either."
+fix = "Say in the three places that a rate over more than 1,000,000 trials, or a share of more than 1,000,000 cases, is refused. Or refuse both, if one rule is easier to explain. Test what is chosen for `figures` itself, without `read`, which would be slow on that many."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/results/left_out.rs:192"
+what = "Two changes went unnoticed. A judge that gave no usable verdict on any entry it was asked about can be read as one that missed nothing, because the test with an empty verdict has a right one beside it. And `no_outcome_in` can leave out a case with exactly one trial with no outcome, because the tests that look at it have two or more such trials in the case. The code is right in both."
+fix = "Add `&[\"\", \"\"]` to the verdicts of 'a_judge_that_missed_an_entry_or_has_none_leaves_its_assertion_out', and a case with one trial with no outcome."
+
+# What was looked at and found sound:
+#
+# - The figures against a second source. I wrote 20,000 invented runs as lines of records in Python, and worked out every field of
+#   `Figures` from the story's text alone, with the intervals from the beta distribution of SciPy 1.18.1. They had every stopping
+#   rule, both metrics, judges cut short or wrong, reference cases with and without a figure, controls, trials set aside, lost
+#   scores, and runs with and without an End. In a quarter, single scores were left out at random against what the rules say. All
+#   were read by `read`, and all came out the same, the intervals to 1e-8. 8,643 had a rate or a share, 7,199 of them with bounds,
+#   and 311 had no complete case.
+# - Figures that look surer than they should. I had `schedule::next` play 3,000 runs with the runner of the tests, and took the
+#   figures after every step. What was left out once stayed left out to the end, for the same reason, and for every case that has
+#   the assertion. No counted fail went away. Wherever the run ended with nothing incomplete and nothing set aside, its rate lay
+#   within the bounds of each earlier step, or on the rate where there were none: 11,330 comparisons.
+# - What `check` and `plan` give. `outcome` over every list of up to 4 scores, left out or not, and `intervals` over 1,440 inputs
+#   with zeros, limits, overflows and rates that are no rate, are the same as on `main` at bc2d540, to the last digit.
+# - Acceptance lines 1 to 5, 8, 9, 10 and 12. Each has a test on the eval's own side, and tests that refuse stand beside ones that
+#   accept.
+# - The findings of CORE-0014-plan-2.toml that belong here. The fifth is in the notes for CLI-0009, and the sixth is tested with
+#   both ends. Of the fourth, the limit of 1,000,000 is in the story, and the other three rows belong to part 2. The first three
+#   do too.
+# - Words, paths and privacy. "Complete case" is in the glossary, nothing outside the story's `paths` and what any story may
+#   change was touched, and the diff holds only invented data.
+# - `pnpm verify` passed on this commit in my own session: 659 Rust tests, and 504 of 506 TypeScript tests with two skipped.
+#   `main` hasn't moved since it was merged in.

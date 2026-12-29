@@ -402,8 +402,13 @@ fn several_faults_come_in_the_order_of_the_fields() {
 
 /// The advice for an assertion that is more than once in a case.
 pub fn once(assertion: &str, cases: &str) -> String {
+    once_with(assertion, &format!("{assertion}-2"), cases)
+}
+
+/// `table` is the new name as a definition has to write it.
+fn once_with(assertion: &str, table: &str, cases: &str) -> String {
     format!(
-        "The assertion `{assertion}` is more than once in the selected {cases}, and a trial has only one score for each assertion. Remove one of them if both look for the same thing. If not, give one another name in the case file, such as `{assertion}-2`, add [eval.assertions.{assertion}-2] with the same fields, and add that name to `select`."
+        "The assertion `{assertion}` is more than once in the selected {cases}, and a trial has only one score for each assertion. Keep only one of them if they look for the same thing. If not, give each its own name in the case file, such as `{assertion}-2`. In every eval that uses this case file, add [eval.assertions.{table}] with the same fields, and add that name to `assertions` in `select`."
     )
 }
 
@@ -452,4 +457,20 @@ fn each_assertion_that_is_twice_in_a_case_has_a_finding_of_its_own() {
     let finding = |name| problem("cases.assertions", case, &once(name, "case `tide-table`"));
     let expected = [finding("other"), finding("line-absent")].concat();
     assert_eq!(with_cases(project, file), expected);
+}
+
+#[test]
+fn the_advice_quotes_a_name_that_a_definition_has_to_quote() {
+    for (name, table) in [("no lie", r#""no lie-2""#), ("no.lie", r#""no.lie-2""#)] {
+        let mut project = select(json!({ "assertions": [name] }));
+        let entry = project["eval"][0]["assertions"]["line-absent"].clone();
+        project["eval"][0]["assertions"] = json!({ name: entry });
+        let mut file = cases();
+        file[0]["assertions"] = json!([{ "name": name }, { "name": name }]);
+        let said = once_with(name, table, "case `tide-table`");
+        assert_eq!(
+            with_cases(project, file),
+            problem("cases.assertions", Some("tide-table"), &said)
+        );
+    }
 }

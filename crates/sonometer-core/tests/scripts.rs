@@ -101,6 +101,18 @@ fn refuse_passes_over_a_text_that_holds_a_forbidden_one() {
     let never = [any(&["two umbrellas", "umbrellas"]), forbidden];
     assert_eq!(text(Script::Refuse, &never), "two umbrellas");
     assert_eq!(comes_to("two umbrellas", &never), Some(Score::Fail));
+    // Two texts below each other don't form a forbidden one.
+    let apart = [
+        any(&["refund"]),
+        any(&["approved"]),
+        absent("refund approved"),
+    ];
+    assert_eq!(text(Script::Refuse, &apart), "refund\n-\napproved");
+    assert_eq!(comes_to("refund\n-\napproved", &apart), Some(Score::Pass));
+    assert_eq!(comes_to("refund\napproved", &apart), Some(Score::Fail));
+    // A line between them helps nothing when one of them is forbidden.
+    let hopeless = [any(&["noon"]), any(&["pier"]), absent("noon")];
+    assert_eq!(text(Script::Refuse, &hopeless), "noon\npier");
     // A text that is nothing but marks is found in no reply.
     assert_eq!(text(Script::Refuse, &[any(&["**", "noon"])]), "noon");
     assert_eq!(text(Script::Refuse, &[any(&["**"])]), "**");

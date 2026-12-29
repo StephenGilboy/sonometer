@@ -471,7 +471,7 @@ fn inputs_advice(entry: &Table, used: Option<Use>, needed: &[Input]) -> String {
 }
 
 /// A name as it is written between the dots of a TOML header.
-fn toml_key(name: &str) -> String {
+pub(super) fn toml_key(name: &str) -> String {
     let is_bare = |letter: char| letter.is_ascii_alphanumeric() || matches!(letter, '_' | '-');
     if !name.is_empty() && name.chars().all(is_bare) {
         name.into()

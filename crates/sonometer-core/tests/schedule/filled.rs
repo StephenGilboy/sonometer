@@ -155,6 +155,7 @@ fn nothing_is_filled_when_a_part_of_it_can_not_be_told() {
         ("planted", json!(7)),
         ("planted", json!(" ")),
         ("id", Value::Null),
+        ("id", json!("tide-table")),
         ("assertions", json!([one, one])),
     ];
     for (field, value) in faults {
@@ -171,6 +172,17 @@ fn nothing_is_filled_when_a_part_of_it_can_not_be_told() {
         of(&[("assertions.line-absent.inputs", json!({}))], cases()),
         None
     );
+    let any_of = json!({ "use": "contains_any", "inputs": { "any_of": "case:times" } });
+    for (times, is_sound) in [
+        (json!([]), false),
+        (json!(["noon", " "]), false),
+        (json!(["noon"]), true),
+    ] {
+        let mut file = json!([cases()[0]]);
+        file[0]["times"] = times;
+        let found = of(&[("assertions.line-absent", any_of.clone())], file);
+        assert_eq!(found.is_some(), is_sound);
+    }
     let own = json!({ "use": "own", "scorer": "nobody" });
     assert_eq!(of(&[("assertions.line-absent", own)], cases()), None);
     let root = Folder::Open(definitions(eval_with(&[])));

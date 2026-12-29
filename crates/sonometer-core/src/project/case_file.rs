@@ -1,5 +1,6 @@
 //! What an eval's cases come to, and where `[eval.cases]` doesn't fit them.
 
+use super::assertions::toml_key;
 use super::fit::{self, Coverage};
 use super::{Known, cases};
 use crate::cases::{Case, Selection, Shape, Unusable, read};
@@ -262,12 +263,14 @@ fn used_twice(cases: &[Case]) -> Option<Fault> {
 }
 
 fn twice_in_one_case(assertion: &str, cases: &str) -> Fault {
+    let another = format!("{assertion}-2");
+    let table = toml_key(&another);
     Fault {
         sentence: format!(
             "The assertion `{assertion}` is more than once in the selected {cases}, and a trial has only one score for each assertion."
         ),
         needs: format!(
-            "Remove one of them if both look for the same thing. If not, give one another name in the case file, such as `{assertion}-2`, add [eval.assertions.{assertion}-2] with the same fields, and add that name to `select`."
+            "Keep only one of them if they look for the same thing. If not, give each its own name in the case file, such as `{another}`. In every eval that uses this case file, add [eval.assertions.{table}] with the same fields, and add that name to `assertions` in `select`."
         ),
     }
 }

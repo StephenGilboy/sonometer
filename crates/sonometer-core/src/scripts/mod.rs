@@ -100,11 +100,15 @@ fn holds_out(assertions: &[Filled]) -> String {
 /// These texts below each other. When there are none, a fixed one that shows
 /// none of the others.
 fn reply(texts: &[&str], others: &[Sought]) -> String {
-    if !texts.is_empty() {
-        return texts.join("\n");
+    let is_clean = |text: &String| !holds(text, others);
+    if texts.is_empty() {
+        let fixed = FIXED.into_iter().map(str::to_string).find(is_clean);
+        return fixed.unwrap_or_default();
     }
-    let fixed = FIXED.into_iter().find(|text| !holds(text, others));
-    fixed.unwrap_or_default().into()
+    // Two of them may form another across the line break.
+    let below = ["\n", "\n-\n"].map(|between| texts.join(between));
+    let clean = below.iter().find(|text| is_clean(text));
+    clean.unwrap_or(&below[0]).clone()
 }
 
 fn forbidden<'a>(assertions: &'a [Filled]) -> Vec<&'a str> {

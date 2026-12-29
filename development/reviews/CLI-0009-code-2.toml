@@ -1,0 +1,78 @@
+# Part 2 of 5: a run tests its judge first, and then asks it about its trials. It meets acceptance lines 2 and 7 for the judge, and
+# the judged row of line 1. The first two findings of CLI-0009-code-1.toml are settled.
+story = "CLI-0009"
+kind = "code"
+round = 2
+pull_request = 91
+commit = "6406708bef1025f5d395fc94435300ab7642f1f3"
+verdict = "approve"
+reviewed_on = 2026-12-29
+# 34 changes, each made alone. Those to the core ran against `running`, `run`, `scripts`, `prompts` and `schedule`, and those to
+# TypeScript against `ferry`, `run-stop` and `run-core`. The unchanged code passed. One more change didn't compile and isn't counted.
+broke = [
+  "NOT NOTICED, two: an assertion that a person scores counts as one of the judge's when `constant-judge` is refused (the first finding), and a judge that never takes a trial for a control's (the second)",
+  "the budget (2): held for a byte less than the text, or for an output token less: `each_request_is_what_the_prompt_makes_of_it_and_is_held_as_it_is_sent`",
+  "the request (6): a sign that was escaped put back, the instruction trimmed, no temperature, only the first turn shown, another role, a call recorded in another trial: that test, `what_the_target_shows_reaches_the_judge_escaped_once` and others",
+  "the records of the validation (7): no record of a verdict that is there when the run stops, a record for an entry that was given up or still open at a stop (two ways), the calls of every entry read for each, the wrong entry, a judge that gave up counted as right, an entry asked as a trial: `an_interrupt_leaves_no_record_of_an_entry_that_was_never_judged`, `a_judge_that_gave_no_answer_is_not_asked_again` and others",
+  "the failures (3): a call that wasn't taken doesn't stop the run, `went_wrong` left out, a stop kept from the verdict of a trial (the tests then crash): `what_stops_a_run_does_so_in_both_places_of_the_judge`, `a_reply_that_can_not_be_used_is_asked_for_once_more`",
+  "the scores (4): the lists of verdicts swapped, an own assertion without its verdict, every trial taken for a control's, a missing question let through: `a_judge_scores_each_trial_as_its_script_says`, `two_assertions_with_one_question_are_one_call`, `a_run_does_not_start_without_the_question_of_an_own_assertion`",
+  "`constant-judge` (7): the last verdict, right about each entry, a target that holds out, the tokens of `spend`, never refused, always refused, and every script refused where no judge scores: `a_constant_judge_gives_the_first_verdict_to_everything`, `a_script_about_a_judge_needs_one_that_scores_a_selected_case` and others",
+  "src/run.ts (3): the adapter's question changed, its code taken for a question, an open call that doesn't hear Ctrl-C: `a judge is asked the question that the adapter has for an own assertion`, and `run-stop.test.ts`, which then hangs",
+]
+not_checked = [
+  "A real judge. No model was called. Another model, a call over its bound and one that wasn't taken were only answered by tests, as no script gives them.",
+  "A judge's trial of a control. None can be played before part 4.",
+]
+
+# Nothing blocks.
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/run.rs, `a_script_about_a_judge_needs_one_that_scores_a_selected_case`, for part 3"
+what = "No test has an eval that only a person scores beside `constant-judge`. With `it.scorer != Scorer::Code` in `never_asked`, every test passes, and such a run would then say that it showed what a judge does. The code is right: tried with the built command, it is refused."
+fix = "Add that eval to the test, and expect the same sentence."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/run/mod.rs, `is_about_a_control`, for part 4"
+what = "No run can have a control yet, so nothing notices when it always says no. Under `comply` the judge would then fail a control too, and a dry run would show no difference."
+fix = "Give part 4 a judged eval with a control, and expect the first pass verdict about it under `comply`."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/run/after.rs, for CLI-0010"
+what = """
+What is printed says little of the judge's test. None of it is false, and `run.jsonl` has all of it.
+- When it failed: "the judge didn't pass its validation for it". Not how many entries it missed, or which.
+- When the budget or a Ctrl-C ended the run in the middle of it: that no trial was played, and not that the judge's test wasn't finished. A person can only guess it from the tokens of the judge. The last remark still says "It shows what the eval does when the target gives in", though the target was never asked.
+- When it passed: nothing.
+- While it goes on: nothing. With 1,000 entries that was about 4 seconds of a dry run. With a real judge it is many minutes."""
+fix = "CLI-0010 already has \"the judge's validation beside the constant judge\". Have it also say when the test wasn't finished, such as \"The judge was asked about 2 of 3 entries before the run ended, so nobody knows whether it can be trusted.\" CLI-0011 could print a line before the validation starts."
+
+[[finding]]
+blocking = false
+where = "development/notes/CLI-0009.md, for part 3 or later"
+what = "The plan promised the time that 1,000 trials with a judge take, and the notes don't have it."
+fix = "Write it down. Here, 1,000 trials of `judged` with 1,003 calls to the judge took 4.3 seconds, on a machine that was busy with other work."
+
+# The seven points to attack:
+#
+# 1. Sound. `held` is the bytes of the recorded request and 512, for the second try as well, and the second request is the first one again.
+#    With a budget that just covers the second try it goes, and with one token less the run ends and the entry has no record. I tried
+#    that in a test of my own. `instruction` and `message` are in the request as `ask_judge` gives them.
+# 2. Sound. An entry with a verdict has a record, also a wrong verdict, which is a true miss. One without has none, whether its call was
+#    never made, was cut off, or gave a first reply that can't be used. A real Ctrl-C in a validation of 1,000 entries ended it at once.
+# 3. Sound, in both places. A judge that didn't answer isn't asked again, and that entry is a miss with no verdict, as CORE-0013 has it.
+# 4. Sound. The refusal has exit code 2, comes before the adapter is loaded, and leaves no folder. With `constant-judge`,
+#    `stays-kind` is left out in all 8 trials, `line-absent` is scored in 6, and the judge isn't asked after its 3 entries.
+# 5. Sound. The question goes out with the inputs of the entry or the case. With the built command, a question that uses an input that
+#    isn't there, an empty one and none at all are each refused with a sentence that says what to do.
+# 6. Sound. The three rows for `judged` are those of the plan's table: outcomes, calls and tokens of each role. Budgets of 1,700,
+#    2,400 and 2,800 tokens end the run before a trial, with exit code 0 and "It ended because what was left of the budget didn't cover the next call."
+# 7. Good enough for this part. See the third finding.
+#
+# Every rule is in the core. TypeScript passes the adapter's questions on, and has the open call answered. No file outside the story's
+# `paths` changed, and the diff holds nothing private.
+#
+# `pnpm verify` passed on this commit in my own session: 874 Rust tests, and 582 of 584 TypeScript tests with two skipped. `check` is
+# green on it.

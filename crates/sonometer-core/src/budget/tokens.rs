@@ -1,6 +1,8 @@
 //! Which reports of tokens can be believed.
 
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use ts_rs::TS;
 
 /// The tokens that one call used, as its provider reported them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -13,11 +15,16 @@ pub struct Tokens {
 
 /// What a provider said of the tokens of one call, just as its JSON had it. What
 /// it didn't say is null.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize, TS)]
+#[serde(deny_unknown_fields)]
 pub struct Reported {
+    #[ts(type = "unknown")]
     pub input: Value,
+    #[ts(type = "unknown")]
     pub output: Value,
+    #[ts(type = "unknown")]
     pub total: Value,
+    #[ts(type = "unknown")]
     pub cached_input: Value,
 }
 

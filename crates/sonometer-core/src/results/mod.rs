@@ -6,8 +6,8 @@ mod counts;
 mod rate;
 mod spent;
 
-use crate::catalogue::{Metric, Role};
-use crate::records::{Recorded, Records};
+use crate::catalogue::{Metric, Role, Score};
+use crate::records::{Recorded, Records, Trial};
 use crate::repository::Prices;
 use crate::scoring::LeftOut;
 use crate::statistics::{Interval, StatisticsError};
@@ -214,6 +214,12 @@ pub struct Cost {
     /// The calls that may have cost less, or more where cached input is the
     /// dearer one. Show no cost without saying so when it isn't 0.
     pub cached_input_not_reported: u64,
+}
+
+/// What a trial of the eval's own comes to, by the scores so far. Nothing when
+/// no assertion of its case can be scored.
+pub(crate) fn outcome(records: &Records, trial: &Trial) -> Option<Score> {
+    Outcomes::of(records).of_trial(trial)
 }
 
 /// Every figure of a run. The prices are those of `sonometer.toml`.

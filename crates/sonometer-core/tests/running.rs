@@ -1,0 +1,17 @@
+//! A run from its first line to its last.
+
+#[path = "running/desk.rs"]
+mod desk;
+#[path = "running/example.rs"]
+mod example;
+mod harbour_desk;
+#[path = "running/scoring.rs"]
+mod scoring;
+#[path = "running/starting.rs"]
+mod starting;
+#[path = "running/steps.rs"]
+mod steps;
+mod terms;
+mod the_chat;
+#[path = "running/within_budget.rs"]
+mod within_budget;

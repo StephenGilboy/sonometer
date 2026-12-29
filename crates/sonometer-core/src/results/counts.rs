@@ -141,6 +141,22 @@ impl<'a> Outcomes<'a> {
         self.counts(&covered.id, &self.scorable(covered), trials, missing)
     }
 
+    /// What a trial of the eval's own comes to. Nothing when no assertion of its
+    /// case can be scored.
+    pub fn of_trial(&self, trial: &Trial) -> Option<Score> {
+        let case = self.records.run.case(&trial.case)?;
+        self.outcome(trial, &case.id, &self.scorable(case))
+    }
+
+    fn outcome(&self, trial: &Trial, case: &str, names: &[&str]) -> Option<Score> {
+        // A score that is missing belongs to a run that was cut off.
+        let score = |name: &&str| {
+            let score = self.scores.get(&(trial.number, case, *name));
+            score.copied().unwrap_or(Score::Incomplete)
+        };
+        together(names.iter().map(score))
+    }
+
     fn missing(&self, of: impl Fn(&Missing) -> Option<u64>) -> Recorded<u64> {
         match &self.missing {
             Recorded::Recorded(missing) => Recorded::Recorded(of(missing).unwrap_or_default()),
@@ -157,12 +173,7 @@ impl<'a> Outcomes<'a> {
     ) -> Counts {
         let mut counts = Counts::default();
         for trial in trials {
-            // A score that is missing belongs to a run that was cut off.
-            let score = |name: &&str| {
-                let score = self.scores.get(&(trial.number, case, *name));
-                score.copied().unwrap_or(Score::Incomplete)
-            };
-            let count = match together(names.iter().map(score)) {
+            let count = match self.outcome(trial, case, names) {
                 _ if trial.status == TrialStatus::SetAside => &mut counts.set_aside,
                 Some(Score::Pass) => &mut counts.passed,
                 Some(Score::Fail) => &mut counts.failed,

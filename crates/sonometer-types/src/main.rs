@@ -8,6 +8,7 @@ use sonometer_core::adapter::{
     ListedFile, ListedFiles, ListedPlace, NoVerdict, OwnEntry, Seen, Unscored,
 };
 use sonometer_core::answer::{CheckAnswer, Dollars, EvalAnswer, NotRecorded, Status};
+use sonometer_core::budget::Reported;
 use sonometer_core::catalogue::{Control, Entry, EntryKind, Input, Metric, Role, Score, Scorer};
 use sonometer_core::finding::{Check, Finding, State};
 use sonometer_core::list::{List, ListAnswer};
@@ -23,14 +24,17 @@ use sonometer_core::results::{
     AssertionCounts, Bounds, CaseCounts, Comparison, Cost, Counted, Counts, Figures, Found,
     NotScored, Rate, RoleTokens, SignTest, Tally, Told,
 };
-use sonometer_core::run::{MayStart, RunAnswer, Wanted};
+use sonometer_core::run::{
+    CallEnd, Closed, Gave, MayStart, Next, Played, RunAnswer, Started, TrialEnded, Wanted,
+};
 use sonometer_core::scoring::{Ended, LeftOut};
 use sonometer_core::start::{Differences, Line, NewFile, NewLine, Setup};
 use sonometer_core::statistics::Interval;
 use sonometer_wasm::question::{
-    Blocked, DataFile, Definitions, EvalsAdapter, Folder, Needed, OneEval, Place, PlayedTrial,
-    ProjectFiles, Reading, SourceFile, Texts,
+    ACall, AskedRun, BeginRun, Blocked, DataFile, Definitions, EvalsAdapter, Folder, Needed,
+    OneEval, Place, PlayedTrial, ProjectFiles, Reading, SourceFile, Texts,
 };
+use sonometer_wasm::run::Begun;
 use std::error::Error;
 use std::path::PathBuf;
 use std::{env, fs};
@@ -170,6 +174,18 @@ fn types() -> String {
         declaration::<Wanted>(&config),
         declaration::<MayStart>(&config),
         declaration::<RunAnswer>(&config),
+        declaration::<AskedRun>(&config),
+        declaration::<BeginRun>(&config),
+        declaration::<Started>(&config),
+        declaration::<Begun>(&config),
+        declaration::<Next>(&config),
+        declaration::<TrialEnded>(&config),
+        declaration::<ACall>(&config),
+        declaration::<CallEnd>(&config),
+        declaration::<Reported>(&config),
+        declaration::<Closed>(&config),
+        declaration::<Gave>(&config),
+        declaration::<Played>(&config),
         declaration::<Figures>(&config),
         declaration::<Tally>(&config),
         declaration::<Counts>(&config),

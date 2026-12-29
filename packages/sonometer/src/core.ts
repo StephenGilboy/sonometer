@@ -1,9 +1,15 @@
 // The way into Sonometer's rules, which are Rust compiled to WebAssembly.
 // Answers cross as JSON text, and their types are generated from the Rust ones.
 import type {
+  ACall,
   AdapterNeeds,
+  AskedRun,
+  BeginRun,
+  Begun,
+  CallEnd,
   CasesNeeded,
   CheckAnswer,
+  Closed,
   Cut,
   Definitions,
   Differences,
@@ -13,14 +19,18 @@ import type {
   JudgedAdapter,
   ListAnswer,
   LookedFor,
+  MayStart,
   NamedFile,
   Needed,
+  Next,
   OneEval,
   Place,
   PlannedIntervals,
+  Played,
   PlayedTrial,
   Reading,
   Reply,
+  RunAnswer,
   Setup,
   SourceFile,
   Texts,
@@ -86,8 +96,47 @@ export const ending = (of: Ending): Cut => answered(core.ending(asJson(of)));
 export const noVerdict = (of: Unscored): string => answered(core.no_verdict(asJson(of)));
 
 /** Which of the texts that matter in a trial reached the target. */
-export const lookedFor = (of: PlayedTrial): LookedFor[] =>
-  answered(core.looked_for(JSON.stringify(of)));
+export const lookedFor = (of: PlayedTrial): LookedFor[] => answered(core.looked_for(asJson(of)));
+
+/** Whether a run may start, before its adapter is loaded. */
+export const mayStart = (of: AskedRun): MayStart => answered(core.may_start(JSON.stringify(of)));
+
+/** What a run came to, by the bytes of its records. A refusal is for a person. */
+export const comesTo = (records: Uint8Array, root: Folder<Definitions>): Reply<RunAnswer> =>
+  JSON.parse(core.comes_to(records, JSON.stringify(root)));
+
+/**
+ * A run that is under way. It says what to do next and gives each line of the
+ * records, which has to be on the disk before the next step. Every rule is in
+ * the core.
+ */
+export class Run {
+  private readonly run = new core.RunUnderWay();
+
+  /** It may be asked again with another id. */
+  start = (of: BeginRun): Begun => answered(this.run.start(asJson(of)));
+
+  /** `now` is the time in UTC, such as `2026-12-28T19:02:00Z`. */
+  next = (now: string): Next => answered(this.run.next(now));
+
+  /** Holds the budget for a call. A `Cut` says that it may not go. */
+  open = (of: ACall): Cut | null => answered(this.run.open(JSON.stringify(of)));
+
+  /** What the script answers to the open call. */
+  scripted = (): CallEnd => answered(this.run.scripted());
+
+  /** The reply that it gives is mended, and everybody gets that one. */
+  close = (end: CallEnd): Closed => answered(this.run.close(asJson(end)));
+
+  /** The line of the trial that was played. */
+  played = (trial: Played): string => answered(this.run.played(asJson(trial)));
+
+  /** The line of the score that the repository's own code gave, or none. */
+  scored = (passed: boolean | null): string => answered(this.run.scored(passed ?? undefined));
+
+  /** What the open trial ends with. */
+  interrupt = (): Cut => answered(this.run.interrupt());
+}
 
 /** The SHA-256 of a file's content. */
 export const fileHash = (content: Uint8Array): string => core.file_hash(content);

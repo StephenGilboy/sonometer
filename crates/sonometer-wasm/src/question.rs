@@ -8,6 +8,7 @@ use sonometer_core::list::Projects;
 use sonometer_core::reached;
 use sonometer_core::records::{Call, PlayedFor};
 use sonometer_core::repository as core;
+use sonometer_core::run::{Started, Wanted};
 use std::collections::BTreeMap;
 use ts_rs::TS;
 
@@ -79,6 +80,29 @@ pub struct Reading {
 pub struct OneEval {
     pub reading: Reading,
     pub eval: String,
+}
+
+/// A run that somebody asks for.
+#[derive(Deserialize, TS)]
+pub struct AskedRun {
+    pub reading: Reading,
+    pub wanted: Wanted,
+}
+
+/// A run that may start, with what only TypeScript knows.
+#[derive(Deserialize, TS)]
+pub struct BeginRun {
+    pub reading: Reading,
+    pub wanted: Wanted,
+    pub started: Started,
+}
+
+/// A call that the target is to be asked.
+#[derive(Deserialize, TS)]
+pub struct ACall {
+    pub turn: u64,
+    /// The request as it is sent.
+    pub request: String,
 }
 
 /// The adapter that was found for one eval.

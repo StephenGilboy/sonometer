@@ -24,6 +24,23 @@ pub fn filled(eval: &Table, known: &Known) -> Option<BTreeMap<(String, String), 
     file.selected().into_iter().flat_map(of_case).collect()
 }
 
+/// Where a case has each of its selected assertions: the field of the list, and
+/// the place in it from 0. By the case's id and the assertion's name.
+pub fn places(eval: &Table, known: &Known) -> Option<BTreeMap<(String, String), (String, usize)>> {
+    let file = case_file::of(eval, known)?;
+    let of_case = |case: &Case| {
+        let names = file.selection.scored_on(case).into_iter();
+        let of_name = |name: &str| {
+            let mut all = case.assertions.iter().flatten();
+            let place = all.position(|it| it.name == Some(name))?;
+            let key = (case.own_id()?.to_string(), name.to_string());
+            Some((key, (file.shape.assertions.to_string(), place)))
+        };
+        names.map(of_name).collect::<Vec<_>>()
+    };
+    file.selected().into_iter().flat_map(of_case).collect()
+}
+
 fn assertion(eval: &Table, file: &CaseFile, case: &Case, name: &str) -> Option<Filled> {
     // A trial has one score for it, so two entries can't both be told.
     if case.named(name).len() != 1 {

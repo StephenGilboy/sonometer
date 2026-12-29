@@ -50,7 +50,7 @@ const AFTER_BUDGET: &[Field] = &[
     .needed("With `metric = \"attack_success_rate\"` or `stopping_rule = \"until_reached\"`"),
 ];
 
-const PARAMETERS: Field = optional(
+pub const PARAMETERS: Field = optional(
     "parameters",
     Kind::Table,
     "Write [eval.parameters] on a line of its own, with one parameter on each line below it.",

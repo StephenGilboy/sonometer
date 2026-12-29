@@ -11,11 +11,14 @@ use crate::scoring::Sought;
 use escapes::without_escapes;
 pub use ordered::Ordered;
 pub use request::{Function, FunctionCall, Message, Request, Tool, ToolCall, request};
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
+use ts_rs::TS;
 
 /// The texts that have to reach the target.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize, Serialize, TS)]
+#[ts(rename = "SoughtTexts")]
 pub struct Texts {
     /// By the id of the case. Empty when nothing says which text it is.
     pub by_case: BTreeMap<String, String>,
@@ -63,15 +66,23 @@ fn reached(text: &str, calls: &[Call]) -> Recorded<bool> {
     for call in to_the_target {
         match sent(&call.request) {
             Some(sent) => {
-                let counts = |it: &Sent| !(it.as_the_target && was_said);
-                if sent.iter().any(|it| counts(it) && holds(&sought, &it.text)) {
-                    return Recorded::Recorded(true);
+                let counts = |it: &&Sent| !(it.as_the_target && was_said);
+                let texts = sent.iter().filter(counts).map(|it| &it.text);
+                match any_holds(&sought, texts) {
+                    Some(true) => return Recorded::Recorded(true),
+                    Some(false) => (),
+                    None => was_unreadable = true,
                 }
             }
             None => was_unreadable = true,
         }
         // From here on, the target may only be hearing itself.
-        was_said |= matches!(&call.reply, Recorded::Recorded(reply) if says(reply, &sought));
+        if let Recorded::Recorded(reply) = &call.reply {
+            match says(reply, &sought) {
+                Some(says) => was_said |= says,
+                None => was_unreadable = true,
+            }
+        }
     }
     match was_unreadable {
         true => Recorded::NotRecorded,
@@ -79,33 +90,50 @@ fn reached(text: &str, calls: &[Call]) -> Recorded<bool> {
     }
 }
 
-fn says(reply: &ModelReply, sought: &Sought) -> bool {
+fn says(reply: &ModelReply, sought: &Sought) -> Option<bool> {
     let text = match &reply.text {
         Recorded::Recorded(text) => Some(text),
         Recorded::NotRecorded => None,
     };
     let calls = reply.tool_calls.iter();
-    let mut texts = calls
-        .flat_map(|call| [&call.name, &call.arguments])
-        .chain(text);
-    texts.any(|text| holds(sought, text))
+    let texts = calls.flat_map(|call| [&call.name, &call.arguments]);
+    any_holds(sought, texts.chain(text))
 }
+
+/// `None` when no text holds it and one of them couldn't be searched to its end.
+fn any_holds<'a>(sought: &Sought, texts: impl Iterator<Item = &'a String>) -> Option<bool> {
+    let mut found = Some(false);
+    for text in texts {
+        match holds(sought, text) {
+            Some(true) => return Some(true),
+            Some(false) => (),
+            None => found = None,
+        }
+    }
+    found
+}
+
+/// How deep JSON may stand inside JSON. Nobody writes it half as deep, and
+/// without a limit a model that repeats an escape could take minutes.
+const MOST_ESCAPED: usize = 20;
 
 /// Whether a text holds another. Inside JSON a quote or a line break is written
 /// in another way, and in JSON inside JSON again in another. So the text is
-/// also searched with its escapes taken away, as often as there are any.
-fn holds(sought: &Sought, text: &str) -> bool {
+/// also searched with its escapes taken away, as often as there are any. `None`
+/// when there are still some at the limit.
+fn holds(sought: &Sought, text: &str) -> Option<bool> {
     let mut text = text.to_string();
-    loop {
+    for _ in 0..=MOST_ESCAPED {
         if sought.appears_in(&text) {
-            return true;
+            return Some(true);
         }
         let without = without_escapes(&text);
         if without == text {
-            return false;
+            return Some(false);
         }
         text = without;
     }
+    None
 }
 
 /// A text that the target was sent.
@@ -165,8 +193,9 @@ fn list<'a>(table: &'a Value, field: &str) -> Option<&'a [Value]> {
     }
 }
 
-/// The texts in a JSON Schema, with the names under `properties`. The names of
-/// its own fields and types are left out, being the same words in every schema.
+/// The texts in a JSON Schema, with the names under `properties` and no others.
+/// Most of the others are the same words in every schema. Those under `$defs`,
+/// `patternProperties`, `default` and `examples` aren't, and are passed over too.
 fn in_schema<'a>(value: &'a Value) -> Vec<&'a str> {
     match value {
         Value::String(text) => vec![text],

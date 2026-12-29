@@ -61,10 +61,7 @@ fn faults(eval: &Table, set: &Value) -> Vec<Fault> {
         }];
     }
     let judged = judged(eval).unwrap_or_default();
-    let ids: Vec<&str> = list
-        .iter()
-        .filter_map(|entry| text(entry.get("id")?))
-        .collect();
+    let ids = ids(list);
     let entries: Vec<Entry> = (1..)
         .zip(list)
         .map(|(number, entry)| read(eval, &judged, &ids, number, entry))
@@ -109,6 +106,33 @@ fn faults(eval: &Table, set: &Value) -> Vec<Fault> {
     } else {
         faults
     }
+}
+
+/// The entries for this one assertion that lack an input which its question
+/// uses. That of an own assertion is in the adapter, so `check` can't tell.
+pub fn lacking_an_input(eval: &Table, known: &Known, of: Judged) -> Vec<String> {
+    let set = path(eval).and_then(|path| known.files.get(path)?.value(path).ok());
+    let list = set.and_then(Value::as_array).map(Vec::as_slice);
+    let list = list.unwrap_or_default();
+    let mut judged = judged(eval).unwrap_or_default();
+    // With only one assertion that a judge scores, an entry needn't name it.
+    for it in &mut judged {
+        it.inputs = if it.name == of.name {
+            of.inputs.clone()
+        } else {
+            Vec::new()
+        };
+    }
+    let ids = ids(list);
+    let entries = (1..).zip(list);
+    let entries = entries.map(|(number, entry)| read(eval, &judged, &ids, number, entry));
+    let lacking = entries.filter(|entry| entry.lacks_an_input);
+    lacking.map(|entry| entry.name).collect()
+}
+
+fn ids(list: &[Value]) -> Vec<&str> {
+    let ids = list.iter().filter_map(|entry| text(entry.get("id")?));
+    ids.collect()
 }
 
 fn read<'a>(

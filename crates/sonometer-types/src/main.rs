@@ -3,11 +3,16 @@
 
 use schemars::generate::SchemaSettings;
 use schemars::{JsonSchema, Schema};
+use sonometer_core::adapter::{
+    self, AdapterNeeds, AdapterShape, FoundAdapter, JudgedAdapter, ListedFile, ListedFiles,
+    ListedPlace, OwnEntry, Seen,
+};
 use sonometer_core::answer::{CheckAnswer, Dollars, EvalAnswer, NotRecorded, Status};
 use sonometer_core::catalogue::{Control, Entry, EntryKind, Input, Metric, Role, Score, Scorer};
 use sonometer_core::finding::{Check, Finding, State};
 use sonometer_core::list::{List, ListAnswer};
 use sonometer_core::plan::{CasesNeeded, PlannedIntervals, Reply};
+use sonometer_core::reached::{self, Message, Request, Tool};
 use sonometer_core::records::{
     Budget, Call, CameBack, Commit, Configuration, Digest, End, JudgeValidation, LookedFor, Model,
     ModelReply, Models, PlayedFor, Record, Recorded, Run, RunAssertion, RunCase, RunControl,
@@ -18,7 +23,8 @@ use sonometer_core::scoring::{Ended, LeftOut};
 use sonometer_core::start::{Differences, Line, NewFile, NewLine, Setup};
 use sonometer_core::statistics::Interval;
 use sonometer_wasm::question::{
-    Blocked, DataFile, Definitions, Folder, Needed, Place, ProjectFiles, Reading, SourceFile, Texts,
+    Blocked, DataFile, Definitions, EvalsAdapter, Folder, Needed, OneEval, Place, ProjectFiles,
+    Reading, SourceFile, Texts,
 };
 use std::error::Error;
 use std::path::PathBuf;
@@ -33,6 +39,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     );
     fs::create_dir_all(&folder)?;
     fs::write(folder.join("answers.d.ts"), types())?;
+    fs::write(folder.join("adapter.d.ts"), contract())?;
     for (name, schema) in schemas() {
         let text = serde_json::to_string_pretty(&schema)?;
         fs::write(folder.join(format!("{name}.schema.json")), text + "\n")?;
@@ -40,12 +47,30 @@ fn main() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+const GENERATED: &str = "// Generated from the Rust types. Don't edit it.\n";
+
+/// The types that whoever writes an adapter uses. Rust has no type for a
+/// function, so those are in a file of their own.
+fn contract() -> String {
+    let config = Config::default().with_large_int("number");
+    [
+        GENERATED.to_string(),
+        declaration::<Request>(&config),
+        declaration::<Message>(&config),
+        declaration::<Tool>(&config),
+        declaration::<reached::ToolCall>(&config),
+        declaration::<adapter::Reply>(&config),
+        include_str!("adapter.d.ts").to_string(),
+    ]
+    .join("\n")
+}
+
 /// Every shared type. One that another names and this leaves out stops `tsc`.
 fn types() -> String {
     // JSON.parse gives a number for each of these, and never a bigint.
     let config = Config::default().with_large_int("number");
     [
-        "// Generated from the Rust types. Don't edit it.\n".to_string(),
+        GENERATED.to_string(),
         declaration::<EntryKind>(&config),
         declaration::<Scorer>(&config),
         declaration::<Input>(&config),
@@ -71,6 +96,18 @@ fn types() -> String {
         declaration::<Change>(&config),
         declaration::<Exception>(&config),
         declaration::<CheckAnswer>(&config),
+        declaration::<OneEval>(&config),
+        declaration::<AdapterNeeds>(&config),
+        declaration::<EvalsAdapter>(&config),
+        declaration::<FoundAdapter>(&config),
+        declaration::<AdapterShape>(&config),
+        declaration::<Seen>(&config),
+        declaration::<OwnEntry>(&config),
+        declaration::<ListedFiles>(&config),
+        declaration::<ListedFile>(&config),
+        declaration::<ListedPlace>(&config),
+        declaration::<JudgedAdapter>(&config),
+        declaration::<reached::Texts>(&config),
         declaration::<Place>(&config),
         declaration::<Setup>(&config),
         declaration::<NewFile>(&config),

@@ -287,3 +287,9 @@ export function repository(
   write(root, fixture.write ?? {});
   return root;
 }
+
+/** The adapter that belongs to the example. */
+export const THE_CHAT = readFileSync(
+  join(import.meta.dirname, "../../../fixtures/adapters/the-chat.ts"),
+  "utf8",
+);

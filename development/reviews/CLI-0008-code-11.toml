@@ -1,0 +1,35 @@
+# Part 5 of 5: the command `sonometer run <eval> --dry`. A short third review, which the orchestrator asked for after the two normal rounds.
+# It covers only what changed since 634e35bb148d87b9a6dd8a1ecfaa87d8d4adebe5.
+story = "CLI-0008"
+kind = "code"
+round = 3
+pull_request = 89
+commit = "9a655f1d8959ab0351d1d57781c5a50c94f85c48"
+verdict = "approve"
+reviewed_on = 2026-12-29
+# 5 changes, each made alone in the built files of a copy, with `run.test.ts` and `run-stop.test.ts`. All were noticed.
+broke = [
+  "`cli.js`, the last listener doesn't set the exit code: 'an adapter may clean up at the end, and has no say in the exit code'",
+  "`cli.js`, that listener comes first and not last: the same test",
+  "`exit.js`, all listeners are taken away again: the same test",
+  "`exit.js`, Sonometer's own listener stays: 14 tests",
+  "`run.js`, `all of its records are there` in place of `each of its records was written`: 'a report that can't be written is told, and the answer is printed all the same'",
+]
+not_checked = [
+  "Windows and macOS.",
+  "The merge with the newest `main`, which the merge thread checks.",
+  "`check` was still running on this commit when this was written.",
+]
+
+# No findings. What was looked at, with the built command and adapters made for it:
+#
+# - An adapter that starts a child process, and ends it in an `exit` listener, leaves nothing running: after a good run, one that was
+#   stopped by the script `stall`, a Ctrl-C, an adapter that is refused, and an adapter that ends the process itself.
+# - A listener that sets another exit code changes nothing: a stopped run still exits 1 and a good one 0, also when the listener adds
+#   a further one. A listener that throws prints Node's trace and leaves the exit code as it was. One that calls `process.exit(0)` has
+#   the last word. The notes say both.
+# - An adapter that ends the process while it is loaded, in a trial, or while the report is printed is still noticed, with exit code 3.
+# - The new sentence is true where it is printed. A record that can't be written ends the run with the other sentence, so this one comes
+#   only after every record was written. Tried with a results folder that was deleted at the end, and with a `report.json` that was there.
+# - The diff has nothing private and nothing outside the story's paths.
+# - `pnpm verify` passed on this commit in my own session: 844 Rust tests, and 572 of 574 TypeScript tests with two skipped.

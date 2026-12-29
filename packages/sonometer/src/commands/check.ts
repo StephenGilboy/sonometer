@@ -40,7 +40,8 @@ Exit code 3: there is no answer.`,
   },
 };
 
-function largest({ files }: Reading): string | undefined {
+/** The largest file that the core was given. */
+export function largest({ files }: Reading): string | undefined {
   const sizes = Object.entries(files).flatMap(([path, file]): [string, number][] =>
     typeof file === "object" && "text" in file ? [[path, file.text.length]] : [],
   );
@@ -65,7 +66,8 @@ const section = (heading: string, lines: string[]) =>
 const columns = (...cells: string[]) =>
   cells.map((cell) => `${escaped(cell).replaceAll("|", "\\u{7c}")} | `).join("");
 
-function finding(it: Finding): string {
+/** One line that says what was found and where. */
+export function finding(it: Finding): string {
   const about = it.case === undefined ? it.eval : `${it.eval}, case ${it.case}`;
   const where = columns(it.state, about ?? "no eval", it.check, it.file, it.field ?? "no field");
   return where + escaped([it.sentence, it.needs ?? []].flat().join(" "));

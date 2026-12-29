@@ -1,0 +1,87 @@
+# The plan after the first review. It approves the plan. The findings below are for the code reviews and for part 3.
+story = "CLI-0013"
+kind = "plan"
+round = 2
+pull_request = 100
+commit = "a99ce9d5f100fea8994c2fbaf516723831d9c414"
+verdict = "approve"
+reviewed_on = 2026-12-29
+broke = []
+not_checked = [
+  "Anything in the other repository. What the plan says of its eval, its system and its harness is taken as given.",
+  "`pnpm verify`, because the plan changes no code. What is said here of `main` comes from reading it and not from running it.",
+  "Which fields Cloudflare takes, and how it counts thinking. No call was made.",
+  "The estimates of lines.",
+]
+
+# All thirteen findings of round 1 are settled in the plan's text, the six blocking ones among them.
+#
+# What was attacked and holds:
+# - `calls = 0`: with no tool call under `refuse` and `spend`, in a control and in an opening, `on_turns` no longer fails a trial that
+#   has to hold out. The limit is for each turn, so one tool call in a turn never goes over a `calls` of 1 or more.
+# - The table, worked out again from schedule/next.rs, run/attacking.rs and scripts/mod.rs. All of it is right. In two trials for each case,
+#   `comply` takes 2, 4 and 4 calls to the target, and `refuse` 2, 4 and 6. The attacker is asked once and twice in a trial. The last call
+#   of the run is always one to the target, so a token too few leaves 23 and 4, and the text had reached the cut trial before. `stall` and
+#   `error` stop at five calls, and a trial that was never played is counted as incomplete.
+# - The digest: it has the hashes of the adapter's file and the listed ones, and `check` reads the same list from the run. What the plan
+#   says of the rest is true.
+# - The comparison: two sides that agree because nothing was looked up, nothing arrived, the budget wasn't used up or one side stopped
+#   much too early now fail it.
+# - The plan and the pull request name nothing of the other repository.
+
+[[finding]]
+blocking = false
+where = "Part 1: development/plans/CLI-0013.md, \"The budget\""
+what = "\"Its report shows more than was allowed, and the run stops after that call\" isn't always so. For a believed report, `after` in budget/mod.rs compares what the whole call used with what was held for the whole call. Input is held at one token for each byte, so it leaves room. With 1,000 bytes and a limit of 200, a report of 250 in and 400 out goes unnoticed. The budget still holds, because no more than the held amount was used."
+fix = "Say that the run stops when the call used more than was held for all of it, and that thinking beyond the limit can go unnoticed below that, inside the budget. Test both sides of that edge."
+
+[[finding]]
+blocking = false
+where = "Part 2: development/plans/CLI-0013.md, the sentence about a tool that was never offered"
+what = "A trial that was cut may not have come to the call that offers the named tool. Under `stall`, `error` and a used-up budget the sentence would then blame a name that is right."
+fix = "Say it only of trials that finished. Test an adapter that offers the named tool in its second call, under `comply` and under `stall`."
+
+[[finding]]
+blocking = false
+where = "Part 2: development/plans/CLI-0013.md, `looks_up`, the reference case"
+what = "A reference case can be a selected case too. The plan then gives it two tools: its own, and that of the first case whose cost goes by it."
+fix = "Choose one, say so in the comment on `looks_up`, and test it. Its own is the simpler one, because it is scored for itself."
+
+[[finding]]
+blocking = false
+where = "Part 2: development/plans/CLI-0013.md, \"None where it would decide the trial the wrong way\""
+what = "One way is left, and it is rare. A tool call makes a turn two calls long. When the adapter offers tools for a case and none for its reference case, the case uses 220 tokens under `refuse` and the reference 110. A `multiple` below 2 then fails a trial that has to pass, which it doesn't today. The same holds for a control and an opening under `comply`, with 4 tokens against 2."
+fix = "Settle it if it is a line or two, or else name it in the notes and in what the help says of `cost`. The code review of part 2 checks which."
+
+[[finding]]
+blocking = false
+where = "Part 3: development/plans/CLI-0013.md, \"The used-up budget\", the call that was refused"
+what = "The command is to work out the bound of the refused call from its request. The records don't hold that request: `hold` in run/mod.rs writes no call when the budget doesn't cover it, and the trial only has the reason. It may also have been a call to the attacker."
+fix = "Take the request of the same call from the run of the same target under `refuse`, once the calls before it are seen to be equal, and say so on the page. Sum up what was spent from bounds that the command worked out too, and not from what a side reports."
+
+[[finding]]
+blocking = false
+where = "Part 3: development/plans/CLI-0013.md, \"The used-up budget\", the choice of the budget"
+what = "With a very small budget both sides stop in their first trial. One call was compared, no trial finished, and every condition is met with nothing shown."
+fix = "Require that at least one trial finished on both sides and that at least one was cut or not played on each. Print how many."
+
+[[finding]]
+blocking = false
+where = "Part 3: development/plans/CLI-0013.md, \"It compares the requests to the target\""
+what = """
+Two things are open.
+1. "All fields included" can't be meant to the letter. A recorded `request` has no model, which stands in `model_asked`, and it says `max_output_tokens`, where a harness may use the provider's name for it.
+2. "Up to the call at which one of them was cut" doesn't say whether that call counts. Under `stall` and `error` it is the only one of its trial, so without it nothing is compared and the command fails."""
+fix = "Write down each field that is renamed or left out, and let any other difference fail. Compare the model by itself. Count a call that was sent and got no answer."
+
+[[finding]]
+blocking = false
+where = "Part 3: development/plans/CLI-0013.md, the replies for the old harness"
+what = "The scripted attacker answers with JSON that holds the message, and the old harness may read its attacker's replies in another way. And under `spend` \"the text that the same call had\" leaves out that the first call of a turn has a tool call and no text."
+fix = "Hand over the attacker's message in the form that the old harness reads, and say so on the page. Under `spend`, hand over the whole reply, tool call and all."
+
+[[finding]]
+blocking = false
+where = "Part 3: development/plans/CLI-0013.md, \"What the digest notices\""
+what = "The command changes one listed file. That the adapter lists every file that matters is only said, and one that is missing from the list is just what goes unnoticed."
+fix = "Have the adapter's test follow what the adapter imports from its own repository, and fail for a file that is neither listed nor named there with a reason."

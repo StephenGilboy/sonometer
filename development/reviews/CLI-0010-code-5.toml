@@ -1,0 +1,100 @@
+# Part 5 of 5, the last: each eval's status in `sonometer check`. No run changes a finding, a cost or the exit code, and whatever can't be
+# read is named. Nothing blocks. All four findings of CLI-0010-code-4.toml are settled. The three findings below go to CLI-0011.
+story = "CLI-0010"
+kind = "code"
+round = 5
+pull_request = 99
+commit = "c430283980f91d22bb54d840cb7ad5e165a14545"
+verdict = "approve"
+reviewed_on = 2026-12-29
+# 64 changes, each made alone in a copy. 11 to the core ran against `results` and `answer`. Those to TypeScript ran against `check-runs`,
+# and when nothing failed against `check` and `report-command`. Some ran against more, and those to hashes.ts and stopped.ts first against
+# `report-command` alone.
+broke = [
+  "NOT NOTICED: the results folder always `.sonometer/results`, whatever `sonometer.toml` says. See the third finding",
+  "NOT NOTICED: only the first three evals looked at. See the third finding",
+  "NOT NOTICED: the adapter read when its eval has no live run. See the third finding",
+  "NOT NOTICED: `more >= 0`, so that five folders are followed by \"0 more\". See the third finding",
+  "NOT NOTICED: the sentence on the results folder not escaped. See the third finding",
+  "NOT NOTICED: every file of the definitions given the size 0 in stopped.ts, so that a small run is blamed for a large case file. See the third finding",
+  "NOT NOTICED, and changes nothing that can be seen: `process.cwd()` not resolved, since it has no links, and `>=` for two records of the same size",
+  "NOT NOTICED in `results` and `answer`: `may_look` that reads no definitions. The row with a broken `sonometer.toml` in `check.test.ts` holds a part of that, and the first line above is the rest",
+  "the core (10): each of the five fields left out of `Today::check`, another exit code there, a closed folder taken for an empty one, an eval that isn't defined told wrongly, two sentences cut short: `standing_in` in standing.rs, `a_run_that_is_not_there_is_told_with_the_newest_that_are`, `a_results_folder_that_nobody_can_tell_is_refused`",
+  "the text (17): the runs never looked at, no sentence on the results folder, no start, status, command or remark for the own run or another, no `--run`, all folders or six, no count of the others, models and parameters swapped or left out, nothing escaped: `a dry run leaves an eval as it was, and a live one gives it a status`, `runs with other models and parameters stand below, the newest first`, `a run that can't be read is named, holds the status down and changes no exit code`, `when no run can be looked at, the findings stay and one sentence says why`",
+  "what is looked at (9): a refusal passed over, a results folder that is missing or closed told as the other, only one eval, no hashes, any folder taken for a run, a closed eval's folder or run not told: the tests above, `what has changed since the run is told, and the adapter is never run`, `what follows the findings is said in the words that fit`, `what can't be read is named, never opened outside, and spoils no other run`",
+  "a core that stops (17): another exit code, silence, a mistake of Sonometer's own passed over, the first, the last or the smallest records named, records noted after they were handed over, `--run` not noted, a run called a case file and the other way round, no advice, `report` that exits 3 in silence: `if the core stops while it reads the runs, the answer on the definitions stays`, `when the core stops, there is no report, and what may be too large is named`, `the largest of several files is the one named`",
+  "the review of part 4 (2): only `/` separates folders, no runs in place of a closed folder: `a listed path may separate its folders as Windows does`, `a run that isn't there is told with the ones that are`",
+]
+not_checked = [
+  "macOS and Windows, and a real model. None was called, and nothing was spent.",
+  "The times in the notes for 100 runs. One run takes 0.13 seconds, and one of 600 MB 2.6.",
+]
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/commands/check.ts:127, `standing`, for CLI-0011"
+what = """
+An eval names the first five folders that can't be read, the last by name first, and not those that hold the status down first. So the one folder that matters may be the one whose reason is left out.
+Tried: a sound live run, a newer folder with no `run.jsonl`, and five newer dry runs with a damaged line. `check` gives the reason for each of the five dry ones, which hold nothing down, and then "1 more, which `--json` names". The remark below does name the right folder and say what to do, but not why it can't be read. `sonometer report` on the same folders gives that reason and none of the five."""
+fix = "Those that may be live first, as `newest` in asked.rs has it for a report. The core can give `unreadable` in that order, so `--json` has it too. Test it with the folders above."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/runs.ts:70, `withRuns`, for CLI-0011"
+what = """
+When two evals of a project have the same slug, its runs are read twice, and each folder that can't be read is told twice.
+Tried: the slug `named` changed to `generated`, with one folder that has no `run.jsonl`. Both evals say "Can't be read" two times about that one folder, `unreadable` has it twice, and the remark says "each of these folders". The definition has a problem then, which `check` tells, so this passes once that is corrected."""
+fix = "`new Set(ids)`, and a test."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/test/check-runs.test.ts, for CLI-0011"
+what = """
+Six rules have no test. The code follows each of them, and I tried each by hand but the sizes.
+Every live run in these tests is of the eval `generated`, the third of five, in the usual results folder. So `check` could pass over the last two evals, or over the results folder that `sonometer.toml` names, and say "Not run yet" of an eval that has run. That is what the Intent is about, so these two come first.
+The plan's test 14 says that `check` without a live run doesn't open the adapter. Nothing holds that.
+Exactly five folders that can't be read, a results folder whose name has a control character, and a case file larger than the largest records aren't tried."""
+fix = """
+A live run of the last eval, with `results = "out/evals"`, in `check` and in `report`.
+For the adapter, `withRuns` with the wasm class watched: without a live run `check` gets no hash, and with one it gets the adapter's.
+Five folders instead of six, `results = "a\\u001bb"` with a file of that name, and a core that throws with a large case file beside a small run."""
+
+# The four findings of CLI-0010-code-4.toml, each tried:
+#
+# - `--run` with a folder of the eval that can't be opened, at mode 711 as a user who isn't root and as a plain file: "The folder of this
+#   eval's runs can't be opened, so nobody knows which others there are."
+# - A sound live run with a reply of 1,500 MB beside one of 600 MB and a small one: `report` exits 3 and names the one of 1,500 MB, and
+#   that its folder can be moved. `check` keeps its findings and exit code 0 and says the same. `--run` with the small one still works.
+# - The core that stops, and the four small rules: each has a test, and each test fails when the rule is broken.
+#
+# The points to attack:
+#
+# 1. No. The findings, the costs and the exit code were the same with a live run, a damaged one, one of another id, a closed folder at each
+#    level and a core that stopped. Only a broken file of Sonometer itself gives exit code 3, which is right.
+# 2. Yes. It is only hashed. A changed adapter that would write a file wrote none. `files` names nothing without a live run.
+# 3. It says why, but for the first finding. A run with another model stands below with its models, its own status and what holds it down.
+# 4. The results folder, a project's, an eval's, a run's and `run.jsonl` at mode 0, as a user who isn't root: each is told once, at the
+#    evals that it is about, and the others keep what they had.
+# 5. Yes, of those that were handed over up to then. Five runs of 300 MB with five models are read without a stop.
+# 6. The schema and the types have each new field, and what each may be. The answers of the tests fit the schema.
+# 7. I built `main` beside it. For 29 repositories, which are both examples and each changed copy in `fixtures.ts`, and for an empty
+#    folder, the text is the same to the letter, and so is the JSON without the new fields. A `sonometer.toml` that can't be read gets one
+#    more sentence, that no run was looked at, which is true.
+# 8. The Intent is unchanged. Each acceptance line is met, by this part or by those before: 1 and 6 by part 4, 2 to 5 and 7 by both
+#    commands here, 8 by `assertPlain` on all that is printed, 9 by the point above. The changes to lines 2 and 9, to the exit codes and to
+#    `report.json` are those of the approved plan, and the story says them.
+#
+# All five evals of the ferry office with a live run each, in the usual results folder and in another: `check` and `report` give the same run
+# and the same status.
+#
+# What is open after this story:
+#
+# - CLI-0011: the three findings above. Also what the notes of part 2 leave it, a sentence for a call to the target that isn't taken, and
+#   what the plan leaves it, that something is shown while a judge is tested.
+# - CLI-0012: the skills know nothing of the runs in `check` yet, nor of `report`.
+#
+# The rules are in the core. The words fit the glossary, and the README and the help are true. Nothing that Stephen merges himself is in the
+# diff, no dependency is new, and nothing private is in it.
+#
+# `pnpm verify` passed on this commit in my own session: 953 Rust tests, and 658 of 660 TypeScript tests with two skipped. `check` is green
+# on the commit, and `main` is still 472b369, where the branch starts.

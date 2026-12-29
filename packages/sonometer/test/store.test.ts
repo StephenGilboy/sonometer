@@ -24,6 +24,7 @@ import { assertPlain } from "./terms.ts";
 const RESULTS = ".sonometer/results";
 const EVAL = "the-chat/planted-text";
 const RUN = "20261228T190200Z-kqzm";
+const ANOTHER = "20261228T190200Z-abcd";
 
 /** Git as nobody has set it up, so that no setting of whoever runs this counts. */
 const ENV = {
@@ -71,8 +72,11 @@ function refused(root: string, results = RESULTS): string {
   return failure.failed;
 }
 
+const created = (root: string, run = RUN, results = RESULTS) =>
+  create(root, where(results), readRepository(root).root, { run, firstLine: "first\n" });
+
 function made(root: string, run = RUN, results = RESULTS): Store {
-  const store = create(root, where(results), run, "first\n");
+  const store = created(root, run, results);
   if (!(store instanceof Store)) assert.fail(JSON.stringify(store));
   return store;
 }
@@ -94,9 +98,9 @@ test("each run has a folder of its own, and every line stays", (t) => {
   assert.equal(readFileSync(join(root, RESULTS, ".gitignore"), "utf8"), "*\n");
   // Another run with the same name changes nothing.
   const before = everything(root);
-  assert.equal(create(root, where(), RUN, "other\n"), "taken");
+  assert.equal(created(root), "taken");
   assert.deepEqual(everything(root), before);
-  assert.equal(made(root, "another").folder, `${RESULTS}/${EVAL}/another`);
+  assert.equal(made(root, ANOTHER).folder, `${RESULTS}/${EVAL}/${ANOTHER}`);
 });
 
 test("a report that is there isn't replaced", (t) => {
@@ -106,6 +110,13 @@ test("a report that is there isn't replaced", (t) => {
   writeFileSync(report, "mine");
   assert.throws(() => store.report("{}\n"), /there is a report\.json already/);
   assert.equal(readFileSync(report, "utf8"), "mine");
+  // A link that leads nowhere is there too, and so is a part of a report.
+  const other = made(root, ANOTHER);
+  symlinkSync("nowhere", join(root, other.folder, "report.json"));
+  assert.throws(() => other.report("{}\n"), /there is a report\.json already/);
+  const third = made(root, "20261228T190200Z-efgh");
+  writeFileSync(join(root, third.folder, "report.json.part"), "mine");
+  assert.throws(() => third.report("{}\n"), /EEXIST/);
 });
 
 test("what is in the way is told, and nothing is written", (t) => {
@@ -191,7 +202,9 @@ test("a results folder never hides a definition, also not behind a link", (t) =>
 
 test("a results folder hides no file that a run didn't write", (t) => {
   const other = (path: string) =>
-    new RegExp(`because git leaves out everything in it, and \`${path}\` isn't from a run\\. Move`);
+    new RegExp(
+      `because git leaves out everything in it, and \`${path}\` isn't in the folder of a run\\. Move`,
+    );
   // No definition names this one, or the one that does has a fault.
   for (const [file, told] of [
     ["cases.json", "bot/cases.json"],
@@ -199,6 +212,10 @@ test("a results folder hides no file that a run didn't write", (t) => {
     ["a/b/c/cases.json", "bot/a/b/c/cases.json"],
     ["a/b/c/d/run.jsonl", "bot/a/b/c/d/run.jsonl"],
     ["a/b/run.jsonl", "bot/a/b/run.jsonl"],
+    // Other tools use that name too.
+    ["exp/a/1/run.jsonl", "bot/exp/a/1/run.jsonl"],
+    [`${RUN}/run.jsonl`, `bot/${RUN}/run.jsonl`],
+    [`a/b/${RUN}/cases.json`, `bot/a/b/${RUN}/cases.json`],
     ["a/.gitignore", "bot/a/.gitignore"],
   ] as const) {
     const root = repository(t, { write: { [`bot/${file}`]: "" } });
@@ -225,7 +242,21 @@ test("a results folder hides no file that a run didn't write", (t) => {
     (path: unknown, ...rest: unknown[]) =>
       String(path).endsWith("bot/a") ? failing("EACCES") : real(path, ...rest);
   const failure = replacing(t, "readdirSync", locked, () => looked(closed, "bot"));
-  assert.match(failure?.failed ?? "", other("bot/a"));
+  assert.match(
+    failure?.failed ?? "",
+    /`bot\/a` can't be opened, so it may hold something that no run made\. Let whoever/,
+  );
+  assertPlain(failure?.failed ?? "");
+  // One that came after the first look, while the adapter was loaded.
+  const late = repository(t);
+  assert.equal(looked(late, "bot"), undefined);
+  mkdirSync(join(late, "bot"));
+  writeFileSync(join(late, "bot/cases.json"), "");
+  const before = everything(late);
+  const answer = created(late, RUN, "bot");
+  assert.ok(typeof answer === "object" && "failed" in answer);
+  assert.match(answer.failed, other("bot/cases.json"));
+  assert.deepEqual(everything(late), before);
 });
 
 test("what runs and systems leave in a results folder stops no run", (t) => {
@@ -234,13 +265,13 @@ test("what runs and systems leave in a results folder stops no run", (t) => {
   writeFileSync(join(at, "notes.md"), "mine");
   writeFileSync(join(at, "report.json.part"), "");
   // The power went before the first record.
-  mkdirSync(join(root, RESULTS, EVAL, "stopped"));
+  mkdirSync(join(root, RESULTS, EVAL, "20261228T190300Z-abcd"));
   mkdirSync(join(root, RESULTS, "another-chat/an-eval/without-a-run"), { recursive: true });
   for (const name of [".DS_Store", "the-chat/Thumbs.db", `${EVAL}/desktop.ini`]) {
     writeFileSync(join(root, RESULTS, name), "");
   }
   assert.equal(looked(root), undefined);
-  made(root, "another");
+  made(root, ANOTHER);
   assert.equal(looked(root), undefined);
 });
 
@@ -265,11 +296,33 @@ test("git sees nothing of a run, or a person is told", (t) => {
     ["*\n", false],
   ] as const) {
     const root = repository(t, { write: { [`${RESULTS}/.gitignore`]: text } });
-    assert.equal(made(root, "outside").isSeenByGit, false);
+    assert.equal(made(root, ANOTHER).isSeenByGit, false);
     inGit(root);
     assert.equal(made(root).isSeenByGit, isSeen, text);
     assert.equal(readFileSync(join(root, RESULTS, ".gitignore"), "utf8"), text);
   }
+});
+
+test("git's own word counts, also behind a link and in a repository further down", (t) => {
+  // The results of this chat are somewhere else, where no `.gitignore` is.
+  const linked = repository(t, { write: { "runs/.gitignore": "# mine\n*\n" } });
+  mkdirSync(join(linked, "elsewhere"));
+  symlinkSync("../elsewhere", join(linked, "runs/the-chat"));
+  inGit(linked);
+  assert.equal(made(linked, RUN, "runs").isSeenByGit, true);
+  const shown = git(linked, "status", "--porcelain", "--untracked-files=all");
+  assert.match(shown, new RegExp(`elsewhere/planted-text/${RUN}/run\\.jsonl`));
+  const store = withoutGit(t, () => made(linked, ANOTHER, "runs"));
+  assert.equal(store.isSeenByGit, true);
+  // The results of this chat are a repository of their own.
+  const nested = inGit(repository(t, { write: { "runs/.gitignore": "# mine\n*\n" } }));
+  mkdirSync(join(nested, "runs/the-chat"));
+  git(join(nested, "runs/the-chat"), "init", "--quiet");
+  assert.equal(made(nested, RUN, "runs").isSeenByGit, true);
+  // Only the folder with the results is in a repository.
+  const root = repository(t, { write: { "app/runs/.gitignore": "*.log\n" } });
+  inGit(join(root, "app"));
+  assert.equal(made(root, RUN, "app/runs").isSeenByGit, true);
 });
 
 test("without an answer of git, the file itself says it", (t) => {
@@ -334,6 +387,26 @@ test("each line is on the disk before the run goes on", (t) => {
   const store = made(repository(t));
   const full = () => () => failing("ENOSPC");
   assert.throws(() => replacing(t, "writeSync", full, () => store.add("x\n")), /ENOSPC/);
+  // There is room again, but the next line would stand behind a part of that one.
+  const before = store.read().toString();
+  assert.throws(() => store.add("third\n"), /the record before this one is not whole/);
+  assert.equal(store.read().toString(), before);
+});
+
+test("what took the place of a run's folder is neither read nor written", (t) => {
+  const root = repository(t);
+  const store = made(root);
+  const chat = join(root, RESULTS, "the-chat");
+  const outside = temporaryFolder(t);
+  mkdirSync(join(outside, "planted-text", RUN), { recursive: true });
+  writeFileSync(join(outside, "planted-text", RUN, "run.jsonl"), "theirs");
+  renameSync(chat, join(root, "moved"));
+  symlinkSync(outside, chat);
+  const before = everything(outside);
+  store.add("second\n");
+  assert.equal(store.read().toString(), "first\nsecond\n");
+  assert.throws(() => store.report("{}\n"), /the folder isn't the one that the run made/);
+  assert.deepEqual(everything(outside), before);
 });
 
 test("a folder that can't be made or used is told, and is no name that is taken", (t) => {
@@ -347,7 +420,7 @@ test("a folder that can't be made or used is told, and is no name that is taken"
     ["openSync", "run.jsonl"],
   ] as const) {
     const root = repository(t);
-    const run = () => create(root, where(), RUN, "first\n");
+    const run = () => created(root);
     const failure = replacing(t, name, refusing(end), run);
     assert.ok(typeof failure === "object" && "failed" in failure);
     assert.ok(failure.failed.includes(`${end}\` could not be written: EACCES`));
@@ -356,10 +429,26 @@ test("a folder that can't be made or used is told, and is no name that is taken"
   }
 });
 
+test("a first line that can't be written is told, with what to do", (t) => {
+  const root = repository(t);
+  const failure = replacing(
+    t,
+    "fsyncSync",
+    () => () => failing("ENOSPC"),
+    () => created(root),
+  );
+  assert.ok(typeof failure === "object" && "failed" in failure);
+  assert.match(
+    failure.failed,
+    /run\.jsonl` could not be written: ENOSPC.*\. No trial was played\./,
+  );
+  assertPlain(failure.failed);
+});
+
 test("a disk that is full leaves no `.gitignore` that lets transcripts through", (t) => {
   const root = repository(t);
   const full = () => () => failing("ENOSPC");
-  const failure = replacing(t, "writeSync", full, () => create(root, where(), RUN, "first\n"));
+  const failure = replacing(t, "writeSync", full, () => created(root));
   assert.ok(typeof failure === "object" && "failed" in failure);
   assert.match(failure.failed, /^`\.sonometer\/results\/\.gitignore` could not be written/);
   assert.deepEqual(readdirSync(join(root, RESULTS)), []);
@@ -376,6 +465,30 @@ test("the commit is the one that is checked out", (t) => {
   assert.deepEqual(commitOf(root), { recorded: { id, uncommitted: { recorded: false } } });
   writeFileSync(join(root, "new.txt"), "");
   assert.deepEqual(commitOf(root), { recorded: { id, uncommitted: { recorded: true } } });
+  // Whoever set git up to leave out what is new still has an answer.
+  git(root, "config", "status.showUntrackedFiles", "no");
+  assert.deepEqual(commitOf(root), { recorded: { id, uncommitted: { recorded: true } } });
+  git(root, "config", "--unset", "status.showUntrackedFiles");
+  // The same for a repository in it that has changed.
+  const outer = repository(t);
+  const inner = join(outer, "inner");
+  mkdirSync(inner);
+  git(inner, "init", "--quiet");
+  git(inner, "commit", "--quiet", "--allow-empty", "--message", "One");
+  inGit(outer);
+  git(inner, "commit", "--quiet", "--allow-empty", "--message", "Two");
+  git(outer, "config", "diff.ignoreSubmodules", "all");
+  const has = commitOf(outer);
+  assert.ok(typeof has === "object");
+  assert.deepEqual(has.recorded.uncommitted, { recorded: true });
+  // A git hook names its own repository.
+  const other = inGit(repository(t, { write: { "other.txt": "" } }));
+  process.env.GIT_DIR = join(other, ".git");
+  try {
+    assert.deepEqual(commitOf(root), { recorded: { id, uncommitted: { recorded: true } } });
+  } finally {
+    delete process.env.GIT_DIR;
+  }
   // It is the whole repository's, also from a folder in it.
   const inside = commitOf(join(root, ".sonometer"));
   assert.deepEqual(inside, { recorded: { id, uncommitted: { recorded: true } } });
@@ -393,4 +506,8 @@ test("asking for the commit writes nothing", (t) => {
   const before = readFileSync(index);
   assert.notEqual(commitOf(root), "not recorded");
   assert.deepEqual(readFileSync(index), before);
+  // An index that isn't one: git can name the commit and nothing more.
+  const id = git(root, "rev-parse", "HEAD").trim();
+  writeFileSync(index, "not an index");
+  assert.deepEqual(commitOf(root), { recorded: { id, uncommitted: "not recorded" } });
 });

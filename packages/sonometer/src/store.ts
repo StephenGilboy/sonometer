@@ -1,14 +1,18 @@
 // Keeps the records of a run on the disk. Nothing that is there is changed or
 // removed, and every line is on the disk before the run goes on.
 import {
+  type BigIntStats,
   closeSync,
   type Dirent,
   existsSync,
+  fstatSync,
   fsyncSync,
+  lstatSync,
   mkdirSync,
   openSync,
   readdirSync,
   readFileSync,
+  readSync,
   renameSync,
   rmdirSync,
 } from "node:fs";
@@ -72,34 +76,46 @@ export function look(
   if (place === "missing" || "blocked" in place) return undefined;
   const other = notOfARun(place.at);
   if (other === undefined) return undefined;
-  const path = [...names(results), ...other].join("/");
+  const path = quoted([...names(results), ...other.names].join("/"));
+  const why = other.isClosed
+    ? `${path} can't be opened, so it may hold something that no run made. Let whoever runs Sonometer open it`
+    : `${path} isn't in the folder of a run. Move that out of it`;
   return {
-    failed: `A run can't write to the results folder ${quoted(results)}, because git leaves out everything in it, and ${quoted(path)} isn't from a run. Move that out of the folder, or write another folder as \`results\` in \`.sonometer/sonometer.toml\`.`,
+    failed: `A run can't write to the results folder ${quoted(results)}, because git leaves out everything in it, and ${why}, or write another folder as \`results\` in \`.sonometer/sonometer.toml\`.`,
   };
 }
 
 /** What a system puts into any folder that a person opens. */
 const OF_THE_SYSTEM = [".DS_Store", "Thumbs.db", "desktop.ini"];
 
+/** The name of a run's folder: when it began, in UTC, and four letters. */
+const RUN = /^\d{8}T\d{6}Z-[a-z]{4}$/;
+
+/** What stands in the way, with the names that lead to it. */
+type Other = { names: string[]; isClosed: boolean };
+
 /**
- * The names on the way to the first thing in a results folder that no run made,
+ * The first thing in a results folder that is not in the folder of a run,
  * whoever knows of it. Runs are in `<project>/<eval>/<run>`, and what else is in
  * the folder of a run is not looked at. A folder with nothing in it hides
  * nothing.
  */
-function notOfARun(at: string, above: string[] = []): string[] | undefined {
+function notOfARun(at: string, above: string[] = []): Other | undefined {
   let all: Dirent[];
   try {
     all = readdirSync(at, { withFileTypes: true });
   } catch {
-    return above;
+    return { names: above, isClosed: true };
   }
-  if (above.length === 3 && all.some((it) => it.name === RECORDS)) return undefined;
+  const isNamedAsARun = above.length === 3 && RUN.test(above[2] ?? "");
+  if (isNamedAsARun && all.some((it) => it.name === RECORDS)) return undefined;
   for (const it of all) {
     if (OF_THE_SYSTEM.includes(it.name)) continue;
     if (above.length === 0 && it.name === ".gitignore") continue;
     const path = [...above, it.name];
-    const other = it.isDirectory() ? notOfARun(join(at, it.name), path) : path;
+    const other = it.isDirectory()
+      ? notOfARun(join(at, it.name), path)
+      : { names: path, isClosed: false };
     if (other !== undefined) return other;
   }
   return undefined;
@@ -128,26 +144,47 @@ export class Store {
   readonly isSeenByGit: boolean;
   private readonly at: string;
   private readonly records: number;
+  private readonly made: BigIntStats;
+  private isCut = false;
 
   constructor(folder: string, at: string, records: number, isSeenByGit: boolean) {
     this.folder = folder;
     this.at = at;
     this.records = records;
     this.isSeenByGit = isSeenByGit;
+    this.made = lstatSync(at, { bigint: true });
   }
 
-  /** Throws when the whole line can't be written. */
+  /**
+   * Throws when the whole line can't be written. Then it takes no other one,
+   * because that would stand on the same line as a part of this one.
+   */
   add(line: string): void {
+    if (this.isCut) throw new Error("the record before this one is not whole");
+    this.isCut = true;
     onDisk(this.records, line);
+    this.isCut = false;
   }
 
-  /** The bytes of all records, as anybody would read them. */
+  /** The bytes of all records, from the file that they were written to. */
   read(): Buffer {
-    return readFileSync(join(this.at, RECORDS));
+    const bytes = Buffer.alloc(fstatSync(this.records).size);
+    let count = 0;
+    while (count < bytes.length) {
+      const more = readSync(this.records, bytes, count, bytes.length - count, count);
+      if (more === 0) break;
+      count += more;
+    }
+    return bytes.subarray(0, count);
   }
 
   /** Whole or not at all. */
   report(text: string): void {
+    // Something else may have taken its place, and it may lead elsewhere.
+    const now = lstatSync(this.at, { bigint: true });
+    if (now.ino !== this.made.ino || now.dev !== this.made.dev) {
+      throw new Error("the folder isn't the one that the run made");
+    }
     const part = join(this.at, `${REPORT}.part`);
     const file = openSync(part, "ax");
     try {
@@ -156,7 +193,9 @@ export class Store {
       closeSync(file);
     }
     const report = join(this.at, REPORT);
-    if (existsSync(report)) throw new Error(`there is a ${REPORT} already`);
+    if (lstatSync(report, { throwIfNoEntry: false }) !== undefined) {
+      throw new Error(`there is a ${REPORT} already`);
+    }
     renameSync(part, report);
   }
 
@@ -177,10 +216,15 @@ function onDisk(file: number, text: string): void {
  */
 export function create(
   root: string,
-  { results, eval: id }: Where,
-  run: string,
-  firstLine: string,
+  where: Where,
+  definitions: Folder<Definitions>,
+  { run, firstLine }: { run: string; firstLine: string },
 ): Store | "taken" | Failure {
+  const { results, eval: id } = where;
+  // Somebody may have put a file there since it was asked, and the file that is
+  // written now would hide it.
+  const inTheWay = look(root, where, definitions);
+  if (inTheWay !== undefined) return inTheWay;
   const made = write(root, ignored(results));
   if (typeof made === "object" && "failed" in made) return made;
   const above = makeFolder(root, [...names(results), ...names(id)]);
@@ -192,24 +236,36 @@ export function create(
   } catch (error) {
     return isThere(error) ? "taken" : notWritten({ path: folder }, error);
   }
+  const path = `${folder}/${RECORDS}`;
   let records: number;
   try {
-    records = openSync(join(at, RECORDS), "ax");
+    records = openSync(join(at, RECORDS), "ax+");
   } catch (error) {
     rmdirSync(at);
-    return notWritten({ path: `${folder}/${RECORDS}` }, error);
+    return notWritten({ path }, error);
   }
-  const store = new Store(folder, at, records, isSeenByGit(root, results, join(at, RECORDS)));
-  store.add(firstLine);
+  const store = new Store(folder, at, records, isSeenByGit(root, results, at));
+  try {
+    store.add(firstLine);
+  } catch (error) {
+    store.close();
+    return notWritten({ path }, error, "No trial was played. Delete the folder of this run.");
+  }
   return store;
 }
 
-/** Git ignores what the `.gitignore` says, unless somebody wrote another one. */
-function isSeenByGit(root: string, results: string, records: string): boolean {
-  if (!isInARepository(root)) return false;
-  const asked = git(root, ["check-ignore", "--quiet", "--", records]);
+/** Whether git may show the records in this folder, which is a real path. */
+function isSeenByGit(root: string, results: string, at: string): boolean {
+  if (!isInARepository(at)) return false;
+  const asked = git(at, ["check-ignore", "--quiet", "--", RECORDS]);
   if (asked?.status === 0) return false;
-  // It may have no answer. When it says no, the file says so too.
+  if (asked?.status === 1) return true;
+  // It has no answer. What a link leads to isn't below the file that a run
+  // writes, and otherwise that file says it.
+  const place = find(root, names(results));
+  if (typeof place === "object" && "at" in place && !at.startsWith(join(place.at, sep))) {
+    return true;
+  }
   const text = readFileSync(join(root, ignored(results).path), "utf8");
   const lines = text.split(/\r?\n/).map((line) => line.trimEnd());
   return !lines.includes("*") || lines.some((line) => line.startsWith("!"));

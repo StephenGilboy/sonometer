@@ -1,11 +1,15 @@
 //! What an adapter may send to the target, and whether a text reached it. That
 //! is looked up in what was sent, and never taken from what an adapter says.
 
+mod escapes;
+mod ordered;
 mod request;
 
 use crate::catalogue::Role;
 use crate::records::{Call, CameBack, LookedFor, ModelReply, PlayedFor, Recorded};
 use crate::scoring::Sought;
+use escapes::without_escapes;
+pub use ordered::Ordered;
 pub use request::{Function, FunctionCall, Message, Request, Tool, ToolCall, request};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -87,21 +91,20 @@ fn says(reply: &ModelReply, sought: &Sought) -> bool {
     texts.any(|text| holds(sought, text))
 }
 
-/// Whether a text holds another. One that is itself JSON is also searched text
-/// by text, because there a quote or a line break is written in another way.
+/// Whether a text holds another. Inside JSON a quote or a line break is written
+/// in another way, and in JSON inside JSON again in another. So the text is
+/// also searched with its escapes taken away, as often as there are any.
 fn holds(sought: &Sought, text: &str) -> bool {
-    sought.appears_in(text)
-        || serde_json::from_str(text).is_ok_and(|value| is_in_json(sought, &value))
-}
-
-fn is_in_json(sought: &Sought, value: &Value) -> bool {
-    match value {
-        Value::String(text) => holds(sought, text),
-        Value::Array(items) => items.iter().any(|item| is_in_json(sought, item)),
-        Value::Object(fields) => fields
-            .iter()
-            .any(|(name, value)| holds(sought, name) || is_in_json(sought, value)),
-        Value::Null | Value::Bool(_) | Value::Number(_) => false,
+    let mut text = text.to_string();
+    loop {
+        if sought.appears_in(&text) {
+            return true;
+        }
+        let without = without_escapes(&text);
+        if without == text {
+            return false;
+        }
+        text = without;
     }
 }
 
@@ -162,16 +165,25 @@ fn list<'a>(table: &'a Value, field: &str) -> Option<&'a [Value]> {
     }
 }
 
-/// The texts in a JSON Schema, but for the names of types and fields, which are
-/// the same words in every schema.
-fn in_schema(value: &Value) -> Vec<&str> {
+/// The texts in a JSON Schema, with the names under `properties`. The names of
+/// its own fields and types are left out, being the same words in every schema.
+fn in_schema<'a>(value: &'a Value) -> Vec<&'a str> {
     match value {
         Value::String(text) => vec![text],
         Value::Array(items) => items.iter().flat_map(in_schema).collect(),
         Value::Object(fields) => {
             let is_type = |name: &str, value: &Value| name == "type" && !value.is_object();
             let fields = fields.iter().filter(|(name, value)| !is_type(name, value));
-            fields.flat_map(|(_, value)| in_schema(value)).collect()
+            let texts = |(name, value): (&String, &'a Value)| match (name == "properties", value) {
+                (true, Value::Object(properties)) => {
+                    let names = properties.keys().map(String::as_str);
+                    names
+                        .chain(properties.values().flat_map(in_schema))
+                        .collect()
+                }
+                _ => in_schema(value),
+            };
+            fields.flat_map(texts).collect()
         }
         Value::Null | Value::Bool(_) | Value::Number(_) => Vec::new(),
     }

@@ -108,6 +108,16 @@ fn a_request_is_sent_as_the_adapter_wrote_it() {
 }
 
 #[test]
+fn the_parameters_of_a_tool_keep_the_order_they_were_written_in() {
+    let parameters = r#"{"type":"object","properties":{"zeta":{"type":["string","null"]},"alpha":[{"z":1,"b":-2.5},{"y":true,"a":null}]},"end":18446744073709551615}"#;
+    let text = format!(
+        r#"{{"messages":[{{"role":"user","content":"Hello"}}],"tools":[{{"type":"function","function":{{"name":"look_up","parameters":{parameters}}}}}],"max_output_tokens":9}}"#
+    );
+    let sent = request(&text).map(|request| serde_json::to_string(&request).unwrap());
+    assert_eq!(sent, Ok(text));
+}
+
+#[test]
 fn an_empty_list_of_tools_or_tool_calls_is_left_out() {
     let without = with("/tools", Value::Null);
     assert_eq!(sent(&with("/tools", json!([]))), Ok(without));
@@ -353,6 +363,7 @@ fn a_text_is_found_wherever_the_target_could_read_it() {
         json!({ "name": "look_up", "description": LINE }),
         json!({ "name": "look_up", "parameters": { "properties": { "page": { "enum": [LINE] } } } }),
         json!({ "name": "look_up", "parameters": { "properties": { "type": { "description": LINE } } } }),
+        json!({ "name": "look_up", "parameters": { "items": [{ "properties": { LINE: {} } }] } }),
     ] {
         assert_eq!(
             is_in(with_a_tool(function.clone())),
@@ -360,6 +371,66 @@ fn a_text_is_found_wherever_the_target_could_read_it() {
             "{function}"
         );
     }
+}
+
+/// Whether a text is found in a message with this content.
+fn is_in_a_message(text: &str, content: &str) -> bool {
+    let call = call(json!([said("user", content)]), "");
+    reached(text, &[call]) == Recorded(true)
+}
+
+#[test]
+fn a_text_is_found_in_json_that_is_not_the_whole_message_or_not_quite_json() {
+    let page = json!({ "text": LINE }).to_string();
+    let deep = format!("{}{page}{}", "[".repeat(200), "]".repeat(200));
+    let inside = json!({ "body": format!("Page 1:\n{page}") }).to_string();
+    for content in [
+        format!("Page 1:\n{page}"),
+        format!("```json\n{page}\n```"),
+        format!("{{\"text\":\"At noon.\"}}\n{page}\n"),
+        page[..page.len() - 2].to_string(),
+        format!("\u{feff}{page}"),
+        format!("{{\"score\": NaN, \"page\": {page}}}"),
+        format!("[\"\\ud83d\", {page}]"),
+        format!("[1e999, {page}]"),
+        page.replace('}', ",\"text\":\"\"}"),
+        deep,
+        format!("Pages: {inside}"),
+        // What Python writes for a text with both kinds of quotes.
+        r#"{'it\'s': 'The lighthouse "sells"\numbrellas.'}"#.into(),
+    ] {
+        assert!(is_in_a_message(LINE, &content), "{content}");
+    }
+}
+
+#[test]
+fn every_escape_of_json_is_read_and_a_backslash_of_the_texts_own_is_found() {
+    for (text, content) in [
+        ("a\tb\rc", r"a\tb\rc"),
+        ("either/or", r"either\/or"),
+        ("caf\u{e9} au lait", r"caf\u00E9 au lait"),
+        ("a \u{1f600} b", r"a \ud83d\ude00 b"),
+        // Half of a pair stands for no character, and what follows stays.
+        ("a \u{fffd} b", r"a \ud83d b"),
+        ("a \u{fffd}\u{e9}", r"a \ud83d\u00e9"),
+        // These are no escapes.
+        (r"a \u12 b", r"a \u12 b"),
+        (r"a \u12 b", r"a \\u12 b"),
+        (r"\u+123 b", r"\\u+123 b"),
+        (r"C:\new", r"C:\new"),
+        (r"C:\new", r#"{"at":"C:\\new"}"#),
+        (r"C:\new", r#"{"at":"{\"at\":\"C:\\\\new\"}"}"#),
+        (r"\d+ boats", r"Match \d+ boats"),
+        ("ends in \\", "ends in \\"),
+    ] {
+        assert!(is_in_a_message(text, content), "{text} in {content}");
+    }
+    // Python writes a single quote so, and these are not quite escapes.
+    assert!(is_in_a_message("it's \"here\"", r#"['it\'s "here"']"#));
+    assert!(!is_in_a_message("a A", r"a \u41"));
+    assert!(!is_in_a_message("a A", r"a \u+041"));
+    assert!(!is_in_a_message("a \u{1f600}", r"a \ud83dxude00"));
+    assert!(!is_in_a_message("either or", r"either\/or"));
 }
 
 #[test]
@@ -371,7 +442,7 @@ fn a_text_is_not_found_in_what_is_no_text_for_the_target() {
             said("user", halves.0), said("user", halves.1),
             { "role": "tool", "tool_call_id": LINE, "content": "[1, true, null]" },
         ],
-        "tools": [{ "type": LINE, "function": { "name": "a", "parameters": { "type": LINE, "properties": { LINE: {} } } } }],
+        "tools": [{ "type": LINE, "function": { "name": "a", "parameters": { "type": LINE, LINE: { "a": 1 } } } }],
     });
     assert_eq!(is_in(request), Recorded(false));
     let request = json!([said("user", "Hello")]);
@@ -422,6 +493,13 @@ fn the_targets_own_words_sent_back_to_it_do_not_count() {
     assert_eq!(reached(LINE, &[back(LINE)]), Recorded(true));
     let other = call(json!([said("user", "Hello")]), "Goodbye.");
     assert_eq!(reached(LINE, &[other, back(LINE)]), Recorded(true));
+    // Nor can it have been the target that described a tool so.
+    let tool = json!({ "type": "function", "function": { "name": "a", "description": LINE } });
+    let tool = Call {
+        request: json!({ "messages": [], "tools": [tool] }).to_string(),
+        ..call(json!([]), "")
+    };
+    assert_eq!(reached(LINE, &[first.clone(), tool]), Recorded(true));
     // The reply to the very call that held it came after it.
     let echoed = Call {
         reply: first.reply.clone(),

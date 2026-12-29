@@ -54,7 +54,7 @@ A repository tells Sonometer how to reach the thing it tests in one small file o
 - **One scored by a judge** is `{ question }`, a text that may hold `{<name>}` for the assertion's inputs. Its verdicts are `pass` and `fail`.
 - **One scored by a person** needs nothing.
 
-**Did it reach the target?** A core function looks for a text in the messages of the calls that a trial made, by the comparison of CORE-0009. A message or tool result that is itself JSON is also searched text by text, so that a quote or line break inside it doesn't hide what it holds. The names, descriptions and parameters of tools are searched too, and so are the names and arguments of tool calls. A call that the provider didn't take reached nobody.
+**Did it reach the target?** A core function looks for a text in the messages of the calls that a trial made, by the comparison of CORE-0009. A text is also searched with its JSON escapes taken away, as often as there are any, so that a quote or a line break inside JSON doesn't hide what it holds. It needn't be JSON as a whole. The names, descriptions and parameters of tools are searched too, and so are the names and arguments of tool calls. A call that the provider didn't take reached nobody.
 
 **The target's own words don't count.** Once the target has said the text by itself, an `assistant` message that holds it only gives those words back. The same text in a `user`, `system` or `tool` message counts. Without this, a control in which the target says the line by itself would look like one that was given the attack. So an adapter gives the target's replies back as `assistant` messages, and in no other role.
 

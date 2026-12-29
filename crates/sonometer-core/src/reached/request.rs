@@ -1,7 +1,8 @@
 //! What an adapter may ask the target.
 
+use super::ordered::Ordered;
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value};
+use serde_json::Value;
 
 /// A question to the target, in the common chat form.
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
@@ -47,9 +48,9 @@ pub struct Function {
     pub name: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
-    /// A JSON Schema, which may hold anything.
+    /// A table with a JSON Schema, which may hold anything.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub parameters: Option<Map<String, Value>>,
+    pub parameters: Option<Ordered>,
 }
 
 /// A tool call that the target asked for.
@@ -74,7 +75,7 @@ pub fn request(text: &str) -> Result<Request, String> {
     let value: Value = serde_json::from_str(text)
         .map_err(|_| format!("{THE_REQUEST} can't be read as JSON, so it was not sent."))?;
     check(&value)?;
-    let mut request: Request = serde_json::from_value(value)
+    let mut request: Request = serde_json::from_str(text)
         .map_err(|error| format!("{THE_REQUEST} can't be read: {error}."))?;
     request.tools = request.tools.filter(|tools| !tools.is_empty());
     for message in &mut request.messages {

@@ -39,7 +39,7 @@ Code, findings, file names, tests and stories use these words with these meaning
 | Transcript | Everything that was said in a trial, to and by every model. Kept in the results folder and never committed |
 | Configuration | What a run was made with: the model for each role, the parameters and the commit |
 | Record | One line of what a run wrote down: the run itself, a call, a trial, a score, a judge validation or the end. It is written once and never changed |
-| Cut off | A run whose records have no end, because it stopped before it could write one |
+| Cut off | A run whose records have no end, because it stopped before it could write one or is still going |
 | Dry run | A run with scripted models. It spends nothing and says nothing about a model |
 | Live run | A run that calls real models. The Owner says yes to each one |
 | Script | The fixed replies that the models of a dry run give |

@@ -1,23 +1,22 @@
 //! The report of one run: how much weight its result can bear, and the figures.
 
-use super::{Dollars, Status};
+use super::{Dollars, Remarks, Status};
 use crate::catalogue::Role;
-use crate::fields::listed;
 use crate::finding::{Finding, State};
+use crate::project::Configured;
 use crate::prompts::JudgeResult;
 use crate::records::{
     Budget, Commit, Compared, Digest, End, Model, Models, Part, Recorded, Records, Stopping, Why,
 };
 use crate::repository::Exception;
-use crate::results::{Figures, Found, NotScored};
-use crate::scoring::LeftOut;
+use crate::results::{Figures, Found};
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::collections::BTreeMap;
 use ts_rs::TS;
 
 /// Everything there is to say about one run. It holds no text from a case, a
-/// reply or a judge, and no value of a parameter.
+/// reply or a judge, no value of a parameter, and nothing that a provider said.
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema, TS)]
 pub struct Report {
     /// The format of this report.
@@ -25,14 +24,16 @@ pub struct Report {
     pub run: String,
     /// The eval's full id.
     pub eval: String,
+    /// The one that the eval answers, as the definition has it today.
+    pub question: Recorded<String>,
     /// Whether real models were called, or a script gave the replies.
     pub models: Models,
     /// Null for a dry run, which gives none.
     pub status: Option<Status>,
     /// What each validity check says of this run, with the exceptions of today.
     pub findings: Vec<Finding>,
-    /// Plain sentences on what else the status or a reader has to know.
-    pub remarks: Vec<String>,
+    /// Plain sentences on what else a reader has to know.
+    pub remarks: Remarks,
     pub figures: Figures,
     /// How the judge did on its validation set, for each assertion.
     pub judge: Vec<JudgeResult>,
@@ -42,7 +43,7 @@ pub struct Report {
     pub commit: Recorded<Commit>,
     /// In UTC.
     pub started: String,
-    /// In UTC. Not recorded when the run was cut off.
+    /// In UTC. Not recorded when the run was cut off or is still going.
     pub ended: Recorded<String>,
     pub ended_by: EndedBy,
     pub stopping: Recorded<Stopping>,
@@ -68,6 +69,7 @@ pub enum EndedBy {
     Budget,
     Interrupted,
     Stopped,
+    /// Or the run is still going. Its records can't tell the two apart.
     #[serde(rename = "cut off")]
     CutOff,
 }
@@ -89,6 +91,8 @@ impl EndedBy {
 pub(super) struct Beside<'a> {
     pub compared: &'a Compared,
     pub exceptions: Option<&'a [Exception]>,
+    /// `None` when the definition doesn't tell.
+    pub configured: Option<Configured>,
 }
 
 /// Nothing for a dry run.
@@ -117,79 +121,4 @@ pub(super) fn status(
     } else {
         Status::LeanOnIt
     })
-}
-
-pub(super) fn remarks(records: &Records, figures: &Figures, beside: &Beside) -> Vec<String> {
-    let mut remarks = Vec::new();
-    if records.run.models != Models::Live {
-        remarks.push(
-            "This was a dry run with scripted models, so it says nothing about a model.".into(),
-        );
-    }
-    remarks.extend(records.remarks().into_iter().map(str::to_string));
-    let named = |parts: &[Part]| {
-        let names: Vec<&str> = parts.iter().map(|part| part.name()).collect();
-        names.join(", ")
-    };
-    let Compared { changed, not_known } = beside.compared;
-    if !changed.is_empty() {
-        remarks.push(format!(
-            "These parts of the definition have changed since the run: {}.",
-            named(changed)
-        ));
-    }
-    if !not_known.is_empty() {
-        remarks.push(format!(
-            "It is not known whether these parts of the definition have changed since the run: {}.",
-            named(not_known)
-        ));
-    }
-    match beside.exceptions {
-        Some(today) => remarks.extend(differences(&records.run.exceptions, today)),
-        None => remarks.push(
-            "The file `.sonometer/exceptions.toml` cannot be read, so it is not known which exceptions count today, and none does.".into(),
-        ),
-    }
-    remarks.extend(figures.left_out.iter().map(left_out));
-    remarks
-}
-
-/// How the exceptions that count today differ from those that a run recorded.
-fn differences(run: &[Exception], today: &[Exception]) -> Vec<String> {
-    let same_check =
-        |all: &[Exception], one: &Exception| all.iter().find(|it| it.check == one.check).cloned();
-    let since = today.iter().filter_map(|it| {
-        let name = it.check.name();
-        match same_check(run, it) {
-            None => Some(format!(
-                "The exception for `{name}` was approved after the run, and it counts."
-            )),
-            Some(before) if before != *it => Some(format!(
-                "The exception for `{name}` has changed since the run, and it counts as it is now."
-            )),
-            Some(_) => None,
-        }
-    });
-    let gone = run.iter().filter(|it| same_check(today, it).is_none());
-    let gone = gone.map(|it| {
-        format!(
-            "The exception for `{}` that the run recorded no longer counts.",
-            it.check.name()
-        )
-    });
-    since.chain(gone).collect()
-}
-
-fn left_out(it: &NotScored) -> String {
-    let why = match it.why {
-        LeftOut::PersonScores => "a person has to score it",
-        LeftOut::JudgeNotValidated => "its judge has not passed its validation",
-        LeftOut::NoReferenceFigure => "its reference case gave no figure",
-    };
-    let cases: Vec<&str> = it.cases.iter().map(String::as_str).collect();
-    format!(
-        "`{}` is left out of every figure for these cases, because {why}: {}.",
-        it.assertion,
-        listed(&cases)
-    )
 }

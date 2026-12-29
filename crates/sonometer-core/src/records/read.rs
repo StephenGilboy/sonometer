@@ -73,7 +73,7 @@ pub fn read(bytes: &[u8]) -> Result<Records, Unreadable> {
 impl Records {
     /// What a reader has to know about how whole the records are.
     pub fn remarks(&self) -> Vec<&'static str> {
-        let cut_off = "The run was cut off, because its records have no end.";
+        let cut_off = "The records of this run have no end, so it was cut off or is still going.";
         let cut = "The last record was cut while it was being written, so it is left out.";
         [
             self.end.is_none().then_some(cut_off),

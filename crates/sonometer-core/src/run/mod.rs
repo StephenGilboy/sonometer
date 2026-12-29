@@ -574,8 +574,8 @@ impl Run {
         let calls: Vec<Call> = self.records.calls.iter().filter(is_its).cloned().collect();
         let looked_for = looked_for(&self.texts, played_for, &scored_for, &calls);
         // One that was cut may not have come to the call that offers it.
-        let never_offered = match played.ended {
-            Ended::Finished => self.never_offered(&case, &scored_for, &calls)?,
+        let never_offered = match (played.ended, played_for) {
+            (Ended::Finished, PlayedFor::Eval) => self.never_offered(&case, &calls)?,
             _ => None,
         };
         let never_offered = never_offered.map(|name| (number, name));

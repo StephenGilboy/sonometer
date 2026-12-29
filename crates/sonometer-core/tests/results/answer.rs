@@ -288,7 +288,7 @@ fn each_script_says_what_it_shows() {
     };
     let nothing = "so this says nothing about a model. It shows";
     let gave = |ending: &str| format!("The script gave every reply, {nothing} {ending}");
-    let none = |ending: &str| format!("The script gave no reply, {nothing} {ending}");
+    let none = |ending: &str| format!("The target gave no reply, {nothing} {ending}");
     let expected = [
         (
             "comply",

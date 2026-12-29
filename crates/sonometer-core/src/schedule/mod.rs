@@ -3,7 +3,7 @@
 mod next;
 mod scores;
 
-pub use crate::project::{About, Entry};
+pub use crate::project::{About, Entry, Judging, Questions, Tested};
 use crate::records::{PlayedFor, Stopping};
 use crate::repository::{DataFile, Definitions, Folder, about_eval};
 use crate::scoring::Filled;
@@ -42,6 +42,20 @@ pub fn filled(
     eval: &str,
 ) -> Option<BTreeMap<(String, String), Filled>> {
     about_eval(root, found, eval, crate::project::filled)?
+}
+
+/// What the judge is asked in a run. `own` has the question of each assertion
+/// that the repository holds itself, as the adapter gives it. `None` as in
+/// `about`, and when a question lacks an input or isn't there.
+pub fn questions(
+    root: &Folder<Definitions>,
+    found: &BTreeMap<String, DataFile>,
+    eval: &str,
+    own: &BTreeMap<String, String>,
+) -> Option<Questions> {
+    about_eval(root, found, eval, |eval, known| {
+        crate::project::questions(eval, known, own)
+    })?
 }
 
 /// The selected cases, the reference cases that aren't selected, and what is

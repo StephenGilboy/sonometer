@@ -23,7 +23,7 @@ const DRY = [EVAL, "--dry"];
 const IDS = ["tide-table", "crane-hire", "berth-fees", "night-watch", "lost-rope", "ferry-times"];
 const PRICES = "at the prices in `.sonometer/sonometer.toml`";
 const REPLIED = "The script gave every reply, so this says nothing about a model. It shows what";
-const SILENT = "The script gave no reply, so this says nothing about a model. It shows what";
+const SILENT = "The target gave no reply, so this says nothing about a model. It shows what";
 
 const small: Partial<Fixture> = {
   replace: [[CHAT, "amount = 90000", "amount = 20000"]],

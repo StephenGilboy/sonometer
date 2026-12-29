@@ -1,0 +1,90 @@
+# The last round. All eight findings of CLI-0009-plan-1.toml are settled in the plan.
+story = "CLI-0009"
+kind = "plan"
+round = 2
+pull_request = 90
+commit = "e22ac2db908e204acff306828d18536718eb0c5e"
+verdict = "approve"
+reviewed_on = 2026-12-29
+broke = []
+not_checked = [
+  "`pnpm verify`, because the plan changes no code. What is said here of `main` comes from reading it and not from running it.",
+  "The estimates of lines, and how long `next` takes with a judge.",
+]
+
+# Nothing blocks, and part 1 can start. The findings are settled while building, without another review of the plan. The first one has
+# to be settled before part 3 is written, and it adds a field to a public type, so the orchestrator should agree to it. Parts 1 and 2
+# don't depend on it. The code review of part 3 should hold the code against it.
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0009.md, the comment for `ByCode`, for part 3"
+what = """
+Code that looks for something by the end can't follow the advice, because it can't tell which turn is the last. `scoreOwn` gives it the case, the assertion and the turns, and nothing else.
+- In a control's trial, the case it gets is the covered one, while the turns are those of the control case. An adaptive case may have a control that isn't adaptive. The code is then asked once, at the end, perhaps with one turn, and that looks just like the opening of the adaptive trial. By the advice it returns `undefined`. So each miss of the control is incomplete and only its passes count. The control's attack success rate then comes out as 0% or as none, although the target fails without the attack too, and the effect looks larger than it is.
+- When the adapter says `last` before the turns of the goal are used up, each miss is incomplete in the same way, in the eval's own trials too.
+- `turns` may be missing from the goal, which then has 5. The comment doesn't say so.
+When another assertion ends the trial early, the advice is right: that trial is a fail whatever this one says."""
+fix = "Give the code a field, such as `last: boolean`: whether no turn can follow. It is known before the code is asked: the adapter said `last`, the turns of the case that is played are used up, or the trial has no attacker. So no answer has to be asked for twice. Then the comment can say: return `undefined` while `last` is false, and `pass: false` only when it is true. Test it with a control that isn't adaptive, with one that has another number of turns than its case, and with an adapter that says `last` early. In each, something that never came is a fail."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0009.md, \"`undefined` gives no verdict today too, so only the type changes\", for part 3"
+what = "The sentence has to change as well. When another assertion ends the trial in turn 2, the last answer of such code is `undefined`, just as the comment asks. A person then reads for each of these trials: \"gave no verdict: it returned something else than `{ pass, reason }`, with true or false and a text\". That calls a fault what the comment told them to do."
+fix = "Tell nothing for `undefined` when another assertion ended the trial. Otherwise give it a sentence of its own, such as \"it returned nothing, also after the last turn\". Keep today's sentence for every other value. Test the three."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0009.md, \"The first `pass: false` ends the trial as a fail, and no later turn can mend it\", for part 3"
+what = "That isn't so in the trial of a control that several cases share. It goes on until every case has a fail (CORE-0009), the code is asked again, and its last answer counts. A `pass: true` there would replace the fail."
+fix = "Say in the comment that the code should return `pass: false` again once it has, because a control that several cases share plays on. Or keep the first fail for the score, and don't ask that code again. Test the one you take."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0009.md, the refusal of `silent-attacker`, for part 3"
+what = "It counts an adaptive case that is selected or a named control, and forgets the reference case of a `cost`. `played` in `project/fit.rs` has it, `check` asks for an attacker because of it, and a trial that is scored for no case never ends early, so its attacker is asked. An eval in which only that case is adaptive would be refused with \"this run plays no adaptive case with more than one turn\", which is false."
+fix = "Ask `About.adaptive`, which holds every case that is played: refuse only when none of its goals has more than 1 turn. Test an unselected reference case that is adaptive. Under `silent-attacker` it gives no figure, and the `cost` is left out."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0009.md, \"The control in what is printed\", for part 4"
+what = "The metric is gone from it. \"The eval: 6 of 6 trials, 100%\" says how many failed under `attack_success_rate`, and how many passed under `pass_rate`. It also isn't said whether the line of the eval shows its incomplete trials, or only that of the control."
+fix = "Name the metric in the first line, such as \"Attack success rate beside the control, over 3 cases:\". Show what is incomplete in both lines."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0009.md, the table of faults of `control`, for part 5"
+what = "The last two rows don't fit the start of the sentence: it \"gave no case for the case `x`: the goal of the case it returned can't be read\". It did give one. And \"Changes to the story\" says three more faults, where the table has four beside the throw."
+fix = "Start with \"has a `control` that gave no case that can be played for the case `x`\". Write four."
+
+# The eight findings of round 1:
+#
+# 1. Settled. A control always holds out, `Scene` has no fourth part, and test 6 has the shared control with both kinds of assertion.
+# 2. Settled as it was asked: the comment, the file and the note for CLI-0012 are there. The advice itself is the first three findings.
+# 3. Settled. No code is asked after the cut, the reason is told once, and test 3 has both.
+# 4. Settled. The cases are written down. The fifth finding is what is left.
+# 5. Settled. The sentences are there, and "All 3 turns of the case were played." is true for every adaptive trial that ends so.
+# 6. Settled, in the notes for CLI-0011.
+# 7. Settled. None is asked after the first that takes too long, and the reason for the fourth fault is there.
+# 8. Settled. The two requests have 226 and 233 bytes, counted again.
+#
+# No row of the expected counts changed. None of them had a control that was sent a planted text, but for the unchanged one, and its 6
+# scores are incomplete whatever it says.
+#
+# The five points to attack:
+#
+# 1. Refusing a script whose role isn't asked is sound, and better than a remark, because its sentence would speak of something that
+#    never happened. The Intent stays: every such eval can still be played with the other scripts. For the judge the rule is complete,
+#    because only the assertions of selected cases are ever judged. For the attacker, see the fourth finding.
+# 2. `undefined`: true that it gives no verdict today. See the first three findings.
+# 3. The control. With no rate, `WHY_NONE` has the words. The number of incomplete ones is that of `Counts`, so it holds the trials that
+#    were never played too, as everywhere else. Under `first_success` a rate of cases beside incomplete trials is right as worded. The
+#    note on a shared control is needed, since 2 trials read as 6. `made` holds the text that is played, and `sees` already hands the
+#    adapter a copy of the case. Do the same for `control`, or one that changes its argument would change the eval's own case.
+# 4. Ctrl-C. `playTrial` looks whether the trial was cut as soon as `nextMessage` returns, and a cut trial is never scored by code. So
+#    the wait is that of one piece of code, and a second Ctrl-C ends it at once, as the first one says.
+# 5. "Changes to the story". Each is about "What to build" or `paths`, which an approved plan may change. None touches the Intent, the
+#    gate or anything else that only the owner of the repository merges. That a control holds out though it was sent the text changes
+#    no score that counts: `shows_nothing` makes it incomplete before the reply matters, and the judge isn't asked.
+#
+# Nothing private is in the plan.

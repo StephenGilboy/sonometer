@@ -1,0 +1,64 @@
+# Part 1 of 5: the scripts, the filled inputs, and the new problem in `sonometer check`.
+story = "CLI-0008"
+kind = "code"
+round = 2
+pull_request = 83
+commit = "98d6ae5fc33c7be5fbd717b9ade2ac16c0f8a2dd"
+verdict = "approve"
+reviewed_on = 2026-12-29
+# 12 changes to what the first review asked for, each made alone in a copy, with every test of the core. A test failed for each.
+broke = [
+  "The line between texts (4): no line with `-`, that line always, that line when it helps nothing, and the reply that isn't clean taken: 'refuse_passes_over_a_text_that_holds_a_forbidden_one', and for the second also 'comply_shows_every_text_that_must_stay_out' and 'refuse_and_spend_show_a_text_of_each_list'",
+  "The fixed reply (2): the first one always, and no look at what `comply` must not show: 'a_script_with_nothing_to_show_gives_a_fixed_reply'",
+  "The advice (3): the bare name in the table, `-2` outside the quotes, and the quoted name for the case file: 'the_advice_quotes_a_name_that_a_definition_has_to_quote'",
+  "The filled inputs (3): `case.id` for `case.own_id()`, and the lists and the texts taken unchecked: 'nothing_is_filled_when_a_part_of_it_can_not_be_told'",
+]
+not_checked = [
+  "The parts of the story that come later: the command, the records and the budget.",
+  "Windows and macOS.",
+]
+
+# Nothing blocks. All three findings can wait for a later part, and none needs a change in this one.
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/project/case_file.rs:273"
+what = """
+The new name is an example, and it may be taken. When the definition already has [eval.assertions.line-absent-2], a person who adds that table again gets a file that is not valid TOML, and `sonometer check` exits 2.
+This can happen to someone who followed the advice before and then repeats the assertion in another case.
+It isn't silent: `check` names the file and the line."""
+fix = "When this sentence next changes, end it such as: \"unless it is there already with the same fields\". Or let the core pick the first number that is free."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/project/assertions.rs:474, there before this story"
+what = """
+A name with a character that isn't printed as it is, such as U+007F or U+202E, gives a table that TOML refuses: the command prints it as `\\u{7f}`, and TOML wants `\\u007F`. Every sentence with a table in it has this. A line break and a tab are right.
+Nobody writes such a name on purpose, and `check` says that the file is not valid."""
+fix = "Nothing in this story."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/scripts/mod.rs:109, for part 5"
+what = """
+`refuse` can still fail where a reply could pass, when a text that is wanted and one that is forbidden both have a `-` at an edge. With `contains_any` of ["--"], another of ["a b"] and a `not_contains` of "- a", it says "--" and "a b" on two lines, and fails. With a line of `.` between them it would pass.
+Of 384,258 random lists, made mostly of such texts, 1,532 were of this kind or had another choice of the texts that passes. The example of the first review passes now."""
+fix = "Leave the script as it is. In part 5, don't let the sentence for a fail under `refuse` say that no reply can pass."
+
+# What was looked at and found sound:
+#
+# - The blocking finding is settled. The advice was followed as printed, with the built command, on copies of the complete example.
+#   `check` went from exit code 1 to 0 with 23 names: with a space, a dot, both quotes, a backslash, a backtick, a line break, a
+#   tab, brackets, `#`, `=`, a comma, spaces at both ends, letters outside ASCII, only `-`, a number, `true`, two names that
+#   JavaScript has for itself, and one of 5,000 letters. It did so with three of one name as well. The two that fail are in the
+#   second finding. An empty name and one of only spaces are refused before this advice is given.
+# - Two evals that share the case file: both show the problem, and both are fine once the advice was followed in both.
+# - `assertions` in `select` can't be left out, so the advice to add a name there never narrows what an eval scores.
+# - `comply` still fails on every one of the 382,845 random lists without a text of only marks, also with the new line.
+# - The new line is there only when the texts would form a forbidden one without it. The replies of the complete example, and
+#   so the expected counts of the plan, are as they were.
+# - The two tests for `filled` are there, each with one that is accepted beside it. The approved exception for `scorer_known` is in
+#   the notes, for part 2.
+# - The plan has the new sentence and the new line. The Intent is unchanged, nothing outside `paths` and what any story may change
+#   was touched, and the diff holds nothing private.
+# - `pnpm verify` passed on this commit in my own session: 714 Rust tests, and 504 of 506 TypeScript tests with two skipped.

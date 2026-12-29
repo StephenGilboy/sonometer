@@ -19,6 +19,9 @@ const pieces = new AsyncLocalStorage<Piece>();
 /** Runs an adapter's code, so that its errors are known for those of `piece`. */
 export const inPiece = <T>(piece: Piece, code: () => T): T => pieces.run(piece, code);
 
+/** Runs Sonometer's own code, when an adapter's called it. */
+export const outOfPiece = <T>(code: () => T): T => pieces.exit(code);
+
 /**
  * Runs `work`, in which adapters are loaded and played. An uncaught error of a
  * piece that is still open goes to that piece, and one of a piece that is over

@@ -243,6 +243,11 @@ fn a_command_to_copy_has_a_path_with_a_space_in_quotes() {
     let path = ".sonometer/adapters/a #1.ts";
     let odd = faults(&[("adapter", json!(path))], not_loaded()).concat();
     assert!(odd.contains(&format!("`node \"{path}\"` shows")), "{odd}");
+    // In quotes, a shell would read these in its own way.
+    for path in ["a$b.ts", "a`b`.ts", "a\"b.ts"] {
+        let fault = faults(&[("adapter", json!(path))], not_loaded()).concat();
+        assert!(fault.ends_with("`Error`. Correct the file."), "{fault}");
+    }
 }
 
 #[test]

@@ -4,8 +4,8 @@
 use schemars::generate::SchemaSettings;
 use schemars::{JsonSchema, Schema};
 use sonometer_core::adapter::{
-    self, AdapterNeeds, AdapterShape, FoundAdapter, JudgedAdapter, ListedFile, ListedFiles,
-    ListedPlace, OwnEntry, Seen,
+    self, AdapterNeeds, AdapterShape, Cut, EndedBecause, Ending, FoundAdapter, JudgedAdapter,
+    ListedFile, ListedFiles, ListedPlace, OwnEntry, Seen,
 };
 use sonometer_core::answer::{CheckAnswer, Dollars, EvalAnswer, NotRecorded, Status};
 use sonometer_core::catalogue::{Control, Entry, EntryKind, Input, Metric, Role, Score, Scorer};
@@ -108,6 +108,9 @@ fn types() -> String {
         declaration::<ListedPlace>(&config),
         declaration::<JudgedAdapter>(&config),
         declaration::<reached::Texts>(&config),
+        declaration::<Ending>(&config),
+        declaration::<EndedBecause>(&config),
+        declaration::<Cut>(&config),
         declaration::<Place>(&config),
         declaration::<Setup>(&config),
         declaration::<NewFile>(&config),

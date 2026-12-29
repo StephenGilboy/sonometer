@@ -27,7 +27,8 @@ pub fn of(
             let advice = if *has_other_syntax {
                 "Node runs TypeScript only when taking the types out leaves plain JavaScript, so write it without `enum`, `namespace` and the like.".into()
             } else {
-                format!("Correct the file. `node {}` shows the place.", in_a_shell(adapted.file))
+                let command = in_a_shell(adapted.file).map(|path| format!(" `node {path}` shows the place."));
+                format!("Correct the file.{}", command.unwrap_or_default())
             };
             one(format!("can't be loaded. Node says: `{}`. {advice}", kept(said)))
         }
@@ -54,13 +55,14 @@ pub fn of(
     }
 }
 
-/// A path as it is typed in a shell.
-fn in_a_shell(path: &str) -> String {
+/// A path as it is typed in a shell, or `None` when quotes alone don't do.
+fn in_a_shell(path: &str) -> Option<String> {
     let is_plain = |it: char| it.is_alphanumeric() || "/._-".contains(it);
     if path.chars().all(is_plain) {
-        path.into()
+        Some(path.into())
     } else {
-        format!("\"{path}\"")
+        let is_safe = !path.contains(['$', '`', '\\', '"']);
+        is_safe.then(|| format!("\"{path}\""))
     }
 }
 

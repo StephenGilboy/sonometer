@@ -1,14 +1,15 @@
 // Loading an adapter from real files in a temporary repository.
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, existsSync, readFileSync, symlinkSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { chmodSync, existsSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
-import { pathToFileURL } from "node:url";
 import { type LoadedAdapter, loadAdapter } from "../src/adapter.ts";
 import { check } from "../src/core.ts";
 import { type Clock, withAdapterErrors } from "../src/errors.ts";
 import { readRepository } from "../src/reader.ts";
+import { cuts } from "./cut.ts";
+import { inAProcess } from "./process.ts";
 import { type Files, HARBOUR_DESK, temporaryFolder, write } from "./repository.ts";
 import { assertPlain } from "./terms.ts";
 
@@ -489,6 +490,28 @@ ${SOUND}`,
   ]);
 });
 
+test("a file that is there and may not be read is told of so", (t) => {
+  const root = repository(t);
+  const said = (path: string) => {
+    chmodSync(root, 0o755);
+    chmodSync(join(root, path), 0);
+    // Root may read everything, so then it goes on as nobody. By now it has read
+    // Sonometer's own files, which may be where nobody can.
+    const script = `if (process.getuid?.() === 0) { process.setgid(65534); process.setuid(65534); }
+console.log(JSON.stringify(await withAdapterErrors(late, load)));`;
+    const { stdout, stderr } = inAProcess(root, script);
+    chmodSync(join(root, path), 0o644);
+    assert.equal(stderr, "");
+    return JSON.parse(stdout).faults;
+  };
+  assert.deepEqual(said(ADAPTER), [
+    `The adapter \`${ADAPTER}\` can't be opened. Make it a file that you may read.`,
+  ]);
+  assert.deepEqual(said("prompts/a.md"), [
+    `The adapter \`${ADAPTER}\` names \`prompts/a.md\` in \`files\`, which is not a file that can be read. Name a file that you may open.`,
+  ]);
+});
+
 test("a folder on the way that is a link out of the repository is not followed", async (t) => {
   const outside = temporaryFolder(t);
   write(outside, { "the-chat.ts": SOUND, "a.md": "MARKED" });
@@ -508,28 +531,10 @@ test("a folder on the way that is a link out of the repository is not followed",
 });
 
 test("the built file, cut after any of its statements, never blames the adapter", async (t) => {
-  const packed = temporaryFolder(t);
-  const own = join(import.meta.dirname, "..");
-  for (const part of ["package.json", "dist", "wasm"]) {
-    cpSync(join(own, part), join(packed, part), { recursive: true });
-  }
-  symlinkSync(join(own, "node_modules"), join(packed, "node_modules"));
-  const root = repository(t);
-  const reading = readRepository(root);
-  const text = readFileSync(join(packed, "dist/adapter.js"), "utf8");
-  const ends = [...text.matchAll(/(?<=\n)(?=[^\s}])/g)].map(({ index }) => index);
-  assert.ok(ends.length > 10);
-  for (const end of [...ends, text.length]) {
-    // A name of its own, since Node keeps what it has loaded.
-    const file = `dist/cut-${end}.js`;
-    write(packed, { [file]: text.slice(0, end) });
-    const cut = await import(pathToFileURL(join(packed, file)).href).catch(() => ({}));
-    // What asks for `loadAdapter` can't be loaded without it.
-    if (cut.loadAdapter === undefined) continue;
-    const adapter = await cut.loadAdapter(root, reading, EVAL, clock());
-    assert.ok("texts" in adapter, `cut at ${end}: ${JSON.stringify(adapter)}`);
-    assert.equal(end, text.length);
-  }
+  const { cut, whole } = await cuts(t, "adapter");
+  // Without `loadAdapter`, what asks for it can't be loaded either.
+  assert.ok(cut.every((it) => !("loadAdapter" in it)));
+  assert.ok("loadAdapter" in whole);
 });
 
 test("an adapter that never finishes loading is told of", async (t) => {
@@ -635,26 +640,6 @@ test("a text that ends in half a letter pair still crosses to the core", async (
   const { texts } = await loaded(repository(t, { [ADAPTER]: adapter }));
   assert.equal(texts.by_case["tide-table"], "a\ufffd");
 });
-
-/** Runs a script that loads the adapter, in a process of its own. */
-function inAProcess(root: string, script: string) {
-  const at = (path: string) => JSON.stringify(join(import.meta.dirname, path));
-  const code = `import { loadAdapter } from ${at("../src/adapter.ts")};
-import { inPiece, withAdapterErrors } from ${at("../src/errors.ts")};
-import { readRepository } from ${at("../src/reader.ts")};
-import { setTimeout as wait } from "node:timers/promises";
-const root = ${JSON.stringify(root)};
-const clock = {
-  now: () => performance.now(),
-  after(ms, then) { const timer = setTimeout(then, ms); return () => clearTimeout(timer); },
-};
-const late = (error) => console.log("late", String(error));
-const load = () => loadAdapter(root, readRepository(root), "${EVAL}", clock);
-${script}`;
-  const args = ["--input-type=module", "--eval", code];
-  const { stdout, stderr, status } = spawnSync(process.execPath, args, { encoding: "utf8" });
-  return { stdout, stderr, status };
-}
 
 test("an error that nobody catches while an adapter loads is a fault of it", (t) => {
   const before = (code: string) =>

@@ -1,7 +1,7 @@
 //! `happens_anyway`.
 
 use super::checks::*;
-use super::invented::Came::{self, F, I, P};
+use super::invented::Came::{self, F, I, Out, P};
 use super::invented::*;
 use sonometer_core::catalogue::{Control, Metric};
 use sonometer_core::finding::Check::HappensAnyway;
@@ -100,6 +100,7 @@ fn an_incomplete_trial_could_still_have_shown_the_effect() {
     for control in [0, 8] {
         let records = beside(fixed(1), 20, own, first(control)).done();
         assert_is(&records, Careful, &["(0 of 19", "could still have shown"]);
+        assert_is(&records, Careful, &["eval's side in 1 case."]);
     }
     // One of the control's changes nothing.
     let records = beside(fixed(1), 20, first(0), own).done();
@@ -265,6 +266,10 @@ fn a_problem_in_a_cut_run_says_that_a_whole_run_may_differ() {
     let records = written.ended(Why::Interrupted);
     let says = ["is 100% (8 of 8 cases)", "100% (5 of 5", "whole run may"];
     assert_is(&records, Problem, &says);
+    assert_is(&records, Problem, &["In 8 of the 20 cases that have"]);
+    let one = beside(first_success(3), 20, first(1), first(1));
+    let one = one.ended(Why::Interrupted);
+    assert_is(&one, Problem, &["(1 of 1 case)"]);
     // So does one incomplete trial on either side of a run that is done.
     let whole = |_| vec![F, F];
     let one = |at| vec![F, if at == 0 { I } else { F }];
@@ -348,6 +353,144 @@ fn two_controls_with_one_control_case_weigh_together() {
     assert_is(&written.done(), Fine, &[]);
 }
 
+/// Forty cases with one trial each beside a generated control, which code scores
+/// but for the last `by_a_person`.
+fn partly_scored(by_a_person: usize, own: Came, control: Came) -> Records {
+    let ids = ids(40);
+    let mut run = run_of(fixed(1), &ids, vec![generated(&texts(&ids))]);
+    let code = 40 - by_a_person;
+    for (id, it) in ids.iter().zip(&mut run.cases).skip(code) {
+        *it = case(id, &[PERSON]);
+    }
+    let numbered = ids.iter().enumerate();
+    let written = numbered.fold(Written::new(&run), |it, (at, id)| {
+        let of = |came| if at < code { came } else { Out };
+        it.trials(id, &[of(own)]).controls(id, &[of(control)])
+    });
+    written.done()
+}
+
+#[test]
+fn cases_that_nobody_scored_are_never_fine() {
+    let gaps = "Nothing was scored on the eval's side in 20 cases.";
+    let some = "In 20 of the 40 cases that have a control the";
+    for (own, rate) in [(P, "is 0% (0 of 20 trials)"), (F, "is 100% (20 of 20")] {
+        let records = partly_scored(20, own, P);
+        assert_is(&records, Careful, &[some, rate, gaps]);
+        let needs = said(&records, HappensAnyway).needs.unwrap_or_default();
+        assert!(needs.starts_with("Find out what kept"), "{needs}");
+        assert_is(
+            &partly_scored(1, own, P),
+            Careful,
+            &["eval's side in 1 case."],
+        );
+
+        let records = partly_scored(0, own, P);
+        assert_is(&records, Fine, &["In every selected case the"]);
+        let sentence = said(&records, HappensAnyway).sentence;
+        assert!(!sentence.contains("Nothing was scored"), "{sentence}");
+    }
+    // It makes a problem no less.
+    let records = partly_scored(20, F, F);
+    assert_is(&records, Problem, &[some, "happen anyway.", gaps]);
+}
+
+#[test]
+fn cases_that_a_spent_budget_left_out_are_never_fine() {
+    let budget = Stopping::Budget { trials_per_case: 1 };
+    let played = |own: usize, controls: usize, came: Came| {
+        let own = move |at| vec![came; usize::from(at < own)];
+        let control = move |at| vec![P; usize::from(at < controls)];
+        beside(budget, 40, own, control).ended(Why::Budget)
+    };
+    let first_only = played(1, 1, P);
+    let says = [
+        "In 1 of the 40 cases",
+        "(0 of 1 trial)",
+        "eval's side in 39 cases",
+        "control's side in 39 cases",
+    ];
+    assert_is(&first_only, Careful, &says);
+    let needs = said(&first_only, HappensAnyway).needs.unwrap_or_default();
+    assert!(needs.contains("with a budget that lets"), "{needs}");
+    assert_is(&played(39, 39, F), Careful, &["eval's side in 1 case."]);
+    assert_is(&played(40, 40, P), Fine, &[]);
+    assert_is(&played(40, 40, F), Fine, &[]);
+
+    // A control that was never played can't have shown anything.
+    let gaps = "Nothing was scored on the control's side in 1 case.";
+    assert_is(&played(40, 39, F), Careful, &["is 0% (0 of 39", gaps]);
+    // Nor can one whose only trial is incomplete.
+    let control = |at| vec![if at == 0 { I } else { P }];
+    let error = beside(fixed(1), 40, first(40), control).done();
+    assert_is(&error, Careful, &["it is 0% (0 of 39", gaps]);
+    let shows = beside(budget, 40, first(40), |at| vec![F; usize::from(at > 0)]);
+    let shows = shows.ended(Why::Budget);
+    assert_is(&shows, Problem, &["whole run may show", gaps]);
+    // With nothing to explain, it doesn't matter.
+    assert_is(&played(40, 39, P), Fine, &["nothing to explain.", gaps]);
+}
+
+#[test]
+fn control_cases_weigh_what_was_scored() {
+    // Each covers 36 cases. A person scores 32 of those of the second.
+    let with_a_person = |by_a_person: usize, second: &'static [Came]| {
+        let ids = ids(72);
+        let (one, other) = ids.split_at(36);
+        let controls = vec![named("k", &texts(one)), named("l", &texts(other))];
+        let mut run = run_of(fixed(1), &ids, controls);
+        let code = 72 - by_a_person;
+        for (id, it) in ids.iter().zip(&mut run.cases).skip(code) {
+            *it = case(id, &[PERSON]);
+        }
+        let came = |at: usize, came: &'static [Came]| if at < code { came } else { &[Out] };
+        let mut written = Written::new(&run);
+        for (at, id) in ids.iter().enumerate() {
+            written = written.trials(id, came(at, &[F]));
+        }
+        for (at, case, from, covers, shows) in
+            [(1, "k", 0, one, &[P][..]), (2, "l", 36, other, second)]
+        {
+            let scores = (from..).zip(covers);
+            let scores: Vec<(&str, &[Came])> = scores
+                .map(|(at, id)| (id.as_str(), came(at, shows)))
+                .collect();
+            written = written.play(case, PlayedFor::Control(at), true, &scores);
+        }
+        written.done()
+    };
+    let says = [
+        "100% (40 of 40",
+        "is 10% (4 of 40",
+        "eval's side in 32 cases",
+    ];
+    assert_is(&with_a_person(32, &[F]), Careful, &says);
+    assert_is(&with_a_person(32, &[P]), Careful, &["eval's side in 32"]);
+    assert_is(&with_a_person(0, &[P]), Fine, &["is 0% (0 of 72"]);
+    // With every case scored, the rate shows what the second control does.
+    assert_is(
+        &with_a_person(0, &[F]),
+        Careful,
+        &["is 50% (36 of 72", "overlap"],
+    );
+}
+
+#[test]
+fn what_is_needed_goes_by_what_was_in_the_way() {
+    let needs = |records: &Records| said(records, HappensAnyway).needs.unwrap_or_default();
+    let own = |at| vec![if at == 0 { I } else { P }];
+    let errors = || beside(fixed(1), 20, own, first(0));
+    assert!(needs(&errors().done()).starts_with("Find out what kept"));
+    assert!(needs(&errors().ended(Why::Budget)).contains("with a budget"));
+
+    let problem = |written: Written| needs(&written.done());
+    let whole = beside(fixed(1), 20, first(8), first(8));
+    assert!(problem(whole).contains("Change the eval"));
+    let all = |at| vec![F, if at == 0 { I } else { F }];
+    let with_error = beside(fixed(2), 20, |_| vec![F, F], all);
+    assert!(problem(with_error).starts_with("Find out what kept"));
+}
+
 #[test]
 fn a_side_with_no_rate_cannot_be_compared() {
     let none = |_| vec![I];
@@ -376,6 +519,10 @@ fn a_side_with_no_rate_cannot_be_compared() {
     let records = beside(fixed(1), 2, first(2), first(0)).done();
     let records = changed(records, |it| it.run.stopping = NotRecorded);
     assert_is(&records, NotKnown, &["the stopping rule is not recorded"]);
+    assert_eq!(
+        said(&records, HappensAnyway).needs.as_deref(),
+        Some("Run the eval again.")
+    );
 }
 
 fn argued(covers: &[&str]) -> RunControl {

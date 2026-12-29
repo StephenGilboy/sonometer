@@ -84,7 +84,7 @@ pub fn tested(ran: &Ran) -> Answer {
         return Answer::new(State::NotKnown, sentence, None);
     }
     Answer::fine(match passed.is_empty() {
-        true => "Code scored every selected assertion, so there is no judge to test.".into(),
+        true => "Code scores every selected assertion, so there is no judge to test.".into(),
         false => format!(
             "The judge got every entry of its validation set right for {}.",
             listed(&passed)

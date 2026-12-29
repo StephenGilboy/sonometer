@@ -69,7 +69,7 @@ fn only_the_evals_own_finished_trials_have_to_have_seen_it() {
         looked_for[0].reached = Recorded(false);
         it.trials[2].looked_for = looked_for;
     });
-    assert_says(&records, SawIt, Fine, &["all of the 1 trial that"]);
+    assert_says(&records, SawIt, Fine, &["in the only trial that finished."]);
 
     let none = whole(fixed(2), &[&[I, I]]);
     assert_says(&none, SawIt, NotKnown, &["No trial finished"]);
@@ -86,7 +86,7 @@ fn trials_that_were_set_aside_are_named_and_no_problem() {
 #[test]
 fn the_recorded_rule_says_whether_trials_were_picked_fairly() {
     let rules = [
-        (fixed(1), Fine, "the same number"),
+        (fixed(1), Fine, "The stopping rule gives every case the"),
         (
             Stopping::Budget { trials_per_case: 1 },
             Careful,
@@ -165,6 +165,12 @@ fn a_run_finished_when_nothing_of_the_eval_is_incomplete() {
     let says = ["1 trial is incomplete, beside 3 scored."];
     assert_says(&one, Finished, Careful, &says);
 
+    let one_lost = Written::new(&plain(fixed(2), 1)).trials("a", &[P]);
+    let says = ["1 trial is incomplete, without a record, beside 1 scored."];
+    assert_says(&one_lost.cut_off(), Finished, Careful, &says);
+    let one_of_two = Written::new(&plain(fixed(3), 1)).trials("a", &[P, I]);
+    let says = ["2 trials are incomplete, 1 of them without a record"];
+    assert_says(&one_of_two.cut_off(), Finished, Careful, &says);
     let written = || Written::new(&plain(fixed(2), 2)).trials("a", &[P, I]);
     let says = ["3 trials are incomplete, 2 of them without a record, beside 1"];
     assert_says(&written().cut_off(), Finished, Careful, &says);

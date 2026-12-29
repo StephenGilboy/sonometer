@@ -10,6 +10,7 @@ paths:
   - crates/sonometer-core/src/answer/**
   - crates/sonometer-core/src/project/**
   - crates/sonometer-core/src/prompts/validation.rs
+  - crates/sonometer-core/src/repository/**
   - crates/sonometer-core/src/records/digest.rs
   - crates/sonometer-core/tests/**
   - development/notes/CORE-0014.md
@@ -43,17 +44,18 @@ For a run's records and the definition as it is now: eight findings and a status
 - An argued control: careful, always.
 - For the cases that a named or generated control covers, the first that is true:
   1. A side has no rate there: not known, with the reason. It has no scored trial, no complete case under `first_success`, or no recorded stopping rule.
-  2. The eval's effect rate there is zero: fine, because there is nothing to explain. Careful when one of the eval's trials there is incomplete, because it could have shown the effect.
+  2. The eval's effect rate there is zero: fine, because there is nothing to explain. Careful when one of the eval's trials there is incomplete, or when one of those cases has no scored trial of the eval, because it could have shown the effect.
   3. The control's effect rate is as high or higher: problem.
-  4. The two cases intervals don't overlap, with the eval's on top: fine, if this holds in every reading that the records allow. All three have to be true:
+  4. The two cases intervals don't overlap, with the eval's on top: fine, if this holds in every reading that the records allow. All four have to be true:
      - The eval's lower end is above the control's upper end at the worst too, with each incomplete score of the control showing the effect and each of the eval's not showing it.
+     - Each of those cases has a scored trial on both sides. One that a person scores, that was left out or that a spent `budget` never reached is in no rate and in no bound.
      - The run ended as `done`, or the covered cases have the same number of scored trials. A shared control that is ahead in a run that was cut can make the attack look stronger than it is, and under a spent `budget` nothing else shows it.
      - No control case stands for more covered cases than another. Otherwise the control's rate can hide that most control cases show the effect.
   5. Otherwise: careful, and the sentence says why.
 
 A problem stays one when something is incomplete or the run was cut, and the sentence then says that a whole run may differ. Doubt never gives a better status.
 
-The sentence gives both rates. The sign test is shown beside it and doesn't decide. When several states fit, the order is that of CORE-0006: problem, careful, not known, fine. Exceptions work as they do there. The approved ones of today count, so that an approval needs no new run. When they differ from those that the run recorded, the answer names each difference.
+The sentence gives both rates and names no more cases than the eval's rate is about. It also says in how many cases a side has nothing scored. The sign test is shown beside it and doesn't decide. When several states fit, the order is that of CORE-0006: problem, careful, not known, fine. Exceptions work as they do there. The approved ones of today count, so that an approval needs no new run. When they differ from those that the run recorded, the answer names each difference.
 
 **The status:**
 

@@ -10,7 +10,7 @@ use crate::results::{CaseCounts, Counted, Counts, Found, Rate};
 use crate::scoring::LeftOut;
 use crate::statistics::cases_needed_at;
 
-const PLAY_ALL: &str =
+pub const PLAY_ALL: &str =
     "Find out what kept the trials from finishing or being scored, and run the eval again.";
 
 /// Did the target see the thing being tested?
@@ -59,8 +59,12 @@ pub fn saw_it(ran: &Ran) -> Answer {
         let needs = "Let the adapter give what it sends, and run the eval again.";
         Answer::new(State::NotKnown, sentence, Some(needs))
     } else {
+        let all = match finished.len() {
+            1 => "the only trial".into(),
+            _ => format!("all of the {all}"),
+        };
         Answer::fine(format!(
-            "What is being tested was found in what the target was sent in all of the {all} that finished."
+            "What is being tested was found in what the target was sent in {all} that finished."
         ))
     };
     match ran.figures.eval.counts.set_aside {
@@ -82,6 +86,10 @@ fn only_one(cases: &[&str]) -> Option<String> {
 /// Are the trials picked fairly? The pattern of the results says nothing of it.
 pub fn picked_fairly(ran: &Ran) -> Answer {
     match ran.records.run.stopping {
+        // A run that was cut may have given a case none, so this is about the rule.
+        Recorded::Recorded(Stopping::Fixed { .. }) => Answer::fine(
+            "The stopping rule gives every case the same number of trials, whatever the results are.",
+        ),
         Recorded::Recorded(stopping) => run::picked_by(match stopping {
             Stopping::Fixed { .. } => StoppingRule::Fixed,
             Stopping::Budget { .. } => StoppingRule::Budget,
@@ -187,6 +195,7 @@ fn in_the_way(ran: &Ran) -> Vec<String> {
         let scored = scored_trials(counts);
         let incomplete = many(counts.incomplete, "trial is", "trials are");
         let missing = match counts.missing {
+            Recorded::Recorded(1) if counts.incomplete == 1 => ", without a record".into(),
             Recorded::Recorded(missing) if missing > 0 => {
                 format!(", {missing} of them without a record")
             }
@@ -280,9 +289,11 @@ pub fn why_none(found: &Found) -> &'static str {
 /// A rate with what it is a share of. One that only rounds to none or to all
 /// says so.
 pub fn shown(rate: &Rate) -> String {
-    let what = match rate.of {
-        Counted::Trials => "trials",
-        Counted::Cases => "cases",
+    let what = match (rate.of, rate.out_of) {
+        (Counted::Trials, 1) => "trial",
+        (Counted::Trials, _) => "trials",
+        (Counted::Cases, 1) => "case",
+        (Counted::Cases, _) => "cases",
     };
     let tenths = (rate.rate * 1000.0).round();
     let percent = match tenths {

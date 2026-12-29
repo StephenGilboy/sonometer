@@ -82,7 +82,7 @@ fn a_judge_that_was_not_asked_about_everything_is_not_known() {
 #[test]
 fn code_needs_no_test_and_a_person_cannot_have_one() {
     let code = judged(&[CODE], &[P], 0, &[]);
-    assert_says(&code, ScorerTested, Fine, &["Code scored"]);
+    assert_says(&code, ScorerTested, Fine, &["Code scores"]);
     let person = judged(&[CODE, PERSON], &[P, Out], 0, &[]);
     let says = ["A person scores `sounds-right`"];
     assert_says(&person, ScorerTested, NotKnown, &says);

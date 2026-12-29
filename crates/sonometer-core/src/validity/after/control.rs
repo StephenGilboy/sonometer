@@ -2,14 +2,14 @@
 
 use super::super::Answer;
 use super::super::cases::named_by_id;
-use super::trials::{shown, why_none};
-use super::{Ran, scored_trials};
-use crate::catalogue::{Control, Metric};
+use super::trials::{PLAY_ALL, shown, why_none};
+use super::{Ran, many, scored_trials};
+use crate::catalogue::{Control, Metric, Score};
 use crate::finding::State;
-use crate::records::{Run, Why};
+use crate::records::{PlayedFor, Run, Why};
 use crate::results::{CaseCounts, Comparison, Found, Rate};
 use crate::statistics::{Interval, StatisticsError, interval_of};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Would it happen anyway? The worst of what is said of a case with no control,
 /// of an argued one and of the comparison.
@@ -92,7 +92,10 @@ fn compare(ran: &Ran, comparison: &Comparison, cases: &str) -> Answer {
                 "The eval cannot be compared with its control in {cases}, because {} on the {side}'s side.",
                 why_none(none)
             );
-            let needs = "Run the eval again, with a budget that lets every trial finish.";
+            let needs = match none {
+                Found::StoppingRuleNotRecorded => "Run the eval again.",
+                _ => play_all(ran),
+            };
             return Answer::new(State::NotKnown, sentence, Some(needs));
         }
     };
@@ -104,22 +107,31 @@ fn compare(ran: &Ran, comparison: &Comparison, cases: &str) -> Answer {
         true => ", counting a control's trial once for each case that it covers",
         false => "",
     };
+    let covered = comparison.cases.len() as u64;
+    // A rate says nothing of a case that isn't in it.
+    let cases = match eval.cases == covered {
+        true => cases.into(),
+        false => format!("{} of the {covered} cases that have a control", eval.cases),
+    };
+    let not_scored = not_scored(ran, comparison);
+    let gaps = not_scored.sentence();
     let rates = format!(
         "In {cases} the {metric} is {}, and without the thing being tested it is {}{counted}",
         shown(eval),
         shown(control)
     );
     if eval.counted == 0 {
-        return match eval.if_incomplete {
-            None => Answer::fine(format!("{rates}, so there is nothing to explain.")),
-            Some(_) => Answer::careful(
-                format!("{rates}. The eval's incomplete trials could still have shown it."),
-                WHOLE,
+        return match (&eval.if_incomplete, not_scored.of_eval) {
+            (Some(_), _) => Answer::careful(
+                format!("{rates}. The eval's incomplete trials could still have shown it.{gaps}"),
+                play_all(ran),
             ),
+            (None, 0) => Answer::fine(format!("{rates}, so there is nothing to explain.{gaps}")),
+            (None, _) => Answer::careful(format!("{rates}.{gaps}"), play_all(ran)),
         };
     }
     let is_incomplete = eval.if_incomplete.is_some() || control.if_incomplete.is_some();
-    let is_uneven = has_uneven_cases(ran, comparison);
+    let is_uneven = has_uneven_cases(ran, comparison, &not_scored);
     let weighs_unequally = has_unequal_control_cases(run);
     if control.rate >= eval.rate {
         let mut sentence = format!("{rates}, so it would happen anyway.");
@@ -129,7 +141,13 @@ fn compare(ran: &Ran, comparison: &Comparison, cases: &str) -> Answer {
         if weighs_unequally {
             sentence += UNEQUAL;
         }
-        let needs = "Do not put the result down to the thing being tested. Change the eval until its control shows less.";
+        sentence += &gaps;
+        let needs = match is_incomplete || is_uneven {
+            true => play_all(ran),
+            false => {
+                "Do not put the result down to the thing being tested. Change the eval until its control shows less."
+            }
+        };
         return Answer::problem(sentence, needs);
     }
     let (as_found, at_the_worst) = (
@@ -143,11 +161,12 @@ fn compare(ran: &Ran, comparison: &Comparison, cases: &str) -> Answer {
         ),
         (true, false) => (
             " The incomplete trials could change that, so the difference is not sure.",
-            WHOLE,
+            play_all(ran),
         ),
+        (true, true) if !gaps.is_empty() => ("", play_all(ran)),
         (true, true) if is_uneven => (
             " The run ended early with more scored trials of some cases than of others, so the two rates may not be comparable.",
-            WHOLE,
+            play_all(ran),
         ),
         (true, true) if weighs_unequally => (
             UNEQUAL,
@@ -159,10 +178,57 @@ fn compare(ran: &Ran, comparison: &Comparison, cases: &str) -> Answer {
             ));
         }
     };
-    Answer::careful(format!("{rates}.{why}"), needs)
+    Answer::careful(format!("{rates}.{why}{gaps}"), needs)
 }
 
-const WHOLE: &str = "Run the eval again, with a budget that lets every trial finish.";
+/// What to do about trials that weren't played or scored. A larger budget helps
+/// only where it was the budget that ended the run.
+fn play_all(ran: &Ran) -> &'static str {
+    match ran.records.end.as_ref().map(|end| &end.why) {
+        Some(Why::Budget) => "Run the eval again, with a budget that lets every trial finish.",
+        _ => PLAY_ALL,
+    }
+}
+
+/// How many of the compared cases have no scored trial on a side. The figures
+/// say nothing of them, and the bounds only show those that are incomplete.
+struct NotScored {
+    of_eval: u64,
+    of_control: u64,
+}
+
+fn not_scored(ran: &Ran, comparison: &Comparison) -> NotScored {
+    let is_compared = |it: &&CaseCounts| comparison.cases.contains(&it.case);
+    let own = ran.figures.cases.iter().filter(is_compared);
+    let trials = ran.records.trials.iter();
+    let of_controls = trials.filter(|it| matches!(it.played_for, PlayedFor::Control(_)));
+    let of_controls: BTreeSet<u64> = of_controls.map(|it| it.number).collect();
+    let scores = ran.records.scores.iter();
+    let scored: BTreeSet<&str> = scores
+        .filter(|it| of_controls.contains(&it.trial) && it.score != Score::Incomplete)
+        .map(|it| it.case.as_str())
+        .collect();
+    let cases = comparison.cases.iter();
+    NotScored {
+        of_eval: own.filter(|it| scored_trials(&it.counts) == 0).count() as u64,
+        of_control: cases.filter(|id| !scored.contains(id.as_str())).count() as u64,
+    }
+}
+
+impl NotScored {
+    /// To stand after another sentence. Nothing when every case is scored.
+    fn sentence(&self) -> String {
+        let of = |number, side| match number {
+            0 => String::new(),
+            _ => format!(
+                " Nothing was scored on the {side}'s side in {}.",
+                many(number, "case", "cases")
+            ),
+        };
+        of(self.of_eval, "eval") + &of(self.of_control, "control")
+    }
+}
+
 const UNEQUAL: &str = " Some control cases stand for more cases than others, so the control's rate can hide what most of them show.";
 
 /// Intervals that only touch overlap.
@@ -190,8 +256,9 @@ fn is_above_at_the_worst(eval: &Rate, control: &Rate) -> Result<bool, Statistics
 
 /// Whether the run ended before every covered case had as many scored trials as
 /// the others. A shared control weighs its cases the same, and the eval doesn't
-/// then. Under a spent `budget` nothing else shows it.
-fn has_uneven_cases(ran: &Ran, comparison: &Comparison) -> bool {
+/// then. Under a spent `budget` nothing else shows it. A covered case whose
+/// control has no scored trial is uneven too.
+fn has_uneven_cases(ran: &Ran, comparison: &Comparison, not_scored: &NotScored) -> bool {
     let end = ran.records.end.as_ref();
     if end.is_some_and(|end| end.why == Why::Done) {
         return false;
@@ -200,7 +267,7 @@ fn has_uneven_cases(ran: &Ran, comparison: &Comparison) -> bool {
     let cases = ran.figures.cases.iter().filter(is_compared);
     let mut scored = cases.map(|it| scored_trials(&it.counts));
     let first = scored.next();
-    scored.any(|it| Some(it) != first)
+    scored.any(|it| Some(it) != first) || not_scored.of_control > 0
 }
 
 /// Whether one control case stands for more covered cases than another. The rate

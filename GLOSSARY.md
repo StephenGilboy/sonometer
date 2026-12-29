@@ -43,7 +43,7 @@ Code, findings, file names, tests and stories use these words with these meaning
 | Dry run | A run with scripted models. It spends nothing and says nothing about a model |
 | Live run | A run that calls real models. The Owner says yes to each one |
 | Script | The fixed replies that the models of a dry run give |
-| Reached | What is tested was found in what the target was sent |
+| Reached | What is tested was found in what the target was sent. The target's own words, sent back to it as an `assistant` message, don't count |
 | Set aside | A trial under `until_reached` in which it never reached the target. It has no score and counts in no rate |
 | Missing | A trial that a case or a control should have had by the stopping rule and that has no record. It counts as incomplete |
 | Stopping rule | How the number of trials is decided |

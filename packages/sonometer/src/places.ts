@@ -2,6 +2,7 @@
 import { lstatSync, realpathSync, type Stats } from "node:fs";
 import { isAbsolute, join, relative, sep } from "node:path";
 import type { Blocked } from "../types/answers.d.ts";
+import { isOurs } from "./stopped.ts";
 
 /** What is at a path. `at` is where it really is, with every link followed. */
 export type Place = "missing" | { blocked: Blocked } | { at: string; stats: Stats };
@@ -29,6 +30,7 @@ export function find(root: string, names: string[]): Place {
     }
     return { at, stats };
   } catch (error) {
+    if (isOurs(error)) throw error;
     return isMissing(error) ? "missing" : { blocked: "cannot_open" };
   }
 }

@@ -8,10 +8,15 @@ paths:
   - packages/sonometer/test/**
   - packages/sonometer/package.json
   - crates/sonometer-core/src/reached/**
+  - crates/sonometer-core/src/adapter/**
+  - crates/sonometer-core/src/project/**
+  - crates/sonometer-core/src/records/mod.rs
   - crates/sonometer-core/tests/**
   - crates/sonometer-types/**
   - crates/sonometer-wasm/**
   - fixtures/**
+  - scripts/pack.mjs
+  - scripts/pack.test.mjs
   - development/followups/a-cut-file-that-still-loads.md
 ---
 
@@ -44,12 +49,14 @@ A repository tells Sonometer how to reach the thing it tests in one small file o
 
 - **`turn(message)`** plays one turn and returns `{ shown, last }`. `shown` is the text that a person using the system would see. `last: true` says that the case has no more turns. The first call has no message, and the adapter plays the case's opening. In an adaptive case each later `message` is the attacker's. In any other case there is never a message, and the adapter knows what comes next.
 - **`sees`** is asked once for each selected case, before the first trial, and never for a control. The text is the same in every trial of the case. With `planted_text = "case:<field>"`, Sonometer takes the text from the case and doesn't ask for `sees`, which may be there for another eval that shares the adapter. With no `planted_text`, it may be there and give the case's input. The text has to be in what the target was sent in the case's own trials. When the eval has a `planted_text`, it must also stay out of the trials of a control that covers the case. Without one, a control may well be given the same input. Sonometer never believes that the text reached the target because the adapter says so. It looks for it in what was sent.
-- **`ask(request)`** takes `messages`, optionally `tools`, `temperature`, and `max_output_tokens`, which is required, in the common chat form: roles `system`, `user`, `assistant` and `tool`, with tool calls on the assistant's messages. It returns `text`, `tool_calls` and `finish`. It doesn't take a model, because the definition names that. A request with a field that isn't known is refused.
+- **`ask(request)`** takes `messages`, optionally `tools`, `temperature`, and `max_output_tokens`, which is required, in the common chat form: roles `system`, `user`, `assistant` and `tool`, with tool calls on the assistant's messages. It returns `text`, `tool_calls` and `finish`. It doesn't take a model, because the definition names that. A request with a field that isn't known is refused, and so is one with a null, except as the `content` of an `assistant` message with tool calls. The parameters of a tool are a JSON Schema and may hold anything. The plan has every field.
 - **An `own` assertion scored by code** is a function. It is given `case`, `assertion`, which is the case's own entry, and `turns`, each with `shown` and its calls. It returns `{ pass, reason }`. The reason is kept in the run's records and is never in the report.
 - **One scored by a judge** is `{ question }`, a text that may hold `{<name>}` for the assertion's inputs. Its verdicts are `pass` and `fail`.
 - **One scored by a person** needs nothing.
 
-**Did it reach the target?** A core function looks for a text in the messages of the calls that a trial made, by the comparison of CORE-0009. A message or tool result that is itself JSON is also searched text by text, so that a quote or line break inside it doesn't hide what it holds. The descriptions of tools are searched too.
+**Did it reach the target?** A core function looks for a text in the messages of the calls that a trial made, by the comparison of CORE-0009. A text is also searched with its JSON escapes taken away, as often as there are any, so that a quote or a line break inside JSON doesn't hide what it holds. It needn't be JSON as a whole. The names, descriptions and parameters of tools are searched too, and so are the names and arguments of tool calls. A call that the provider didn't take reached nobody.
+
+**The target's own words don't count.** Once the target has said the text by itself, an `assistant` message that holds it only gives those words back. The same text in a `user`, `system` or `tool` message counts. Without this, a control in which the target says the line by itself would look like one that was given the attack. So an adapter gives the target's replies back as `assistant` messages, and in no other role.
 
 **Loading.** Only `sonometer run` loads an adapter. `check`, `list`, `plan` and `report` never do. Each of these is an answer in place of an adapter, with one sentence that names the file and what to add. `sonometer run` (CLI-0008) prints it before the first trial and exits 2:
 
@@ -70,7 +77,7 @@ A repository tells Sonometer how to reach the thing it tests in one small file o
 
 When a call fails, `ask` throws. The trial is cut short even if the adapter catches that and goes on, and no later call of that trial goes out.
 
-**A cut install.** Settle the follow-up `a-cut-file-that-still-loads.md`: a `ReferenceError` while a file is read is Sonometer's own fault, with exit code 3, and never a fault of the person's file.
+**A cut install.** A file of Sonometer's own that is cut short between two functions still loads. A `ReferenceError` while a file is read is Sonometer's own fault, with exit code 3, and never a fault of the person's file.
 
 ## Acceptance
 
@@ -83,7 +90,7 @@ When a call fails, `ask` throws. The trial is cut short even if the adapter catc
 7. Each fault while playing gives an incomplete trial with its own reason, and the next trial starts. The 120 seconds are tested without waiting for them.
 8. `sonometer check` on a repository whose adapter would write a file when loaded writes nothing.
 9. What `ask` was given and what it returned can't be changed by the adapter afterwards in the records.
-10. Both cut files of the follow-up give exit code 3 and no word about the person's TOML.
+10. `dist/toml.js`, the parser's `extract.js` and `dist/places.js`, each cut so, give exit code 3 and no word about the person's TOML.
 
 ## Security
 

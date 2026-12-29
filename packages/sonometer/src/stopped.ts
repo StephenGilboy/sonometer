@@ -4,6 +4,13 @@ import { escaped } from "./escape.ts";
 /** The exit code when there is no answer. No answer of a command has it. */
 export const NO_ANSWER = 3;
 
+/**
+ * Whether an error is a mistake of Sonometer's own, whatever was being read. A
+ * name that nothing has is one. A file cut short between two functions still
+ * loads, and the missing function is only noticed when it is called.
+ */
+export const isOurs = (error: unknown): boolean => error instanceof ReferenceError;
+
 /** What to say when a file of Sonometer itself is missing or broken. */
 export function notLoaded(error: unknown): string {
   // Node puts the files that asked for a missing one in lines of their own.

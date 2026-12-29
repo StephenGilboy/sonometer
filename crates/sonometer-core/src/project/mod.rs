@@ -1,5 +1,6 @@
 //! A project file: a project and its evals.
 
+mod about;
 mod adapted;
 mod assertions;
 mod case_file;
@@ -22,6 +23,7 @@ use crate::fields::{
 };
 use crate::finding::Finding;
 use crate::repository::{DataFile, Exception};
+pub use about::{About, Entry, about};
 pub use adapted::{Adapted, NotGiven, Own, Planted, adapted, not_given};
 pub use assertions::{names_in_braces, own_assertions, use_advice};
 pub use case_file::{Cases, SelectedCase};
@@ -103,6 +105,8 @@ pub struct Eval {
     /// `None` when they can't be told, because they can't be read or a problem
     /// was found first.
     pub cases: Option<Cases>,
+    /// What a run of it would be about. `None` when a part of that can't be told.
+    pub about: Option<About>,
     /// Whether it names a validation set that is there and can't be read. The
     /// finding about that is on the file, so it names no eval.
     pub has_unreadable_validation_set: bool,
@@ -130,6 +134,7 @@ pub fn evals_with_cases<'a>(
                 .and_then(Value::as_object)
                 .and_then(cases::case_set),
             cases: case_file::cases(table, known),
+            about: about(table, known),
             has_unreadable_validation_set: validation_set::is_unreadable(table, known),
             may_miss_controls: may_miss_evals || eval::may_miss_controls(table),
         };

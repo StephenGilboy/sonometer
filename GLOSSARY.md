@@ -96,7 +96,7 @@ Code, findings, file names, tests and stories use these words with these meaning
 | Term | Meaning |
 | --- | --- |
 | Price | What a model costs per million tokens, as read on a given date |
-| Estimated cost | The most that the trials of an eval's selected cases could cost if its token estimates are right. Trials run only for a control are not in it |
+| Estimated cost | The most that a run of an eval could cost if its token estimates are right and no reply has to be asked for twice. It covers the selected cases, the controls, the reference cases and the validation set |
 | Actual cost | What a run did cost, from the tokens it recorded and the prices |
 | Bound | The most that one call could use. It is held against the budget before the call goes |
 | Held | Taken from what is left of the budget for a call that hasn't come back yet |

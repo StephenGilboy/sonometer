@@ -1,8 +1,7 @@
 //! The parts of an eval's definition that its digest covers.
 
-use super::judge::{self, JUDGE, VALIDATION_SET};
 use super::roles::ROLES;
-use super::{Known, assertions, case_file, eval, fit};
+use super::{Known, assertions, case_file, eval, fit, validation_set};
 use crate::catalogue::Role;
 use crate::fields::Table;
 use serde_json::Value;
@@ -45,7 +44,7 @@ pub fn digested<'a>(eval: &'a Table, known: &Known<'a>) -> Digested<'a> {
         eval: covered(eval),
         cases: played.map(|played| played.into_iter().map(|case| case.whole()).collect()),
         validation_set: uses_judge.and_then(|uses_judge| match uses_judge {
-            true => entries(eval, known),
+            true => validation_set::list(eval, known).map(Option::unwrap_or_default),
             false => Some(&[]),
         }),
         adapter: eval::adapter(eval),
@@ -62,17 +61,4 @@ fn covered(eval: &Table) -> Table {
         role.retain(|name, _| !NOT_COVERED_IN_A_ROLE.contains(&name.as_str()));
     }
     eval
-}
-
-fn entries<'a>(eval: &'a Table, known: &Known<'a>) -> Option<&'a [Value]> {
-    let judge = match eval.get(JUDGE.name) {
-        None => return Some(&[]),
-        Some(judge) => judge.as_object()?,
-    };
-    if !judge.contains_key(VALIDATION_SET.name) {
-        return Some(&[]);
-    }
-    let path = judge::file(judge)?;
-    let entries = known.files.get(path)?.value(path).ok()?;
-    entries.as_array().map(Vec::as_slice)
 }

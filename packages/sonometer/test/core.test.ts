@@ -230,7 +230,6 @@ test("the schema of the check has the fields of the answer, and only four may be
     ["cases", ["string", "null"]],
     ["status", ["Not run yet"]],
     ["estimated_cost", ["number", ["not recorded"]]],
-    ["may_run_more_for_controls", "boolean"],
   ];
   const exception = [
     ["eval", "string"],

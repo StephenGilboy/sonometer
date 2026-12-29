@@ -1,0 +1,34 @@
+# Part 1 of 2, after `main` at 3dd56d5 (#75, loading an adapter) was merged in. It covers the merge, and round 1 the rest.
+story = "CORE-0012"
+kind = "code"
+round = 2
+pull_request = 74
+commit = "b928179d89cc5af3ed01ac122a21d0f19e3ad958"
+verdict = "approve"
+reviewed_on = 2026-12-29
+# 7 changes where the two sides meet, each made alone in a copy, with `tests/adapter.rs`, `schedule.rs` and `cost.rs`. The
+# unchanged copy passed. A test failed for each, for the second one only when all the tests of the core ran.
+broke = [
+  "`project/validation_set.rs`, which both sides changed (4): an entry held against the question of another assertion, the inputs of an entry read from another field, places from 0, and a set with a fault used all the same: 'an_entry_is_held_against_the_question_of_its_own_assertion', 'an_entry_gives_each_input_of_the_question', 'entries_need_not_name_the_only_assertion_that_a_judge_scores', 'a_validation_set_with_a_fault_leaves_nothing_to_run'",
+  "The cases that a run plays, which both sides use (2): the reference cases left out, and the control cases of the wrong controls: 'a_run_is_about_its_selected_cases_their_reference_cases_and_controls', 'a_control_case_is_played_and_sees_is_not_asked_about_it'",
+  "What an adapter has to give (1): an assertion that a judge scores left out: 'only_what_code_or_a_judge_scores_is_looked_up_and_only_when_selected'",
+]
+not_checked = [
+  "What round 1 lists as not checked. The code of part 1 is the same as it was then.",
+]
+
+# Nothing new was found. The three findings of CORE-0012-code-1.toml still stand, and go into part 2.
+#
+# What was looked at and found sound:
+#
+# - The merge. Its parents are 4b046ed, which adds only the verdict of round 1 to the approved 86acc21, and 3dd56d5, which is
+#   `main`. The lines that it adds and removes against each parent are exactly those of the other side. By hand, only the
+#   conflict in `project/mod.rs` was settled, and both `mod` lines and both `pub use` lines were kept.
+# - The two sides together. I compared `adapter::needs` with `schedule::about` and `most` in 20,000 invented evals, with controls
+#   of every kind, reference cases, attackers, and assertions scored by code, a judge and a person. In all 14,688 with no
+#   problem, both gave an answer, there was a cost, and the cases that the adapter gets were exactly those that a run may play.
+#   They agreed on the selected cases and on the assertions that are the repository's own. In every eval with a cost, the
+#   adapter's needs could be told too.
+# - An entry that lacks an input for the adapter's question was named exactly when the run would ask the judge about it.
+# - `pnpm verify` passed on this commit in my own session, with 443 of 445 TypeScript tests passed and two skipped.
+# - Nothing private is in the merge.

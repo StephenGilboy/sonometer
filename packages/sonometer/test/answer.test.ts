@@ -33,7 +33,6 @@ const EVAL: EvalAnswer = {
   cases: CASES,
   status: "Not run yet",
   estimated_cost: 0.03168,
-  may_run_more_for_controls: false,
 };
 
 test("the complete example has no problem, two careful findings, three fine, three not known, and a cost", (t) => {
@@ -146,10 +145,8 @@ test("a private case set is said to be one that can't be read", (t) => {
   );
 });
 
-test("a generated control costs the same, and a run may add trials for it", (t) => {
-  assert.deepEqual(ask(t, OTHERS.generatedControl).evals, [
-    { ...EVAL, may_run_more_for_controls: true },
-  ]);
+test("a generated control costs as much as the cases that it covers", (t) => {
+  assert.deepEqual(ask(t, OTHERS.generatedControl).evals, [{ ...EVAL, estimated_cost: 0.06336 }]);
 });
 
 test("an approved exception is listed as it is in the file", (t) => {
@@ -234,7 +231,6 @@ const readEval = (it: EvalAnswer) => ({
   cases: it.cases === null ? null : text(it.cases),
   status: text(it.status),
   estimated_cost: it.estimated_cost === "not recorded" ? "not recorded" : it.estimated_cost + 0,
-  may_run_more_for_controls: it.may_run_more_for_controls === true,
 });
 const readException = (it: Exception) => ({
   eval: text(it.eval),

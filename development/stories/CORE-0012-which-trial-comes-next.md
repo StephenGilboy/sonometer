@@ -13,6 +13,9 @@ paths:
   - packages/sonometer/src/commands/check.ts
   - packages/sonometer/skills/**
   - packages/sonometer/test/**
+  - crates/sonometer-core/src/records/**
+  - crates/sonometer-core/src/repository/mod.rs
+  - crates/sonometer-core/src/scoring/**
 ---
 
 # Which trial comes next
@@ -46,6 +49,8 @@ When a run is cut, every case has then had nearly the same number of trials, and
 **A reference case** that isn't selected gets `trials_per_case` trials, or `reached_trials` under `until_reached`. It isn't scored.
 
 **Estimated cost** now covers all of this: the selected cases, the controls, the reference cases and the validation set, each at its most, times the token estimates of the roles that each uses. A validation entry costs one judge call, at the judge's estimates. A control costs a target, and a judge for each covered case with a judged assertion. It costs an attacker too when its own case is adaptive, and when it is generated from an adaptive case, because only the adapter knows what it makes of it. `may_run_more_for_controls` leaves the answer, and `check` calls the figure the most the eval could cost if its token estimates are right and no reply has to be asked for twice. Second tries (CORE-0013) aren't in it.
+
+It isn't recorded when any part of it can't be told, because the rest would be too low: a control with a fault or one that may be hidden by a misspelt name, a validation set that is private or has a fault, a reference case that can't be told, or one assertion of a case that names two of them.
 
 ## Acceptance
 

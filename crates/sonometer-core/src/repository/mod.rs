@@ -7,7 +7,6 @@ mod requirements;
 mod sonometer;
 
 use crate::cost;
-pub use crate::cost::EstimatedCost;
 use crate::fields::{Fault, Table, file_problem};
 use crate::finding::Finding;
 use crate::project::{self, Definition, Known};
@@ -37,8 +36,9 @@ pub struct Repository {
     /// What the validity checks say, eval by eval, in the order of `evals`.
     /// They are answers of their own and not in `findings`.
     pub validity_checks: Vec<Finding>,
-    /// What each eval could cost, in the order of `evals`.
-    pub estimated_costs: Vec<EstimatedCost>,
+    /// The most US dollars that each eval could cost if its token estimates are
+    /// right, in the order of `evals`. `None` when that can't be told.
+    pub estimated_costs: Vec<Option<f64>>,
     /// Whether `.sonometer/` is missing, or a file or folder is there and
     /// can't be read.
     pub has_unread: bool,

@@ -88,11 +88,11 @@ function evals({ evals, files_hiding_evals: hiding }: CheckAnswer): string[] {
     ...(evals.every(isMissing)
       ? []
       : [
-          "An estimated cost is right only if the numbers of tokens in the definition are. It leaves out model roles that the eval doesn't need, and running the judge on its validation set.",
+          "An estimated cost is the most that a run could cost if the numbers of tokens in the definition are right and no reply has to be asked for twice. It leaves out model roles that the eval doesn't need.",
         ]),
     ...(evals.some(isMissing)
       ? [
-          "A cost is not recorded when no price for a model could be read from `.sonometer/sonometer.toml`, when the cases can't be read, when nothing says what scores an assertion, when a field it needs has a problem, or when it is too large to work out.",
+          "A cost is not recorded when no price for a model could be read from `.sonometer/sonometer.toml`, when the cases or the validation set can't be read, when nothing says what scores an assertion, when a case names two reference cases for one assertion, when a field it needs has a problem, which may be one of a control, or when it is too large to work out.",
         ]
       : []),
     ...(hiding.length === 0
@@ -104,13 +104,10 @@ function evals({ evals, files_hiding_evals: hiding }: CheckAnswer): string[] {
   ];
 }
 
-function cost({ estimated_cost, may_run_more_for_controls }: EvalAnswer): string {
-  if (estimated_cost === "not recorded") return estimated_cost;
-  const about = may_run_more_for_controls
-    ? "and trials run only for a control are not included"
-    : "the most this eval could cost";
-  return `${dollars(estimated_cost)}, ${about}`;
-}
+const cost = ({ estimated_cost }: EvalAnswer): string =>
+  estimated_cost === "not recorded"
+    ? estimated_cost
+    : `${dollars(estimated_cost)}, the most this eval could cost`;
 
 const DOLLARS = new Intl.NumberFormat("en-US", {
   style: "currency",

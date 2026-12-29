@@ -1,64 +1,57 @@
 //! What a run of an eval could cost.
 
 use crate::catalogue::{Role, Scorer};
-use crate::project::{Definition, Scoring};
+use crate::project::{About, Definition};
 use crate::repository::Prices;
+use crate::schedule::most;
 
 /// Prices are for this many tokens.
 const MILLION: f64 = 1_000_000.0;
 
-/// What the trials of an eval's selected cases could cost, if its token
-/// estimates are right.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct EstimatedCost {
-    /// The most US dollars, or `None` when they can't be told.
-    pub dollars: Option<f64>,
-    /// Whether a run may add trials for a control alone. They aren't in
-    /// `dollars`.
-    pub may_run_more_for_controls: bool,
-}
-
-pub fn estimated(definition: &Definition, prices: &Prices) -> EstimatedCost {
-    EstimatedCost {
-        dollars: dollars(definition, prices),
-        may_run_more_for_controls: definition.may_run_more_for_controls(),
-    }
-}
-
-/// `None` as soon as one part can't be told, because the rest would be too low.
-fn dollars(definition: &Definition, prices: &Prices) -> Option<f64> {
-    let cases = &definition.cases().ok()?.selected;
-    let trials = cases.len() as f64 * definition.most_trials().ok()?;
-    let is_adaptive = cases.iter().any(|case| case.is_adaptive);
-    let has_a_judge = has_a_judge(definition)?;
-    let is_required = |role: &&Role| match role {
-        Role::Target => true,
-        Role::Attacker => is_adaptive,
-        Role::Judge => has_a_judge,
-    };
-    let for_a_trial = |role: &Role| {
+/// The most US dollars that a run could cost, if the token estimates are right
+/// and no reply has to be asked for twice. `None` as soon as one part can't be
+/// told, because the rest would be too low.
+pub fn estimated(definition: &Definition, prices: &Prices) -> Option<f64> {
+    // A problem with either may leave something else in its place that can be
+    // read. What a run is about has nothing to say where any other part has one.
+    definition.cases().ok()?;
+    definition.controls().ok()?;
+    let about = definition.eval.about.as_ref()?;
+    let dollars = |role: &Role| {
+        let times = times(about, *role);
+        if times == 0.0 {
+            return Some(0.0);
+        }
         let role = definition.role(*role).ok()?;
         let price = prices.price_for(role.provider, role.model)?;
-        Some(
-            role.input_tokens * price.input_per_million
-                + role.output_tokens * price.output_per_million,
-        )
+        let once = role.input_tokens * price.input_per_million
+            + role.output_tokens * price.output_per_million;
+        Some(times * once)
     };
-    let roles = Role::ALL.iter().filter(is_required).map(for_a_trial);
-    let a_trial = roles.sum::<Option<f64>>()?;
+    let dollars = Role::ALL.iter().map(dollars).sum::<Option<f64>>()? / MILLION;
     // JSON has no number for what is too large.
-    Some(trials * a_trial / MILLION).filter(|dollars| dollars.is_finite())
+    Some(dollars).filter(|dollars| dollars.is_finite())
 }
 
-/// Whether a judge scores a selected assertion. `None` when nothing says what
-/// scores one of them.
-fn has_a_judge(definition: &Definition) -> Option<bool> {
-    let mut has_a_judge = false;
-    for name in definition.selected_assertions().ok()? {
-        match definition.scoring(name).ok()? {
-            Scoring::By(scorer) => has_a_judge |= scorer.ok()? == Scorer::Judge,
-            Scoring::Unknown(_) => return None,
-        }
-    }
-    Some(has_a_judge)
+/// How many times a run needs a role's tokens. They are estimated for one
+/// trial, or for one entry of the validation set.
+fn times(about: &About, role: Role) -> f64 {
+    let has_a_judge = |id: &&String| {
+        let mut cases = about.cases.iter();
+        let case = cases.find(|case| case.id == **id);
+        case.is_some_and(|case| case.assertions.iter().any(|it| it.scorer == Scorer::Judge))
+    };
+    let in_trials = most(about).into_iter().map(|it| {
+        let in_one = match role {
+            Role::Target => 1,
+            Role::Attacker => usize::from(about.adaptive.contains(&it.case)),
+            Role::Judge => it.scored_for.iter().filter(has_a_judge).count(),
+        };
+        it.trials as f64 * in_one as f64
+    });
+    let in_validation = match role {
+        Role::Judge => about.validation.len(),
+        Role::Target | Role::Attacker => 0,
+    };
+    in_trials.sum::<f64>() + in_validation as f64
 }

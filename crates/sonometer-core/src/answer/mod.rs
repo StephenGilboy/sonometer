@@ -1,9 +1,7 @@
 //! Everything that `sonometer check` prints, worked out in one call.
 
 use crate::finding::{Finding, State};
-use crate::repository::{
-    DataFile, Definitions, EstimatedCost, Eval, Exception, Folder, check_repository,
-};
+use crate::repository::{DataFile, Definitions, Eval, Exception, Folder, check_repository};
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -45,10 +43,9 @@ pub struct EvalAnswer {
     /// when neither can be told.
     pub cases: Option<String>,
     pub status: Status,
+    /// The most a run could cost if the token estimates are right and no reply
+    /// has to be asked for twice.
     pub estimated_cost: Dollars,
-    /// Whether a run may add trials for a control alone, which are not in
-    /// `estimated_cost`. If not, that is the most the eval could cost.
-    pub may_run_more_for_controls: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema, TS)]
@@ -101,13 +98,12 @@ pub fn answer(root: &Folder<Definitions>, found: &BTreeMap<String, DataFile>) ->
     }
 }
 
-fn eval_answer((eval, cost): (Eval, EstimatedCost)) -> Option<EvalAnswer> {
+fn eval_answer((eval, dollars): (Eval, Option<f64>)) -> Option<EvalAnswer> {
     let not_recorded = Dollars::NotRecorded(NotRecorded::NotRecorded);
     Some(EvalAnswer {
         id: eval.id?,
         cases: eval.case_set,
         status: Status::NotRunYet,
-        estimated_cost: cost.dollars.map_or(not_recorded, Dollars::Recorded),
-        may_run_more_for_controls: cost.may_run_more_for_controls,
+        estimated_cost: dollars.map_or(not_recorded, Dollars::Recorded),
     })
 }

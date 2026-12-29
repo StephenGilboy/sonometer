@@ -1,0 +1,56 @@
+story = "CORE-0012"
+kind = "plan"
+round = 2
+pull_request = 74
+commit = "05ad7988c8c2d467082f52528e91fff5e97e2870"
+verdict = "approve"
+reviewed_on = 2026-12-29
+broke = []
+not_checked = [
+  "`pnpm verify`, because the plan changes no code, and the estimates of lines.",
+  "The order of the ten rules, when a control is owed a trial and the sums of the estimate. Round 1 settled them, and the changes since don't touch them.",
+  "The cases below were followed by hand through the plan and the code on `main`. No program was written for them.",
+]
+
+# Nothing blocks. All three findings can be settled while building, and the code review should look for each.
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0012.md:88"
+what = "With a stop and no call yet, `verdict` can only say that there is no verdict. `Answer` has `NoVerdict` for that, whose comment says that the judge was asked. The recorded reason would then be `The judge gave no verdict that can be used.`, about a judge that nobody asked. The score is right, and the sentence is not true. The plan doesn't say what the reason is."
+fix = "Give this case an answer of its own, with a sentence such as `The run ended before the judge was asked.` In the test of a stop while a judged score is due, compare the reason too: this one with no call, and today's after an unusable reply."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0012.md:88"
+what = "`verdict` reads the calls from the records. But a call is recorded together with its `went_wrong`, which holds the sentence of the unusable reply or of the other model, as the notes of CORE-0013 say. So whoever makes the call needs that sentence before `verdict` can see the call. After the second unusable reply it is lost as well, because the answer is then only `NoVerdict`. `calls_about`, which gave the list to ask with, is gone."
+fix = "Say in the notes for CLI-0009 where the sentence comes from. `prompts::verdict` with the new call alone gives it, because the sentence depends on that one call. A small function of the core that gives it for a call would be clearer. Test it with a second try that fails for another reason than the first."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0012.md:91"
+what = "`What is left out stays left out` is gone, and its place is taken only for a judge that didn't pass. Nothing now says it of the two others, an assertion that a person scores and a `cost` whose reference case gave no figure, in a control's trial that the planted text reached. `LeftOut` has to be the same in every trial. The other direction isn't said either: a caller that hands over `JudgeNotValidated` for a judge that did pass would leave out a score that counts."
+fix = "Change only the score and the reason for a planted text, never `left_out`. When the judge passed, read `JudgeNotValidated` from the caller as no verdict. Test both."
+
+# What was looked at and found sound:
+#
+# - The first blocking finding of round 1. With a stop, `verdict` neither asks nor stops. I followed an interrupt, a spent
+#   budget, another model and a call over its bound, each with no call yet, with one unusable reply and with a sound verdict.
+#   No call goes out. Each score that is due is written once, so the list gets shorter with each step, and rule 4 ends the run.
+#   A verdict that was paid for counts, but not one from another model, because `prompts::verdict` looks at the model first.
+# - A stop in the validation set. `next` gives the end at once, because no trial exists yet. `read` accepts an entry with
+#   calls and no result, and `judge_results` counts it as not asked.
+# - Without a stop, a judged score can't come round for ever either: two unusable replies or one call without an answer give
+#   `NoVerdict`. A call that wasn't taken is no try, and CLI-0011 limits how often it is repeated.
+# - The second blocking finding. The run's record names the reference case of each `cost`, and `judge_results` says whether
+#   the judge passed, so `score` can take both from the records. In a trial that was cut, the assertion is still left out.
+# - Two assertions with the same question and other verdicts are two requests, because the verdicts are in the message.
+# - `needs_verdict` depends on the records alone. That it stays true with a stop does no harm, because `verdict` then answers.
+# - The place of an entry in the file. `read` in `project/validation_set.rs` has both rules. Take the entries whose assertion
+#   it finds: its own filter keeps every entry when no judge scores, and the run then wants none.
+# - `tool_calls` as an `Option`. Only the scoring and its tests use that `Call`, it isn't in the generated types, and the
+#   branch of CLI-0007 doesn't use it. The figure of a reference case needs only tokens.
+# - A covered case that is missing from `looked_for`. It fits CLI-0007, where a control's list is empty when the eval has no
+#   planted text, also when the adapter has a `sees`.
+# - The sentence of `check` names a `cost` with two reference cases. The plan leaves its follow-up for CLI-0008, as asked.
+# - No rule is left outside the core, nothing is there for a later step alone, and two pull requests are still the right cut.

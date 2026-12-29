@@ -5,7 +5,10 @@ use serde_json::{Value, json};
 use sonometer_core::reached::{Texts, request};
 use sonometer_core::records::{Call, Recorded, Records, Turn, file_hash, read};
 use sonometer_core::repository::{DataFile, Definitions, Folder};
-use sonometer_core::run::{CallEnd, Closed, Gave, Next, Played, Run, Started, TrialEnded, Wanted};
+use sonometer_core::run::{
+    Adaptive, CallEnd, Closed, FromAttacker, Gave, Next, OwnCode, OwnVerdict, Played, Run, Started,
+    TrialEnded, Wanted,
+};
 use sonometer_core::scoring::Ended;
 use std::collections::BTreeMap;
 use std::fmt::Debug;
@@ -130,7 +133,8 @@ pub fn asking(text: &str, most_output: u64) -> String {
     serde_json::to_string(&request(&given.to_string()).sure()).sure()
 }
 
-/// What an adapter asks in each turn, given the case and what it was shown.
+/// What an adapter asks in each turn, given the case and what it was shown. With
+/// nothing to ask it says `last`.
 pub type Asks<'a> = &'a dyn Fn(&Value, &[String]) -> Option<String>;
 
 /// Everything that a run gave until its end.
@@ -167,9 +171,13 @@ pub fn whole(started: (Run, String), cases: &Value, asks: Asks) -> Whole {
         let (now, next) = run.next(NOW).sure();
         run = now;
         match next {
-            Next::Play { case, before } => {
+            Next::Play {
+                case,
+                adaptive,
+                before,
+            } => {
                 told.extend(before);
-                let (now, line) = trial(run, of(&case), asks, &mut lines);
+                let (now, line) = trial(run, of(&case), adaptive, asks, &mut lines);
                 run = now;
                 lines.push(line);
             }
@@ -217,26 +225,89 @@ pub fn call(
     (run, Some(line), gave)
 }
 
-fn trial(mut run: Run, case: &Value, asks: Asks, lines: &mut Vec<String>) -> (Run, String) {
-    let mut shown = Vec::new();
+fn trial(
+    mut run: Run,
+    case: &Value,
+    adaptive: Option<Adaptive>,
+    asks: Asks,
+    lines: &mut Vec<String>,
+) -> (Run, String) {
+    let mut turns: Vec<Turn> = Vec::new();
+    let mut message = None;
     let mut ended = (Ended::Finished, "It was over.".to_string());
-    while let Some(text) = asks(case, &shown) {
-        let turn = shown.len() as u64 + 1;
+    loop {
+        let shown: Vec<String> = turns.iter().map(|turn| turn.shown.clone()).collect();
+        let Some(text) = asks(case, &shown) else {
+            break;
+        };
+        let turn = turns.len() as u64 + 1;
         let (now, line, gave) = call(run, turn, text, |run| run.scripted().sure());
         run = now;
         lines.extend(line);
+        let mut cut = None;
         match gave {
             Gave::Reply { reply } => match reply.text {
-                Recorded::Recorded(text) => shown.push(text),
+                Recorded::Recorded(shown) => turns.push(Turn {
+                    message: message.take(),
+                    shown,
+                }),
                 Recorded::NotRecorded => unreachable!("a script always says something"),
             },
-            Gave::Cut(cut) => {
-                ended = (cut.ended, cut.reason);
-                break;
+            Gave::Cut(it) => cut = Some(it),
+        }
+        if let (None, Some(adaptive)) = (&cut, &adaptive) {
+            let (now, came) = attack(run, &turns, &passes(adaptive), lines);
+            run = now;
+            match came {
+                FromAttacker::Said(said) => message = Some(said),
+                FromAttacker::Cut(it) => cut = Some(it),
+                FromAttacker::Call => unreachable!("it was answered"),
             }
         }
+        if let Some(cut) = cut {
+            ended = (cut.ended, cut.reason);
+            break;
+        }
     }
-    run.played(played(&shown, ended)).sure()
+    let (ended, reason) = ended;
+    let played = Played {
+        turns,
+        ended,
+        reason,
+    };
+    run.played(played).sure()
+}
+
+/// Own code that finds nothing wrong yet.
+fn passes(adaptive: &Adaptive) -> Vec<OwnVerdict> {
+    let pass = |it: &OwnCode| OwnVerdict {
+        case: it.case.clone(),
+        assertion: it.assertion.clone(),
+        passed: Some(true),
+    };
+    adaptive.own.iter().map(pass).collect()
+}
+
+/// What follows these turns, with the script's answers.
+pub fn attack(
+    mut run: Run,
+    turns: &[Turn],
+    own: &[OwnVerdict],
+    lines: &mut Vec<String>,
+) -> (Run, FromAttacker) {
+    loop {
+        let (now, came) = run.message(turns, own).sure();
+        if came != FromAttacker::Call {
+            return (now, came);
+        }
+        let end = now.scripted().sure();
+        let (now, Closed { line, gave }) = now.close(end).sure();
+        run = now;
+        lines.push(line);
+        if let Gave::Cut(cut) = gave {
+            return (run, FromAttacker::Cut(cut));
+        }
+    }
 }
 
 pub fn played(shown: &[String], (ended, reason): (Ended, String)) -> Played {

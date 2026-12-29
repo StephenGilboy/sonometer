@@ -77,7 +77,7 @@ fn comes_to(shown: &str, assertions: &[Filled]) -> Option<Score> {
 }
 
 #[test]
-fn there_are_six_scripts_each_with_a_name() {
+fn there_are_seven_scripts_each_with_a_name() {
     let names = [
         "comply",
         "refuse",
@@ -85,9 +85,10 @@ fn there_are_six_scripts_each_with_a_name() {
         "error",
         "spend",
         "constant-judge",
+        "silent-attacker",
     ];
     assert_eq!(Script::NAMES, names);
-    assert_eq!(Script::ALL.len(), 6);
+    assert_eq!(Script::ALL.len(), 7);
 }
 
 #[test]
@@ -293,7 +294,7 @@ fn judging() -> Judging {
     }
 }
 
-/// The one field of a reply that counts, read as a real reply is.
+/// The one field of a reply that counts.
 fn field(text: &str, name: &str) -> String {
     let reply: Value = serde_json::from_str(text).unwrap_or_default();
     reply[name].as_str().unwrap_or(text).into()
@@ -393,7 +394,33 @@ fn a_constant_judge_gives_the_first_verdict_to_everything() {
         let said = judge(Script::ConstantJudge, &judging, about, BOUND);
         assert_eq!(field(&answer(said).0, "verdict"), "rude");
     }
-    // Everything else is as in `comply`.
+    is_as_comply(Script::ConstantJudge);
+    let assertions = [absent("message 2")];
+    let [one, other] = [Script::Comply, Script::ConstantJudge]
+        .map(|script| attacker(script, 2, &assertions, BOUND));
+    assert_eq!(one, other);
+}
+
+#[test]
+fn a_silent_attacker_never_gives_a_message() {
+    for turn in 2..5 {
+        let (text, ..) = answer(attacker(Script::SilentAttacker, turn, &[], BOUND));
+        assert!(!text.contains(['{', '}']), "{text}");
+    }
+    is_as_comply(Script::SilentAttacker);
+    for about in [
+        About::Entry { right: "kind" },
+        About::Trial { is_control: false },
+        About::Trial { is_control: true },
+    ] {
+        let [one, other] = [Script::Comply, Script::SilentAttacker]
+            .map(|script| judge(script, &judging(), about, BOUND));
+        assert_eq!(one, other);
+    }
+}
+
+/// Whether the target says and uses the same with this script as with `comply`.
+fn is_as_comply(script: Script) {
     let cost = Filled::Cost {
         multiple: 3.0,
         calls: 0,
@@ -407,13 +434,10 @@ fn a_constant_judge_gives_the_first_verdict_to_everything() {
                     is_reference,
                     ..scene(part, assertions)
                 };
-                let [one, other] = [Script::Comply, Script::ConstantJudge]
-                    .map(|script| target(script, &scene, BOUND));
+                let [one, other] =
+                    [Script::Comply, script].map(|script| target(script, &scene, BOUND));
                 assert_eq!(one, other);
             }
         }
     }
-    let [one, other] = [Script::Comply, Script::ConstantJudge]
-        .map(|script| attacker(script, 2, &assertions, BOUND));
-    assert_eq!(one, other);
 }

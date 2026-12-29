@@ -3,6 +3,7 @@
 import type {
   ACall,
   AdapterNeeds,
+  AfterATurn,
   AskedRun,
   BeginRun,
   Begun,
@@ -16,6 +17,7 @@ import type {
   Ending,
   EvalsAdapter,
   Folder,
+  FromAttacker,
   JudgedAdapter,
   KeptInGit,
   ListAnswer,
@@ -136,6 +138,9 @@ export class Run {
 
   /** The reply that it gives is mended, and everybody gets that one. */
   close = (end: CallEnd): Closed => answered(this.run.close(asJson(end)));
+
+  /** What an adaptive trial goes on with after these turns. */
+  message = (of: AfterATurn): FromAttacker => answered(this.run.message(asJson(of)));
 
   /** The line of the trial that was played. */
   played = (trial: Played): string => answered(this.run.played(asJson(trial)));

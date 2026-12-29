@@ -8,7 +8,7 @@ use sonometer_core::records::*;
 use sonometer_core::schedule::{About, Entry, Step, most, next};
 use sonometer_core::scoring::Ended;
 use std::cell::Cell;
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 
 /// Numbers that look like chance (the SplitMix64 sequence).
 struct Numbers(Cell<u64>);
@@ -135,7 +135,7 @@ fn no_more_than_the_most(run: &Run, steps: &[Step]) {
         cases: run.cases.clone(),
         controls: run.controls.clone(),
         validation: (1..).zip(&run.validation).map(entry).collect(),
-        adaptive: BTreeSet::new(),
+        adaptive: BTreeMap::new(),
     });
     let mut counted = 0;
     for most in most {

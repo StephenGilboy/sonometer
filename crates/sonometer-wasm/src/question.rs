@@ -6,9 +6,9 @@ use serde::Deserialize;
 use sonometer_core::adapter::FoundAdapter;
 use sonometer_core::list::Projects;
 use sonometer_core::reached;
-use sonometer_core::records::{Call, PlayedFor};
+use sonometer_core::records::{Call, PlayedFor, Turn};
 use sonometer_core::repository as core;
-use sonometer_core::run::{Started, Wanted};
+use sonometer_core::run::{OwnVerdict, Started, Wanted};
 use std::collections::BTreeMap;
 use ts_rs::TS;
 
@@ -113,6 +113,14 @@ pub struct ACall {
     pub turn: u64,
     /// The request as it is sent.
     pub request: String,
+}
+
+/// The turns so far of an adaptive trial, and what the repository's own code
+/// said of them.
+#[derive(Deserialize, TS)]
+pub struct AfterATurn {
+    pub turns: Vec<Turn>,
+    pub own: Vec<OwnVerdict>,
 }
 
 /// The adapter that was found for one eval.

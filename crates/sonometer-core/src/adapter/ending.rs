@@ -105,6 +105,8 @@ pub struct Unscored {
 #[serde(rename_all = "snake_case")]
 pub enum NoVerdict {
     Threw(String),
+    /// It returned `undefined`, which leaves the verdict to a later turn.
+    Nothing,
     /// It returned something else than `{ pass, reason }`.
     NothingScored,
     TooLong,
@@ -114,6 +116,7 @@ impl Unscored {
     pub fn reason(&self) -> String {
         let why = match &self.why {
             NoVerdict::Threw(said) => format!("it threw an error: `{}`", kept(said)),
+            NoVerdict::Nothing => "it returned nothing, also after the last turn".into(),
             NoVerdict::NothingScored => {
                 "it returned something else than `{ pass, reason }`, with true or false and a text"
                     .into()

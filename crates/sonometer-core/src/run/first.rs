@@ -116,6 +116,7 @@ pub(super) fn start(
         places,
         texts,
         questions,
+        goals: about.adaptive,
         script,
         budget: Money::Free(budget),
         stop: None,

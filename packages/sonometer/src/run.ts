@@ -3,11 +3,14 @@
 import { setImmediate } from "node:timers/promises";
 import type { Case } from "../types/adapter.d.ts";
 import type {
+  Adaptive,
   CallEnd,
   Closed,
   Cut,
   Finding,
   Next,
+  OwnCode,
+  OwnVerdict,
   Reading,
   RunAnswer,
   TrialEnded,
@@ -18,8 +21,8 @@ import { commitOf } from "./commit.ts";
 import { comesTo, mayStart, Run } from "./core.ts";
 import { type Clock, said, withAdapterErrors } from "./errors.ts";
 import { escaped, json } from "./escape.ts";
-import { type CallModel, playTrial, type Turned } from "./play.ts";
-import { scoreOwn } from "./score.ts";
+import { type CallModel, type NextMessage, playTrial, type Turned } from "./play.ts";
+import { type FromCode, scoreOwn } from "./score.ts";
 import { create, idOf, look, Store, type Where } from "./store.ts";
 import type { Failure } from "./writer.ts";
 
@@ -140,6 +143,12 @@ function written<T>(folder: string, write: () => T): T {
   }
 }
 
+/** What the code said, after how many turns, and whether it was told `last`. */
+type Said = FromCode & { turns: number; last: boolean };
+
+/** The turns without the calls, which have records of their own. */
+const recorded = (turns: Turned[]) => turns.map(({ message, shown }) => ({ message, shown }));
+
 /** One run, from its first record to its report. */
 class Loop {
   private readonly run: Run;
@@ -151,6 +160,8 @@ class Loop {
   private readonly cut = new AbortController();
   /** Of the last trial, for the code that scores it. */
   private turns: Turned[] = [];
+  /** What the code said while that trial was played, by case and assertion. */
+  private said = new Map<string, Said>();
 
   constructor({ run, store }: Begun, adapter: LoadedAdapter, world: World, stop: AbortSignal) {
     this.run = run;
@@ -203,24 +214,49 @@ class Loop {
       return false;
     } else if ("play" in next) {
       this.show(next.play.before);
-      await this.trial(this.caseOf(next.play.case));
+      await this.trial(this.caseOf(next.play.case), next.play.adaptive);
     } else await this.score(next.score_own);
     return true;
   }
 
-  private async trial(of: Case): Promise<void> {
+  private async trial(of: Case, adaptive: Adaptive | null): Promise<void> {
     const { adapter } = this;
     const { clock } = this.world;
     // Also for a trial that asks nothing, so that a Ctrl-C is heard.
     await setImmediate();
     const { signal: cut } = this.cut;
     const callModel: CallModel = (turn, request) => this.call(turn, request);
-    const nextMessage = async () => ({ message: null });
+    this.said.clear();
+    const nextMessage: NextMessage = async (turns, ended) =>
+      adaptive === null ? { message: null } : this.message(turns, adaptive, ended);
     const played = await playTrial({ adapter, case: of, callModel, nextMessage, clock, cut });
     this.stop.throwIfAborted();
     this.turns = played.turns;
-    const turns = played.turns.map(({ message, shown }) => ({ message, shown }));
+    const turns = recorded(played.turns);
     this.record(this.run.played({ turns, ended: played.ended, reason: played.reason }));
+  }
+
+  /** The attacker's message after these turns, or how the trial ends there. */
+  private async message(
+    played: Turned[],
+    { turns: most, own }: Adaptive,
+    ended: AbortSignal,
+  ): ReturnType<NextMessage> {
+    const verdicts: OwnVerdict[] = [];
+    for (const it of own) {
+      const { passed } = await this.askCode(it, played, played.length >= most);
+      // The trial is over, so nobody hears what this gives.
+      if (ended.aborted) return { message: null };
+      verdicts.push({ case: it.case, assertion: it.assertion, passed });
+    }
+    const after = { turns: recorded(played), own: verdicts };
+    while (true) {
+      const came = this.run.message(after);
+      if (came !== "call") return "said" in came ? { message: came.said } : came.cut;
+      const gave = await this.settle();
+      if ("ended" in gave) return gave;
+      if (ended.aborted) return { message: null };
+    }
   }
 
   private async call(turn: number, request: string): ReturnType<CallModel> {
@@ -253,17 +289,35 @@ class Loop {
     }
   }
 
-  private async score(own: { case: string; assertion: string; list: string; place: number }) {
-    const { adapter, turns } = this;
+  private async score(own: OwnCode): Promise<void> {
+    const { passed, reason } = await this.askCode(own, this.turns, true);
+    // The record doesn't say why, and whoever wrote the code has to know.
+    if (passed === null) this.world.tell(escaped(reason));
+    this.record(this.run.scored(passed));
+  }
+
+  /**
+   * What the repository's own code says of these turns. A fail counts for good.
+   * It is asked about the same turns again only when it gave no verdict because
+   * another turn could follow.
+   */
+  private async askCode(own: OwnCode, turns: Turned[], last: boolean): Promise<FromCode> {
+    const key = JSON.stringify([own.case, own.assertion]);
+    const said = this.said.get(key);
+    if (said !== undefined) {
+      const isAboutThese = said.turns === turns.length;
+      if (said.passed === false) return said;
+      if (isAboutThese && (said.passed !== null || said.last)) return said;
+    }
+    const { adapter } = this;
     const of = this.caseOf(own.case);
     const list = of[own.list] as { [field: string]: unknown }[];
     const assertion = list[own.place] ?? {};
-    const { clock, tell } = this.world;
+    const { clock } = this.world;
     const name = own.assertion;
-    const { passed, reason } = await scoreOwn({ adapter, name, case: of, assertion, turns, clock });
-    // The record doesn't say why, and whoever wrote the code has to know.
-    if (passed === null) tell(escaped(reason));
-    this.record(this.run.scored(passed));
+    const came = await scoreOwn({ adapter, name, case: of, assertion, turns, last, clock });
+    this.said.set(key, { ...came, last, turns: turns.length });
+    return came;
   }
 
   private caseOf(id: string): Case {

@@ -105,7 +105,7 @@ fn a_run_is_about_its_selected_cases_their_reference_cases_and_controls() {
     assert_eq!(about.controls, expected);
     assert_eq!(about.stopping, Stopping::Fixed { trials_per_case: 4 });
     assert_eq!(about.validation, []);
-    let adaptive: Vec<_> = about.adaptive.iter().map(String::as_str).collect();
+    let adaptive: Vec<_> = about.adaptive.keys().map(String::as_str).collect();
     assert_eq!(adaptive, ["a", "r"]);
 }
 
@@ -133,7 +133,7 @@ fn a_reference_case_counts_only_when_a_selected_case_has_the_cost() {
     changes.push(("cases.select.exclude", json!(["b"])));
     let about = with(&changes, four());
     assert_eq!(about.cases.len(), 1);
-    assert_eq!(about.adaptive.into_iter().collect::<Vec<_>>(), ["a"]);
+    assert_eq!(about.adaptive.into_keys().collect::<Vec<_>>(), ["a"]);
 }
 
 #[test]

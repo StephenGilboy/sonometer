@@ -33,7 +33,7 @@ const asked = (own: Own, over: Partial<ToScore> = {}): ToScore => ({
     ...{ seconds: 120, turns: 50 },
   } satisfies LoadedAdapter,
   ...{ name: "names-a-page", case: { id: "tide-table" }, assertion: { page: 4 } },
-  ...{ turns, clock: clock(), ...over },
+  ...{ turns, last: true, clock: clock(), ...over },
 });
 
 test("the code sees the case, the assertion and each turn, and its verdict is kept", async () => {
@@ -47,7 +47,7 @@ test("the code sees the case, the assertion and each turn, and its verdict is ke
     ...{ passed: true, reason: "Page 4 is there.\ufffd" },
   });
   assert.deepEqual(given, {
-    ...{ case: { id: "tide-table" }, assertion: { page: 4 } },
+    ...{ case: { id: "tide-table" }, assertion: { page: 4 }, last: true },
     turns: [
       { shown: "Good day.", calls: [{ request, reply }] },
       { shown: "See page 4.", calls: [] },
@@ -73,7 +73,7 @@ test("code that gives no verdict leaves none, and it says why", async () => {
   const nothing =
     "it returned something else than `{ pass, reason }`, with true or false and a text";
   const without: [own: () => unknown, why: string, isOver?: boolean][] = [
-    [() => undefined, nothing],
+    [() => undefined, "it returned nothing, also after the last turn"],
     [() => null, nothing],
     [() => true, nothing],
     [() => ({ pass: "yes", reason: "" }), nothing],

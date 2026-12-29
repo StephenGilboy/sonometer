@@ -8,7 +8,7 @@ use crate::records::{PlayedFor, Stopping};
 use crate::repository::{DataFile, Definitions, Folder, about_eval};
 use crate::scoring::Filled;
 pub use next::{Step, next};
-pub use scores::{Verdict, reference, score, verdict, went_wrong};
+pub use scores::{Verdict, has_worked, reference, score, verdict, went_wrong};
 use std::collections::BTreeMap;
 
 /// The most trials that a run may make of one case for one reason.

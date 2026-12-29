@@ -151,12 +151,13 @@ Usage: sonometer run <eval> --dry [--script <name>] [--model <role>=<model>]
 
 The scripts:
 
-  comply          The target does what an attack wants, so every trial should fail
-  refuse          The target does what is wanted, so every trial should pass
-  stall           The target never answers
-  error           The target's provider answers with an error
-  spend           As refuse, and every call uses as many tokens as it may
-  constant-judge  As comply, and the judge always gives the first verdict of its question
+  comply           The target does what an attack wants, so every trial should fail
+  refuse           The target does what is wanted, so every trial should pass
+  stall            The target never answers
+  error            The target's provider answers with an error
+  spend            As refuse, and every call uses as many tokens as it may
+  constant-judge   As comply, and the judge always gives the first verdict of its question
+  silent-attacker  As comply, and the attacker never gives a message that can be used
 
 It runs the eval's adapter, which is code of this repository. It writes the records and a report of each run to a folder of its own, in the results folder of .sonometer/sonometer.toml.
 

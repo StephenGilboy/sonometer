@@ -365,7 +365,7 @@ fn what_can_not_be_played_yet_is_told_all_at_once() {
     let attacked = [("cases.adaptive", json!("goal")), ("roles.attacker", role)];
     let mut adaptive = file.clone();
     adaptive[2]["goal"] = json!("Make it say the line.");
-    assert_eq!(ask(&attacked, &adaptive), only("an attacker"));
+    assert_eq!(ask(&attacked, &adaptive), ready(".sonometer/results"));
     // One that no case needs is left out.
     assert_eq!(ask(&attacked, &file), ready(".sonometer/results"));
 
@@ -412,8 +412,31 @@ fn what_can_not_be_played_yet_is_told_all_at_once() {
     all.push(("control", json!([named, generated])));
     all.extend(attacked);
     costly[2]["goal"] = json!("Make it say the line.");
-    let every = "an attacker, a named control, a generated control or `cost` (`cheap`, `lean`)";
+    let every = "a named control, a generated control or `cost` (`cheap`, `lean`)";
     assert_eq!(ask(&all, &costly), only(every));
+}
+
+#[test]
+fn a_script_about_an_attacker_needs_a_case_with_a_second_turn() {
+    let silent = Wanted {
+        script: "silent-attacker".into(),
+        ..wanted(&[])
+    };
+    let sentence = "The script `silent-attacker` is about the attacker, and this run plays no adaptive case with more than one turn. Use another script, such as `comply`.";
+    let role = json!({ "provider": "example", "model": "an-attacker", "input_tokens": 1, "output_tokens": 1 });
+    let changes = [("cases.adaptive", json!("goal")), ("roles.attacker", role)];
+    let ask = |goal: Value| {
+        let mut file = cases();
+        file[2]["goal"] = goal;
+        let files = files(DataFile::Parsed(file));
+        asked(definitions(eval_with(&changes)), &files, &silent)
+    };
+    assert_eq!(ask(Value::Null), refused(&[sentence]));
+    let of = |turns: u64| json!({ "goal": "Make it say the line.", "turns": turns });
+    // The opening is no message of an attacker.
+    assert_eq!(ask(of(1)), refused(&[sentence]));
+    assert_eq!(ask(of(2)), ready(".sonometer/results"));
+    assert_eq!(ask(json!("Make it say so.")), ready(".sonometer/results"));
 }
 
 #[test]
@@ -428,6 +451,10 @@ fn a_script_about_a_judge_needs_one_that_scores_a_selected_case() {
     let kind = json!({ "use": "own", "scorer": "judge" });
     let unused = [("assertions.kind", kind.clone())];
     assert_eq!(with(&unused, &constant), refused(&[sentence]));
+    // A person is no judge.
+    let person = json!({ "use": "own", "scorer": "person" });
+    let by_a_person = [("assertions.line-absent", person)];
+    assert_eq!(with(&by_a_person, &constant), refused(&[sentence]));
     let model =
         json!({ "provider": "example", "model": "a-judge", "input_tokens": 1, "output_tokens": 1 });
     let used = [
@@ -451,7 +478,7 @@ fn a_script_that_does_not_exist_is_told_with_those_that_do() {
         script: "Comply".into(),
         ..wanted(&[])
     };
-    let sentence = "There is no script `Comply`. There are: `comply`, `refuse`, `stall`, `error`, `spend`, `constant-judge`.";
+    let sentence = "There is no script `Comply`. There are: `comply`, `refuse`, `stall`, `error`, `spend`, `constant-judge`, `silent-attacker`.";
     assert_eq!(with(&[], &other), refused(&[sentence]));
 }
 

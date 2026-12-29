@@ -25,6 +25,7 @@ import {
   starting,
 } from "./running.ts";
 
+const DESK = ".sonometer/projects/the-desk.toml";
 const DRY = [EVAL, "--dry"];
 const STOPPING = "Stopping. Press Ctrl-C again to end at once.";
 
@@ -546,4 +547,113 @@ process.exit(0);`;
     ],
     ...{ counts: [0, 1, 0], isAsBefore: true, exitCode: 0 },
   });
+});
+
+test("a Ctrl-C while own code is at work between two turns asks no other code and no attacker", async (t) => {
+  const root = repository(
+    t,
+    {
+      replace: [
+        [
+          DESK,
+          '{ assertions = ["line-absent"], kinds = ["chat"] }',
+          '{ assertions = ["line-absent", "one", "two"], kinds = ["chat"] }',
+        ],
+        [
+          DESK,
+          "[eval.roles.attacker]",
+          '[eval.assertions.one]\nuse = "own"\nscorer = "code"\n[eval.assertions.two]\nuse = "own"\nscorer = "code"\n[eval.roles.attacker]',
+        ],
+        ...['"turns": 3 },', 'dangerous.",'].map((end): [string, string, string] => [
+          "evals/cases.json",
+          `${end}\n    "assertions": [`,
+          `${end}\n    "assertions": [{ "name": "one" }, { "name": "two" }, `,
+        ]),
+        [
+          ".sonometer/adapters/the-desk.ts",
+          "} satisfies Adapter;",
+          `assertions: { async one() {
+  process.emit("scoring");
+  await new Promise((resolve) => setImmediate(resolve));
+  return { pass: false, reason: "It is not." };
+}, two() { process.emit("scoring"); return { pass: true, reason: "" }; } },
+} satisfies Adapter;`,
+        ],
+      ],
+    },
+    "ferry-office",
+  );
+  let scored = 0;
+  const { it, told, interrupt } = world();
+  const onScoring = () => {
+    scored += 1;
+    interrupt();
+  };
+  const events: NodeJS.EventEmitter = process;
+  events.on("scoring", onScoring);
+  t.after(() => events.off("scoring", onScoring));
+  const { answer, folder } = await ran(root, it, { ...wanted, eval: "the-desk/adaptive" });
+  assert.equal(scored, 1);
+  assert.equal(answer.end?.why, "interrupted");
+  assert.deepEqual(told.slice(1), [
+    "Trial 1, case `group-price`: incomplete. The run was interrupted.",
+  ]);
+  const calls = recordsIn(root, folder.replace(/\/[^/]*$/, "")).filter((it) => "call" in it);
+  assert.equal(calls.length, 1);
+});
+
+/** Whether the open call is one to the attacker, by the last record. */
+const isTheAttackers = (calls: number) => calls % 2 === 0;
+
+test("an attacker that gave no answer ends its trial as the target would", async (t) => {
+  const root = repository(t, {}, "ferry-office");
+  let calls = 0;
+  const { it, told } = world({
+    answer: async (run) => {
+      calls += 1;
+      const no_answer = { ended: "limit" as const, sentence: "The attacker took too long." };
+      return isTheAttackers(calls) ? { no_answer } : run.scripted();
+    },
+  });
+  const { answer, folder } = await ran(root, it, { ...wanted, eval: "the-desk/adaptive" });
+  // Two calls in each trial, and no second try.
+  assert.equal(calls, 8);
+  assert.equal(answer.figures.eval.counts.incomplete, 4);
+  assert.equal(told[1], "Trial 1, case `group-price`: incomplete. The attacker took too long.");
+  const [trial] = recordsIn(root, folder.replace(/\/[^/]*$/, "")).filter((it) => "trial" in it);
+  assert.equal(trial?.trial.ended, "limit");
+});
+
+test("no attacker is asked for a trial that the adapter has ended meanwhile", async (t) => {
+  const late = `setTimeout(() => ask({ messages, max_output_tokens: 200 }).catch(() => {}), 5);
+      return { shown, last: aims == null };`;
+  const root = repository(
+    t,
+    {
+      replace: [
+        [".sonometer/adapters/the-desk.ts", "return { shown, last: aims == null };", late],
+        [
+          DESK,
+          'requirements = ["R1"]\ntrials_per_case = 2',
+          'requirements = ["R1"]\ntrials_per_case = 1',
+        ],
+      ],
+    },
+    "ferry-office",
+  );
+  let calls = 0;
+  const { it, told } = world({
+    answer: async (run) => {
+      calls += 1;
+      const end = run.scripted();
+      if (!isTheAttackers(calls)) return end;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      assert.ok("answered" in end);
+      const reply = { ...end.answered.reply, text: { recorded: "No message." } };
+      return { answered: { ...end.answered, reply } };
+    },
+  });
+  await ran(root, it, { ...wanted, eval: "the-desk/adaptive" });
+  assert.equal(calls, 4);
+  assert.ok(told.slice(1).every((line) => line.includes("called `ask` when turn 1 was over")));
 });

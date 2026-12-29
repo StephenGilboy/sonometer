@@ -316,6 +316,12 @@ fn each_script_says_what_it_shows() {
                 "what the eval does when its judge gives the same verdict every time and the target gives in.",
             ),
         ),
+        (
+            "silent-attacker",
+            gave(
+                "what the eval does when its attacker never gives a message that can be used and the target gives in.",
+            ),
+        ),
     ];
     assert_eq!(expected.len(), Script::ALL.len());
     for (name, sentence) in expected {

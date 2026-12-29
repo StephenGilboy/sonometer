@@ -4,6 +4,7 @@ import { check } from "./commands/check.ts";
 import { init } from "./commands/init.ts";
 import { list } from "./commands/list.ts";
 import { plan } from "./commands/plan.ts";
+import { report } from "./commands/report.ts";
 import { run } from "./commands/run.ts";
 import { version } from "./commands/version.ts";
 import { escaped } from "./escape.ts";
@@ -20,6 +21,7 @@ const commands = new Map<string, Command>([
   ["list", list],
   ["check", check],
   ["run", run],
+  ["report", report],
   ["--help", help],
   ["--version", version],
 ]);

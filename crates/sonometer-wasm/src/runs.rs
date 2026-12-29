@@ -74,6 +74,7 @@ impl RunsFound {
     /// A `Reply<null>`, which is refused when the run that was named can't be read.
     pub fn open(&mut self, eval: &str, run: &str, records: &[u8]) -> String {
         let read = answer::read_one(&self.results, eval, run, records);
+        self.one = None;
         written(reply(read.map(|records| self.one = Some(records))))
     }
 

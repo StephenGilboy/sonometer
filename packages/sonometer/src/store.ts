@@ -20,6 +20,7 @@ import { dirname, join, relative, sep } from "node:path";
 import type { Definitions, Folder } from "../types/answers.d.ts";
 import { git } from "./commit.ts";
 import { hides, keptInGit } from "./core.ts";
+import { names } from "./hashes.ts";
 import { find } from "./places.ts";
 import {
   type Failure,
@@ -34,13 +35,11 @@ import {
   write,
 } from "./writer.ts";
 
-const RECORDS = "run.jsonl";
+export const RECORDS = "run.jsonl";
 const REPORT = "report.json";
 
 /** Where a run is written to. Both are paths from the repository's root. */
 export type Where = { results: string; eval: string };
-
-const names = (path: string) => path.split(/[\\/]/);
 
 const ignored = (results: string) => ({ path: `${results}/.gitignore`, text: "*\n" });
 
@@ -91,7 +90,7 @@ const OF_THE_SYSTEM = [".DS_Store", "Thumbs.db", "desktop.ini"];
 /** The id of a run, which names its folder: when it began, and four letters. */
 export const idOf = (at: string, letters: string) => `${at.replace(/[-:]/g, "")}-${letters}`;
 // Without this one, a run would refuse the folder that holds the run before it.
-const RUN = /^\d{8}T\d{6}Z-[a-z]{4}$/;
+export const RUN = /^\d{8}T\d{6}Z-[a-z]{4}$/;
 
 /** What stands in the way, with the names that lead to it. */
 type Other = { names: string[]; isClosed: boolean };

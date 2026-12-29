@@ -22,8 +22,11 @@ import { escaped } from "./escape.ts";
 const MARK = "(dry run, scripted models)";
 const NOT_RECORDED = "not recorded";
 
-/** The lines of a report. `folder` is the run's, from the repository's root. */
-export function reportText(report: Report, folder: string): string {
+/**
+ * The lines of a report. `folder` is the run's, from the repository's root. The
+ * status of a run that was named may be another than its eval's.
+ */
+export function reportText(report: Report, folder: string, isNamed = false): string {
   const { figures, models, remarks } = report;
   // Behind every figure of a script, so that no line can be taken for a result.
   const mark = models === "live" ? "" : ` ${MARK}`;
@@ -36,7 +39,9 @@ export function reportText(report: Report, folder: string): string {
     ],
     [
       recorded(report.question) ?? `Question: ${NOT_RECORDED}`,
-      `Status: ${report.status ?? "none, because a dry run says nothing about a model"}`,
+      report.status === null
+        ? "Status: none, because a dry run says nothing about a model"
+        : `${isNamed ? "Status of this run alone" : "Status"}: ${report.status}`,
       ...report.findings.filter((it) => it.state !== "fine").map((it) => marked(`  ${found(it)}`)),
       ...remarks.status.map((it) => `  ${it}`),
     ],

@@ -4,7 +4,7 @@ Sonometer helps people and agents build, run and read evals of AI models, so tha
 
 A repository adds Sonometer as a package and keeps its eval definitions in a `.sonometer/` folder. Sonometer reads them and says, in plain sentences, what is wrong, what to be careful about and what can't be known yet.
 
-**It checks evals and rehearses them, and doesn't ask a real model yet.** Five commands work. None of them calls a model, uses the network or costs anything:
+**It checks evals and rehearses them, and doesn't ask a real model yet.** Six commands work. None of them calls a model, uses the network or costs anything:
 
 | Command | What it does |
 | --- | --- |
@@ -13,6 +13,7 @@ A repository adds Sonometer as a package and keeps its eval definitions in a `.s
 | `sonometer plan` | Says how much a number of cases and trials can tell you |
 | `sonometer check` | Finds what is wrong with your evals before you spend money on them |
 | `sonometer run <eval> --dry` | Plays an eval with a script in place of the model, and shows whether it can pass and fail |
+| `sonometer report <eval>` | Says what a run of an eval found, and how much weight it can bear |
 
 Running evals with real models, a private store for results and a page to read them on come in later steps.
 

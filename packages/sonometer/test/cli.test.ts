@@ -74,7 +74,7 @@ test("--help prints the commands to standard output and succeeds", () => {
   assert.equal(exitCode, 0);
   assert.match(stdout, LIST);
   assertPlain(stdout);
-  for (const command of ["init", "plan", "list", "check", "run"])
+  for (const command of ["init", "plan", "list", "check", "run", "report"])
     assert.match(stdout, new RegExp(`^  ${command} +\\S`, "m"));
   assert.equal(stderr, "");
   assert.match(stdout, /^`sonometer <command> --help` says more about one command\.$/m);
@@ -167,6 +167,21 @@ Exit code 0: the run ended by itself or by its budget, and has its report. It do
 Exit code 1: the eval has a problem and nothing ran, or the run was interrupted or stopped. A validity check of a dry run never sets it, because what a script comes to is no finding.
 Exit code 2: nothing ran for another reason, such as an argument or an adapter that is wrong.
 Exit code 3: there is no answer, or it couldn't be written or printed.
+`,
+  report: `Say what a run of an eval found, and how much weight it can bear.
+
+Usage: sonometer report <eval> [--run <id>] [--json]
+
+  <eval>  The eval's full id, such as the-chat/planted-text
+  --run   The id of one run, which is the name of its folder. Without it, the newest live run with the models and parameters of the definition
+  --json  Print the report as JSON
+
+It works the report out anew from the records of the run, and compares what was run with the definition of today. It reads the eval's adapter and never runs it, changes nothing, and calls no model. No report holds what was said in a run.
+
+Exit code 0: there is a report, and no validity check of it is a problem.
+Exit code 1: there is a report, and a validity check of it is a problem. A dry run never sets this, because what a script comes to is no finding.
+Exit code 2: there is no such run, it can't be read, or an argument is wrong.
+Exit code 3: there is no answer.
 `,
 };
 

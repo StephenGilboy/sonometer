@@ -22,10 +22,15 @@ import type {
   JudgedAdapter,
   KeptInGit,
   ListAnswer,
+  MaybeReport,
+  MayReport,
   MayStart,
   NamedFile,
   Needed,
   Next,
+  NoRecords,
+  NoRun,
+  NotOpened,
   OneEval,
   Place,
   PlannedIntervals,
@@ -33,11 +38,13 @@ import type {
   ReadAgainst,
   Reading,
   Reply,
+  ReportAnswer,
   ResultsPlace,
   Setup,
   SourceFile,
   Texts,
   Unscored,
+  WantedReport,
 } from "../types/answers.d.ts";
 import * as core from "../wasm/sonometer_wasm.js";
 
@@ -146,6 +153,53 @@ export class Run {
 
   /** What the open trial ends with. */
   interrupt = (): Cut => answered(this.run.interrupt());
+}
+
+/** Where the runs are that this report could be made of, or why nobody can look. */
+export const mayReport = (wanted: WantedReport): MayReport =>
+  answered(core.may_report(JSON.stringify(wanted)));
+
+/** Why no run was looked at, in a results folder that is there. */
+export const resultsNotOpened = (it: NotOpened): string =>
+  answered(core.results_not_opened(JSON.stringify(it)));
+
+/** That the run which was named isn't there, and which ones are. */
+export const noSuchRun = (it: NoRun): string => answered(core.no_such_run(JSON.stringify(it)));
+
+export type Hashes = ReadAgainst["hashes"];
+
+/** The runs that were found, whose records the core takes one run at a time. */
+export class Runs {
+  private readonly runs: core.RunsFound;
+
+  /** `results` is the path of the results folder from the repository's root. */
+  constructor(reading: Reading, results: string) {
+    this.runs = new core.RunsFound(JSON.stringify(reading), results);
+  }
+
+  found = (id: string, run: string, records: Uint8Array): void => this.runs.found(id, run, records);
+
+  /** Without a run, it is about the folder that all runs of the eval are in. */
+  notOpened = (id: string, run: string | undefined, why: NoRecords): void =>
+    answered(this.runs.not_opened(id, run, JSON.stringify(why)));
+
+  /** The files whose hashes a report needs. */
+  files = (): string[] => answered(this.runs.files());
+
+  /** The report of the run that the eval's status comes from. */
+  newest = (id: string, hashes: Hashes): MaybeReport =>
+    answered(this.runs.newest(id, JSON.stringify(hashes)));
+
+  /** The one run that was named. It is refused when it can't be read. */
+  open = (id: string, run: string, records: Uint8Array): Reply<null> =>
+    JSON.parse(this.runs.open(id, run, records));
+
+  /** Why the one that was named can't be read. */
+  cannotOpen = (id: string, run: string, why: NoRecords): string =>
+    answered(this.runs.cannot_open(id, run, JSON.stringify(why)));
+
+  /** The report of the one that was opened. */
+  opened = (hashes: Hashes): ReportAnswer => answered(this.runs.opened(JSON.stringify(hashes)));
 }
 
 /** The SHA-256 of a file's content. */

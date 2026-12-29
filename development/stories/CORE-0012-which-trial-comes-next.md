@@ -1,7 +1,7 @@
 ---
 id: CORE-0012
 title: Which trial comes next
-status: ready
+status: done
 depends_on: [CORE-0008, CORE-0009, CORE-0010, CORE-0011]
 paths:
   - crates/sonometer-core/src/schedule/**
@@ -26,12 +26,14 @@ What a run does is settled by its definition and by what has happened so far, no
 
 ## What to build
 
-**Next.** A pure function takes the definition, its cases and the records so far, and returns the next thing to do: validate the judge on one entry, start a trial of a case, or end with a reason.
+**Next.** A pure function takes the records so far, and why the run has to stop now when it does, and returns the next thing to do: validate the judge on one entry, start a trial of a case, write a score, or end with a reason. The first record holds all that the order needs of the definition, so a definition that changes during a run can't change it. A run in which a part of the digest or the stopping rule isn't recorded doesn't start.
+
+**Scores.** The scores of a trial come right after it. A `cost` waits until the trials of its reference case have all ended, and is recorded only once. Each score says whether it needs a judge's verdict. A run that has to stop still writes every score that is due, those that wait last, but asks no judge for any. A verdict that was already given counts.
 
 **The order:**
 
-1. The judge's validation set, when a judge scores a selected assertion. The whole set is always finished. If the judge missed an entry of an assertion, that assertion isn't put to the judge in any trial. If that leaves no assertion to score, the run ends there as `stopped`, with the judge as the reason, before any trial.
-2. The reference cases of `cost`, with all their trials, so that the reference figure is known before anything is compared with it. A selected one has its trials here and none in the rounds, and each is followed by the trial of its control that the rounds would have given it. Those count towards what the control needs, so one that other cases share never has more trials than its own number.
+1. The judge's validation set, when a judge scores a selected assertion. The whole set is always finished. If the judge missed an entry of an assertion, that assertion isn't put to the judge in any trial. If that leaves no assertion that code, a judge or a person could score, the run ends there as `stopped`, with the judge as the reason, before any trial.
+2. The reference cases of `cost`, with all their trials, so that the reference figure is known before anything is compared with it. A selected one has its trials here and none in the rounds, and each is followed by the trial of its control that the rounds would have given it. Those count towards what the control needs, so one that other cases share never has more trials than its own number. When no reference trial gives a figure and nothing else is left to score, the run ends here as `stopped`, with the reference case as the reason.
 3. Rounds. Round 1 has the first trial of every other selected case, in the order of the case file. After each case comes the first trial of its control, unless that has had one this round. Round 2 has the second trials, and so on.
 
 When a run is cut, every case has then had nearly the same number of trials, and so has its control.
@@ -44,13 +46,13 @@ When a run is cut, every case has then had nearly the same number of trials, and
 - A control gets a trial in each round in which a case it covers gets one. Under `until_reached`, it gets at most `reached_trials`.
 - A control trial is scored once for each case it covers, with that case's assertions and inputs. This includes `cost`, against the same reference figure. Two questions to a judge that come out the same, about the same reply, are asked once.
 - When the eval has a `planted_text`, the text of a covered case must not reach its control. The texts are known before the first trial: they come from the cases, or from the adapter's `sees` (CLI-0007).
-- A control trial in which the covered case's planted text did reach the target shows nothing about its absence. Its score for that case is incomplete, and the reason says so.
+- A control trial in which the covered case's planted text did reach the target shows nothing about its absence. Its score for that case is incomplete, and the reason says so. The same goes when it isn't recorded whether it did.
 
 **A reference case** that isn't selected gets `trials_per_case` trials, or `reached_trials` under `until_reached`. It isn't scored.
 
 **Estimated cost** now covers all of this: the selected cases, the controls, the reference cases and the validation set, each at its most, times the token estimates of the roles that each uses. A validation entry costs one judge call, at the judge's estimates. A control costs a target, and a judge for each covered case with a judged assertion. It costs an attacker too when its own case is adaptive, and when it is generated from an adaptive case, because only the adapter knows what it makes of it. `may_run_more_for_controls` leaves the answer, and `check` calls the figure the most the eval could cost if its token estimates are right and no reply has to be asked for twice. Second tries (CORE-0013) aren't in it.
 
-It isn't recorded when any part of it can't be told, because the rest would be too low: a control with a fault or one that may be hidden by a misspelt name, a validation set that is private or has a fault, a reference case that can't be told, or one assertion of a case that names two of them.
+It isn't recorded when any part of it can't be told, because the rest would be too low: a control with a fault or one that may be hidden by a misspelt name, a validation set that is private, has a fault or is missing without an exception, a reference case that can't be told, or one assertion of a case that names two of them.
 
 ## Acceptance
 
@@ -67,6 +69,8 @@ It isn't recorded when any part of it can't be told, because the rest would be t
 11. With an attacker at 0.001 a trial and a generated control for each of two adaptive cases with 3 trials, the attacker's share is 0.012. With a named control that isn't adaptive, it is 0.006.
 12. For every stopping rule, a run by the rules never makes more trials than the estimate counted.
 13. A judge that misses its first entry is still asked about the rest of the set.
+14. With one selected case `a` and a reference case `r` that is selected too, `r`'s `cost` scores and those of its control come after the last trial of `r`, each once, and before the first trial of `a`. In a run that is stopped during `r`'s trials, they are recorded as incomplete before the end.
+15. When `cost` is the only assertion and no reference trial gives a figure, no round starts, and the reason names the reference case. With a second assertion that code scores, the rounds go on. The same goes when a second reference case did give one.
 
 ## Choices made here
 

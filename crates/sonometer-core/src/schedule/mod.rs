@@ -1,9 +1,13 @@
 //! What a run does, by its definition and by what has happened so far.
 
-use crate::catalogue::Control;
+mod next;
+mod scores;
+
 pub use crate::project::{About, Entry};
 use crate::records::{PlayedFor, Stopping};
 use crate::repository::{DataFile, Definitions, Folder, about_eval};
+pub use next::{Step, next};
+pub use scores::{Verdict, reference, score, verdict, went_wrong};
 use std::collections::BTreeMap;
 
 /// The most trials that a run may make of one case for one reason.
@@ -18,8 +22,8 @@ pub struct Most {
 }
 
 /// What a run of the eval with this full id is about, or `None` when a part of
-/// it can't be told. `root` and `found` are as in `check_repository`, which also
-/// says what is wrong with it.
+/// it can't be read. It doesn't look for every problem: only an eval in which
+/// `check_repository`, with the same `root` and `found`, finds none may be run.
 pub fn about(
     root: &Folder<Definitions>,
     found: &BTreeMap<String, DataFile>,
@@ -47,23 +51,13 @@ pub fn most(about: &About) -> Vec<Most> {
         },
     });
     let controls = (1..).zip(&about.controls).flat_map(|(position, control)| {
-        let played: Vec<(&String, Vec<String>)> = match control.kind {
-            // One that covers no case is never compared with anything.
-            Control::Named if control.covers.is_empty() => Vec::new(),
-            Control::Named => {
-                let case = control.case.iter();
-                case.map(|case| (case, control.covers.clone())).collect()
-            }
-            Control::Generated => {
-                let covers = control.covers.iter();
-                covers.map(|case| (case, vec![case.clone()])).collect()
-            }
-            Control::Argued => Vec::new(),
-        };
-        played.into_iter().map(move |(case, scored_for)| Most {
+        // One that covers no case is never compared with anything.
+        let played = control.played().into_iter();
+        let played = played.filter(|(_, covers)| !covers.is_empty());
+        played.map(move |(case, scored_for)| Most {
             case: case.clone(),
             played_for: PlayedFor::Control(position),
-            scored_for,
+            scored_for: scored_for.to_vec(),
             trials: compared,
         })
     });

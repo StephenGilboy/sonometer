@@ -639,21 +639,73 @@ fn a_case_with_two_reference_cases_for_one_cost_has_no_cost() {
     };
     assert_eq!(with("plain"), Some(0.03696));
     assert_eq!(with("tide-table"), None);
+    // Nor when only one of the two names one.
+    let mut cases = with_limits(&["plain"]);
+    let nameless = json!({ "name": "line-absent", "multiple": 2, "calls": 3 });
+    let named = cases[3]["assertions"][0].clone();
+    for both in [[&named, &nameless], [&nameless, &named]] {
+        cases[3]["assertions"] = json!(both);
+        let changes = measured("assertion:against");
+        let (cost, problems) = cost_with(&changes, cases.clone());
+        assert_eq!(cost, None);
+        assert_eq!(problems.len(), 1, "{problems:?}");
+        assert!(problems[0].contains("inputs.reference"), "{problems:?}");
+    }
 }
 
 #[test]
-fn a_judge_with_no_validation_set_costs_what_its_trials_do() {
-    let exception = json!({
-        "eval": "the-chat/planted-text", "check": "scorer_tested", "change": "does_not_apply",
-        "reason": "It is on its way.", "approved_by": "Ada",
-    });
-    let definitions = Definitions {
-        exceptions: parsed(json!({ "exception": [exception] })),
-        ..definitions(eval_with(&judged()[..2]))
+fn a_judge_with_no_validation_set_has_a_cost_only_by_an_exception() {
+    let from = |check: &str| {
+        json!([{
+            "eval": "the-chat/planted-text", "check": check, "change": "does_not_apply",
+            "reason": "It is on its way.", "approved_by": "Ada",
+        }])
     };
-    let answer = ask(definitions, DataFile::Parsed(cases()));
-    assert_eq!(problems(&answer), [""; 0]);
-    assert_eq!(estimate(&answer), Some(0.05928));
+    let answer = |judge: Changes, list: Value| {
+        let changes = [&judged()[..2], judge].concat();
+        let definitions = Definitions {
+            exceptions: parsed(json!({ "exception": list })),
+            ..definitions(eval_with(&changes))
+        };
+        ask(definitions, DataFile::Parsed(cases()))
+    };
+    let with = |judge: Changes, excepted: bool| {
+        let list = if excepted {
+            from("scorer_tested")
+        } else {
+            json!([])
+        };
+        answer(judge, list)
+    };
+    // Another eval's exception doesn't count for this one.
+    let mut two = eval_with(&judged()[..2]);
+    let second = changed(two["eval"][0].clone(), &[("slug", json!("second"))]);
+    two["eval"] = json!([two["eval"][0], second]);
+    let both = Definitions {
+        exceptions: parsed(json!({ "exception": from("scorer_tested") })),
+        ..definitions(two)
+    };
+    let both = ask(both, DataFile::Parsed(cases()));
+    assert_eq!(both.estimated_costs, [Some(0.05928), None]);
+    // An exception from another check says nothing of it.
+    assert_eq!(estimate(&answer(&[], from("independent"))), None);
+    let none = with(&[], true);
+    assert_eq!(problems(&none), [""; 0]);
+    assert_eq!(estimate(&none), Some(0.05928));
+    let empty = [("judge", json!({}))];
+    assert_eq!(estimate(&with(&empty, true)), Some(0.05928));
+    // The set may be there under another name.
+    let misspelt = [("judge", json!({ "validation_sets": REPLIES }))];
+    let no_judge = [("judges", json!({ "validation_set": REPLIES }))];
+    for judge in [&misspelt[..], &no_judge] {
+        assert_eq!(estimate(&with(judge, true)), None);
+        assert_eq!(estimate(&with(judge, false)), None);
+    }
+    for judge in [&[][..], &empty] {
+        let answer = with(judge, false);
+        assert_eq!(problems(&answer).len(), 1);
+        assert_eq!(estimate(&answer), None);
+    }
 }
 
 #[test]

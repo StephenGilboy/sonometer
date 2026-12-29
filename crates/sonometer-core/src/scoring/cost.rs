@@ -65,6 +65,11 @@ pub(super) fn on_turns(
         let reason = format!("The tokens of turn {turn} aren't recorded.");
         return (Score::Incomplete, reason);
     }
+    let is_not_recorded = |turn: &Turn| turn.calls.iter().any(|call| call.tool_calls.is_none());
+    if let Some((turn, _)) = numbered().find(|(_, turn)| is_not_recorded(turn)) {
+        let reason = format!("The tool calls of turn {turn} aren't all recorded.");
+        return (Score::Incomplete, reason);
+    }
     let reason = "Every turn stayed within the limits on tool calls and tokens.";
     (Score::Pass, reason.into())
 }
@@ -83,8 +88,8 @@ fn tokens(turn: &Turn) -> Option<u64> {
         .try_fold(0_u64, |sum, call| Some(sum.saturating_add(call.tokens?)))
 }
 
+/// Those that were recorded. There may have been more.
 fn tool_calls(turn: &Turn) -> u64 {
-    turn.calls
-        .iter()
-        .fold(0, |sum, call| sum.saturating_add(call.tool_calls))
+    let recorded = turn.calls.iter().filter_map(|call| call.tool_calls);
+    recorded.fold(0, u64::saturating_add)
 }

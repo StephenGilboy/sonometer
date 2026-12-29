@@ -1,0 +1,35 @@
+# Part 2 of 2, second round: what settles the two findings of CORE-0012-code-3.toml, and the merge with main ae44271.
+story = "CORE-0012"
+kind = "code"
+round = 2
+pull_request = 77
+commit = "6c11cbfcaa2e4331e02a3b8656260c6123dfb049"
+verdict = "approve"
+reviewed_on = 2026-12-29
+# 12 changes to the new code, each made alone in a copy, with `tests/schedule.rs`. A test failed for each.
+broke = [
+  "Scores with a stop (3): one call for all of them as before, those that wait never written, and those that wait written without a stop: 'a_cost_that_still_waits_when_the_run_stops_is_incomplete' each time, with 'a_fail_that_ends_a_reference_case_comes_before_the_costs_that_wait_for_it', the invented runs or 'a_cost_is_scored_once_and_only_when_the_reference_trials_have_ended' beside it",
+  "A call in a turn that isn't recorded, in a score (3): a `cost` that passes all the same, a fail that is taken back, and other assertions made incomplete: 'a_score_believes_the_records_and_not_what_it_is_handed'",
+  "A trial with such a call that still gives a reference figure (1): 'the_reference_figure_comes_from_the_calls_to_the_target_in_whole_trials'",
+  "Which calls these are (5): the last recorded turn counted as missing, the first missing one not counted, calls that weren't taken, calls of any role, and those of any trial: the same two tests, and for the first and the last of these also tests in `order.rs`",
+]
+not_checked = ["A run against a model or an adapter. Nothing carries out a step yet."]
+
+# There are no findings. What was looked at:
+#
+# - `pnpm verify` passed on this commit in my own session, with 632 Rust and 495 TypeScript tests, two more skipped. It also
+#   passed on this commit merged with main 4ac1f56, which has moved since, and there was no conflict.
+# - Finding 1 is settled. I played two sets of 6,000 invented runs, with up to four selected cases, one or two reference
+#   cases, also ones that wait for each other, assertions in either order, every stopping rule, tokens from 50 to 1300 or not
+#   recorded, and a budget, an interrupt or another reason to stop at any step, between two calls to the judge too. Then I
+#   made each of the 29,379 `cost` scores again from the final records. Every one came out the same, so none was recorded as
+#   waiting when its reference trials had ended, with a figure or without. With the old order put back, the second set, which
+#   has more of the runs that matter, fails.
+# - In the same runs, each ended and was read back by `read`, no score was there twice, the judge was never asked after the
+#   reason to stop, and no trial was made that `most` doesn't count.
+# - Finding 2 is settled. No `cost` passed in a trial with a call in a turn that it doesn't have, and such a trial gives no
+#   figure. A call that the provider didn't take is passed over, because it used nothing. A fail stays a fail.
+# - The merge commit is what git makes of both sides by itself. The Intent is the same as on main.
+# - The plan, the story and the notes say the new order, and the notes tell CLI-0008 that a finished trial records every turn
+#   in which the target was called.
+# - Nothing private is in the diff, and everything changed is within the story's `paths` or a file it may always change.

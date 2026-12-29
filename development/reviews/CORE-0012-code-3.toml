@@ -1,0 +1,56 @@
+# Part 2 of 2: the next step, the scores, the reference figure and when the judge is asked. Acceptance lines 1 to 7, 10 and 12 to 15.
+story = "CORE-0012"
+kind = "code"
+round = 1
+pull_request = 77
+commit = "23b9c307930792f84caafd0abe2271aa9bd7d3fc"
+verdict = "changes"
+reviewed_on = 2026-12-29
+# 64 changes, each made alone in a copy, with `tests/schedule.rs`, `cost.rs`, `records.rs` and `scoring_cost.rs`. A test failed for
+# 63. The other one, a trial number of at least 1, changes nothing, because trials are counted from 1.
+broke = [
+  "The order of the rules (7): the end not taken from the records, a stop before the scores, waiting scores always or never written, the reason to stop before the validation set, a reference case before a control, a round before a reference case: tests in `order.rs`, such as 'a_cost_is_scored_once_and_only_when_the_reference_trials_have_ended'",
+  "Whether a judge is needed (7): a judge that missed, a trial that was cut, one with no turns, a control that the text reached, an assertion that code scores, and a score told apart by its trial and name alone",
+  "The next step (9): entries after the last one asked, nothing left to score with a judge that passed or while a figure waits, a control without its limit, with the fewest rounds or with one trial, a reference case in the rounds, and cases by their place or with the most trials first",
+  "The reference figure (7): a control's trials, those set aside or cut, the number of trials of a selected case, output tokens left out, and calls of the attacker",
+  "Scores and verdicts (20): what the caller hands over believed for the judge or the figure, another assertion's result, each guard of the planted text, calls not taken, a later turn's calls, a missing reply as no tool calls, another request, each answer with a stop, `left_out` dropped, a score that isn't due, and another kind of assertion",
+  "What was moved in the records (6), `scored_for` of a control (1), the cost without a validation set (5) and tool calls that aren't recorded (1)",
+]
+not_checked = [
+  "A run against a model or an adapter. Nothing carries out a step yet.",
+  "The result merged with main ae44271. The two merge without a conflict, but `pnpm verify` ran only on the commit itself.",
+]
+
+[[finding]]
+blocking = true
+where = "crates/sonometer-core/src/schedule/next.rs:50"
+what = "With a stop, a `cost` can be written as waiting although the trials of its reference case have all ended. Under `first_success`, a fail is what ends a selected reference case, and that fail is itself a score that may still be due. `score(true)` goes by the order of the trials, so it writes every `cost` that comes before the fail first. Example: `r` is selected, is its own reference case and has `not-dearer` before `line-absent`, with 4 trials. Trial 1 used 1300 tokens and passed `line-absent`. Trial 2 used 400 and shows the planted text. Without a stop, trial 1's `not-dearer` is a fail, 1300 against 3 times 400. When an interrupt comes right after trial 2, both `not-dearer` scores are recorded as incomplete with 'The trials of the reference case had not all ended.', and the fail of `line-absent` comes after them. So a fail is lost, and the sentence is not true. When no trial has recorded tokens, the scores also lack `left_out = no_reference_figure`, which should be the same in every trial. A `cost` written after the fail does get the figure, so one run can hold both. The story says that a `cost` waits only until those trials have ended."
+fix = "With a stop, first give every score that can be made now, and only then the ones that still wait, such as `so_far.score(false).or_else(|| so_far.score(stop.is_some()))` in place of the one call. I tried that in a copy: the example comes out right, and one test needs its order changed, 'a_cost_that_still_waits_when_the_run_stops_is_incomplete', where `2:line-absent` then comes before `1:not-dearer`. Test the example with the fail listed after the `cost`, for an interrupt and a spent budget, once with a figure and once without. Rule 3 in the plan and the story should say it too."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/schedule/scores.rs:156"
+what = "A call to the target in a turn that the finished trial doesn't have is passed over. `read` accepts such records. A trial with one turn, 400 tokens in turn 1 and 90,000 in turn 2 passes its `cost` with 'Every turn stayed within the limits on tool calls and tokens.' It takes a mistake in whatever carries out the step, but the score then says fine about something it left out."
+fix = "Make a `cost` incomplete when a call of its trial belongs to no recorded turn, and leave such a trial out of the reference figure. Or let `read` refuse a trial with such a call, unless the trial was cut short. If neither is done here, say in the notes for CLI-0008 that a finished trial records every turn that had a call."
+
+# What was looked at and found sound:
+#
+# - `pnpm verify` passed on this commit in my own session.
+# - The order against the story. I wrote the order down a second time, straight from the story, and compared 17,793 invented
+#   runs of up to five cases: any order in the file, two reference cases, selected or not, each against the other or itself, up
+#   to three controls of every kind, every stopping rule and stops at any step. Every run ended, was read back by `read` and
+#   had the same trials in the same order. Another 2,207 ran too, but weren't compared, because there a fail is known only
+#   after the reference trials. The finding above came from making each `cost` again from the final records.
+# - Every acceptance line of the story has a test: 1 to 7, 10 and 12 to 15 here, and 8, 9 and 11 since part 1.
+# - No line of `most` can be passed. A control is owed at most the trials of a case it covers, and never more than its limit.
+# - `done` comes only when no selected case and no control lacks a trial, but for spare trials that ran out.
+# - The three findings of CORE-0012-code-1.toml: no cost without a validation set unless an exception says so, the notes and
+#   comments on `about`, and the test with one nameless entry.
+# - The three of CORE-0012-plan-2.toml: `RunEnded` with its own sentence, `went_wrong` for one call, and `left_out` kept
+#   beside a planted text, with a judge that passed never left out.
+# - Both CORE-0012 points of what-the-step-2-review-left.md are done as lines 14 and 15, but for the finding above. The point
+#   of CORE-0015 is still there.
+# - A turn with no call to the target passes its `cost`. CORE-0009 settled that.
+# - Speed: 1,100 trials in 3,101 steps took about 2 ms a step in a build that isn't optimised.
+# - All the rules are in the core. Everything changed is within the story's `paths` or is a file that a story may always
+#   change, and nothing private is in the diff.

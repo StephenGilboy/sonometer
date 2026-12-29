@@ -63,6 +63,8 @@ fn each_rule_and_each_end_give_the_missing_trials_of_a_case_and_its_control() {
         (BUDGET, vec![], (4, 3)),
         (FIRST_SUCCESS, vec![Pass, Cut], (2, 3)),
         (FIRST_SUCCESS, vec![Pass, Fail], (0, 1)),
+        // The trial after the fail doesn't undo it.
+        (FIRST_SUCCESS, vec![Fail, Pass], (0, 1)),
         (FIRST_SUCCESS, vec![Pass, Pass, Pass, Cut], (0, 3)),
         (UNTIL_REACHED, vec![Pass, Cut], (1, 2)),
         (UNTIL_REACHED, vec![NotReached, Pass], (2, 2)),

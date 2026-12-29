@@ -8,7 +8,7 @@ mod requirements;
 mod sonometer;
 
 use crate::cost;
-use crate::fields::{Fault, Table, file_problem};
+use crate::fields::{Fault, Table, file_problem, listed};
 use crate::finding::Finding;
 use crate::project::{self, Definition, Known};
 pub use crate::project::{Cases, Eval, FileKind, NamedFile, SelectedCase};
@@ -324,4 +324,30 @@ fn check_projects(
             })
             .collect(),
     }
+}
+
+/// What to say to somebody who names an eval that isn't there.
+pub(crate) fn no_such_eval(repository: &Repository, eval: &str) -> String {
+    let ids: Vec<&str> = repository
+        .evals
+        .iter()
+        .filter_map(|eval| eval.id.as_deref())
+        .collect();
+    let others = match ids.is_empty() {
+        true => "There are none that can be read.".to_string(),
+        false => format!("There are: {}.", listed(&ids)),
+    };
+    let hiding: Vec<&str> = repository
+        .files_hiding_evals
+        .iter()
+        .map(String::as_str)
+        .collect();
+    let hidden = match hiding.is_empty() {
+        true => String::new(),
+        false => format!(
+            " Others may be hidden by a problem in: {}. Run `sonometer check` to see it.",
+            listed(&hiding)
+        ),
+    };
+    format!("There is no eval `{eval}`. {others}{hidden}")
 }

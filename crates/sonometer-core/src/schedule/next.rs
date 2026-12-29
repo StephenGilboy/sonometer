@@ -60,10 +60,18 @@ pub fn next(records: &Records, stop: Option<&Why>) -> Step {
     so_far
         .entry()
         .or_else(|| so_far.nothing_to_score())
-        .or_else(|| so_far.control_of_a_reference_case())
-        .or_else(|| so_far.reference_case())
-        .or_else(|| so_far.trial_of_a_round())
+        .or_else(|| so_far.trial())
         .unwrap_or(Step::End(Why::Done))
+}
+
+/// Whether the run would go on to another entry or trial if nothing had ended
+/// it. Unlike `next`, it passes over the scores that are missing.
+pub fn is_cut_short(records: &Records) -> bool {
+    let Ok(stopping) = may_start(&records.run) else {
+        return false;
+    };
+    let so_far = SoFar::of(records, stopping);
+    so_far.entry().is_some() || (so_far.nothing_to_score().is_none() && so_far.trial().is_some())
 }
 
 /// The stopping rule of a run that says all of what it was made from, or why it
@@ -194,6 +202,12 @@ impl<'a> SoFar<'a> {
         };
         let sentence = format!("Nothing is left that could be scored: {why}.");
         Some(Step::End(Why::Stopped(sentence)))
+    }
+
+    fn trial(&self) -> Option<Step> {
+        self.control_of_a_reference_case()
+            .or_else(|| self.reference_case())
+            .or_else(|| self.trial_of_a_round())
     }
 
     /// The controls that cover a reference case. Only a selected one has any.

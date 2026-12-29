@@ -9,7 +9,7 @@ use crate::project::{Asks, asks};
 use crate::records::{Budget, Model, Unit};
 use crate::repository::{
     DataFile, Definitions, Folder, Placed, Repository, about_eval, check_repository,
-    files_hiding_evals, folder_parts, folders, hidden_by, named_files, needed_files,
+    files_hiding_evals, folder_parts, folders, hidden_by, named_files, needed_files, no_such_eval,
 };
 use crate::schedule::{About, about};
 use crate::scripts::Script;
@@ -107,31 +107,6 @@ fn problems(repository: &Repository, eval: &str, needed: &BTreeSet<String>) -> V
     };
     let problems = all.filter(|finding| finding.state == State::Problem);
     problems.filter(concerns).cloned().collect()
-}
-
-fn no_such_eval(repository: &Repository, eval: &str) -> String {
-    let ids: Vec<&str> = repository
-        .evals
-        .iter()
-        .filter_map(|eval| eval.id.as_deref())
-        .collect();
-    let others = match ids.is_empty() {
-        true => "There are none that can be read.".to_string(),
-        false => format!("There are: {}.", listed(&ids)),
-    };
-    let hiding: Vec<&str> = repository
-        .files_hiding_evals
-        .iter()
-        .map(String::as_str)
-        .collect();
-    let hidden = match hiding.is_empty() {
-        true => String::new(),
-        false => format!(
-            " Others may be hidden by a problem in: {}. Run `sonometer check` to see it.",
-            listed(&hiding)
-        ),
-    };
-    format!("There is no eval `{eval}`. {others}{hidden}")
 }
 
 fn private_sets(eval: &str, asks: &Asks) -> Vec<String> {

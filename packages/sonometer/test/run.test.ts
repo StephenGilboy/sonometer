@@ -211,7 +211,7 @@ for (const { script, fixture, exitCode, seen, ...came } of PLAYED) {
       "Models:",
       `  target: model-a from example. Tokens: ${came.tokens}`,
       `Nothing was spent. ${came.cost}`,
-      `Estimated cost: $${report.estimated_cost}, the most this eval could cost`,
+      `Estimated cost: $${report.estimated_cost}, the most this eval could cost if its token estimates are right and no reply has to be asked for twice`,
       `Budget: ${came.budget ?? "90,000"} tokens`,
       "",
       `Started ${report.started}, ended ${typeof report.ended === "object" && report.ended.recorded}.`,
@@ -739,7 +739,7 @@ test("under `first_success` a cut run says how many cases its rate leaves out", 
   });
   assert.ok(
     stdout.includes(
-      `\n${left} of the 6 selected cases aren't complete, so the rate says nothing of them.\n`,
+      `\n${left} of the 6 selected cases aren't in the rate, because they aren't complete or nothing could be scored in them.\n`,
     ),
     stdout,
   );

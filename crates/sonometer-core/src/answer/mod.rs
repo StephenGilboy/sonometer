@@ -1,16 +1,23 @@
 //! Everything that a command prints, worked out in one call: the answer of
 //! `sonometer check`, the report of a run and the status of an eval.
 
+mod asked;
 mod came_to;
 mod report;
+mod runs;
 mod standing;
 mod today;
 mod words;
 
 use crate::finding::{Finding, State};
 use crate::repository::{DataFile, Definitions, Eval, Exception, Folder, check_repository};
+pub use asked::{
+    AskedReport, MayReport, MaybeReport, may_report, no_such_run, one_not_opened, read_one,
+    results_not_opened,
+};
 pub use came_to::{CameTo, ReportAnswer, came_to};
 pub use report::{EndedBy, Report};
+pub use runs::{NoRecords, Runs, Unreadable};
 use schemars::JsonSchema;
 use serde::Serialize;
 pub use standing::{RunStanding, Standing};
@@ -78,6 +85,18 @@ pub enum Status {
     /// Every check is fine, and the definition is the one that was run.
     #[serde(rename = "Lean on it")]
     LeanOnIt,
+}
+
+impl Status {
+    /// As it is printed.
+    fn name(self) -> &'static str {
+        match self {
+            Self::NotRunYet => "Not run yet",
+            Self::CantConclude => "Can't conclude",
+            Self::ReadWithCare => "Read with care",
+            Self::LeanOnIt => "Lean on it",
+        }
+    }
 }
 
 /// US dollars, or that they can't be told. Never 0 for what can't be told.

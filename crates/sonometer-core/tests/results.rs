@@ -26,6 +26,8 @@ mod left_out;
 mod rate;
 #[path = "results/report.rs"]
 mod report;
+#[path = "results/runs.rs"]
+mod runs;
 #[path = "results/signs.rs"]
 mod signs;
 #[path = "results/spent.rs"]

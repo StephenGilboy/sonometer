@@ -54,7 +54,7 @@ pub fn eval_now(changes: &[(&'static str, Value)]) -> Now {
 
 impl Now {
     /// The definition, the files that it names and their hashes.
-    fn inputs(&self) -> (Folder<Definitions>, BTreeMap<String, DataFile>, Hashes) {
+    pub fn inputs(&self) -> (Folder<Definitions>, BTreeMap<String, DataFile>, Hashes) {
         let mut project = eval_with(&self.eval);
         // Another eval stands first in the file, and it costs less.
         let mut another = eval_with(&[("slug", json!("another"))]);

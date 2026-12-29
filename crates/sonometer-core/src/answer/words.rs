@@ -9,7 +9,7 @@ use crate::prompts::{JudgeResult, judge_results, other_model};
 use crate::records::{Call, CameBack, Models, Part, Recorded, Records, Stopping, Why};
 use crate::repository::{Exception, Prices};
 use crate::results::{Comparison, Figures, Found, NotScored, SignTest};
-use crate::schedule::{Step, next};
+use crate::schedule::{Step, is_cut_short, next};
 use crate::scoring::LeftOut;
 use crate::scripts::Script;
 use schemars::JsonSchema;
@@ -19,7 +19,7 @@ use ts_rs::TS;
 const PRICES: &str = "`.sonometer/sonometer.toml`";
 
 /// Past this many, a sentence gives a number in place of the names.
-const NAMED: usize = 5;
+pub(super) const NAMED: usize = 5;
 
 /// Plain sentences on what a reader has to know beside the figures, by the part
 /// of the report that they belong to.
@@ -214,7 +214,7 @@ fn left_out(it: &NotScored, selected: usize) -> String {
     }
 }
 
-fn few(names: &[String]) -> Option<String> {
+pub(super) fn few(names: &[String]) -> Option<String> {
     let few: Vec<&str> = names.iter().map(String::as_str).collect();
     (few.len() <= NAMED).then(|| listed(&few))
 }
@@ -227,7 +227,7 @@ fn control(records: &Records, comparison: Option<&Comparison>) -> Vec<String> {
     let Some(comparison) = comparison else {
         return vec!["No control was played beside this eval.".into()];
     };
-    let is_early = was_left_to_play(records);
+    let is_early = is_cut_short(records);
     let mut remarks = Vec::new();
     let shared = "One trial of a control may count for several of these cases.";
     let early = "Not every trial was played, so the two rates can differ though both sides behave the same.";
@@ -433,24 +433,11 @@ pub(super) fn not_shown(records: &Records) -> Option<String> {
 
 /// Whether the same records, without their end, give this sentence again.
 fn is_of_the_schedule(records: &Records, sentence: &str) -> bool {
-    matches!(without_end(records), Step::End(Why::Stopped(again)) if again == sentence)
-}
-
-/// Whether the run would have gone on to another trial.
-fn was_left_to_play(records: &Records) -> bool {
-    matches!(
-        without_end(records),
-        Step::Play { .. } | Step::Validate { .. }
-    )
-}
-
-/// What would have come next if nothing had ended the run.
-fn without_end(records: &Records) -> Step {
     let open = Records {
         end: None,
         ..records.clone()
     };
-    next(&open, None)
+    matches!(next(&open, None), Step::End(Why::Stopped(again)) if again == sentence)
 }
 
 /// What the run cost, or would have, and what that lacks.

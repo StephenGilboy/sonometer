@@ -8,8 +8,8 @@ use sonometer_core::adapter::{
     ListedFile, ListedFiles, ListedPlace, Made, NoVerdict, OwnEntry, Seen, Unscored,
 };
 use sonometer_core::answer::{
-    CameTo, CheckAnswer, Dollars, EndedBy, EvalAnswer, NotRecorded, Remarks, Report, ReportAnswer,
-    Status,
+    AskedReport, CameTo, CheckAnswer, Dollars, EndedBy, EvalAnswer, MayReport, MaybeReport,
+    NoRecords, NotRecorded, Remarks, Report, ReportAnswer, Status,
 };
 use sonometer_core::budget::Reported;
 use sonometer_core::catalogue::{Control, Entry, EntryKind, Input, Metric, Role, Score, Scorer};
@@ -37,7 +37,8 @@ use sonometer_core::start::{Differences, Line, NewFile, NewLine, Setup};
 use sonometer_core::statistics::Interval;
 use sonometer_wasm::question::{
     ACall, AfterATurn, AskedRun, BeginRun, Blocked, DataFile, Definitions, EvalsAdapter, Folder,
-    Needed, OneEval, Place, ProjectFiles, ReadAgainst, Reading, ResultsPlace, SourceFile, Texts,
+    Needed, NoRun, NotOpened, OneEval, Place, ProjectFiles, ReadAgainst, Reading, ResultsPlace,
+    SourceFile, Texts, WantedReport,
 };
 use sonometer_wasm::run::Begun;
 use std::error::Error;
@@ -220,6 +221,13 @@ fn types() -> String {
         declaration::<Remarks>(&config),
         declaration::<EndedBy>(&config),
         declaration::<JudgeResult>(&config),
+        declaration::<AskedReport>(&config),
+        declaration::<WantedReport>(&config),
+        declaration::<MayReport>(&config),
+        declaration::<MaybeReport>(&config),
+        declaration::<NoRecords>(&config),
+        declaration::<NotOpened>(&config),
+        declaration::<NoRun>(&config),
         declaration::<Part>(&config),
     ]
     .join("\n")

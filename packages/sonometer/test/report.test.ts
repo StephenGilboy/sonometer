@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { reportText } from "../src/report.ts";
 import type { Report } from "../types/answers.d.ts";
-import { repository } from "./fixtures.ts";
+import { type Fixture, repository } from "./fixtures.ts";
 import { runsIn, sonometer } from "./running.ts";
 
 const FOLDER = ".sonometer/results/the-desk/generated";
@@ -80,6 +80,8 @@ test("a very small p-value is written out and never as 0", (t) => {
     /in 20, and the control in 0\. The p-value is 0\.0000019:/,
   );
   assert.match(p(1), /The p-value is 1:/);
+  // 1,100 pairs that all go one way have one that no number is small enough for.
+  assert.match(p(0), /The p-value is too small to write out:/);
 });
 
 test("what isn't recorded says so", (t) => {
@@ -166,11 +168,28 @@ test("a finding on one case names it, and trials with no outcome are told below 
   assert.equal(lines[counts + 1], "No trial of `late-ferry` had an outcome.");
 });
 
+test("a case in which nothing could be scored isn't in the rate, though each trial was played", (t) => {
+  const rule: Fixture["replace"] = [
+    [
+      ".sonometer/projects/the-desk.toml",
+      'requirements = ["R1", "R2"]\ntrials_per_case = 2\nstopping_rule = "fixed"',
+      'requirements = ["R1", "R2"]\ntrials_per_case = 2\nstopping_rule = "first_success"',
+    ],
+  ];
+  const root = repository(t, { replace: rule }, "ferry-office");
+  const { stdout } = sonometer(root, ["the-desk/judged", "--dry", "--script", "constant-judge"]);
+  assert.match(stdout, /^Trials: .* 0 incomplete, 2 with no outcome\.$/m);
+  const sentence =
+    "1 of the 4 selected cases isn't in the rate, because it isn't complete or nothing could be scored in it.";
+  assert.ok(stdout.includes(`\n${sentence}\n`), stdout);
+});
+
 test("one case that isn't complete is told in the singular", (t) => {
   const lines = changed(t, ({ figures }) => {
     assert.ok(typeof figures.eval.found === "object");
     Object.assign(figures.eval.found.rate, { of: "cases", counted: 2, out_of: 2 });
   })();
-  const sentence = "1 of the 3 selected cases isn't complete, so the rate says nothing of it.";
+  const sentence =
+    "1 of the 3 selected cases isn't in the rate, because it isn't complete or nothing could be scored in it.";
   assert.ok(lines.includes(sentence), lines.join("\n"));
 });

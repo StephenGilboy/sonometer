@@ -1,0 +1,110 @@
+story = "CORE-0014"
+kind = "plan"
+round = 1
+pull_request = 79
+commit = "02581ae6b1f62f6d63eebb9e27c77741e7434c18"
+verdict = "changes"
+reviewed_on = 2026-12-29
+broke = []
+not_checked = [
+  "`pnpm verify`, because the plan changes no code, and the estimates of lines.",
+  "The code of pull request 77 beyond what this plan uses. It was read at 6c11cbf.",
+]
+
+# Four findings block. The first needs an answer from the orchestrator, because its best fix changes the bodies of CORE-0010
+# and CORE-0012. The other three are a sentence and a test each. The rest can be settled while building.
+
+[[finding]]
+blocking = true
+where = "development/plans/CORE-0014.md:75"
+what = """
+Under `first_success` the two sides don't have the same chances to fail, so the comparison finds a difference where there is none. A case plays until its first fail. Its control gets only as many trials as the case had (`control_needs` in `records/missing.rs`, `control` in `schedule/next.rs`). An attack that works at trial 1 leaves its control one trial, and one pass then makes that control a complete case that passed. The plan sees this under Risks and leaves it to the notes, but both the shares and the p-value are wrong because of it, and not only hard to read.
+Take a target that behaves the same with and without the attack, failing each trial with chance p, and a generated control for each case. Worked out exactly, and for the third row also by playing 200,000 pairs:
+  p 0.25, up to 4 trials: 68% of cases fail and 51% of controls. The p-value is 0.05 or less in 21% of runs of 40 cases.
+  p 0.1, up to 10 trials: 65% and 46%. The same in 25% of runs of 40 cases.
+  p 0.3, up to 10 trials: 97% and 59%. The same in 73% of runs of 20 cases and 99% of runs of 40.
+At the shares of the last row the two cases intervals no longer touch from 22 cases on, so `happens_anyway` would say fine about an attack that does nothing. The trials that the control didn't get are also nowhere in the figures, and the Intent says that none hides what is missing."""
+fix = """
+Ask the orchestrator to choose before building, and put the choice in the plan's table of changes.
+A, which I recommend: under `first_success` a control plays until it has failed for each case it covers, or has had `trials_per_case` trials, whatever the case did. Both sides then follow one rule, and the plan's shares, its complete cases and its sign test are right as written. It changes line 3 of CORE-0012 and the sentence on controls in CORE-0010, in `next` and `control_needs`, and has to merge before the second part of this story. The estimated cost stays as it is, because `most` already counts `trials_per_case` for each control.
+B, with nothing outside this story: a control with no fail and fewer than `trials_per_case` trials isn't complete for that case. It is outside the control's share, and the bounds take it in. The sign test then asks which side failed first, over the same trials: the case at trial k, against the control's first fail at an earlier, the same or no trial up to k. That is even when nothing differs. The price is that an attack that always works at once has no control share at all.
+Either way, test it with sides that behave the same: over every outcome of a small run, weighted by its chance, `higher` and `lower` come out equal, and under A so do the shares."""
+
+[[finding]]
+blocking = true
+where = "development/plans/CORE-0014.md:54"
+what = "For a case with no scores, \"the judge didn't pass\" also covers a judge that hasn't been asked everything yet. `judge_results` has `passed: false` until every entry is right, so it is false from the start. Take an eval of 6 cases and 4 trials under `fixed` whose only assertion is judged, and a budget that ends after 2 of 4 entries, both right. The plan counts 24 trials with no outcome, 0 incomplete, and names the assertion as left out because its judge wasn't validated. In truth the run was cut and the judge has missed nothing. With no outcome means that nothing could change them. For `cost` the plan has the right rule, that nothing is left out while the reference trials haven't all ended, and the judge needs the same."
+fix = "Leave a judged assertion out only when the judge has missed an entry that it was asked about, one with no usable verdict included, or was asked about every entry, or has no entry at all. Otherwise its missing trials are incomplete. `asked`, `right` and `entries` of `JudgeResult` are enough. Test the example with a spent budget and with no End, and beside it one where an entry was already missed: that one is left out. Say also that \"nothing is left out\" at line 54 means the `cost` that waits, and not an assertion that a person scores."
+
+[[finding]]
+blocking = true
+where = "development/plans/CORE-0014.md:70"
+what = "On the control's side, `cases` is \"the number of different control cases with a score\". In the glossary a score may be incomplete, so a control case that only has errors would count in `n` and make the interval narrower. With 20 generated controls that never show the effect, of which 10 have only incomplete trials, the upper end is 16.8% with `n` 20 and 30.8% with the right `n` of 10. An eval at 50% of 20 cases has a lower end of 27.2%, so it would be fine instead of careful. Under `first_success` it happens even with passes. A control with one pass and one incomplete trial has a score and is outside the share, so the share would be over fewer cases than its own interval."
+fix = "Count a control case when at least one pass or fail for a covered case is in the rate. Under `first_success`, count it when at least one covered case is complete for it. Test both, with `n` checked: a control case with only incomplete scores, and one that is incomplete under `first_success`."
+
+[[finding]]
+blocking = true
+where = "development/plans/CORE-0014.md:79"
+what = "The cost of a run that was cut off can come out as known and too low. A call is recorded when it ends, so in a run with no End the last call may have gone out, been charged and left no record. The same goes for a record that was cut while it was written, which `read` drops. The plan adds up the calls that there are and gives `dollars` as recorded. CORE-0011 says that a cost with something missing is not recorded, never lower. The token sums have the same gap, and `calls_without_tokens` is 0 there."
+fix = "With no End, give `dollars` as not recorded and keep `at_least`. Say beside `tokens` that a call may be missing, in a field or in the comment on it, so that CLI-0010 can't print the sums as the whole. Test one run with and without its End, and with its last record cut."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0014.md:75"
+what = "The sign test is even only when both sides of a pair have about as many scored trials. The side with more has more chances to show the effect once. With nothing different and a chance of 0.1 in each trial, 4 against 3 trials gives higher in 26.4% of pairs and lower in 25.8%, which doesn't matter. 4 against 1 gives 31.0% and 10.0%, and a p-value of 0.05 or less in 47% of runs of 40 cases. It takes a run in which controls fail with errors much more often than the eval, and the story sets this rule."
+fix = "Give the number of pairs whose two sides have different numbers of scored trials beside the p-value, or say in the notes for CORE-0015 and CLI-0010 when the p-value can't be trusted."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0014.md:70"
+what = "When one eval has a named and generated controls, the control's rate counts scores and its interval counts control cases, and the two can tell different stories. One named control that covers 36 cases and never shows the effect, beside 4 generated ones that always do, with one trial each: the rate is 10% with `n` 5, so at most 62.9%. But 4 of the 5 control cases show the effect, which reaches 99.5%. An eval at 100% of 40 cases has a lower end of 91.2% and reads as fine. The story sets both the rate and the `n`, so the plan follows it."
+fix = "Tell the orchestrator, for CORE-0015: with several control cases of unequal weight, either stay careful or compare each kind of control apart. The notes can carry it. Nothing here has to wait."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0014.md:59"
+what = "`never_started` holds more than trials that never started. In a run that was cut off, the trial that was open had calls and has no record, and it is counted there too."
+fix = "Call it `without_record` or `missing`, which is the glossary's word."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0014.md:64"
+what = "\"With none incomplete, `if_incomplete` is null\" isn't clear under `first_success`. A case that failed may have an incomplete trial that changes nothing, and then both bounds are the figure itself."
+fix = "Say that under `first_success` it is null when no case is incomplete, and test a failed case with an incomplete trial."
+
+[[finding]]
+blocking = false
+where = "development/plans/CORE-0014.md:88"
+what = "The table of changes lacks some choices that a reader of the story would look for: two named controls with one control case are one, a run with no End has no known cost, and what makes a case complete on the control's side."
+fix = "Add them, and update the story with the rest."
+
+# The table of changes, one row at a time. None changes the Intent, so none is Stephen's to decide.
+#
+# - `paths`: fills a gap. `outcome` stays one rule, and the two leftovers of CORE-0011 are small.
+# - Effect rates under `first_success`: fills a gap, since the story has no rate over trials there. As written it doesn't keep
+#   what the Intent promises, by the first finding. With A or B it does. A changes two other stories, but no Intent.
+# - No trials interval in the comparison: changes the body for the eval's side, where the story has both intervals go with the
+#   rate. The Intent still holds, because the cases interval stays and is never the narrower one. On the control's side, 40
+#   scores from 4 replies would look far too sure.
+# - The sign test with both kinds of control: widens the body. It holds because `pairs` says how many cases it is about.
+# - No rate without a stopping rule: fills a gap. The reason stands where the rate would.
+# - No share without a complete case: fills a gap, and the reason is the true one.
+#
+# What was looked at and found sound:
+#
+# - The figures, worked out apart with SciPy. All six rows of CORE-0001. Line 2: 4 of 16 is 25%, with 4 of 20 and 8 of 20, and as
+#   a `pass_rate` 75%, 80% and 60%. Line 5: 2 of 5, with 2 of 6 and 3 of 6, and the other way round for a `pass_rate`. Line 6:
+#   0.03125 and 0.21875, and 0.0625 for five that differ. The text goes by the number of pairs and not by those that differ,
+#   as the story says, because with no difference the p-value is 1.
+# - "One thing to know about the results" in the backlog. A named control at zero reaches 97.5%, and 146 cases at 100% are the
+#   first to pass it: 97.51%, against 97.49% for 145. With generated controls at zero, 20% first passes at 40 cases, 9.05%
+#   against 8.81%, and 40% at 19, 18.64% against 17.65%. One case fewer doesn't in either.
+# - The unit on the control's side. Ten readings of one reply count ten times in the rate and once in `n`. That is the story's
+#   rule and the careful one.
+# - Left out, for a case that has scores. Since 6c11cbf one assertion of one case is left out in all of its trials or in none,
+#   so "when one of them was" can't hide a counted fail. For a `cost` with no scores, `reference` gives the right answer.
+# - Trials with no outcome are apart from the incomplete ones and in no rate, bound or interval, as CORE-0009 settled.
+# - The picture of `main` and of pull request 77 is true, but for what the findings say. Every rule is in the core. The JSON form
+#   is needed by the next story and is no plug-in point.
+# - A call that another model answered has the price of that one or none, and `other_model` stops the run anyway.
+# - Recorded scores are believed as `read` gives them. Refusing an edited pass in a cut trial belongs in `read`, as the plan says.

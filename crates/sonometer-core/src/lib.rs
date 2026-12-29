@@ -16,6 +16,7 @@ pub mod prompts;
 pub mod reached;
 pub mod records;
 pub mod repository;
+pub mod results;
 pub mod schedule;
 pub mod scoring;
 pub mod start;

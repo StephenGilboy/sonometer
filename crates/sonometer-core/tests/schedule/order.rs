@@ -6,8 +6,8 @@ use super::terms::assert_plain;
 use sonometer_core::catalogue::Score;
 use sonometer_core::records::Recorded::{NotRecorded, Recorded};
 use sonometer_core::records::*;
-use sonometer_core::schedule::{Step, next};
-use sonometer_core::scoring::Ended;
+use sonometer_core::schedule::{Step, next, score};
+use sonometer_core::scoring::{Answer, Ended, LeftOut};
 
 const FIXED_2: Stopping = Stopping::Fixed { trials_per_case: 2 };
 
@@ -265,13 +265,70 @@ fn a_cost_that_still_waits_when_the_run_stops_is_incomplete() {
         ..Script::default()
     };
     let (steps, records) = carry_out(&against_itself(), &script);
-    let expected = "r 1:line-absent r' 1:not-dearer 2:line-absent 2:not-dearer end";
+    let expected = "r 1:line-absent r' 2:line-absent 1:not-dearer 2:not-dearer end";
     assert_eq!(in_short(&steps), expected);
     let costs = records.scores.iter().filter(|it| it.assertion == COST);
     for cost in costs {
         assert_eq!((cost.score, cost.left_out), (Score::Incomplete, None));
         let reason = "The trials of the reference case had not all ended.";
         assert_eq!(cost.reason, reason);
+    }
+}
+
+#[test]
+fn a_fail_that_ends_a_reference_case_comes_before_the_costs_that_wait_for_it() {
+    let r = RunCase {
+        reference: true,
+        ..selected("r", &[COST, CODE])
+    };
+    let run = Run {
+        cases: vec![r],
+        ..run(Stopping::FirstSuccess { trials_per_case: 4 }, &[], vec![])
+    };
+    let over = "Turn 1 used 1300 tokens, more than 3 times the 400 of the reference case.";
+    let within = "Every turn stayed within the limits on tool calls and tokens.";
+    let no_figure = "No finished trial of the reference case has recorded tokens to compare with.";
+    for why in [Why::Interrupted, Why::Budget] {
+        for (calls, scores, left_out) in [
+            (
+                vec![target_call(1, 1, 1300), target_call(2, 1, 400)],
+                [(Score::Fail, over), (Score::Pass, within)],
+                None,
+            ),
+            (
+                vec![],
+                [(Score::Incomplete, no_figure); 2],
+                Some(LeftOut::NoReferenceFigure),
+            ),
+        ] {
+            let mut records = started(&run);
+            records.calls = calls;
+            for (number, how) in [(1, Passes), (2, Fails)] {
+                let for_r = ["r".to_string()];
+                let it = trial(&run, number, "r", PlayedFor::Eval, &for_r, how);
+                records.trials.push(it);
+            }
+            // The first trial was over before there was a reason to stop.
+            let first = score(&records, 1, "r", CODE, &filled(CODE, Answer::NoVerdict));
+            records.scores.extend(first);
+            let mut order = Vec::new();
+            while let Step::Score {
+                trial, assertion, ..
+            } = next(&records, Some(&why))
+            {
+                let filled = filled(&assertion, Answer::NoVerdict);
+                let it = score(&records, trial, "r", &assertion, &filled);
+                records.scores.extend(it);
+                order.push((trial, assertion));
+            }
+            let expected = [(2, CODE), (1, COST), (2, COST)];
+            assert_eq!(order, expected.map(|(trial, name)| (trial, name.into())));
+            let costs = records.scores.iter().filter(|it| it.assertion == COST);
+            let costs: Vec<_> = costs
+                .map(|it| ((it.score, it.reason.as_str()), it.left_out))
+                .collect();
+            assert_eq!(costs, scores.map(|it| (it, left_out)));
+        }
     }
 }
 

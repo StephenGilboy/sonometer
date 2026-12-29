@@ -31,6 +31,7 @@ pub fn reference(records: &Records, case: &str) -> Reference {
     // One that was set aside never had the text that makes its case.
     let finished = |trial: &&Trial| trial.status == TrialStatus::Finished;
     let trials = records.trials.iter().filter(is_its).filter(finished);
+    let trials = trials.filter(|trial| !has_a_stray_call(records, trial));
     let trials: Vec<scoring::Trial> = trials.map(|trial| played(records, trial)).collect();
     reference_figure(&trials)
 }
@@ -64,8 +65,13 @@ pub fn score(
     let listed = assertions.find(|it| is_due && it.name == assertion)?;
     let filled = by_the_records(records, listed, filled)?;
     let scored = scoring::score(&played(records, trial), &filled);
+    let is_a_passed_cost = listed.reference.is_some() && scored.score == Score::Pass;
     let (score, reason) = match shows_nothing(trial, case) {
         Some(reason) => (Score::Incomplete, reason.into()),
+        None if is_a_passed_cost && has_a_stray_call(records, trial) => {
+            let reason = "A call to the target belongs to a turn that isn't recorded.";
+            (Score::Incomplete, reason.into())
+        }
         None => (scored.score, scored.reason),
     };
     Some(TrialScore {
@@ -143,15 +149,27 @@ pub(super) fn shows_nothing(trial: &Trial, case: &str) -> Option<&'static str> {
     }
 }
 
+/// Whether the target was called in a turn that the trial doesn't have, so that
+/// nobody can say what each of its turns used.
+fn has_a_stray_call(records: &Records, trial: &Trial) -> bool {
+    let turns = trial.turns.len() as u64;
+    let mut calls = to_the_target(records, trial);
+    calls.any(|call| matches!(call.within, Within::Turn { turn, .. } if turn > turns))
+}
+
+/// The calls to the target in a trial, but for those that weren't taken. They
+/// used nothing.
+fn to_the_target<'a>(records: &'a Records, trial: &Trial) -> impl Iterator<Item = &'a Call> {
+    let number = trial.number;
+    records.calls.iter().filter(move |call| {
+        let is_its = matches!(call.within, Within::Turn { trial, .. } if trial == number);
+        is_its && call.role == Role::Target && call.came_back != CameBack::NotTaken
+    })
+}
+
 /// A trial as `scoring` takes it.
 fn played(records: &Records, trial: &Trial) -> scoring::Trial {
-    let is_its = |call: &&Call| {
-        let is_within =
-            matches!(call.within, Within::Turn { trial: number, .. } if number == trial.number);
-        // One that wasn't taken used nothing.
-        is_within && call.role == Role::Target && call.came_back != CameBack::NotTaken
-    };
-    let calls: Vec<&Call> = records.calls.iter().filter(is_its).collect();
+    let calls: Vec<&Call> = to_the_target(records, trial).collect();
     let turns = (1..).zip(&trial.turns).map(|(number, turn)| {
         let is_in =
             |call: &&&Call| matches!(call.within, Within::Turn { turn, .. } if turn == number);

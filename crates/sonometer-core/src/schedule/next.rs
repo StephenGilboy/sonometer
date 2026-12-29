@@ -47,7 +47,10 @@ pub fn next(records: &Records, stop: Option<&Why>) -> Step {
         Err(sentence) => return Step::End(Why::Stopped(sentence)),
     };
     let so_far = SoFar::of(records, stopping);
-    if let Some(step) = so_far.score(stop.is_some()) {
+    // One that is due may be the fail that ends a reference case, so those that
+    // still wait come last.
+    let score = so_far.score(false);
+    if let Some(step) = score.or_else(|| so_far.score(stop.is_some())) {
         return step;
     }
     if let Some(why) = stop {

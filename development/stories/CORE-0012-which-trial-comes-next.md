@@ -28,7 +28,7 @@ What a run does is settled by its definition and by what has happened so far, no
 
 **Next.** A pure function takes the records so far, and why the run has to stop now when it does, and returns the next thing to do: validate the judge on one entry, start a trial of a case, write a score, or end with a reason. The first record holds all that the order needs of the definition, so a definition that changes during a run can't change it. A run in which a part of the digest or the stopping rule isn't recorded doesn't start.
 
-**Scores.** The scores of a trial come right after it. A `cost` waits until the trials of its reference case have all ended, and is recorded only once. Each score says whether it needs a judge's verdict. A run that has to stop still writes every score that is due, but asks no judge for it. A verdict that was already given counts.
+**Scores.** The scores of a trial come right after it. A `cost` waits until the trials of its reference case have all ended, and is recorded only once. Each score says whether it needs a judge's verdict. A run that has to stop still writes every score that is due, those that wait last, but asks no judge for any. A verdict that was already given counts.
 
 **The order:**
 

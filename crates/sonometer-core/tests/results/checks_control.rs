@@ -393,6 +393,8 @@ fn cases_that_nobody_scored_are_never_fine() {
     // It makes a problem no less.
     let records = partly_scored(20, F, F);
     assert_is(&records, Problem, &[some, "happen anyway.", gaps]);
+    let needs = said(&records, HappensAnyway).needs.unwrap_or_default();
+    assert!(needs.starts_with("Find out what kept"), "{needs}");
 }
 
 #[test]
@@ -420,15 +422,86 @@ fn cases_that_a_spent_budget_left_out_are_never_fine() {
     // A control that was never played can't have shown anything.
     let gaps = "Nothing was scored on the control's side in 1 case.";
     assert_is(&played(40, 39, F), Careful, &["is 0% (0 of 39", gaps]);
-    // Nor can one whose only trial is incomplete.
-    let control = |at| vec![if at == 0 { I } else { P }];
-    let error = beside(fixed(1), 40, first(40), control).done();
-    assert_is(&error, Careful, &["it is 0% (0 of 39", gaps]);
+    let sentence = said(&played(40, 39, F), HappensAnyway).sentence;
+    assert!(!sentence.contains("ended early"), "{sentence}");
+    // It has when another control of the same case was.
+    let ids = ids(40);
+    let controls = vec![generated(&texts(&ids)), named("k", &["c0"])];
+    let written = Written::new(&run_of(budget, &ids, controls));
+    let written = ids
+        .iter()
+        .fold(written, |it, id| it.trials(id, &[F]).controls(id, &[P]));
+    let sentence = said(&written.ended(Why::Budget), HappensAnyway).sentence;
+    assert!(!sentence.contains("Nothing was scored"), "{sentence}");
+    // One whose only trial is incomplete could have, and the worst reading has it.
+    let with_errors = |errors| {
+        let control = move |at| vec![if at < errors { I } else { P }];
+        beside(fixed(1), 40, first(40), control).done()
+    };
+    assert_is(&with_errors(1), Fine, &["it is 0% (0 of 39", gaps]);
+    let says = ["(0 of 10", "could change that", "side in 30 cases."];
+    assert_is(&with_errors(30), Careful, &says);
     let shows = beside(budget, 40, first(40), |at| vec![F; usize::from(at > 0)]);
     let shows = shows.ended(Why::Budget);
     assert_is(&shows, Problem, &["whole run may show", gaps]);
     // With nothing to explain, it doesn't matter.
     assert_is(&played(40, 39, P), Fine, &["nothing to explain.", gaps]);
+}
+
+#[test]
+fn a_case_that_only_the_eval_has_nothing_scored_of_is_never_fine() {
+    let gaps = "Nothing was scored on the eval's side in 1 case.";
+    let error = |at| vec![if at == 0 { I } else { F }];
+    let records = beside(fixed(1), 40, error, first(0)).done();
+    assert_is(&records, Careful, &["it is 0% (0 of 40", gaps]);
+
+    // One that was set aside is in no bound.
+    let ids = ids(40);
+    let rule = Stopping::UntilReached {
+        reached_trials: 1,
+        spare_trials: 0,
+    };
+    let run = run_of(rule, &ids, vec![generated(&texts(&ids))]);
+    let written = Written::new(&run).set_aside("c0").controls("c0", &[P]);
+    let written = ids[1..]
+        .iter()
+        .fold(written, |it, id| it.trials(id, &[F]).controls(id, &[P]));
+    assert_is(&written.done(), Careful, &["it is 0% (0 of 40", gaps]);
+}
+
+#[test]
+fn a_case_that_is_not_compared_may_have_nothing_scored() {
+    let ids = ids(41);
+    let covers = vec![generated(&texts(&ids[..40]))];
+    let mut run = run_of(fixed(1), &ids, covers);
+    run.metric = Metric::PassRate;
+    run.cases[40] = case("c40", &[PERSON]);
+    let written = ids[..40].iter().fold(Written::new(&run), |it, id| {
+        it.trials(id, &[P]).controls(id, &[F])
+    });
+    let records = written.trials("c40", &[Out]).done();
+    // So many cases are counted and not named.
+    assert_is(&records, Fine, &["In 40 of the 41 selected cases the pass"]);
+    let sentence = said(&records, HappensAnyway).sentence;
+    assert!(!sentence.contains("Nothing was scored"), "{sentence}");
+    assert!(!sentence.contains("`c"), "{sentence}");
+}
+
+#[test]
+fn a_control_trial_with_one_of_two_scores_is_incomplete() {
+    let ids = ids(40);
+    let cases = ids.iter().map(|id| case(id, &[CODE, "says-hello"]));
+    let run = Run {
+        controls: vec![generated(&texts(&ids))],
+        ..run(fixed(1), cases.collect())
+    };
+    let written = ids.iter().fold(Written::new(&run), |it, id| {
+        let came: &[Came] = if id == "c0" { &[P, I] } else { &[P, P] };
+        let its = PlayedFor::Control(1);
+        it.trial(id, &[F, P]).play(id, its, true, &[(id, came)])
+    });
+    let says = ["it is 0% (0 of 39", "control's side in 1 case."];
+    assert_is(&written.done(), Fine, &says);
 }
 
 #[test]

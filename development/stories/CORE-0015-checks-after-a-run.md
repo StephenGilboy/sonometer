@@ -1,7 +1,7 @@
 ---
 id: CORE-0015
 title: The validity checks after a run, and the status
-status: ready
+status: done
 depends_on: [CORE-0012, CORE-0013, CORE-0014]
 paths:
   - crates/sonometer-core/src/validity/**
@@ -14,6 +14,7 @@ paths:
   - crates/sonometer-core/src/records/digest.rs
   - crates/sonometer-core/tests/**
   - development/notes/CORE-0014.md
+  - packages/sonometer/test/core.test.ts
 ---
 
 # The validity checks after a run, and the status
@@ -48,7 +49,7 @@ For a run's records and the definition as it is now: eight findings and a status
   3. The control's effect rate is as high or higher: problem.
   4. The two cases intervals don't overlap, with the eval's on top: fine, if this holds in every reading that the records allow. All four have to be true:
      - The eval's lower end is above the control's upper end at the worst too, with each incomplete score of the control showing the effect and each of the eval's not showing it.
-     - Each of those cases has a scored trial on both sides. One that a person scores, that was left out or that a spent `budget` never reached is in no rate and in no bound.
+     - Each of those cases has a scored trial of the eval. One that a person scores, that was left out or that a spent `budget` never reached is in no rate and in no bound. On the control's side each has something scored or incomplete, because the worst reading counts what is incomplete. The sentence still says how many have nothing scored.
      - The run ended as `done`, or the covered cases have the same number of scored trials. A shared control that is ahead in a run that was cut can make the attack look stronger than it is, and under a spent `budget` nothing else shows it.
      - No control case stands for more covered cases than another. Otherwise the control's rate can hide that most control cases show the effect.
   5. Otherwise: careful, and the sentence says why.

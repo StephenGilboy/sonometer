@@ -4,12 +4,15 @@ use super::super::Answer;
 use super::super::cases::named_by_id;
 use super::trials::{PLAY_ALL, shown, why_none};
 use super::{Ran, many, scored_trials};
-use crate::catalogue::{Control, Metric, Score};
+use crate::catalogue::{Control, Metric};
 use crate::finding::State;
-use crate::records::{PlayedFor, Run, Why};
-use crate::results::{CaseCounts, Comparison, Found, Rate};
+use crate::records::{Run, Why};
+use crate::results::{CaseCounts, Comparison, Found, Rate, of_controls};
 use crate::statistics::{Interval, StatisticsError, interval_of};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
+
+/// A sentence that names more cases than this is hard to read.
+const MOST_NAMED: usize = 5;
 
 /// Would it happen anyway? The worst of what is said of a case with no control,
 /// of an argued one and of the comparison.
@@ -28,6 +31,9 @@ pub fn happens_anyway(ran: &Ran) -> Answer {
     let argued = those(&|id| is_covered(id, true));
     let all_or_named = |ids: &[&str]| match ids.len() == selected.len() {
         true => "every selected case".into(),
+        false if ids.len() > MOST_NAMED => {
+            format!("{} of the {} selected cases", ids.len(), selected.len())
+        }
         false => named_by_id(ids),
     };
 
@@ -142,7 +148,7 @@ fn compare(ran: &Ran, comparison: &Comparison, cases: &str) -> Answer {
             sentence += UNEQUAL;
         }
         sentence += &gaps;
-        let needs = match is_incomplete || is_uneven {
+        let needs = match is_incomplete || is_uneven || !gaps.is_empty() {
             true => play_all(ran),
             false => {
                 "Do not put the result down to the thing being tested. Change the eval until its control shows less."
@@ -163,7 +169,7 @@ fn compare(ran: &Ran, comparison: &Comparison, cases: &str) -> Answer {
             " The incomplete trials could change that, so the difference is not sure.",
             play_all(ran),
         ),
-        (true, true) if !gaps.is_empty() => ("", play_all(ran)),
+        (true, true) if not_scored.of_eval + not_scored.in_no_bound > 0 => ("", play_all(ran)),
         (true, true) if is_uneven => (
             " The run ended early with more scored trials of some cases than of others, so the two rates may not be comparable.",
             play_all(ran),
@@ -174,7 +180,7 @@ fn compare(ran: &Ran, comparison: &Comparison, cases: &str) -> Answer {
         ),
         (true, true) => {
             return Answer::fine(format!(
-                "{rates}. The two confidence intervals do not overlap."
+                "{rates}. The two confidence intervals do not overlap.{gaps}"
             ));
         }
     };
@@ -190,28 +196,25 @@ fn play_all(ran: &Ran) -> &'static str {
     }
 }
 
-/// How many of the compared cases have no scored trial on a side. The figures
-/// say nothing of them, and the bounds only show those that are incomplete.
+/// How many of the compared cases have no scored trial on a side. The eval's rate
+/// says nothing of them.
 struct NotScored {
     of_eval: u64,
     of_control: u64,
+    /// Those of the control's that have nothing incomplete either, so that no
+    /// bound holds them.
+    in_no_bound: u64,
 }
 
 fn not_scored(ran: &Ran, comparison: &Comparison) -> NotScored {
     let is_compared = |it: &&CaseCounts| comparison.cases.contains(&it.case);
     let own = ran.figures.cases.iter().filter(is_compared);
-    let trials = ran.records.trials.iter();
-    let of_controls = trials.filter(|it| matches!(it.played_for, PlayedFor::Control(_)));
-    let of_controls: BTreeSet<u64> = of_controls.map(|it| it.number).collect();
-    let scores = ran.records.scores.iter();
-    let scored: BTreeSet<&str> = scores
-        .filter(|it| of_controls.contains(&it.trial) && it.score != Score::Incomplete)
-        .map(|it| it.case.as_str())
-        .collect();
-    let cases = comparison.cases.iter();
+    let controls = of_controls(ran.records);
+    let controls = controls.values().filter(|it| scored_trials(it) == 0);
     NotScored {
         of_eval: own.filter(|it| scored_trials(&it.counts) == 0).count() as u64,
-        of_control: cases.filter(|id| !scored.contains(id.as_str())).count() as u64,
+        of_control: controls.clone().count() as u64,
+        in_no_bound: controls.filter(|it| it.incomplete == 0).count() as u64,
     }
 }
 
@@ -257,7 +260,7 @@ fn is_above_at_the_worst(eval: &Rate, control: &Rate) -> Result<bool, Statistics
 /// Whether the run ended before every covered case had as many scored trials as
 /// the others. A shared control weighs its cases the same, and the eval doesn't
 /// then. Under a spent `budget` nothing else shows it. A covered case whose
-/// control has no scored trial is uneven too.
+/// control was never played is uneven too.
 fn has_uneven_cases(ran: &Ran, comparison: &Comparison, not_scored: &NotScored) -> bool {
     let end = ran.records.end.as_ref();
     if end.is_some_and(|end| end.why == Why::Done) {
@@ -267,7 +270,7 @@ fn has_uneven_cases(ran: &Ran, comparison: &Comparison, not_scored: &NotScored) 
     let cases = ran.figures.cases.iter().filter(is_compared);
     let mut scored = cases.map(|it| scored_trials(&it.counts));
     let first = scored.next();
-    scored.any(|it| Some(it) != first) || not_scored.of_control > 0
+    scored.any(|it| Some(it) != first) || not_scored.in_no_bound > 0
 }
 
 /// Whether one control case stands for more covered cases than another. The rate

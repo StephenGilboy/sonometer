@@ -240,6 +240,16 @@ pub fn figures(records: &Records, prices: &Prices) -> Result<Figures, Statistics
     })
 }
 
+/// What the controls of each covered case came to.
+pub(crate) fn of_controls(records: &Records) -> BTreeMap<&str, Counts> {
+    let mut cases: BTreeMap<&str, Counts> = BTreeMap::new();
+    for row in Outcomes::of(records).of_controls() {
+        let counts = cases.entry(row.case).or_default();
+        *counts = std::mem::take(counts).and(row.counts);
+    }
+    cases
+}
+
 /// The eval's own trials. Each case is one observation.
 fn own_rows(cases: &[CaseCounts]) -> Vec<Row<'_>> {
     let rows = cases.iter().map(|case| Row {

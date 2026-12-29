@@ -1,9 +1,12 @@
 //! What the judge validation came to.
 
 use crate::records::{JudgeValidation, Recorded, Records};
+use schemars::JsonSchema;
+use serde::Serialize;
+use ts_rs::TS;
 
 /// How a judge did on the entries of one assertion.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, JsonSchema, TS)]
 pub struct JudgeResult {
     pub assertion: String,
     /// All of them, those that the judge wasn't asked about included.

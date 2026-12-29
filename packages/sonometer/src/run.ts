@@ -180,7 +180,7 @@ class Loop {
     try {
       this.store.report(report);
     } catch (error) {
-      const notWritten = `The run is over and all of its records are there. Only its report is missing, because Sonometer can't write \`report.json\` to \`${escaped(folder)}\`: ${reason(error)}.`;
+      const notWritten = `The run is over, and each of its records was written. Sonometer couldn't write its report, \`report.json\`, to \`${escaped(folder)}\`: ${reason(error)}.`;
       return { notWritten, ran: { answer, folder } };
     }
     this.store.close();

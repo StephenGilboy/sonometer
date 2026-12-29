@@ -250,7 +250,7 @@ test("nobody who reads what a run says while it goes on is exit code 3 too", asy
   assert.equal(cameTo(root).end?.why, "done");
 });
 
-test("an adapter has no say in the exit code of a run that is over", (t) => {
+test("an adapter may clean up at the end, and has no say in the exit code", (t) => {
   const adapter = `process.on("exit", () => { process.exitCode = 0; console.error("I was asked."); });\n${asking()}`;
   const { exitCode, stdout, stderr } = sonometer(playable(t, {}, adapter), [
     ...DRY,
@@ -259,7 +259,7 @@ test("an adapter has no say in the exit code of a run that is over", (t) => {
   ]);
   assert.equal(exitCode, 1);
   assert.match(stdout, /^It was stopped/m);
-  assert.doesNotMatch(stderr, /I was asked/);
+  assert.match(stderr, /^I was asked\.$/m);
 });
 
 test("half of a letter pair in what the adapter shows is mended in the records", (t) => {

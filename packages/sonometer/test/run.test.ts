@@ -620,7 +620,7 @@ test("a report that can't be written is told, and the answer is printed all the 
   assert.match(stdout, /^Trials: 0 passed, 24 failed, 0 incomplete\.$/m);
   assert.match(
     stderr,
-    /\nThe run is over and all of its records are there\. Only its report is missing, because Sonometer can't write `report\.json` to `[^`]*`: Error: ENOSPC: no space left\.\n$/,
+    /\nThe run is over, and each of its records was written\. Sonometer couldn't write its report, `report\.json`, to `[^`]*`: Error: ENOSPC: no space left\.\n$/,
   );
 });
 

@@ -31,7 +31,5 @@ export function noticeExit(progress: () => Progress): () => void {
     }
   };
   process.on("exit", notice);
-  // From then on Sonometer ends the process itself, and no listener of the
-  // adapter's may change the exit code.
-  return () => void process.removeAllListeners("exit");
+  return () => void process.off("exit", notice);
 }

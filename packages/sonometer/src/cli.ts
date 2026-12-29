@@ -81,7 +81,13 @@ async function printAndEnd(waited: Promise<Outcome>): Promise<void> {
   // Node tells of an output that failed only after that.
   await setImmediate();
   outcome.printed?.();
-  process.exit(hasFailed ? NO_ANSWER : outcome.exitCode);
+  const exitCode = hasFailed ? NO_ANSWER : outcome.exitCode;
+  // An adapter may clean up in a listener of its own. This one comes last, so
+  // that none of those changes the exit code.
+  process.on("exit", () => {
+    process.exitCode = exitCode;
+  });
+  process.exit(exitCode);
 }
 
 const answer = outcome(process.argv.slice(2));

@@ -1,0 +1,68 @@
+# Part 3, first round: how many trials a control gets under `first_success`.
+story = "CORE-0012"
+kind = "code"
+round = 1
+pull_request = 80
+commit = "2010942e669af9ee9c801a02235e289fbab2c365"
+verdict = "changes"
+reviewed_on = 2026-12-29
+# 25 changes to the new code, each made alone in a copy, with `tests/schedule.rs`, `tests/records.rs` and `tests/cost.rs`. A
+# test failed for each but one, which is the first finding.
+broke = [
+  "The control of a reference case (6): never goes on after its case, goes on also when it has failed for it, goes on before the case has stopped, one trial too many, only after the case has stopped, and the same for every case: 'the_control_of_a_reference_case_that_failed_goes_on_before_the_rounds', 'a_reference_case_has_all_its_trials_before_any_other_case' or 'a_case_and_its_control_that_behave_the_same_fail_as_often'",
+  "The rounds (5): reference cases in them too, a control before its case, the last of several with as few trials, a control's extra trials saved up for the end, and a control only while its case goes on: 'under_first_success_only_what_has_failed_itself_stops' or 'a_reference_case_has_all_its_trials_before_any_other_case' each time, with others beside it",
+  "Which controls a case has (2): scored for the first covered case only, and found by the first only: 'the_control_of_a_reference_case_that_failed_goes_on_before_the_rounds'",
+  "What a control lacks (6): one fail for any covered case is enough, a fail never ends it, no guard for a control that covers nothing, the case's trials counted and not its own, spare trials too under `until_reached`, and a fail ends it under every rule. The last went unnoticed, by the whole Rust suite too. The others: tests in `missing.rs`, `order.rs` and `invented.rs`",
+  "What is counted (3): a fail that was left out, a fail for any case, and two controls with one case as one: 'only_a_fail_of_the_cases_own_that_counts_ends_it_under_first_success', 'the_control_of_a_reference_case_that_failed_goes_on_before_the_rounds' and 'a_trial_counts_for_one_of_two_controls_with_the_same_case' or its neighbours",
+  "A spent budget (2) that also ends `first_success`, or that leaves a control's trials missing: 'each_rule_and_each_end_give_the_missing_trials_of_a_case_and_its_control'",
+  "A reference case that isn't selected and ends one trial early (1): 'a_reference_case_has_all_its_trials_before_any_other_case'",
+]
+not_checked = ["A run against a model or an adapter. Nothing carries out a step yet."]
+
+# Two findings block. Both are small, and neither needs a change to the code.
+
+[[finding]]
+blocking = true
+where = "crates/sonometer-core/src/records/missing.rs:149"
+what = "Nothing tests that a control's fail ends it only under `first_success`. With `Stopping::FirstSuccess { .. }` in that arm replaced by `_`, a control stops at its first fail under `fixed`, `budget` and `until_reached` too, and all 634 Rust tests pass. The other rules have to stay as they were. A control that stops at its first fail there would show the effect too often, and `missing` would say that nothing is missing. The code is right today. This arm is new, so its test belongs here."
+fix = "Under `fixed`, `budget` and `until_reached`, let a control fail for every case it covers in its first trial. It still plays all its trials, and `missing` still counts those it lacks when the run is cut after that fail."
+
+[[finding]]
+blocking = true
+where = "development/notes/CORE-0012.md, part 3, \"For CORE-0014\", and acceptance line 3 of the story"
+what = """
+Both say more than is true of a control that several cases share, and CORE-0014 and CORE-0015 will build on them. It is true of generated controls, and of every kind once the run was played to its end.
+The notes say that but for a cut between a case and its control \"both sides have had the same chances\", and that a shared control can be ahead \"within a round\". When it also covers a selected reference case, it can be ahead by up to all its trials, from the first round to the last. Then the comparison leans towards the attack, and not only away from it. The control is complete with passes long before the cases can be, so among the pairs that are complete on both sides there are some in which only the case failed, and none in which only the control did.
+I played 6,000 runs of nine cases and a reference case that share one control, up to 10 trials, every trial failing with chance 0.1 on both sides. Cut after round 5, 43% of the nine cases and the reference case have failed and 60% of the control's side. Among the complete ones it is 93% against 72%, and in 9% of the pairs of the nine only the case failed, in none only the control. Played to the end, it is 65% on both sides.
+A shared control with no reference case has a smaller form of it, inside the last rounds only. With three cases, 4 trials, a chance of 0.3 and a run cut after 11 trials, only the case failed in 11.5% of b's pairs and only the control in 6.1%."""
+fix = "Say in line 3 that a cut leaves the two sides even for a control that covers one case, and say what holds for a shared one. In the notes, tell CORE-0014 and CORE-0015 that a shared control may be ahead by many rounds when it covers a reference case, that in a cut run the shares over complete cases then favour the attack, and that the bounds show it. The order itself can stay, see below."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/schedule/order.rs, `a_case_and_its_control_that_behave_the_same_fail_as_often`"
+what = "The test cuts runs for the generated controls only and doesn't say why. It also leaves out the cuts between a case and its control, although they do no harm to these pairs."
+fix = "Say in the comment that a shared control isn't even in a cut run. The cuts between the two needn't be left out."
+
+# What was looked at and found sound:
+#
+# - `pnpm verify` passed on this commit in my own session, with 634 Rust and 504 TypeScript tests, two more skipped. `check` is
+#   green on it, and main is still bc2d540.
+# - Fairness, with 30,000 runs of each of six sets of controls, 4 trials and a chance of 0.3, looked at after every single trial.
+#   Whole runs come out even for all of them: generated, shared, one of a reference case alone, and one that reference cases
+#   and others share. Generated controls, and a named one for a single reference case, are even after every trial too.
+# - A cut between a case and its control doesn't matter. The control still lacks a trial then, so it hasn't failed for all it
+#   covers, and with one covered case it is incomplete and makes no pair. It is one case among all, and the bounds have it.
+# - A control shared by a selected reference case and others. I built the other choice, in which it goes on in the rounds only,
+#   and played the same runs. The lean above gets smaller (5.6% of pairs and not 9%) but stays, because the control has to
+#   play beside the reference case anyway. The reference case's own pair, which is even now, would then lean the other way: 1%
+#   against 23%. So neither is even, and the builder's keeps the one pair right that can be. It does little harm, because one
+#   named control counts as one case, and CORE-0015 then says careful but for 146 cases or more that all show the effect.
+# - 12,000 invented runs, half of them under `first_success`, 786 with a control that a reference case shares, with up to five
+#   cases, two reference cases, three controls, judged and `cost` assertions, errors and texts that never reached. Each ended.
+#   At every trial of the `first_success` ones, what `next` plays is something that `missing` says is missing. No run is `done`
+#   with anything missing, no control passes `trials_per_case`, which is what `most` counts, and no case is ever more than one
+#   trial ahead of a control that still lacks some. When it is one ahead, the control's trial comes next.
+# - The other stopping rules. The same invented runs on main and on this commit give the same steps and the same missing trials,
+#   byte for byte, also cut after every trial with no end, a spent budget and an interrupt.
+# - The Intents of both stories are the same as on main. Nothing private is in the diff, and everything changed is within the
+#   story's `paths` or a file it may always change, but for one sentence in CORE-0010's story, which this change makes untrue.

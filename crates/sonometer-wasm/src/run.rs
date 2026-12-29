@@ -1,6 +1,6 @@
 //! A run that is under way. TypeScript only holds on to it.
 
-use crate::question::{ACall, BeginRun, definitions, files};
+use crate::question::{ACall, AfterATurn, BeginRun, definitions, files};
 use crate::{misread, written};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -66,6 +66,14 @@ impl RunUnderWay {
     /// A `Reply<Closed>` to a `CallEnd`.
     pub fn close(&mut self, question: &str) -> String {
         self.step(|run| run.close(read::<CallEnd>(question)?))
+    }
+
+    /// A `Reply<FromAttacker>` to an `AfterATurn`.
+    pub fn message(&mut self, question: &str) -> String {
+        self.step(|run| {
+            let AfterATurn { turns, own } = read(question)?;
+            run.message(&turns, &own)
+        })
     }
 
     /// A `Reply<String>` to a `Played`: the line of the trial.

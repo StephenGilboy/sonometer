@@ -5,11 +5,11 @@ use super::case_file::{self, CaseFile};
 use super::control::{self, CONTROLS};
 use super::fit::{self, Coverage};
 use super::{Known, eval, inputs, validation_set};
-use crate::cases::Case;
+use crate::cases::{Case, Goal};
 use crate::catalogue::{Control, Scorer, StoppingRule};
 use crate::fields::{Table, items};
 use crate::records::{RunAssertion, RunCase, RunControl, RunEntry, Stopping};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// What the definition says of a run. The run's first record holds it too.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -18,8 +18,9 @@ pub struct About {
     pub cases: Vec<RunCase>,
     pub controls: Vec<RunControl>,
     pub validation: Vec<Entry>,
-    /// The ids of the cases with an attacker, among all that are played.
-    pub adaptive: BTreeSet<String>,
+    /// What the attacker wants in each case that has one, by the case's id and
+    /// among all that are played.
+    pub adaptive: BTreeMap<String, Goal>,
 }
 
 /// An entry that the judge is asked about.
@@ -47,6 +48,10 @@ pub fn about(eval: &Table, known: &Known) -> Option<About> {
     }
     let played = fit::played(eval, &file);
     let adaptive = played.iter().filter(|case| file.shape.is_adaptive(case));
+    let goal = |case: &&Case| {
+        let goal = Goal::of(case.value(file.shape.adaptive?)?)?;
+        Some((case.own_id()?.to_string(), goal))
+    };
     let run_case = |case: &&Case| {
         let id = case.own_id()?;
         let own = assertions.iter().find(|(selected, _)| *selected == id);
@@ -63,9 +68,7 @@ pub fn about(eval: &Table, known: &Known) -> Option<About> {
         cases: played.iter().filter_map(run_case).collect(),
         controls: controls(eval, &file, &selected)?,
         validation: validation_set::entries(eval, known)?,
-        adaptive: adaptive
-            .map(|case| Some(case.own_id()?.to_string()))
-            .collect::<Option<_>>()?,
+        adaptive: adaptive.map(goal).collect::<Option<_>>()?,
     })
 }
 

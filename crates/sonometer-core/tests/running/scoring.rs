@@ -5,7 +5,7 @@ use super::harbour_desk::cases;
 use serde_json::{Value, json};
 use sonometer_core::catalogue::{Score, Scorer};
 use sonometer_core::records::Recorded;
-use sonometer_core::run::{Next, Run};
+use sonometer_core::run::{Next, OwnCode, Run};
 use sonometer_core::scoring::{Ended, LeftOut};
 
 /// Two cases with an own assertion, by code and by a person.
@@ -61,12 +61,12 @@ fn the_code_is_asked_about_a_trial_that_finished() {
         let (run, next) = after_one(Ended::Finished).next(NOW).sure();
         assert!(matches!(next, Next::Write { line } if line.contains("line-absent")));
         let (run, next) = run.next(NOW).sure();
-        let expected = Next::ScoreOwn {
+        let expected = Next::ScoreOwn(OwnCode {
             case: "a".into(),
             assertion: "names-a-page".into(),
             list: "checks".into(),
             place: 2,
-        };
+        });
         assert_eq!(next, expected);
         let (run, line) = run.scored(passed).sure();
         let line: Value = serde_json::from_str(&line).sure();
@@ -76,6 +76,7 @@ fn the_code_is_asked_about_a_trial_that_finished() {
         let Next::Play {
             case,
             before: Some(before),
+            ..
         } = next
         else {
             unreachable!("it goes on: {next:?}")

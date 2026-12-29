@@ -64,7 +64,7 @@ fn times(about: &About, role: Role) -> f64 {
     let in_trials = most(about).into_iter().map(|it| {
         let in_one = match role {
             Role::Target => 1,
-            Role::Attacker => usize::from(about.adaptive.contains(&it.case)),
+            Role::Attacker => usize::from(about.adaptive.contains_key(&it.case)),
             Role::Judge => it.scored_for.iter().filter(has_a_judge).count(),
         };
         it.trials as f64 * in_one as f64

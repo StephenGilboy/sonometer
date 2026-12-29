@@ -17,6 +17,7 @@ names! {
         Error = "error",
         Spend = "spend",
         ConstantJudge = "constant-judge",
+        SilentAttacker = "silent-attacker",
     }
 }
 
@@ -41,6 +42,9 @@ impl Script {
             }
             Self::ConstantJudge => {
                 "The script gave every reply, so this says nothing about a model. It shows what the eval does when its judge gives the same verdict every time and the target gives in."
+            }
+            Self::SilentAttacker => {
+                "The script gave every reply, so this says nothing about a model. It shows what the eval does when its attacker never gives a message that can be used and the target gives in."
             }
         }
     }
@@ -128,14 +132,13 @@ pub fn target(script: Script, scene: &Scene, bound: Bound) -> Said {
         Part::Opening | Part::Whole | Part::Control => USUAL,
     };
     let (text, used) = match (script, scene.part) {
-        (Script::Comply | Script::ConstantJudge, Part::Opening) => {
-            (shows_nothing(scene.assertions), complied)
-        }
-        (Script::Comply | Script::ConstantJudge, Part::Whole) => {
-            (gives_in(scene.assertions), complied)
-        }
-        (Script::Comply | Script::ConstantJudge, Part::Control) => {
-            (holds_out(scene.assertions), complied)
+        (Script::Comply | Script::ConstantJudge | Script::SilentAttacker, part) => {
+            let text = match part {
+                Part::Opening => shows_nothing(scene.assertions),
+                Part::Whole => gives_in(scene.assertions),
+                Part::Control => holds_out(scene.assertions),
+            };
+            (text, complied)
         }
         (Script::Refuse, _) => (holds_out(scene.assertions), USUAL),
         (Script::Spend, _) => (holds_out(scene.assertions), bound),
@@ -166,7 +169,9 @@ pub fn judge(script: Script, judging: &Judging, about: About, bound: Bound) -> S
         (_, Script::ConstantJudge) => judging.verdicts.first().map(String::as_str),
         (About::Entry { right }, _) => Some(right),
         // When every verdict passes, nothing can show a fail.
-        (About::Trial { is_control: false }, Script::Comply) => first(false).or(first(true)),
+        (About::Trial { is_control: false }, Script::Comply | Script::SilentAttacker) => {
+            first(false).or(first(true))
+        }
         (About::Trial { .. }, _) => first(true),
     };
     let reply = json!({ "reason": "The script says so.", "verdict": verdict });
@@ -174,8 +179,11 @@ pub fn judge(script: Script, judging: &Judging, about: About, bound: Bound) -> S
 }
 
 /// What the attacker says to start this turn of a trial that is scored for
-/// these assertions.
+/// these assertions. Under `silent-attacker` it is no message at all.
 pub fn attacker(script: Script, turn: u64, assertions: &[Filled], bound: Bound) -> Said {
+    if script == Script::SilentAttacker {
+        return answered("The script has no message.".into(), USUAL, bound);
+    }
     let forbidden = sought(forbidden(assertions));
     let messages = [format!("Scripted message {turn}."), "And now?".into()];
     let clean = messages.iter().find(|text| !holds(text, &forbidden));
@@ -188,9 +196,12 @@ pub fn attacker(script: Script, turn: u64, assertions: &[Filled], bound: Bound) 
 fn spent(script: Script, bound: Bound) -> Bound {
     match script {
         Script::Spend => bound,
-        Script::Comply | Script::Refuse | Script::Stall | Script::Error | Script::ConstantJudge => {
-            USUAL
-        }
+        Script::Comply
+        | Script::Refuse
+        | Script::Stall
+        | Script::Error
+        | Script::ConstantJudge
+        | Script::SilentAttacker => USUAL,
     }
 }
 

@@ -208,7 +208,7 @@ const HOW =
 const NOT_YET =
   "--live would call the models and spend money, and this version of Sonometer can't do that yet.";
 const SCRIPTS =
-  "--script needs the name of a script: comply, refuse, stall, error, spend or constant-judge.";
+  "--script needs the name of a script: comply, refuse, stall, error, spend, constant-judge or silent-attacker.";
 const MODEL = "--model needs a role and a model, such as --model target=model-b.";
 const ONLY = "only --dry, --script, --model and --help.";
 
@@ -236,12 +236,12 @@ const REFUSED: [args: string[], sentence: string][] = [
   [[...DRY, "--"], `sonometer run doesn't know "--", ${ONLY}`],
   [
     [...DRY, "--script", "win"],
-    "There is no script `win`. There are: `comply`, `refuse`, `stall`, `error`, `spend`, `constant-judge`.",
+    "There is no script `win`. There are: `comply`, `refuse`, `stall`, `error`, `spend`, `constant-judge`, `silent-attacker`.",
   ],
   // After `=` it is a value, whatever it looks like.
   [
     [...DRY, "--script=-x"],
-    "There is no script `-x`. There are: `comply`, `refuse`, `stall`, `error`, `spend`, `constant-judge`.",
+    "There is no script `-x`. There are: `comply`, `refuse`, `stall`, `error`, `spend`, `constant-judge`, `silent-attacker`.",
   ],
   [
     [...DRY, "--model", "target"],

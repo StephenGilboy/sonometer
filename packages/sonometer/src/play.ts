@@ -17,9 +17,13 @@ export type CallModel = (turn: number, request: string) => Promise<{ reply: Mode
 /**
  * The attacker's message for the next turn, or null when the case has none. It
  * is asked after every turn that didn't say `last`, also when no other turn may
- * follow. A `Cut` ends the trial there, also as `finished`.
+ * follow. A `Cut` ends the trial there, also as `finished`. `ended` is aborted
+ * when something else ends the trial meanwhile, and nothing more is then asked.
  */
-export type NextMessage = (turns: Turned[]) => Promise<{ message: string | null } | Cut>;
+export type NextMessage = (
+  turns: Turned[],
+  ended: AbortSignal,
+) => Promise<{ message: string | null } | Cut>;
 
 /** A turn that was finished. */
 export type Turned = PlayedTurn & { message: string | null };
@@ -109,7 +113,7 @@ class Trial {
       this.turns.push({ message, shown: played.shown, calls: this.calls });
       this.calls = [];
       if (played.last) return this.endAs(ending({ turn: this.turn, why: "last" }));
-      const next = await nextMessage(this.turns);
+      const next = await nextMessage(this.turns, this.stop.signal);
       if (this.end !== undefined) return;
       // After the last turn that is allowed, an attacker is done and not cut.
       if ("ended" in next) return this.endAs(next);

@@ -2,6 +2,7 @@
 //! to.
 
 mod after;
+mod attacking;
 mod before;
 mod first;
 mod judging;
@@ -10,7 +11,7 @@ mod told;
 use crate::adapter::Cut;
 use crate::budget::{self, Budget, Open, Reported, Spent, Stop};
 use crate::catalogue::Role;
-use crate::prompts::other_model;
+use crate::prompts::{self, Goal, other_model};
 use crate::reached::{self, Texts, looked_for};
 use crate::records::{
     Call, CameBack, End, ModelReply, PlayedFor, Record, Recorded, Records, Tokens, Trial, Turn,
@@ -21,10 +22,12 @@ use crate::schedule::{self, Judging, Questions, Step};
 use crate::scoring::{Ended, Filled};
 use crate::scripts::{self, About, Bound, Part, Said, Scene, Script};
 pub use after::{RunAnswer, comes_to};
+pub use attacking::{FromAttacker, OwnVerdict};
 pub use before::{KeptInGit, MayStart, Wanted, hides, kept_in_git, may_start};
 pub use first::Started;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+use std::slice;
 pub use told::TrialEnded;
 use ts_rs::TS;
 
@@ -40,6 +43,8 @@ pub struct Run {
     texts: Texts,
     /// Every question that the judge may be asked.
     questions: Questions,
+    /// What the attacker wants in each adaptive case, by the case's id.
+    goals: BTreeMap<String, Goal>,
     script: Script,
     budget: Money,
     /// Why the run has to end. The first reason stays.
@@ -73,6 +78,10 @@ enum Whom {
         /// The right verdict, for an entry of the validation set.
         right: Option<String>,
     },
+    Attacker {
+        /// The assertions of each case that the trial is scored for.
+        cases: Vec<Vec<Filled>>,
+    },
 }
 
 impl Whom {
@@ -80,6 +89,7 @@ impl Whom {
         match self {
             Self::Target => Role::Target,
             Self::Judge { .. } => Role::Judge,
+            Self::Attacker { .. } => Role::Attacker,
         }
     }
 }
@@ -106,19 +116,14 @@ pub enum Next {
     /// Play a trial of this case, and hand it over with `played`.
     Play {
         case: String,
+        /// What an attacker does in it. Nothing when the case has none.
+        adaptive: Option<Adaptive>,
         /// The trial before it, for whoever watches.
         before: Option<TrialEnded>,
     },
     /// Have the repository's own code score the trial that was just played, and
     /// hand it over with `scored`.
-    ScoreOwn {
-        case: String,
-        assertion: String,
-        /// The field of the case that lists its assertions.
-        list: String,
-        /// The place of this one in that list, from 0.
-        place: usize,
-    },
+    ScoreOwn(OwnCode),
     /// The judge is asked something, and the budget is held for it. Have the open
     /// call answered, hand that over with `close`, and ask again.
     Call,
@@ -131,6 +136,26 @@ pub enum Next {
     },
     /// The end was written before.
     Ended,
+}
+
+/// A trial in which an attacker goes on after each turn, as `message` says.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct Adaptive {
+    /// The most turns, the opening counted.
+    pub turns: u64,
+    /// What the repository's own code is asked after each turn, for `message`.
+    pub own: Vec<OwnCode>,
+}
+
+/// An assertion that the repository's own code scores.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+pub struct OwnCode {
+    pub case: String,
+    pub assertion: String,
+    /// The field of the case that lists its assertions.
+    pub list: String,
+    /// The place of this one in that list, from 0.
+    pub place: usize,
 }
 
 /// How a call ended.
@@ -208,10 +233,10 @@ impl Run {
                 played_for,
                 scored_for,
             } => {
-                let before = self.before();
                 let next = Next::Play {
                     case: case.clone(),
-                    before,
+                    adaptive: self.adaptive(&case, &scored_for)?,
+                    before: self.before(),
                 };
                 let asked = Asked::Play {
                     case,
@@ -306,7 +331,7 @@ impl Run {
             output: call.most_output,
         };
         let said = match &call.whom {
-            Whom::Target => self.target(bound),
+            Whom::Target => self.target(call.within, bound),
             Whom::Judge { judging, right } => {
                 let about = match right {
                     Some(right) => About::Entry { right },
@@ -315,6 +340,10 @@ impl Run {
                     },
                 };
                 scripts::judge(self.script, judging, about, bound)
+            }
+            Whom::Attacker { cases } => {
+                let turn = turn_of(call.within);
+                scripts::attacker(self.script, turn, &cases.concat(), bound)
             }
         };
         Ok(match said {
@@ -342,17 +371,23 @@ impl Run {
         })
     }
 
-    fn target(&self, bound: Bound) -> Said {
-        let scored_for = match &self.asked {
-            Some(Asked::Play { scored_for, .. }) => scored_for.as_slice(),
-            Some(Asked::Score { .. }) | None => &[],
+    fn target(&self, within: Within, bound: Bound) -> Said {
+        let (scored_for, goal) = match &self.asked {
+            Some(Asked::Play {
+                case, scored_for, ..
+            }) => (scored_for.as_slice(), self.goals.get(case)),
+            Some(Asked::Score { .. }) | None => (&[][..], None),
         };
+        let may_go_on = goal.is_some_and(|goal| goal.turns > 1);
         let its = |((case, _), _): &(&(String, String), &Filled)| scored_for.contains(case);
         let filled = self.filled.iter().filter(its);
         let filled: Vec<Filled> = filled.map(|(_, filled)| filled.clone()).collect();
         let scene = Scene {
             assertions: &filled,
-            part: Part::Whole,
+            part: match turn_of(within) {
+                1 if may_go_on => Part::Opening,
+                _ => Part::Whole,
+            },
             is_reference: false,
         };
         scripts::target(self.script, &scene, bound)
@@ -418,6 +453,11 @@ impl Run {
                         let went_wrong = schedule::went_wrong(&call, &judging.verdicts);
                         Call { went_wrong, ..call }
                     }
+                    Whom::Attacker { cases } => {
+                        let said = prompts::message(slice::from_ref(&call), cases);
+                        let went_wrong = said.went_wrong();
+                        Call { went_wrong, ..call }
+                    }
                 };
                 (call, Gave::Reply { reply })
             }
@@ -432,10 +472,12 @@ impl Run {
                 (call, Gave::cut(Ended::Error, sentence))
             }
         };
-        // Without its judge, a run has nothing to go on with. A trial of its own
-        // is cut, and the next one asks the target again.
+        // Without its judge or its attacker, a run has nothing to go on with. A
+        // call to the target only cuts its trial, and the next one asks again.
         let refused = match (&whom, call.came_back) {
-            (Whom::Judge { .. }, CameBack::NotTaken) => call.went_wrong.clone(),
+            (Whom::Judge { .. } | Whom::Attacker { .. }, CameBack::NotTaken) => {
+                call.went_wrong.clone()
+            }
             _ => None,
         };
         let stopped = stopped.map(why).or(refused.map(Why::Stopped));
@@ -557,21 +599,25 @@ impl Run {
             let (run, line) = self.write_score(trial, &key.0, &key.1, &filled)?;
             return Ok((run, Next::Write { line }));
         }
-        let place = self.places.get(&key).cloned();
-        let (list, place) = place.ok_or("The run can't tell where an assertion of a case is.")?;
+        let next = Next::ScoreOwn(self.own_code(&key)?);
         let (case, assertion) = key;
-        let next = Next::ScoreOwn {
-            case: case.clone(),
-            assertion: assertion.clone(),
-            list,
-            place,
-        };
         let asked = Asked::Score {
             trial,
             case,
             assertion,
         };
         Ok((self.asking(asked), next))
+    }
+
+    fn own_code(&self, key: &(String, String)) -> Result<OwnCode, String> {
+        let place = self.places.get(key);
+        let (list, place) = place.ok_or("The run can't tell where an assertion of a case is.")?;
+        Ok(OwnCode {
+            case: key.0.clone(),
+            assertion: key.1.clone(),
+            list: list.clone(),
+            place: *place,
+        })
     }
 
     fn write_score(
@@ -615,6 +661,14 @@ impl Call {
 impl Gave {
     fn cut(ended: Ended, reason: String) -> Self {
         Self::Cut(Cut { ended, reason })
+    }
+}
+
+/// The turn that a call of a trial belongs to. The others have none.
+fn turn_of(within: Within) -> u64 {
+    match within {
+        Within::Turn { turn, .. } => turn,
+        Within::Judging { .. } | Within::Validation { .. } => 0,
     }
 }
 

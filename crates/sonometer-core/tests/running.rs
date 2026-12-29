@@ -1,5 +1,7 @@
 //! A run from its first line to its last.
 
+#[path = "running/attacking.rs"]
+mod attacking;
 #[path = "running/desk.rs"]
 mod desk;
 #[path = "running/example.rs"]

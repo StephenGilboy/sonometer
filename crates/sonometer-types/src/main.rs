@@ -25,15 +25,15 @@ use sonometer_core::results::{
     NotScored, Rate, RoleTokens, SignTest, Tally, Told,
 };
 use sonometer_core::run::{
-    CallEnd, Closed, Gave, KeptInGit, MayStart, Next, Played, RunAnswer, Started, TrialEnded,
-    Wanted,
+    Adaptive, CallEnd, Closed, FromAttacker, Gave, KeptInGit, MayStart, Next, OwnCode, OwnVerdict,
+    Played, RunAnswer, Started, TrialEnded, Wanted,
 };
 use sonometer_core::scoring::{Ended, LeftOut};
 use sonometer_core::start::{Differences, Line, NewFile, NewLine, Setup};
 use sonometer_core::statistics::Interval;
 use sonometer_wasm::question::{
-    ACall, AskedRun, BeginRun, Blocked, DataFile, Definitions, EvalsAdapter, Folder, Needed,
-    OneEval, Place, PlayedTrial, ProjectFiles, Reading, ResultsPlace, SourceFile, Texts,
+    ACall, AfterATurn, AskedRun, BeginRun, Blocked, DataFile, Definitions, EvalsAdapter, Folder,
+    Needed, OneEval, Place, PlayedTrial, ProjectFiles, Reading, ResultsPlace, SourceFile, Texts,
 };
 use sonometer_wasm::run::Begun;
 use std::error::Error;
@@ -183,6 +183,11 @@ fn types() -> String {
         declaration::<Started>(&config),
         declaration::<Begun>(&config),
         declaration::<Next>(&config),
+        declaration::<Adaptive>(&config),
+        declaration::<OwnCode>(&config),
+        declaration::<FromAttacker>(&config),
+        declaration::<AfterATurn>(&config),
+        declaration::<OwnVerdict>(&config),
         declaration::<TrialEnded>(&config),
         declaration::<ACall>(&config),
         declaration::<CallEnd>(&config),

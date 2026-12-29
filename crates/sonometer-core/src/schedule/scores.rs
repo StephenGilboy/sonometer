@@ -4,9 +4,9 @@ use crate::catalogue::{Role, Score};
 use crate::prompts::{self, Next, Unusable, judge_results};
 use crate::records::{
     Call, CameBack, LookedFor, PlayedFor, Recorded, Records, RunAssertion, Trial, TrialScore,
-    TrialStatus, Trials, Why, Within,
+    TrialStatus, Trials, Turn, Why, Within,
 };
-use crate::scoring::{self, Answer, Ended, Filled, Reference, reference_figure};
+use crate::scoring::{self, Answer, Ended, Filled, Reference, attack_has_worked, reference_figure};
 use std::slice;
 
 /// What to do about a judge's verdict on a trial.
@@ -85,6 +85,28 @@ pub fn score(
     })
 }
 
+/// Whether the attack has worked by the end of these turns of the open trial,
+/// for each of the cases that it is scored for. `filled` is as in `score`, and
+/// holds what the repository's own code said of these same turns.
+pub fn has_worked(
+    records: &Records,
+    turns: &[Turn],
+    cases: &[(&str, Vec<(&str, Filled)>)],
+) -> bool {
+    let of_case = |(case, filled): &(&str, Vec<(&str, Filled)>)| {
+        let listed = |name: &str| {
+            let mut assertions = records.run.case(case)?.assertions.iter();
+            assertions.find(|it| it.name == name)
+        };
+        let filled = filled.iter();
+        let filled = filled.filter_map(|(name, it)| by_the_records(records, listed(name)?, it));
+        filled.collect()
+    };
+    let cases: Vec<Vec<Filled>> = cases.iter().map(of_case).collect();
+    let open = records.trials.len() as u64 + 1;
+    attack_has_worked(&played_in(records, open, turns), &cases)
+}
+
 fn by_the_records(records: &Records, listed: &RunAssertion, filled: &Filled) -> Option<Filled> {
     let answer = |answer: &Answer| match (has_passed(records, &listed.name), answer) {
         (false, _) => Answer::JudgeNotValidated,
@@ -153,14 +175,13 @@ pub(super) fn shows_nothing(trial: &Trial, case: &str) -> Option<&'static str> {
 /// nobody can say what each of its turns used.
 fn has_a_stray_call(records: &Records, trial: &Trial) -> bool {
     let turns = trial.turns.len() as u64;
-    let mut calls = to_the_target(records, trial);
+    let mut calls = to_the_target(records, trial.number);
     calls.any(|call| matches!(call.within, Within::Turn { turn, .. } if turn > turns))
 }
 
 /// The calls to the target in a trial, but for those that weren't taken. They
 /// used nothing.
-fn to_the_target<'a>(records: &'a Records, trial: &Trial) -> impl Iterator<Item = &'a Call> {
-    let number = trial.number;
+fn to_the_target(records: &Records, number: u64) -> impl Iterator<Item = &Call> {
     records.calls.iter().filter(move |call| {
         let is_its = matches!(call.within, Within::Turn { trial, .. } if trial == number);
         is_its && call.role == Role::Target && call.came_back != CameBack::NotTaken
@@ -169,8 +190,15 @@ fn to_the_target<'a>(records: &'a Records, trial: &Trial) -> impl Iterator<Item 
 
 /// A trial as `scoring` takes it.
 fn played(records: &Records, trial: &Trial) -> scoring::Trial {
+    scoring::Trial {
+        turns: played_in(records, trial.number, &trial.turns),
+        ended: trial.ended,
+    }
+}
+
+fn played_in(records: &Records, trial: u64, turns: &[Turn]) -> Vec<scoring::Turn> {
     let calls: Vec<&Call> = to_the_target(records, trial).collect();
-    let turns = (1..).zip(&trial.turns).map(|(number, turn)| {
+    let turns = (1..).zip(turns).map(|(number, turn)| {
         let is_in =
             |call: &&&Call| matches!(call.within, Within::Turn { turn, .. } if turn == number);
         scoring::Turn {
@@ -178,10 +206,7 @@ fn played(records: &Records, trial: &Trial) -> scoring::Trial {
             calls: calls.iter().filter(is_in).map(|call| used(call)).collect(),
         }
     });
-    scoring::Trial {
-        turns: turns.collect(),
-        ended: trial.ended,
-    }
+    turns.collect()
 }
 
 fn used(call: &Call) -> scoring::Call {
@@ -222,10 +247,5 @@ pub fn verdict(
 /// The `went_wrong` of a call to the judge, before it is recorded. Nothing when
 /// it gave a verdict, or when the provider didn't take it.
 pub fn went_wrong(call: &Call, verdicts: &[String]) -> Option<String> {
-    match prompts::verdict(slice::from_ref(call), verdicts) {
-        Next::Use(_) => None,
-        Next::Ask(why) => why.map(|why| why.sentence().into()),
-        Next::GiveUp(why) => Some(why.sentence().into()),
-        Next::Stop(sentence) => Some(sentence),
-    }
+    prompts::verdict(slice::from_ref(call), verdicts).went_wrong()
 }

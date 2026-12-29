@@ -169,7 +169,6 @@ fn not_played(eval: &str, about: &About) -> Vec<String> {
     let costs: Vec<&str> = costs.map(|it| it.name.as_str()).collect();
     let has = |kind: Control| about.controls.iter().any(|it| it.kind == kind);
     let parts = [
-        (!about.adaptive.is_empty()).then(|| "an attacker".to_string()),
         has(Control::Named).then(|| "a named control".to_string()),
         has(Control::Generated).then(|| "a generated control".to_string()),
         (!costs.is_empty()).then(|| format!("`cost` ({})", listed(&costs))),
@@ -189,13 +188,19 @@ fn not_played(eval: &str, about: &About) -> Vec<String> {
 fn never_asked(script: &str, about: &About) -> Vec<String> {
     let mut assertions = about.cases.iter().flat_map(|case| &case.assertions);
     let has_judge = assertions.any(|it| it.scorer == Scorer::Judge);
-    let is_it = script == Script::ConstantJudge.name() && !has_judge;
-    let sentence = || {
-        format!(
-            "The script `{script}` is about the judge, and no case that this run plays has an assertion that a judge scores. Use another script, such as `comply`."
-        )
+    // A single turn is the opening, which is no message of an attacker.
+    let has_attacker = about.adaptive.values().any(|goal| goal.turns > 1);
+    let is = |other: Script| script == other.name();
+    let why = if is(Script::ConstantJudge) && !has_judge {
+        "the judge, and no case that this run plays has an assertion that a judge scores"
+    } else if is(Script::SilentAttacker) && !has_attacker {
+        "the attacker, and this run plays no adaptive case with more than one turn"
+    } else {
+        return Vec::new();
     };
-    is_it.then(sentence).into_iter().collect()
+    vec![format!(
+        "The script `{script}` is about {why}. Use another script, such as `comply`."
+    )]
 }
 
 fn no_such_script(script: &str) -> Vec<String> {

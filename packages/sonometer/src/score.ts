@@ -14,14 +14,20 @@ export type ToScore = {
   /** What the case itself says of this assertion. */
   assertion: { [field: string]: unknown };
   turns: Turned[];
+  /** Whether no other turn can follow. */
+  last: boolean;
   clock: Clock;
 };
 
-/** What the code returned, read once, or nothing when it isn't what it should be. */
-function scoredIn(returned: unknown): Scored | undefined {
-  if (typeof returned !== "object" || returned === null) return undefined;
+/** A verdict, or none and why. */
+export type FromCode = { passed: boolean | null; reason: string };
+
+/** What the code returned, read once, or why it is no verdict. */
+function scoredIn(returned: unknown): Scored | NoVerdict {
+  if (returned === undefined) return "nothing";
+  if (typeof returned !== "object" || returned === null) return "nothing_scored";
   const { pass, reason } = returned as Partial<Scored>;
-  if (typeof pass !== "boolean" || typeof reason !== "string") return undefined;
+  if (typeof pass !== "boolean" || typeof reason !== "string") return "nothing_scored";
   return { pass, reason: reason.toWellFormed() };
 }
 
@@ -29,17 +35,11 @@ function scoredIn(returned: unknown): Scored | undefined {
  * What the code said, or no verdict and why. The reason goes into no report. It
  * stands last, for the reason that `loadAdapter` does.
  */
-export async function scoreOwn({
-  adapter,
-  name,
-  clock,
-  turns,
-  ...of
-}: ToScore): Promise<{ passed: boolean | null; reason: string }> {
+export async function scoreOwn({ adapter, name, clock, turns, ...of }: ToScore): Promise<FromCode> {
   const scores = adapter.assertions.get(name);
   if (typeof scores !== "function") throw new Error(`no code scores the assertion ${name}`);
   const given = structuredClone({
-    ...{ case: of.case, assertion: of.assertion },
+    ...{ case: of.case, assertion: of.assertion, last: of.last },
     turns: turns.map(({ shown, calls }) => ({ shown, calls })),
   });
   const came = await runPiece(clock, adapter.seconds, async () => scoredIn(await scores(given)));
@@ -49,6 +49,6 @@ export async function scoreOwn({
   });
   if (came === "too_long") return none(came);
   if ("threw" in came) return none({ threw: said(came.threw) });
-  if (came.gave === undefined) return none("nothing_scored");
+  if (typeof came.gave === "string" || !("pass" in came.gave)) return none(came.gave);
   return { passed: came.gave.pass, reason: came.gave.reason };
 }

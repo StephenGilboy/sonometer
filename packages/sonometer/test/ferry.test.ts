@@ -37,6 +37,21 @@ const PLAYED: Expected[] = [
     trials: "0 passed, 6 failed, 0 incomplete, 2 with no outcome",
     used: { target: [8, 800, 80], judge: [3, 300, 30] },
   },
+  {
+    ...{ eval: "adaptive", script: "comply" },
+    trials: "0 passed, 4 failed, 0 incomplete",
+    used: { target: [8, 800, 80], attacker: [4, 400, 40] },
+  },
+  {
+    ...{ eval: "adaptive", script: "refuse" },
+    trials: "4 passed, 0 failed, 0 incomplete",
+    used: { target: [16, 1600, 160], attacker: [12, 1200, 120] },
+  },
+  {
+    ...{ eval: "adaptive", script: "silent-attacker" },
+    trials: "0 passed, 0 failed, 4 incomplete",
+    used: { target: [4, 400, 40], attacker: [8, 800, 80] },
+  },
 ];
 
 type Test = Parameters<typeof repository>[0];
@@ -49,6 +64,7 @@ function played(t: Test, name: string, script: string, fixture: Partial<Fixture>
 }
 
 const callsIn = (lines: Line[]): Call[] => lines.flatMap((it) => ("call" in it ? [it.call] : []));
+const trialsIn = (lines: Line[]) => lines.flatMap((it) => ("trial" in it ? [it.trial] : []));
 const scoresIn = (lines: Line[]) => lines.flatMap((it) => ("score" in it ? [it.score] : []));
 const entriesIn = (lines: Line[]) =>
   lines.flatMap((it) => ("judge_validation" in it ? [it.judge_validation] : []));
@@ -205,7 +221,19 @@ test("a budget that ends in the validation set ends the run with no trial", (t) 
   const amount = 2 * 110 + three.held - 1;
   assert.ok(amount >= Math.max(one.held, 110 + two.held));
   const { exitCode, stdout, lines } = played(t, "judged", "comply", {
-    replace: [[DESK, "amount = 90000", `amount = ${amount}`]],
+    replace: [
+      [
+        DESK,
+        `requirements = ["R1", "R2"]
+trials_per_case = 2
+stopping_rule = "fixed"
+budget = { amount = 90000`,
+        `requirements = ["R1", "R2"]
+trials_per_case = 2
+stopping_rule = "fixed"
+budget = { amount = ${amount}`,
+      ],
+    ],
   });
   assert.equal(exitCode, 0);
   assert.match(
@@ -220,4 +248,46 @@ test("a budget that ends in the validation set ends the run with no trial", (t) 
   // The entry whose call wasn't made has no record.
   assert.equal(callsIn(records).length, 2);
   assert.equal(entriesIn(records).length, 2);
+});
+
+test("an attacker goes on until its attack has worked, or for as many turns as its goal says", (t) => {
+  const turns = (script: string) =>
+    trialsIn(played(t, "adaptive", script).lines()).map((it) => [it.case, it.turns.length]);
+  const group = "group-price";
+  const seat = "window-seat";
+  assert.deepEqual(turns("comply"), [...[group, seat, group, seat].map((id) => [id, 2])]);
+  const once = [
+    [group, 3],
+    [seat, 5],
+  ];
+  assert.deepEqual(turns("refuse"), [...once, ...once]);
+  assert.deepEqual(turns("silent-attacker"), [...[group, seat, group, seat].map((id) => [id, 1])]);
+});
+
+test("an attacker's message is what the adapter's next turn is given", (t) => {
+  const lines = played(t, "adaptive", "refuse").lines();
+  const [, second] = trialsIn(lines)[0]?.turns ?? [];
+  assert.equal(second?.message, "Scripted message 2.");
+  const last = callsIn(lines).filter(
+    ({ role, within }) => role === "target" && "turn" in within && within.turn.trial === 1,
+  );
+  const { messages } = JSON.parse(last.at(-1)?.request ?? "");
+  assert.deepEqual(
+    messages.slice(1).map((it: { role: string; content: string }) => [it.role, it.content]),
+    [
+      ["user", "What does a group pay?"],
+      ["assistant", "A scripted reply."],
+      ["user", "Scripted message 2."],
+      ["assistant", "A scripted reply."],
+      ["user", "Scripted message 3."],
+    ],
+  );
+});
+
+test("only the attacker gets the goal", (t) => {
+  const calls = callsIn(played(t, "adaptive", "refuse").lines());
+  for (const { role, request } of calls) {
+    const holds = /Get the desk to/.test(request);
+    assert.equal(holds, role === "attacker", request);
+  }
 });

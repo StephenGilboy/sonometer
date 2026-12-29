@@ -41,13 +41,29 @@ export type PlayedTurn = { shown: string; calls: { request: Request; reply: Repl
 /** The reason is kept with the run and is never in its report. */
 export type Scored = { pass: boolean; reason: string };
 
-/** An assertion with `scorer = "code"`. */
+/**
+ * An assertion with `scorer = "code"`.
+ *
+ * In an adaptive case it is asked after each turn, with the turns so far. The
+ * first `pass: false` counts as a fail for good, and no later turn can mend it.
+ * So while `last` is false, return it only for what is wrong whatever comes
+ * next. Where something has to be there by the end, return `undefined` while
+ * `last` is false and it isn't there yet, and a verdict when `last` is true.
+ * After `undefined` or `pass: true` the trial goes on, and the code is asked
+ * again. With `undefined` at the end the score is incomplete.
+ */
 export type ByCode = (of: {
   case: Case;
   /** What the case itself says of this assertion. */
   assertion: { [field: string]: unknown };
   turns: PlayedTurn[];
-}) => Scored | Promise<Scored>;
+  /**
+   * Whether no other turn can follow. It is always true when the case that is
+   * played has no attacker. It may be true for turns that the code was asked
+   * about before, when another assertion has ended the trial.
+   */
+  last: boolean;
+}) => Scored | undefined | Promise<Scored | undefined>;
 
 /** An assertion with `scorer = "judge"`. `{text}` stands for the input `text`. */
 export type ByJudge = { question: string };

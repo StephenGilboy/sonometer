@@ -24,6 +24,19 @@ pub enum Next<T> {
     Stop(String),
 }
 
+impl<T> Next<T> {
+    /// What was wrong with the last of the calls, for its record. Nothing when it
+    /// can be used, or when the provider didn't take it.
+    pub fn went_wrong(self) -> Option<String> {
+        match self {
+            Self::Use(_) => None,
+            Self::Ask(why) => why.map(|why| why.sentence().into()),
+            Self::GiveUp(why) => Some(why.sentence().into()),
+            Self::Stop(sentence) => Some(sentence),
+        }
+    }
+}
+
 /// Why a call gave nothing that can be used.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Unusable {

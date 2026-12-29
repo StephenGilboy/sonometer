@@ -42,7 +42,7 @@ test("a run says what to do, and its lines come to an answer", (t) => {
   assert.deepEqual(mayStart(of), { ready: { results: ".sonometer/results" } });
   const { run, line } = begun(of);
   const lines = [line];
-  assert.deepEqual(run.next(NOW), { play: { case: "tide-table", before: null } });
+  assert.deepEqual(run.next(NOW), { play: { case: "tide-table", adaptive: null, before: null } });
   assert.equal(run.open({ turn: 1, request: request(PLANTED) }), null);
   const closed = run.close(run.scripted());
   assert.ok("reply" in closed.gave);
@@ -129,7 +129,7 @@ test("a run that can't start gives its reasons, and may be asked again", (t) => 
     assert.ok("line" in begun);
     assert.ok(begun.line.includes(`"id":"${id}"`));
   }
-  assert.deepEqual(run.next(NOW), { play: { case: "tide-table", before: null } });
+  assert.deepEqual(run.next(NOW), { play: { case: "tide-table", adaptive: null, before: null } });
 });
 
 test("a step out of its place throws, and the run is over", (t) => {

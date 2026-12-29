@@ -1,0 +1,43 @@
+# Part 3, second and last round: how many trials a control gets under `first_success`.
+story = "CORE-0012"
+kind = "code"
+round = 2
+pull_request = 80
+commit = "4ee5991bb66ccb0b8ea1363fdbd2a73a7ea3105d"
+verdict = "approve"
+reviewed_on = 2026-12-29
+# 9 changes to the code, each made alone in a copy, with `tests/schedule.rs` and `tests/records.rs`. A test failed for each.
+broke = [
+  "A control's fail ends it under every stopping rule, which went unnoticed in round 1: 'a_control_that_failed_still_needs_its_trials_under_every_other_rule' and 'a_control_that_failed_plays_on_under_every_other_rule'",
+  "The same under `first_success` and only one other rule, once each for `fixed`, `budget` and `until_reached` (3): the same two tests each time",
+  "A fail never ends a control: the same two tests, and five more",
+  "One fail for any covered case is enough: 'the_control_of_a_reference_case_that_failed_goes_on_before_the_rounds'",
+  "A control's extra trials saved up for the end, a control one round late, and the control of a reference case that waits for the rounds (3): 'a_case_and_its_control_that_behave_the_same_fail_as_often' each time, with others beside it",
+]
+not_checked = ["A run against a model or an adapter. Nothing carries out a step yet."]
+
+# Nothing blocks. The two blocking findings of round 1 are settled, and so is the third.
+
+[[finding]]
+blocking = false
+where = "development/stories/CORE-0012-which-trial-comes-next.md, acceptance line 3, and part 3 of development/notes/CORE-0012.md"
+what = "Both say that a run that is cut is even for \"a control that covers one case\". A generated control can cover several, and is even too, because each case has one of its own. The next sentence speaks of a control that \"several cases share\", so the meaning can be found, but a reader could count a generated control of many cases among the uneven ones."
+fix = "When the file is next changed, say \"a generated control, or a named one that covers one case\". It isn't worth another round."
+
+# What was looked at and found sound:
+#
+# - The new commit changes two test files, the notes and the story, and nothing under `src/`.
+# - `pnpm verify` passed on this commit in my own session, with 636 Rust and 504 TypeScript tests, two more skipped.
+# - Main has moved to 93bded7 (CORE-0014, part 1). This commit merges into it with no conflict, and all 656 Rust tests pass
+#   on the result. I didn't run the rest of `pnpm verify` there.
+# - The test of cut runs now looks at a cut after every trial, those between a case and its control included.
+# - The wording, with 20,000 invented runs of each of five sets of controls (4 trials, a chance of 0.3) and 6,000 of a sixth,
+#   cut after every single trial. Generated controls, one of a reference case among them, and a named one for a single case,
+#   selected reference or not, show no lean at any cut. Whole runs show none for any control, a shared one included.
+# - The sixth set is nine cases and a reference case that share one control, with 10 trials and a chance of 0.1. Whole runs are
+#   even. Cut before any case's sixth trial, only the case failed in about 14.6% of the pairs and only the control in none, and
+#   the reference case's own pair stays even. There one fail of the control counted for every case. When it fails for each case
+#   by itself, the chance works out at 8.9%, which is the 9% in the notes. So the notes are right about the lean and its side.
+# - Without a reference case, a shared control can only lean in the last round, because one side of such a pair needs all its
+#   trials. The notes say so.
+# - The Intents of CORE-0010 and CORE-0012 are the same as on main, and no other story changed. Nothing private is in the diff.

@@ -1,0 +1,56 @@
+# Part 2 of 2, the last round: the five findings of CORE-0014-code-2.toml, and what the commit that settles them changed.
+story = "CORE-0014"
+kind = "code"
+round = 2
+pull_request = 81
+commit = "9a769bd2e4ce65ed7f2f002e66f197c9dbfc98c8"
+verdict = "approve"
+reviewed_on = 2026-12-29
+# Six changes, each made alone in a copy, with `tests/results.rs`, `tests/statistics_sign.rs` and `tests/budget_cost.rs`. The
+# unchanged copy passed, and a test failed for each.
+broke = [
+  "A call that got no answer taken as one that used nothing: 'every_call_counts_for_its_role', 'a_call_that_cannot_be_priced_leaves_the_cost_not_recorded'",
+  "The p-value is 1 only for equal counts: 'as_many_each_way_or_none_at_all_gives_1'",
+  "The p-value is 1 for a difference of two as well: 'the_p_value_matches_a_second_source_whichever_way_the_pairs_differ', 'as_many_each_way_or_none_at_all_gives_1'",
+  "The p-value is 1 only for a difference of exactly one: 'as_many_each_way_or_none_at_all_gives_1', 'two_sides_that_behave_the_same_differ_as_often_either_way' and two more",
+  "The control's rows left in the order of the controls: 'cases_with_no_outcome_are_in_the_order_of_the_run_on_both_sides'",
+  "The control's rows in the opposite order: 'cases_with_no_outcome_are_in_the_order_of_the_run_on_both_sides'",
+]
+not_checked = [
+  "What the last commit didn't touch. It rests on the round before, which checked the figures against a second source.",
+  "The JSON Schema and TypeScript form of `Figures`. Nothing exports them before CLI-0008.",
+]
+
+# This doesn't block. All five findings are settled, and what is left is two sentences of the notes that say a little too much.
+# In every run where they are wrong, the bounds show it, and the notes say to look at those on both sides. The builder of
+# CORE-0015 takes it.
+[[finding]]
+blocking = false
+where = "development/notes/CORE-0014.md, \"For CORE-0015, on the comparison\", its last two points, and the comment on `Comparison`"
+what = """
+The sign that the notes give works under `budget`, where it is the only one. Two sentences go further than that:
+- "How to see it under any rule" misses runs under `first_success`. Four cases shared one control, the first was a selected reference case, and each had up to 5 trials. The budget ended the run after 9 trials. Every case had one scored trial, so the numbers are the same. The eval had 2 of 2 cases, 100%, and the control 0 of 4, with the same chance to fail on both sides. The eval's bounds were 50% and 100%.
+- "A run that ended as `done` is even for every kind of control" isn't true when trials ended in an error, or when `until_reached` ran out of spare trials. Two cases shared one control, 10 trials each. One always showed the effect and the other never, on both sides, and 8 trials of the other had an error. The run ended as `done`, with 10 of 12, 83%, for the eval and 50% for the control. The bounds were 50% and 90%."""
+fix = "CORE-0015 uses both signs, not one: bounds on either side, whatever ended the run, or a run that didn't end as `done` with different numbers of scored trials in the covered cases. When it changes the notes or the comment, say \"under a spent `budget`\" for \"under any rule\", and \"a run that ended as `done` with nothing incomplete\"."
+
+# What was looked at and found sound:
+#
+# 1. The comment and the notes. I played the example of the round before with `schedule::next`, from the notes alone: 10 of 19,
+#    53%, against 10 of 100, 10%, after the first round. The run ended as `budget`, and the scored trials are 10 for the
+#    reference case and 1 for each other, so the sign shows. After round 3 it shows too (10, 4, 4, 3 and so on). A whole run ends
+#    as `done` with 10% on both sides. Under `fixed` and `until_reached` the bounds are 10% and 91%, and under `budget` there are
+#    none, as the notes say. With a reference case that never shows the effect it is 47% against 90%.
+#    I also played 500 invented runs under each rule, with one or two shared controls, with and without a reference case, and
+#    cut them anywhere. Under `budget`, the runs that the sign lets through had every trial of the eval, or no reference case and
+#    nearly the same mean rate on both sides.
+# 2. Both tests have a call without an answer, and both fail without the rule.
+# 3. The notes say what to show when a model has no price, or the run names no such role.
+# 4. The p-value against whole numbers in Python: every pair of counts up to 300 in all is right to 1e-12 of its value. Around
+#    even, up to 80,002 pairs, it is right to 2e-10. Where the counts differ by one it is exactly 1. Near a million pairs its
+#    neighbours are still up to 0.0023 too high, where the p-value is above 0.98, so no verdict could change by it.
+# 5. `no_outcome_in` is in the order of the run on both sides. The sort changes only the order: the counts, the rates and the
+#    pairs don't depend on it.
+#
+# - The Intent is the same as on `main`. The last commit touches only the story's `paths` and notes, and nothing private is in it.
+# - `pnpm verify` passed on this commit in my own session, with 504 of 506 TypeScript tests and two skipped. `check` is green on
+#   it, and `main` is still 879b108.

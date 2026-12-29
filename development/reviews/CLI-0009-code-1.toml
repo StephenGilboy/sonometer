@@ -1,0 +1,71 @@
+# Part 1 of 5: what a judge is asked, what the scripts of all roles say, and the four tests that the last review of CORE-0013
+# asked for. Nothing in a run calls the new parts yet, so no acceptance line of the story is met here, and none is claimed.
+story = "CLI-0009"
+kind = "code"
+round = 1
+pull_request = 90
+commit = "12a81047bb8a0ac1460b2db759388768014919fc"
+verdict = "approve"
+reviewed_on = 2026-12-29
+# 54 changes, each made alone in a copy, with the tests `schedule`, `scripts`, `prompts` and `results`. The unchanged copy
+# passed. A test failed for 49. Two of the other five change nothing: a validation set that can't be told is caught by
+# `entries` as well, and an assertion that a case has exactly once is both its first and its last.
+broke = [
+  "NOT NOTICED, three: the questions of every case and not only of the selected ones, and a judge's scripted reply without `reason` or with a field too many. See the first two findings",
+  "questions.rs (15): no early answer for an eval with no judge, only the first judged assertion or every assertion asked about, an entry taken from the next place or always from the first, its inputs dropped, `id` for `shown`, a fixed right verdict, the question of another assertion, two entries of one assertion in a case let through, the verdicts of an own assertion swapped, a fail as the one that passes, the two lists of verdicts mixed up in two ways, a question with a missing input let through: the tests in `schedule/questions.rs`",
+  "scripts/mod.rs, the target (17): the tokens of a reference case, an opening, a control and any other turn, each wrong in turn, more than the bound reported, `refuse` and `spend` with the tokens of `comply`, an opening that holds out, gives in or passes over the forbidden or the wanted texts, a control that gives in or shows nothing: `comply_is_dear_only_where_a_cost_is_scored_and_the_target_gives_in`, `comply_shows_nothing_in_an_opening_that_may_have_a_second_turn`, `a_control_holds_out_in_every_script`",
+  "scripts/mod.rs, the judge, the attacker and the remark (13): wrong about an entry, passes and fails swapped, the last verdict or the first of those that pass, no verdict when all pass, a control failed, every script like `comply`, no number of the turn, a forbidden text sent, the other text when both are forbidden, another name for `message`, `spend` as cheap as the rest, the old remark of `stall`: the last four tests in `scripts.rs`, and `each_script_says_what_it_shows`",
+  "reply.rs, the four of CORE-0013-code-2.toml: the text not looked for in the first case fails `an_attacker_cannot_say_the_line_itself`. A name that only ends alike, a stop only when the reply could be used, and a stop for a call that wasn't taken each fail `a_reply_of_another_model_stops_the_run_in_every_role`",
+]
+not_checked = [
+  "Anything in a run. Which part of a trial a call belongs to, which cases are references, and what is done with a question are for parts 2 to 5.",
+  "The plan's own code in an adaptive trial, beyond reading it. Its code comes in part 3.",
+]
+
+# Nothing blocks. The code is right in every finding below, and each can be settled in the part that is named.
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/schedule/questions.rs, for part 2"
+what = "No test has a case with a judged assertion that isn't selected. With `file.cases` in place of `file.selected()` in `questions`, every test passes. Then an excluded case that lacks an input of the question would give `None` for the whole eval, and a run would refuse an eval that `sonometer check` accepts."
+fix = "Take `asked_by` from case `b`, exclude `b` with `cases.select.exclude`, and expect the two questions of `a`. Tried: it passes, and fails with that change."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/scripts.rs, `field`, for part 2"
+what = "Its comment says that the field is \"read as a real reply is\", and it isn't. A real reply of the judge has to be one object with `verdict` and `reason` and nothing else. A scripted one without `reason`, or with a third field, passes these tests, and no dry run could then use a verdict of the judge."
+fix = "Read the scripted replies with `prompts::verdict` and `prompts::message`. A test beside `call` in `prompts/replies.rs` can do that. Tried for the judge, for the attacker's second text, and for an attacker with both texts forbidden, which gives `HoldsTheText`: it passes, and fails without `reason`. The runs of part 2 would notice too."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0009.md, the comment for `ByCode`, for part 3"
+what = "The wording holds together for an adaptive case, a case that isn't, and a control of either kind. But the comment doesn't tell the one surprise in it: the code may be asked twice about the same turns, first with `last` false and then with `last` true. It also doesn't say what `last` is in a case that isn't adaptive, or in an adaptive case's control that isn't. Whoever counts the calls, or takes `last` for the last turn of the goal, gets it wrong."
+fix = "Say at the field that `last` is whether no turn can follow, that it is always true where the played case has no attacker, and that it can turn true for turns the code has already seen, when another assertion has ended the trial."
+
+# The five points to attack:
+#
+# 1. Questions. Beside a second version written from the rules alone, 60,000 invented repositories were checked: one to four judged
+#    assertions (own and `model_graded`), odd braces, inputs from the case and from the assertion, values with braces, lists,
+#    numbers, blank texts and nulls, cases under a key or with another name for the id, a named control that is excluded, entries
+#    without `assertion`, and entries that no judge is asked about. In 43,358 of them neither `sonometer check` nor the check of the
+#    adapter found a problem. `questions` gave an answer for every one: 161,437 questions about trials and 253,619 entries, all as
+#    in the second version, with its verdicts and in its order. The trials are those that `filled` has for a judge, and the entries
+#    as many as `about` counts. An input is always taken from the case that is scored, also in its control, because the key is its id.
+# 2. `comply`. 200,000 invented lists of `not_contains` and `contains_any`, with marks, letter case, line breaks, numbers and
+#    overlapping texts. An opening never decided one: no `contains_any` passed by it, no attack had worked, and it changed no score
+#    of the turn after it. Wherever every text can be looked for, `comply` failed the trial. When both fixed texts are looked for,
+#    the opening is empty, which is right. A control gets the reply of `refuse`, to the letter. Its tokens stay below a `cost`
+#    whose `multiple` is 1 or more, because a cost is held against single turns.
+# 3. Both differences from the plan are sound. An eval in which every verdict passes is allowed by `check`, and its judge has to say
+#    something that can be used. An attacker with both texts forbidden is refused in both tries, and the trial is incomplete.
+# 4. See the third finding. A case that isn't adaptive is asked about once, when its trial has ended, so `last` is true there. A
+#    fail that comes from the second question counts as a `contains_any` does when a trial ends early.
+# 5. Each of the four fails when its rule is broken. See `broke`.
+#
+# Also sound:
+# - `pnpm verify` passed here on this commit, with 855 Rust and 572 TypeScript tests and 2 skipped. `check` is green on it, and
+#   `main` is still 8311dd0, where the branch starts.
+# - A dry run of today says what it did, but for the remark of `stall` and `error`. The new remark is true, and the notes name the
+#   two tests that changed.
+# - The six findings of CLI-0009-plan-2.toml and `last` are in the plan.
+# - The Intent is unchanged, no dependency is new, nothing that Stephen merges himself is in the diff, and nothing private is in it.

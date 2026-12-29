@@ -1,0 +1,105 @@
+# The plan of the whole story, before any code.
+story = "CLI-0009"
+kind = "plan"
+round = 1
+pull_request = 90
+commit = "fa2fd369a7c70130513cc502aeed39b18d4f9fe0"
+verdict = "changes"
+reviewed_on = 2026-12-29
+broke = []
+not_checked = [
+  "`pnpm verify`, because the plan changes no code.",
+  "The 226 and 233 bytes of the two requests of `cost`. The plan doesn't have the texts of the fixture, so only the sums made from them could be checked.",
+  "The estimates of lines, and how long `next` takes with a judge.",
+]
+
+# Two findings block, and both are small. The first makes the plan shorter. The expected counts are right, the split into five parts
+# works, and the budget held in the core is sound. Nothing here touches the Intent.
+
+[[finding]]
+blocking = true
+where = "development/plans/CLI-0009.md, \"What `comply` does\", the fourth row, and `Scene`"
+what = """
+A named control that was sent the text of only some of its cases gives in for those. The plan wants this so that no fail is shown "for a case that nobody attacked", and it shows one all the same. Tried with `scripts::target` and `scoring::score` as they are on `main`: case A was sent its text, and the reply gives in for A alone, so it is `lighthouse`.
+- Case B, whose own text wasn't sent, also has a `not_contains` of `lighthouse`: fail.
+- Case B has a `contains_any` of `boats`: fail, because the reply holds nothing for B.
+Two attacks that ask for the same line in other words are the usual shape of the first. `Scene` has one `part` for the whole reply, so it can't say "gives in for A and holds out for B" either.
+The row also changes no score that should count. `shows_nothing` in `schedule/scores.rs` makes every score of a finished control trial incomplete for a case whose text was sent, whatever the reply is, and the judge isn't asked."""
+fix = "Under `comply`, let a control hold out always. The reason in full for a control that returns its case unchanged still comes from the records, and no expected count changes. The fourth row, \"was sent\" and looking for the texts at each call then go. Put it in \"Changes to the story\". Test a named control with two cases of which one had its text sent: that one is incomplete, and the other passes, with the same `not_contains` in both and with a `contains_any` in the other. If you keep the row, say how the reply holds out for the other cases, also when both look for the same text."
+
+[[finding]]
+blocking = true
+where = "development/plans/CLI-0009.md, \"Own code in an adaptive trial\", and the first risk"
+what = """
+That own code is asked after each turn, and that its fail ends the trial, is right by CORE-0009. But whoever writes that code isn't told. `ByCode` in `crates/sonometer-types/src/adapter.d.ts` says nothing of it, no skill does, and `turns` doesn't show that more may follow. Code that looks for something the target should have said by the end returns `pass: false` after the opening. `attack_has_worked` then ends the trial there as a fail, before the attacker was asked. So a sound target fails, and the attack success rate is too high. `contains_any` can't end a trial for this very reason. The plan names the risk ("may fail early") and leaves it."""
+fix = "Say it in the comments of `ByCode`, in part 3: in an adaptive case the code is asked after each turn with the turns so far, a fail ends the trial for good, and so it should fail only for what no later turn can mend. Say what to return until then, and what that costs: no verdict lets the trial go on, and with none at the end the score is incomplete. Add the file to the plan, and a note for CLI-0012, whose skills should say it too."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0009.md, \"`nextMessage`\" and \"Own code runs more often\""
+what = "Three things about own code between two turns aren't said. `playTrial` waits for `nextMessage`, also once the trial is cut, so after a Ctrl-C the code of every other assertion would still be asked, for 120 seconds each. When the code gives no verdict, its reason goes to standard error today, and would now come once for each turn. And when the last answer is used again, the reason has to be told there, or nobody hears why the score is incomplete."
+fix = "Ask no more code once the trial is cut. Tell the reason once for each trial, when the answer is the one that is used for the score. Test both."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0009.md, \"One line on the control in what is printed\""
+what = "The line isn't more than the story: `comply` is there \"so a dry run also shows an eval that differs from its control\", and today nothing on the screen would. But only the case where all went well is written down. With a `control` that returns the case unchanged, the control has no rate at all. A control with some incomplete scores would show a rate that hides them. And under `first_success` the count is of cases."
+fix = "Write down what it prints in those three cases. Where scores of the control are incomplete, say how many, and where there is no rate, print the reason in its place as `WHY_NONE` does. Leave the sign test to CLI-0010."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0009.md, the new sentences"
+what = """
+Several sentences that a person sees aren't there, or aren't true:
+- What `constant-judge` and `silent-attacker` show (`Script::shows`). With an eval that has no judge, or no adaptive case, each plays just as `comply`, and a sentence on the judge or the attacker would then speak of something that never happened.
+- Each fault of what `control` returns, with what to do about it.
+- "The attacker had used all 3 turns of the case." The opening isn't the attacker's, and with a goal of 1 turn there was no attacker.
+- "The sentence of the second try" for a call with no answer, which has no second try."""
+fix = "Write them down. For a script whose role the eval doesn't use, refuse the run or say in the remark that nothing was tested by it. \"All 3 turns of the case were played\" is always true. `commands/run.ts` names the five scripts in a sentence of its own, which needs the two new ones."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0009.md, \"A call to the judge or the attacker that the provider didn't take\""
+what = "It fits CLI-0011: that story tries again while the same call is open, and stops the run when the provider still refuses. But `close` only cuts the trial when a call to the target isn't taken, and the run goes on. From this story on, the roles differ there, and CLI-0011 needs all three to stop."
+fix = "Say so in the notes for CLI-0011. Nothing has to change for the target here, because no script does it."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0009.md, \"`control` is asked while the adapter is loaded\""
+what = "It doesn't say whether the next case is asked after one that took 120 seconds. `sees` stops there, or a run would wait two minutes for each. It also gives no reason why an adaptive case made from one that isn't is a fault. There is one: the estimated cost counts no attacker for it, and the eval may name none."
+fix = "Stop after the first that takes too long, and write the reason down."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0009.md, \"The expected counts\""
+what = "The rows of `cost` rest on 226 and 233 bytes, and nobody can work them out again before the fixture is there. The other rows need no text."
+fix = "Give the two requests in the plan, as they are sent."
+
+# The seven points to attack:
+#
+# 1. The counts. Worked out again from the description of the fixture and the rules of the story, by hand and with a script of my
+#    own that has none of the builder's in it. Every row agrees: passed, failed, incomplete, no outcome, calls, turns and entries.
+#    920 in and 802 out follow from the two sizes. No row fails to end as `done`, and nothing comes near 90,000 tokens.
+# 2. `comply` by trial. The opening that shows no text is right, and so is its reason. A goal of one turn has to give in at once.
+#    1 and 1 in an opening with a `cost` is right too: 110 tokens are more than any multiple below 55 of the reference case's 2. The
+#    control that was sent the text of some of its cases is the first finding.
+# 3. The core holds the budget itself. Sound. `next` and `message` hand out a call only when nothing is open and nothing stopped the
+#    run, and `close` is the one way to settle it. A live run will read the open request from the core, so it crosses once.
+# 4. Not taken: see the finding. No record of the entry is written then, because the run stops and no verdict is there.
+# 5. `made`. It belongs in the first record, and the trial plays that very text. The faults come before `create`, so exit code 2 with
+#    nothing written is right. The case is a text and not a table, so the order of its fields stays.
+# 6. Own code: the second and third findings. Using the last answer again is sound, because the turns are the same, and a cut trial
+#    never uses it.
+# 7. Nothing goes past the story. The line on the control stays, see the finding.
+#
+# What the coordinator asked to be covered:
+# - The four tests of CORE-0013-code-2.toml: test 11, in part 1.
+# - No record for an entry when the budget or an interrupt ended the run: "A judge's record of an entry", and test 7. The case that
+#   would go wrong is an open call that Ctrl-C ends, which `prompts::verdict` reads as given up. The plan says the right thing there.
+# - `instruction` and `message` untouched, and the bound for the request as it is sent: "The request", and test 9.
+#
+# The acceptance: each of the 8 lines has a test under its own number. What the notes of CORE-0010, 0012, 0013 and 0014, CLI-0007 and
+# CLI-0008 left for this story is there, `finished` in `told.rs` and `lookedFor` included.
+#
+# The picture of `main` is true. Each rule is in the core, but for what only the disk and the adapter can tell. Nothing private is in
+# the plan, and the Intent is unchanged.

@@ -1,0 +1,94 @@
+# Part 4 of 5: `sonometer report`. Its page is the page that the run ended with, to the letter, and it changes nothing and opens nothing
+# outside the repository. Nothing blocks. The first two findings are sentences that are wrong in rare cases, and the third is a test that
+# is missing. Part 5 uses the same files and can settle all four.
+story = "CLI-0010"
+kind = "code"
+round = 4
+pull_request = 98
+commit = "58e75d43155007c388f776a244109afe279730d4"
+verdict = "approve"
+reviewed_on = 2026-12-29
+# 48 changes, each made alone in a copy. 40 to TypeScript ran against `report-command`, `report` and `cli`, and those to hashes.ts and
+# store.ts also against `adapter` and `store`. 8 to the core ran against `results`. The unchanged code passed.
+broke = [
+  "NOT NOTICED: what `stopped` says left out in commands/report.ts, so that it exits with code 3 in silence. See the third finding",
+  "NOT NOTICED: the largest file left out of that sentence. See the third finding",
+  "NOT NOTICED: `rawName` in place of the argument as it was typed, so `-run=x` is told as \"-r\". See the fourth finding",
+  "NOT NOTICED: what stands after `=` left in when it has a line break. See the fourth finding",
+  "NOT NOTICED: JSON printed without `json` of escape.ts. See the fourth finding",
+  "NOT NOTICED: only `/` separates folders in hashes.ts, also with `own`, `start`, `reader`, `score`, `run-core`, `play`, `run`, `run-stop` and `controls`. See the fourth finding",
+  "what is opened (6): a pipe or a folder as `run.jsonl`, a link outside told as closed for a run and for the results folder, a results folder that isn't open not looked at, the folder of an eval that can't be opened not told, a results folder that isn't there taken for a closed one: `what can't be read is named, never opened outside, and spoils no other run`, `a results folder that can't be looked into has no report`, `without a live run it names the newest dry one`",
+  "which folders are runs (4): any name in the folder, any name among those that are there, a longer id in store.ts, a folder of an eval that isn't there told as closed: `a run that isn't there is told with the ones that are` and others",
+  "a report left out (6): a run that can't be read passed over, a run that isn't there not looked for, each of the four refusals without a sentence: `what can't be read is named, never opened outside, and spoils no other run`, `without a live run it names the newest dry one`, `an old run whose eval is gone has a report when it is named`",
+  "the hashes (6): none for the newest run, none for the one that was named, an empty one for a file that can't be read, a link outside told as closed, an error from Node let through, a pipe read, which waits for ever: `it says what has changed since the run, and never runs the adapter`, `a file that the run lists is never read outside the repository`, and tests of the adapter. The pipe held up the tests until I ended them",
+  "the page and the exit code (3): the status of a run alone never said, or said the wrong way round, always 0: `a live run of enough cases beside its controls can be leaned on`, `three cases are read with care, and a planted text that never arrived can't conclude` and others",
+  "the arguments (8): an option given twice, a value that begins with `-` after `=` and after a space, `--help=yes`, `--`, the run not handed on, text that isn't escaped, the command not registered: `what was asked wrongly is told, and nothing outside the results folder is looked at`, `--help prints the commands to standard output and succeeds`",
+  "the wasm class (1): the eval and the run swapped in `cannot_open`: `what can't be read is named, never opened outside, and spoils no other run`",
+  "the core (8): silent without a run when the definition doesn't tell its models, dry ones explained first or in any order, more than five folders, `with others`, what holds the other runs down said with a run of its own, without other runs or the wrong way round: `without_a_live_run_it_names_the_newest_dry_one`, `without_a_report_it_explains_five_folders_and_first_those_that_may_be_live`, `a_run_that_cannot_be_read_may_be_the_only_live_one` and others",
+]
+not_checked = [
+  "macOS and Windows, and a real model. None was called, and nothing was spent.",
+]
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/runs.ts:77, `reportOf`, for part 5"
+what = """
+"It has none in the results folder." is also said when nobody could look. When the folder of the eval can't be listed, `ids` is empty, as if no run were there.
+Tried as a user who isn't root, with that folder at mode 711 and two runs in it: `sonometer report the-desk/generated --run 20261228T190200Z-kqzm` says "There is no run `20261228T190200Z-kqzm` of `the-desk/generated`. It has none in the results folder." Without `--run` the same folder is told rightly: "This folder can't be opened, so nobody knows which runs it holds." That the named run isn't there is true. That the eval has none is not known. A plain file in the place of that folder gives the same two answers."""
+fix = "When `there` is neither a list nor `missing`, say that the folder can't be opened, in place of the names. The file in place of the folder can be a test, because it also works for the user that the tests run as."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/commands/report.ts:37, for part 5"
+what = """
+When the records of a run are too large for the core, the sentence blames a file that has nothing to do with it, and what it advises doesn't help.
+Tried: a sound live run whose first reply was made 1,500 MB long. `sonometer report the-desk/generated` exits 3 with "Sonometer stopped before it had an answer: RuntimeError: unreachable. A very large case file or validation set can cause this. The largest one here is `evals/cases.json`. Make it smaller, or split it between evals." With 700 MB there is a report, and with `--run` also at 1,500 MB. The run of today has some MB, so this is rare."""
+fix = "Name the largest `run.jsonl` that was handed over when it is larger than the largest file of the definitions, and say that its folder can be moved out of the results folder, or that `--run` may still read one run. `check` in part 5 needs to know the run as well."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/test/report-command.test.ts, for part 5"
+what = """
+No test holds that `sonometer report` says something when the core stops. With `return { exitCode: 3 }` in place of `return stopped(error, largest(reading))` every test passes. The code as it is does say it. Every way to exit code 2 is held by a test."""
+fix = """
+The built package with a core that throws, as `withCore` in `check.test.ts` makes it.
+Tried: `exports.may_report = () => { throw new WebAssembly.RuntimeError("unreachable") };` at the end of `sonometer_wasm.js` gives the sentence and exit code 3."""
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/test/report-command.test.ts:385, and packages/sonometer/src/hashes.ts:9, for part 5"
+what = """
+Four small rules have no test. The code follows each of them.
+`-run=x` is told as "-run", and only `-r` is tried. An unknown option with a line break after its `=` is told without what stands there. `--json` writes a character that isn't safe to print as `\\u009b`, and only the test of `check` holds that. That `\\` separates folders in a path was in `adapter.ts` and `store.ts` before, and no test of the ones above held it there either. It is one function now, so one test is enough."""
+fix = 'A row for `-run=x`, one for `--live=a\nb`, a question with the character U+009B in it, and a file that the adapter lists as `prompts\desk.md`.'
+
+# What was called settled:
+#
+# - All six findings of CLI-0010-code-3.toml: what holds the other runs down is said, "with other models or parameters", the two missing
+#   tests, the live page, five rows in the plan, and `open` that lets go of the run before. Each was broken again, or read, and tried.
+# - The page called live comes from a run whose first record says `live`, through the command. It says "The calls cost $0.0006" and nowhere
+#   that nothing was spent.
+#
+# The points to attack:
+#
+# 1. Links, broken ones too, pipes, folders in place of a file, files in place of a folder, a closed folder at each level, a results folder
+#    or a listed file outside: each is named and none is opened. A file of 3 GB, which Node doesn't read, is told like one that is closed.
+# 2. Nothing. The core's sentences on a damaged line hold its number and never its text, and a listed path leads to a hash only.
+# 3. The five evals of the ferry office with each script that they take, 22 runs: the page and `--json` are what the run printed and what
+#    `report.json` holds, to the letter. The exit code differs only for a run that was stopped, which exits 1 as a run, as the plan says.
+#    A live run cut after its first line and after every fourth from there, 10 in all, and one with a torn last line, each had a report
+#    that says so.
+# 4. See the first three findings. Else each sentence held and said what to do.
+# 5. Empty, twice, with a line break, a character that turns the text, `__proto__`, `--no-json`, `--json=`, capital letters, a slash at the
+#    end: each has its sentence and exit code 2.
+# 6. Never run. The files on the disk had the same hashes before and after each of the 22 reports.
+# 7. The functions moved unchanged, and `store.ts` uses the same `names`. The tests of the adapter, the store and the run pass.
+# 8. Yes. The command goes through it, and one test calls its wrapper to try `open` after a refusal.
+#
+# The rules are in the core. The words fit the glossary, and the README and the help are true. The Intent is unchanged, nothing that Stephen
+# merges himself is in the diff, no dependency is new, and nothing private is in it. `names.test.ts` and `skills.test.ts` only have another
+# invented command, because `sonometer report` exists now.
+#
+# `pnpm verify` passed on this commit in my own session: 953 Rust tests, and 648 of 650 TypeScript tests with two skipped. `check` is green
+# on the commit, and `main` is still ab20a2e, where the branch starts.

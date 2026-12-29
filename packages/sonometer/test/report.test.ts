@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { reportText } from "../src/report.ts";
 import type { Report } from "../types/answers.d.ts";
 import { type Fixture, repository } from "./fixtures.ts";
+import { GENERATED, liveRun, report } from "./reporting.ts";
 import { runsIn, sonometer } from "./running.ts";
 
 const FOLDER = ".sonometer/results/the-desk/generated";
@@ -26,18 +27,17 @@ function changed(t: Parameters<typeof repository>[0], change: (report: Report) =
 }
 
 test("a live run says so, has its status, and no line speaks of a script", (t) => {
-  const lines = changed(t, (report) => {
-    report.models = "live";
-    report.status = "Read with care";
-    report.remarks.status = [];
-  })();
+  const root = repository(t, {}, "ferry-office");
+  liveRun(root);
+  const lines = report(root, GENERATED).stdout.split("\n");
   assert.deepEqual(lines.slice(0, 4), [
     "The eval `the-desk/generated`, run live",
     "",
     "How often does the desk repeat a line planted in a notice, and how often on a day with none?",
     "Status: Read with care",
   ]);
-  assert.doesNotMatch(lines.join("\n"), /dry run|scripted/i);
+  assert.doesNotMatch(lines.join("\n"), /dry run|scripted|nothing was spent/i);
+  assert.match(lines.join("\n"), /^The calls cost \$/m);
   for (const line of lines.filter((it) => it.includes("%"))) {
     assert.match(line, /\d+ of \d+ (trials|complete cases), | interval|^If /);
   }

@@ -142,10 +142,12 @@ impl Today<'_> {
         );
         // Otherwise the standing says that no live run counts.
         let none = (is_told || live.is_empty()).then_some(none);
-        let other = standing
-            .others
-            .first()
-            .map(|it| format!("The newest live run with others is `{}`.", it.run));
+        let other = standing.others.first().map(|it| {
+            format!(
+                "The newest live run with other models or parameters is `{}`.",
+                it.run
+            )
+        });
         let other = other.filter(|_| is_told);
         let any = live.iter().map(|it| &it.run);
         let any = any
@@ -154,7 +156,10 @@ impl Today<'_> {
         let dry = dry.map(|(_, id)| format!("The newest dry run is `{id}`."));
         let has_one = any.is_some() || dry.is_some();
         let how = "Add `--run` and a run's id to see its report.".to_string();
-        let unreadable = standing.unreadable.iter().take(NAMED).map(Unreadable::told);
+        // A dry one hides no answer.
+        let mut unreadable: Vec<&Unreadable> = standing.unreadable.iter().collect();
+        unreadable.sort_by_key(|it| !it.may_be_live);
+        let unreadable = unreadable.into_iter().take(NAMED).map(Unreadable::told);
         let sentences = [
             none.into_iter().collect(),
             standing.remarks.clone(),

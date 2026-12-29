@@ -95,7 +95,7 @@ impl Today<'_> {
         }
         let (run, mut reported) = own.unzip();
         let mut remarks = Vec::new();
-        remarks.extend(until_read(&hidden, run.is_some()));
+        remarks.extend(until_read(&hidden, run.is_some(), !others.is_empty()));
         if configured.is_none() && !live.is_empty() {
             remarks.push("The definition does not tell which models and parameters are its own, so no run counts for the status.".into());
         }
@@ -148,7 +148,7 @@ fn in_short(
 }
 
 /// What these folders keep from being known, and until when.
-fn until_read(hidden: &[String], has_run: bool) -> Option<String> {
+fn until_read(hidden: &[String], has_run: bool, has_others: bool) -> Option<String> {
     if hidden.is_empty() {
         return None;
     }
@@ -167,7 +167,12 @@ fn until_read(hidden: &[String], has_run: bool) -> Option<String> {
         [_] => "that folder",
         _ => "each of these folders",
     };
+    // With a run of its own, `so` says it.
+    let others = match has_others && !has_run {
+        true => " Until then no run here has a better status than `Read with care`.",
+        false => "",
+    };
     Some(format!(
-        "What is in {what} {so} until {these} is moved out of the results folder or can be read again."
+        "What is in {what} {so} until {these} is moved out of the results folder or can be read again.{others}"
     ))
 }

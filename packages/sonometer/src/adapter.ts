@@ -1,20 +1,19 @@
 // Loads the adapter of an eval, and finds out what it has. The core knows what
 // the eval needs, and says what is wrong.
-import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import type { Adapter, ByCode, Case, Parameters } from "../types/adapter.d.ts";
 import type {
   AdapterNeeds,
   FoundAdapter,
-  ListedPlace,
   Made,
   OwnEntry,
   Reading,
   Seen,
   SoughtTexts,
 } from "../types/answers.d.ts";
-import { adapterNeeds, asJson, fileHash, judgedAdapter } from "./core.ts";
+import { adapterNeeds, asJson, judgedAdapter } from "./core.ts";
 import { type Clock, runPiece, said } from "./errors.ts";
+import { hashed, listedFile, names } from "./hashes.ts";
 import { find } from "./places.ts";
 
 /** What the adapter has for one of the eval's own assertions. */
@@ -48,9 +47,6 @@ type Parts = {
   files: string[] | undefined;
 };
 
-/** The core has it that both of these separate folders. */
-const names = (path: string) => path.split(/[\\/]/);
-
 /** What Node said of a file that it doesn't load. */
 function notLoaded(error: unknown): FoundAdapter {
   let has_other_syntax = false;
@@ -61,27 +57,6 @@ function notLoaded(error: unknown): FoundAdapter {
     // Null has no code, and something odd throws when it is asked. Node throws neither.
   }
   return { not_loaded: { said: said(error), has_other_syntax } };
-}
-
-function hashed(file: string): string | undefined {
-  let content: Buffer;
-  try {
-    content = readFileSync(file);
-  } catch {
-    return undefined;
-  }
-  return fileHash(content);
-}
-
-function listedFile(root: string, path: string): { place: ListedPlace; hash?: string } {
-  const place = find(root, names(path));
-  if (place === "missing") return { place };
-  if ("blocked" in place) {
-    return { place: place.blocked === "leads_outside" ? "leads_outside" : "cannot_read" };
-  }
-  // Reading from a pipe would wait for ever.
-  const hash = place.stats.isFile() ? hashed(place.at) : undefined;
-  return hash === undefined ? { place: "cannot_read" } : { place: "read", hash };
 }
 
 /** Whatever stands there, since nothing has checked it yet. */

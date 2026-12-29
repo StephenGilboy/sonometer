@@ -118,8 +118,8 @@ test("a skill names only what exists, and no word that the glossary has replaced
     const withShown = { ...names, paths: new Set([...names.paths, ...shown]) };
     assert.deepEqual(wrongNames(skill(name), withShown), [], name);
     assert.deepEqual(replacedWords(skill(name)), [], name);
-    assert.deepEqual(wrongNames(`${skill(name)}\n\`sonometer report\`\n`, withShown), [
-      "sonometer report",
+    assert.deepEqual(wrongNames(`${skill(name)}\n\`sonometer compare\`\n`, withShown), [
+      "sonometer compare",
     ]);
     assert.deepEqual(replacedWords(`${skill(name)} An actor.`), ["actor"]);
   }

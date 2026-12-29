@@ -53,7 +53,7 @@ Exit code 3: there is no answer, or it couldn't be written or printed.`,
     const root = realpathSync(process.cwd());
     const reading = readRepository(root);
     try {
-      if (asked.eval === undefined) return refuse([noEval(reading)]);
+      if (asked.eval === undefined) return refuse([noEval(reading, "Name the eval to run.")]);
     } catch (error) {
       return stopped(error, largest(reading));
     }
@@ -66,11 +66,11 @@ const refuse = (sentences: string[]): Outcome => ({
   exitCode: 2,
 });
 
-function noEval(reading: Reading): string {
+export function noEval(reading: Reading, advice: string): string {
   const ids = check(reading).evals.map(({ id }) => `\`${id}\``);
   return ids.length === 0
-    ? "Name the eval to run. There are none that can be read, and `sonometer check` says why."
-    : `Name the eval to run. There are: ${ids.join(", ")}.`;
+    ? `${advice} There are none that can be read, and \`sonometer check\` says why.`
+    : `${advice} There are: ${ids.join(", ")}.`;
 }
 
 type Asked = { eval: string | undefined; script: string; models: string[] };

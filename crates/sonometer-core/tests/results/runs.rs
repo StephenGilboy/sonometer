@@ -238,6 +238,24 @@ fn the_report_names_five_folders_at_most_and_none_that_is_only_a_dry_run() {
     assert!(remarks[2].contains("/20261236T"));
 }
 
+#[test]
+fn without_a_report_it_explains_five_folders_and_first_those_that_may_be_live() {
+    let id = |day: u32| format!("2026123{day}T190200Z-aaaa");
+    let mut runs = Runs::new(RESULTS);
+    runs.not_opened(EVAL, Some(&id(0)), NoRecords::Missing);
+    for day in 1..=5 {
+        let mut torn = lines(&id(day), dry);
+        torn[1] = "{\n".into();
+        runs.found(EVAL, &id(day), torn.concat().as_bytes());
+    }
+    let Err(sentences) = newest_in(&now(), &runs) else {
+        unreachable!("none can be read")
+    };
+    let folders = sentences[2..].iter().filter_map(|it| it.split('`').nth(1));
+    let expected = [0, 5, 4, 3, 2].map(|day| folder(&id(day)));
+    assert_eq!(folders.collect::<Vec<_>>(), expected);
+}
+
 const NONE: &str =
     "No live run of `the-chat/planted-text` has the models and parameters of its definition.";
 const HOW: &str = "Add `--run` and a run's id to see its report.";
@@ -267,6 +285,13 @@ fn without_a_live_run_it_names_the_newest_dry_one() {
         unreachable!("it can't be read")
     };
     assert_eq!((&*sentences[0], sentences.len()), (NONE, 2));
+
+    // Nor is it silent when nobody can tell the definition's models.
+    let untold = eval_now(&[("roles.target.model", json!(7))]);
+    assert_eq!(
+        newest_in(&untold, &Runs::new(RESULTS)),
+        Err(vec![NONE.into()])
+    );
 }
 
 #[test]
@@ -283,7 +308,7 @@ fn without_a_run_of_the_definitions_own_models_it_names_the_newest_live_one() {
         (LATER, other(LATER, "model-c", "18")),
         (LIVE, other(LIVE, "model-b", "19")),
     ]);
-    let others = format!("The newest live run with others is `{LIVE}`.");
+    let others = format!("The newest live run with other models or parameters is `{LIVE}`.");
     assert_eq!(
         newest_in(&now(), &runs),
         Err(vec![NONE.into(), others, HOW.into()])

@@ -326,6 +326,14 @@ fn a_run_that_cannot_be_read_may_be_the_only_live_one() {
     let it = standing_in(&now(), &[sound()], &["a", "b", "c", "d", "e", "f"]);
     let six = "What is in 6 folders that can't be read may be newer";
     assert!(it.remarks[0].starts_with(six));
+
+    // What it does to a run with other models is said, too.
+    let other = at(sound(), "other", "09:00", with_model("for-nothing"));
+    let it = standing_in(&now(), &[other], &["torn"]);
+    assert_eq!((it.status, it.others[0].status), (NotRunYet, ReadWithCare));
+    let held = "Until then no run here has a better status than `Read with care`.";
+    let one = format!("What is in `{torn}` {may_be} that folder {more} {held}");
+    assert_eq!(it.remarks, [one]);
 }
 
 fn folder(id: &str) -> String {

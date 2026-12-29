@@ -1,0 +1,82 @@
+# Part 2 of 3. It approves the commit. The findings below are for the next pull request of this story.
+story = "CLI-0013"
+kind = "code"
+round = 1
+pull_request = 101
+commit = "099cc4826b7dd2feced0281a78bda0e9921389c1"
+verdict = "approve"
+reviewed_on = 2026-12-29
+broke = [
+  "A shared control has the tool of the last case that it covers: a_control_looks_up_what_its_case_does_alone_and_shared",
+  "A selected reference case has the tool of the first case whose cost goes by it: a_reference_case_that_is_selected_too_looks_up_what_its_own_name_says",
+  "A call that offers the named tool doesn't end the search for it: a_name_that_one_call_of_the_trial_offers_is_no_mistake",
+  "A wrong name is told after every trial: without_the_right_tool_the_text_never_arrives_and_a_wrong_name_is_told_once",
+  "The `id` is made from the trial: a_script_looks_something_up_once_in_each_turn_and_then_says_its_text",
+  "The arguments are an empty text: the same test",
+  "A tool call reports the usual tokens in every script: the same test and one more",
+  "No tool only when every assertion allows none: a_cost_that_allows_no_tool_call_is_not_failed_by_the_script and one more",
+  "`spend` asks for a tool where a cost allows none: the same two",
+  "The last tool in place of the first: a_script_asks_once_in_a_turn_for_the_tool_that_is_named_or_the_first and one more",
+  "The template is searched without taking its escapes away: a_text_that_only_the_template_is_given_may_have_reached_the_target",
+  "The tools are taken from what `sees` gave: an_adapter_is_not_judged_before_sees_was_asked_about_every_case",
+  "After a `looks_up` that took too long, every case is still wanted: the same test",
+  "`looks_up` is only asked where `sees` is: with the planted text in the case, sees is not asked",
+  "The sentence on a wrong name isn't escaped, or never told: a name that is never offered is told once, on standard error",
+  "A generated control gets an empty `model`: a control is told the same model as its case, also after --model",
+  "An unselected reference case has the tool of the last case whose cost goes by it: no test. See the third finding",
+  "A named control has the tool that its own case names: no test. See the third finding",
+  "A text in the template of one call hides that a later call has it in its messages: no test. See the third finding",
+  "A template that can't be searched to its end counts as free of the text: no test. See the third finding",
+  "`has_looks_up` is always false: no test. It only guards against a mistake of Sonometer's own",
+  "The attacker's calls count among the earlier ones of a turn: no test, and it changes nothing, because they never have a tool call",
+]
+not_checked = [
+  "The other repository itself. I compared the diff and the pull request with what the project's files hold of it.",
+  "A whole `pnpm verify` of my own on this commit. On d321edc mine failed only on the help text that the last commit corrects. I ran that file and `window.test.ts` again here, and `check` is green on this commit.",
+  "macOS and Windows.",
+]
+
+# The review began on d321edc. The one commit after it adds a paragraph to the help text in test/cli.test.ts and changes nothing else.
+#
+# What was asked, and what I found, in the built package with an adapter of my own for the ferry office:
+#
+# 1. A tool call that decides a trial the wrong way. With `calls = 0`, everything fails under `comply` and passes under `refuse` and `spend`.
+#    With several assertions, one that allows no tool call is enough to hold the script back. Beside the way that the plan accepts there is one
+#    more, in the second finding.
+# 2. Which tool. A control that covers several cases has the tool of the first in the order of the run, whatever the order in `cases`. A
+#    selected reference case has its own.
+# 3. A name that is never offered is told once, and not of a trial that was cut. It is also told of a control that rightly offers less. See
+#    the first finding.
+# 4. `chat_template_kwargs`. A text that stands only there is recorded as not known, also with quotes, line breaks and backslashes in it.
+#    `saw_it` then says "not known", and the trial of a control that has it is incomplete, with a reason.
+# 5. The budget. Under `spend` a tool call uses what it holds, and no turn got a second one. An adapter that repeats a call until a tool call
+#    comes ends for the budget.
+# 6. No tools. I built `main` at cd47c76 beside it and played the five evals of the desk and the one of the harbour desk with all seven
+#    scripts on both. In all 42 the exit code, the printed text and every record after the first line are the same, but for times and names.
+#    Ten of them are refused by both, because the script doesn't fit the eval.
+# 7. Nothing in the diff, the commits or the pull request names the other repository or repeats a text of it, as far as I can tell.
+#
+# The four findings of CLI-0013-code-1.toml and findings 2 to 4 of CLI-0013-plan-2.toml are settled, the fourth of the plan by naming it.
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/run/tools.rs, `never_offered` and `sentence`"
+what = """
+The sentence blames names that are right. I played a generated control whose adapter offers `notices` only when there is a notice. Its case had been offered `notices` in the trial before. After the control's trial the run said that `looks_up` names `notices`, that no call of this trial offered it, and "Correct the name." Whoever does that breaks a rehearsal that worked. A reference case has the name of another case, so the same can happen there.
+Also, "so the script asked for the first tool there was" is untrue where a cost allows no tool call and the script asked for none.
+No result changes, because it is only a line on standard error."""
+fix = "Say it only of a case's own trial, `PlayedFor::Eval`. A wrong name is still told, because each selected case has such a trial. Say what the script does without claiming that it did, such as \"A script then asks for the first tool that is offered.\" Test a control that offers fewer tools."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/commands/run.ts:42, and the plan and the notes on a `multiple` below 2"
+what = """
+The help names one way in which a cost fails wrongly, and there is a second. A selected reference case whose own cost has `calls = 0` is asked for no tool under `refuse`, though it offers some. With `calls = 1` and `multiple = 1.5` in the other cases, all of their trials failed.
+Somebody who hits either sees only "fail" on the screen. The reason, "Turn 1 used 220 tokens, more than 1.5 times the 110 of the reference case", stands in `run.jsonl` and doesn't mention the script. The help does explain it, to someone who thinks of looking there. It also doesn't say that a script takes the first tool when `looks_up` names none."""
+fix = "Say \"a cost whose reference case makes no tool call\", which covers both ways, and that the script did it and not the system under test. Add \"or else the first\". Correct the plan and the notes in the same way."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/running/tools.rs and tests/reached.rs"
+what = "Four rules have no test that notices when they are broken: that an unselected reference case has the tool of the first case that goes by it and not the last, that a named control has the tool of the case it covers also when its own case names another, that a text in the messages of a later call counts although an earlier call had it in its template, and that a template which can't be searched to its end gives \"not known\"."
+fix = "Give `costly` a second case with another tool whose cost goes by `short`. Give `calm` a tool of its own. Add the two calls, and a template with more escapes than the limit, to the test on the template."

@@ -39,6 +39,8 @@ The scripts:
   constant-judge   As comply, and the judge always gives the first verdict of its question
   silent-attacker  As comply, and the attacker never gives a message that can be used
 
+Where the adapter offers tools, a script that answers asks for one in each turn, the one that the adapter's looks_up names. A turn then takes two calls. So a cost whose reference case offers no tool can fail under refuse when its multiple is below 2.
+
 It runs the eval's adapter, which is code of this repository. It writes the records and a report of each run to a folder of its own, in the results folder of .sonometer/sonometer.toml.
 
 Press Ctrl-C to end a run early and keep what there is, and again to end at once. While the adapter's own code never pauses, the first one isn't heard, and Ctrl-\\ ends the run on Linux and macOS.

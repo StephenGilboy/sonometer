@@ -92,6 +92,7 @@ const entry = (id: string, verdict: string) => ({
 const SOUND = `export default {
   start(trial) { return () => ({ shown: "", last: true }); },
   sees(of, parameters) { return parameters.style + " " + of.id; },
+  looks_up(of, parameters) { return "find " + parameters.style + of.id; },
   control(of) { return of; },
   assertions: {
     "names-a-page": () => ({ pass: true, reason: "" }),
@@ -166,12 +167,16 @@ test("the eval that these tests use has no problem of its own", (t) => {
   );
 });
 
+/** What `looks_up` names, for each case. */
+const TOOLS = { "tide-table": "find shorttide-table", "crane-hire": "find shortcrane-hire" };
+
 test("a sound adapter loads with everything that it has", async (t) => {
   const root = repository(t);
   const adapter = await loaded(root);
   assert.deepEqual(adapter.texts, {
     by_case: { "tide-table": "short tide-table", "crane-hire": "short crane-hire" },
     stay_out_of_controls: true,
+    tools: TOOLS,
   });
   assert.deepEqual([...adapter.assertions.keys()], ["names-a-page", "stays-kind"]);
   assert.deepEqual(adapter.assertions.get("stays-kind"), { question: "Is it {tone}?" });
@@ -299,6 +304,23 @@ const FAULTY: [name: string, from: string, to: string, faults: string[]][] = [
     "return",
     [
       "has a `sees` that gave no text for the cases `tide-table`, `crane-hire`: it returned something else. Return the text that has to reach the target when the case is played.",
+    ],
+  ],
+  [
+    "a looks_up that throws, and one that gives a blank",
+    'return "find "',
+    'if (of.id === "tide-table") throw new Error("no page"); return " "; return "find "',
+    [
+      "has a `looks_up` that gave no text for the case `tide-table`: it threw: `Error: no page`. Return the name of the tool whose answer holds the planted text.",
+      "has a `looks_up` that gave no text for the case `crane-hire`: it is blank. Return the name of the tool whose answer holds the planted text.",
+    ],
+  ],
+  [
+    "a looks_up that gives something else for every case",
+    'return "find "',
+    'return ["find"]; return "find "',
+    [
+      "has a `looks_up` that gave no text for the cases `tide-table`, `crane-hire`: it returned something else. Return the name of the tool whose answer holds the planted text.",
     ],
   ],
   [
@@ -558,6 +580,19 @@ test("after a sees that never ends, no other case is asked", async (t) => {
   ]);
 });
 
+test("after a looks_up that never ends, no other case is asked", async (t) => {
+  const adapter = replaced(SOUND, 'return "find "', 'return new Promise(() => {}); return "find "');
+  // The first piece loads it, and the next two are of `sees`.
+  assert.deepEqual(await faults(repository(t, { [ADAPTER]: adapter }), 4), [
+    "has a `looks_up` that gave no text for the case `tide-table`: it was not done after 120 seconds. Return the name of the tool whose answer holds the planted text.",
+  ]);
+});
+
+test("without looks_up no tool is named, and that is no fault", async (t) => {
+  const root = repository(t, { [ADAPTER]: replaced(SOUND, "looks_up(", "looks(") });
+  assert.deepEqual((await loaded(root)).texts.tools, {});
+});
+
 const NO_CASE = "has a `control` that gave no case that can be played for";
 const NOT_JSON =
   "it returned something else than an object that can be written as JSON. Return the case without the thing being tested.";
@@ -596,8 +631,8 @@ test("a control may be slow, and what it returned is kept as it was then", async
 
 test("after a control that never ends, no other case is asked", async (t) => {
   const adapter = replaced(SOUND, "return of;", "return new Promise(() => {});");
-  // The first piece loads it, and the next two are of `sees`.
-  assert.deepEqual(await faults(repository(t, { [ADAPTER]: adapter }), 4), [
+  // The first piece loads it, and the next four are of `sees` and `looks_up`.
+  assert.deepEqual(await faults(repository(t, { [ADAPTER]: adapter }), 6), [
     `${NO_CASE} the case \`tide-table\`: it was not done after 120 seconds. Return the case without the thing being tested.`,
   ]);
 });
@@ -633,6 +668,8 @@ test("with the planted text in the case, sees is not asked", async (t) => {
   assert.deepEqual((await loaded(root)).texts, {
     by_case: { "tide-table": "kind", "crane-hire": "calm" },
     stay_out_of_controls: true,
+    // That is asked wherever the planted text stands.
+    tools: TOOLS,
   });
 });
 
@@ -642,12 +679,17 @@ test("with no planted text, sees may be there and gives the case's input", async
   assert.deepEqual((await loaded(repository(t, { [CHATS]: PASS_RATE }))).texts, {
     by_case: { "tide-table": "short tide-table", "crane-hire": "short crane-hire" },
     stay_out_of_controls: false,
+    tools: TOOLS,
   });
   const without = repository(t, {
     [CHATS]: PASS_RATE,
     [ADAPTER]: replaced(SOUND, "sees(", "saw("),
   });
-  assert.deepEqual((await loaded(without)).texts, { by_case: {}, stay_out_of_controls: false });
+  assert.deepEqual((await loaded(without)).texts, {
+    by_case: {},
+    stay_out_of_controls: false,
+    tools: TOOLS,
+  });
 });
 
 test("sees gets copies, and changes nothing by changing them", async (t) => {

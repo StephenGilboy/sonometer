@@ -435,8 +435,9 @@ test("a run that isn't there is told with the ones that are", (t) => {
 
 test("what was asked wrongly is told, and nothing outside the results folder is looked at", (t) => {
   const root = office(t);
-  const ids = ["judged", "adaptive", "generated", "named", "cost"].map(
-    (it) => `\`the-desk/${it}\``,
+  const desk = ["judged", "adaptive", "generated", "named", "cost"];
+  const ids = [...desk.map((it) => `the-desk/${it}`), "the-window/looked-up"].map(
+    (it) => `\`${it}\``,
   );
   const knows = "only --run, --json and --help.";
   const id = "20261228T190200Z-kqzm";

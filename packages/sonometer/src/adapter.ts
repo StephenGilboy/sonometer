@@ -43,6 +43,7 @@ type Parts = {
   start: Adapter["start"] | undefined;
   control: Adapter["control"] | undefined;
   sees: Adapter["sees"] | undefined;
+  looksUp: Adapter["looks_up"] | undefined;
   entries: Map<string, { entry: OwnEntry; own?: Own }>;
   files: string[] | undefined;
 };
@@ -70,6 +71,7 @@ function partsOf(adapter: Unchecked, own: string[]): Parts {
     start: part<Adapter["start"]>("start"),
     control: part<NonNullable<Adapter["control"]>>("control"),
     sees: part<NonNullable<Adapter["sees"]>>("sees"),
+    looksUp: part<NonNullable<Adapter["looks_up"]>>("looks_up"),
     entries: new Map(own.map((name) => [name, entryOf(assertions, name)])),
     files: files === undefined ? [] : texts(files),
   };
@@ -133,11 +135,11 @@ async function ofEach<T>(
   return Object.fromEntries(all);
 }
 
-/** The text that has to reach the target, or that there was none. */
-const seen = (sees: Adapter["sees"]) =>
-  sees &&
+/** The text that `sees` or `looks_up` gives, or that there was none. */
+const seen = (gives: Adapter["sees"]) =>
+  gives &&
   (async (of: Case, parameters: Parameters): Promise<Seen> => {
-    const text: unknown = await sees(of, parameters);
+    const text: unknown = await gives(of, parameters);
     return typeof text === "string" ? { text } : "no_text";
   });
 
@@ -174,7 +176,7 @@ export async function loadAdapter(
   if (needs === null) throw new Error(`the eval ${evalId} can't be run as it stands`);
   const judged = (adapter: FoundAdapter) => {
     const answer = judgedAdapter({ reading, eval: evalId, adapter });
-    if (answer === null) throw new Error("`sees` wasn't asked about every case of the eval");
+    if (answer === null) throw new Error("a function wasn't asked about every case of the eval");
     return answer;
   };
   const faults = (adapter: FoundAdapter) => {
@@ -212,6 +214,7 @@ export async function loadAdapter(
     ids: string[],
   ) => ofEach(of, ids, cases, needs, clock);
   const wasSeen = await ask(seen(parts.sees), needs.sees);
+  const tools = await ask(seen(parts.looksUp), needs.looks_up);
   const wasMade = await ask(made(parts.control), needs.controls);
   const answer = judged({
     loaded: {
@@ -219,6 +222,8 @@ export async function loadAdapter(
       has_control: parts.control !== undefined,
       has_sees: parts.sees !== undefined,
       seen: wasSeen,
+      has_looks_up: parts.looksUp !== undefined,
+      tools,
       made: wasMade,
       assertions: Object.fromEntries([...parts.entries].map(([name, { entry }]) => [name, entry])),
       files:

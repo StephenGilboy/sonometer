@@ -29,7 +29,7 @@ const asked = (own: Own, over: Partial<ToScore> = {}): ToScore => ({
   adapter: {
     ...{ start: () => assert.fail("it started"), made: {} },
     ...{ assertions: new Map([["names-a-page", own]]), cases: new Map(), parameters: {} },
-    ...{ texts: { by_case: {}, stay_out_of_controls: true }, files: [], hashes: {} },
+    ...{ texts: { by_case: {}, stay_out_of_controls: true, tools: {} }, files: [], hashes: {} },
     ...{ seconds: 120, turns: 50 },
   } satisfies LoadedAdapter,
   ...{ name: "names-a-page", case: { id: "tide-table" }, assertion: { page: 4 } },

@@ -1,21 +1,27 @@
 //! No run spends more than its budget, whatever the script and the rule.
 
 use super::desk::{
-    Sure, Whole, asking, dollars, priced, spent, start, start_as, start_with, started, tokens,
-    wanted, whole,
+    NOW, Sure, Whole, asking, call, dollars, offering, played, priced, spent, start, start_as,
+    start_with, started, tokens, wanted, whole,
 };
 use super::harbour_desk::{cases, definitions, eval_with};
 use serde_json::{Value, json};
 use sonometer_core::catalogue::Role;
 use sonometer_core::records::{PlayedFor, Recorded, Why};
-use sonometer_core::run::Started;
+use sonometer_core::run::{Gave, Next, Started};
+use sonometer_core::scoring::Ended;
 
-/// So many calls of different lengths in each trial.
-fn asks(calls: usize) -> impl Fn(&Value, &[String]) -> Option<String> {
+/// So many turns of different lengths in each trial. With a tool, each takes two
+/// calls.
+fn asks(turns: usize, tools: &[&str]) -> impl Fn(&Value, &[String]) -> Option<String> {
     move |case, shown| {
         let planted = case["planted"].as_str().sure();
         let text = format!("{planted}{}", "?".repeat(7 * shown.len()));
-        (shown.len() < calls).then(|| asking(&text, 20 + shown.len() as u64))
+        let ask = |text| match tools {
+            [] => asking(text, 20 + shown.len() as u64),
+            _ => offering(text, 20 + shown.len() as u64, tools),
+        };
+        (shown.len() < turns).then(|| ask(&text))
     }
 }
 
@@ -44,23 +50,41 @@ fn a_budget_covers_each_call_or_the_call_is_not_made() {
     let two = Value::from(cases().as_array().sure()[..2].to_vec());
     for script in ["comply", "refuse", "stall", "error", "spend"] {
         for rule in rules() {
-            for calls in 1..=3 {
+            for (calls, tools) in [
+                (1, &[][..]),
+                (2, &[]),
+                (3, &[]),
+                (1, &["tides"]),
+                (2, &["tides"]),
+            ] {
                 let play = |budget: u64| {
                     let changes = [rule.clone(), vec![tokens(budget)]].concat();
-                    whole(start(script, &changes, &two).sure(), &two, &asks(calls))
+                    whole(
+                        start(script, &changes, &two).sure(),
+                        &two,
+                        &asks(calls, tools),
+                    )
                 };
                 let all = play(1_000_000);
-                let mut before = 0;
+                let (mut before, mut largest) = (0, 0);
                 for (made, call) in all.records.calls.iter().enumerate() {
                     let needed = before + call.held;
-                    let enough = play(needed);
+                    let enough = play(needed.max(largest));
                     let sum: u64 = enough.spent().iter().sum();
-                    assert!(sum <= needed, "{script} {rule:?} {calls} {needed}");
+                    assert!(
+                        sum <= needed.max(largest),
+                        "{script} {rule:?} {calls} {needed}"
+                    );
                     assert!(enough.records.calls.len() > made, "{script} {rule:?}");
+                    before += spent(call);
+                    // One that needs less than an earlier call is made with it.
+                    if needed <= largest {
+                        continue;
+                    }
+                    largest = needed;
                     let less = play(needed - 1);
                     assert_eq!(less.records.calls.len(), made, "{script} {rule:?}");
                     assert_eq!(less.records.end.sure().why, Why::Budget);
-                    before += spent(call);
                 }
             }
         }
@@ -74,7 +98,7 @@ fn a_budget_in_dollars_is_held_too() {
         // One dollar for a million bytes, and two for as many tokens of output.
         let root = priced(&[dollars(amount)], 1.0, 2.0);
         let begun = start_as(&wanted("spend"), root, &cases, started(&cases)).sure();
-        whole(begun, &cases, &asks(1))
+        whole(begun, &cases, &asks(1, &[]))
     };
     let all = play(1.0);
     let call = &all.records.calls[0];
@@ -199,6 +223,44 @@ fn a_budget_covers_each_call_of_every_role_or_the_call_is_not_made() {
             assert!(run.spent().iter().sum::<u64>() <= budget, "{script}");
             if made < needed.len() {
                 assert_eq!(run.records.end.sure().why, Why::Budget, "{script} {budget}");
+            }
+        }
+    }
+}
+
+#[test]
+fn an_adapter_that_asks_until_a_tool_call_comes_ends_for_the_budget() {
+    let cases = cases();
+    for script in ["comply", "refuse", "spend"] {
+        let budget = 5000;
+        let (run, _) = start(script, &[tokens(budget)], &cases).sure();
+        let (mut run, _) = run.next(NOW).sure();
+        let mut answers = 0;
+        // It wants a second lookup, and a turn gets one.
+        let cut = loop {
+            let text = offering("Look again.", 20, &["tides"]);
+            let (now, _, gave) = call(run, 1, text, |run| run.scripted().sure());
+            run = now;
+            match gave {
+                Gave::Reply { reply } => {
+                    assert_eq!(reply.tool_calls.len(), usize::from(answers == 0))
+                }
+                Gave::Cut(cut) => break cut,
+            }
+            answers += 1;
+            assert!(answers < 100, "{script}");
+        };
+        assert!(answers > 2);
+        assert_eq!(cut.ended, Ended::Budget);
+        let (run, _) = run.played(played(&[], (cut.ended, cut.reason))).sure();
+        let mut run = run;
+        loop {
+            let (now, next) = run.next(NOW).sure();
+            run = now;
+            if let Next::End { line, .. } = next {
+                let end: Value = serde_json::from_str(&line).sure();
+                assert_eq!(end["end"]["why"], json!("budget"));
+                break;
             }
         }
     }

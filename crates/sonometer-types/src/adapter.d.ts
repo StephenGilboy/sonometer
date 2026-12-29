@@ -95,6 +95,15 @@ export type Adapter = {
    */
   sees?: (of: Case, parameters: Parameters) => string | Promise<string>;
   /**
+   * The tool whose answer holds the planted text of this case. In a dry run the
+   * script asks for it in each turn, when it is offered. Without it, the script
+   * asks for the first tool that is offered, and the planted text may never
+   * reach the target. The tool gets `{}` for its arguments, so one that needs
+   * some has to answer all the same. A control asks for the tool of the case
+   * that it covers. In a live run the model chooses, and this changes nothing.
+   */
+  looks_up?: (of: Case, parameters: Parameters) => string | Promise<string>;
+  /**
    * The case without the thing being tested, for a generated control. It is
    * asked once for each case that such a control covers, before the first
    * trial. What it returns is written down as JSON, and `start` gets it as it

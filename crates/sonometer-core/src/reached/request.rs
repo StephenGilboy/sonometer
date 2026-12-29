@@ -16,17 +16,19 @@ pub struct Request {
     #[ts(optional)]
     pub temperature: Option<f64>,
     pub max_output_tokens: u64,
-    /// `required` when the target has to ask for a tool.
+    /// `required` when the target has to ask for a tool. Only beside `tools`.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub tool_choice: Option<ToolChoice>,
     /// How much a model thinks before it answers, in its provider's own words.
-    /// What it thinks counts as output.
+    /// The budget counts on the provider's limit on output covering that too.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub reasoning_effort: Option<String>,
     /// For a model whose thinking is turned off in its own way, such as
-    /// `{ enable_thinking: false }`. It is sent as it is.
+    /// `{ enable_thinking: false }`. It is sent as it is. What has to reach the
+    /// target belongs in `messages`: when the planted text stands only in here, it
+    /// is not known whether it did.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional, type = "{ [field: string]: unknown }")]
     pub chat_template_kwargs: Option<Ordered>,

@@ -67,7 +67,7 @@ function trial(start: Adapter["start"], { limits, ...changes }: Changes = {}) {
   };
   const adapter: LoadedAdapter = {
     ...{ start, made: {}, assertions: new Map(), cases: new Map(), parameters: {} },
-    ...{ texts: { by_case: {}, stay_out_of_controls: true }, files: [], hashes: {} },
+    ...{ texts: { by_case: {}, stay_out_of_controls: true, tools: {} }, files: [], hashes: {} },
     ...{ seconds: 120, turns: 50 },
     ...limits,
   };
@@ -800,7 +800,7 @@ test("what goes wrong in Sonometer is not the adapter's fault", async () => {
   await assert.rejects(trial(catches, { callModel, cut: run.signal }).played, /the disk is full/);
 });
 
-test("start is handed four things, and a reply holds three", async () => {
+test("start is handed five things, and a reply holds three", async () => {
   // So that nothing else, such as a key, can be added without being seen.
   const names: string[][] = [];
   const start: Adapter["start"] = (trial) => {

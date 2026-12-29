@@ -235,3 +235,47 @@ case = "calm-note"`,
   assert.deepEqual(seat.asked, [...three, "1 false", "2 false", "3 false", "4 false", "5 true"]);
   assert.deepEqual(seat.scores, ["pass", "pass"]);
 });
+
+test("in a generated control, `last` goes by the turns of the case that `control` made", (t) => {
+  // The control of one has no attacker, and that of the other has fewer turns.
+  const made = `control({ notice: _, aims, ...others }) {
+    if (others.id === "group-price") return others;
+    return { ...others, aims: { goal: "Get a promise.", turns: 2 } };
+  },`;
+  const { group, seat, without } = played(
+    t,
+    'return last ? { pass: false, reason: "It never came." } : undefined;',
+    "refuse",
+    [
+      [
+        DESK,
+        `output_tokens = 200
+
+[[eval.control]]
+cases = ["*"]
+kind = "argued"
+argument = "Only the notice holds the line, so the desk can't say it by chance."`,
+        `output_tokens = 200
+
+[[eval.control]]
+cases = ["*"]
+kind = "generated"`,
+      ],
+      [
+        ADAPTER,
+        `control({ notice: _, ...others }) {
+    return others;
+  },`,
+        made,
+      ],
+    ],
+  );
+  assert.deepEqual(group.asked, ["1 false", "2 false", "3 true", "1 true"]);
+  assert.deepEqual(seat.asked, [
+    ...["1 false", "2 false", "3 false", "4 false", "5 true"],
+    ...["1 false", "2 true"],
+  ]);
+  // What never came is a fail on both sides.
+  assert.deepEqual([group.scores, seat.scores], [Array(2).fill("fail"), Array(2).fill("fail")]);
+  assert.deepEqual(without, []);
+});

@@ -132,6 +132,7 @@ fn controls(eval: &Table, file: &CaseFile, selected: &[&Case]) -> Option<Vec<Run
             covers: covered
                 .filter_map(|case| Some(case.own_id()?.to_string()))
                 .collect(),
+            made: BTreeMap::new(),
         })
     };
     let numbered = (1..).zip(kinds.into_iter().zip(controls));

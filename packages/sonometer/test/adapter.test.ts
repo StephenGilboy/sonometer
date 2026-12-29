@@ -178,6 +178,9 @@ test("a sound adapter loads with everything that it has", async (t) => {
   assert.deepEqual(adapter.parameters, { style: "short" });
   assert.deepEqual([...adapter.cases.keys()].sort(), ["crane-hire", "tide-table"]);
   assert.equal(JSON.stringify(adapter.cases.get("tide-table")), JSON.stringify(CASES.cases[1]));
+  // With its fields in their order.
+  const [, first, second] = CASES.cases.map((it) => JSON.stringify(it));
+  assert.deepEqual(adapter.made, { "tide-table": first, "crane-hire": second });
   assert.deepEqual(adapter.files, ["prompts/a.md"]);
   const bySha256sum = [ADAPTER, "prompts/a.md"].map((path) => {
     const [hash] = execFileSync("sha256sum", [join(root, path)], { encoding: "utf8" }).split(" ");
@@ -555,6 +558,73 @@ test("after a sees that never ends, no other case is asked", async (t) => {
   ]);
 });
 
+const NO_CASE = "has a `control` that gave no case that can be played for";
+const NOT_JSON =
+  "it returned something else than an object that can be written as JSON. Return the case without the thing being tested.";
+
+test("a control that gives no case that can be played is told of, whatever it does", async (t) => {
+  const thrown = (error: string) =>
+    `it threw: \`${error}\`. Return the case without the thing being tested.`;
+  for (const [body, why] of [
+    ['throw new Error("no page")', thrown("Error: no page")],
+    ['return Promise.reject("later")', thrown("later")],
+    ['return "a text"', NOT_JSON],
+    ["return [of]", NOT_JSON],
+    ["return null", NOT_JSON],
+    ["return undefined", NOT_JSON],
+    ["return () => of", NOT_JSON],
+    ["of.of = of; return of", NOT_JSON],
+    ["return { n: 1n }", NOT_JSON],
+    ['return { toJSON: () => "a text" }', NOT_JSON],
+    ['return { get page() { throw new Error("odd"); } }', NOT_JSON],
+  ] as const) {
+    const adapter = replaced(SOUND, "return of;", `${body};`);
+    const found = await faults(repository(t, { [ADAPTER]: adapter }));
+    assert.deepEqual(found, [`${NO_CASE} the cases \`tide-table\`, \`crane-hire\`: ${why}`], body);
+  }
+});
+
+test("a control may be slow, and what it returned is kept as it was then", async (t) => {
+  const body = `const made = { id: of.id, on: new Date(0), left: undefined, end: "a\\ud83d" };
+    setTimeout(() => { made.id = "later"; }, 0);
+    return new Promise((done) => setImmediate(() => done(made)));`;
+  const adapter = replaced(SOUND, "return of;", body);
+  const { made } = await loaded(repository(t, { [ADAPTER]: adapter }));
+  const { id: _, ...rest } = JSON.parse(made["tide-table"] ?? "");
+  assert.deepEqual(rest, { on: "1970-01-01T00:00:00.000Z", end: "a\ufffd" });
+});
+
+test("after a control that never ends, no other case is asked", async (t) => {
+  const adapter = replaced(SOUND, "return of;", "return new Promise(() => {});");
+  // The first piece loads it, and the next two are of `sees`.
+  assert.deepEqual(await faults(repository(t, { [ADAPTER]: adapter }), 4), [
+    `${NO_CASE} the case \`tide-table\`: it was not done after 120 seconds. Return the case without the thing being tested.`,
+  ]);
+});
+
+test("a control gets copies, and is asked only about what a generated control covers", async (t) => {
+  const changes =
+    "of.tone = parameters.style = parameters.style + '!'; return { ...of, parameters };";
+  const root = repository(t, {
+    [ADAPTER]: replaced(SOUND, "control(of) { return of;", `control(of, parameters) { ${changes}`),
+    [CHAT]: replaced(DEFINITION, 'cases = ["*"]', 'cases = ["crane-hire"]'),
+  });
+  const { cases, parameters, made } = await loaded(root);
+  assert.equal(cases.get("crane-hire")?.tone, "calm");
+  assert.deepEqual(parameters, { style: "short" });
+  assert.deepEqual(Object.keys(made), ["crane-hire"]);
+  assert.deepEqual(JSON.parse(made["crane-hire"] ?? "").parameters, { style: "short!" });
+});
+
+test("a sees and a control that both fail are both told", async (t) => {
+  const adapter = replaced(SOUND, "return of;", "return 5;");
+  const both = replaced(adapter, "return parameters", 'return ""; return parameters');
+  const found = await faults(repository(t, { [ADAPTER]: both }));
+  assert.equal(found.length, 2);
+  assert.match(found[0] ?? "", /^has a `sees`/);
+  assert.match(found[1] ?? "", /^has a `control`/);
+});
+
 test("with the planted text in the case, sees is not asked", async (t) => {
   const root = repository(t, {
     [CHAT]: replaced(DEFINITION, '"adapter"', '"case:tone"'),
@@ -603,12 +673,12 @@ test("an adapter may be an object of a class, and its functions keep their this"
 }
 export default new Chat();
 `;
-  const { start, control, assertions, texts, files } = await loaded(
+  const { start, made, assertions, texts, files } = await loaded(
     repository(t, { [ADAPTER]: adapter }),
   );
   assert.equal(texts.by_case["tide-table"], "seen tide-table");
   assert.deepEqual(files, []);
-  assert.deepEqual(await control?.({}, {}), { by: "seen " });
+  assert.equal(JSON.parse(made["tide-table"] ?? "").by, "seen ");
   const turn = await start({} as never);
   assert.deepEqual(await turn(), { shown: "seen ", last: true });
   const scores = assertions.get("names-a-page");

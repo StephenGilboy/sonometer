@@ -5,6 +5,7 @@ use sonometer_core::catalogue::{Control, Score, Scorer};
 use sonometer_core::records::Recorded::{NotRecorded, Recorded};
 use sonometer_core::records::*;
 use sonometer_core::scoring::Ended;
+use std::collections::BTreeMap;
 
 /// A run that selects these cases, each with one assertion.
 pub fn run_of(stopping: Stopping, cases: &[&str], controls: Vec<RunControl>) -> Run {
@@ -27,6 +28,13 @@ pub fn control(kind: Control, case: Option<&str>, covers: &[&str]) -> RunControl
         kind,
         case: case.map(str::to_string),
         covers: covers.iter().map(|it| it.to_string()).collect(),
+        made: match kind {
+            Control::Generated => covers
+                .iter()
+                .map(|it| (it.to_string(), format!("{{\"id\":\"{it}\"}}")))
+                .collect(),
+            Control::Named | Control::Argued => BTreeMap::new(),
+        },
     }
 }
 

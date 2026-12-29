@@ -325,13 +325,20 @@ function beside({ metric, comparison }: Figures): string[] {
   ];
 }
 
-function share({ counts: { incomplete }, found }: Tally): string {
-  const isRate = typeof found !== "string";
-  // Beside a share of cases, what is incomplete is still a trial.
-  const what =
-    isRate && found.rate.of === "cases" ? ` ${incomplete === 1 ? "trial" : "trials"}` : "";
-  const and = incomplete === 0 ? "" : `, and ${whole(incomplete)} incomplete${what}`;
-  if (!isRate) return `none, because ${WHY_NONE[found]}${and}.`;
+function share({ counts: { incomplete, no_outcome }, found }: Tally): string {
+  // Beside a share of cases, what doesn't count is still a trial.
+  const isOfCases =
+    typeof found === "string" ? found === "no_complete_case" : found.rate.of === "cases";
+  const trials = (count: number) => (isOfCases ? ` ${count === 1 ? "trial" : "trials"}` : "");
+  const others = [
+    ...(incomplete === 0 ? [] : [`${whole(incomplete)} incomplete${trials(incomplete)}`]),
+    ...(no_outcome === 0 ? [] : [`${whole(no_outcome)}${trials(no_outcome)} with no outcome`]),
+  ];
+  const last = others.pop();
+  const and = [...others.map((it) => `, ${it}`), last === undefined ? "" : `, and ${last}`].join(
+    "",
+  );
+  if (typeof found === "string") return `none, because ${WHY_NONE[found]}${and}.`;
   const { rate, counted: number, out_of, of } = found.rate;
   return `${whole(number)} of ${whole(out_of)} ${of}, ${bound(rate)}${and} ${MARK}`;
 }

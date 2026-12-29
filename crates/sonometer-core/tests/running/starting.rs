@@ -162,6 +162,7 @@ fn a_run_goes_on_from_its_first_line() {
     let (_, next) = run.next(NOW).sure();
     let first = Next::Play {
         case: "tide-table".into(),
+        made: None,
         adaptive: None,
         before: None,
     };

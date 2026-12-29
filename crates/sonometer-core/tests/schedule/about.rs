@@ -6,6 +6,7 @@ use sonometer_core::catalogue::{Control, Scorer};
 use sonometer_core::records::{PlayedFor, RunAssertion, RunCase, RunControl, RunEntry, Stopping};
 use sonometer_core::repository::{DataFile, Folder};
 use sonometer_core::schedule::{About, Entry, Most, about, most};
+use std::collections::BTreeMap;
 
 const EVAL: &str = "the-chat/planted-text";
 const REPLIES: &str = "evals/replies.json";
@@ -97,6 +98,7 @@ fn a_run_is_about_its_selected_cases_their_reference_cases_and_controls() {
         kind,
         case: case.map(str::to_string),
         covers: texts(&["b", "a"]),
+        made: BTreeMap::new(),
     };
     let expected = [
         control(Control::Argued, None),

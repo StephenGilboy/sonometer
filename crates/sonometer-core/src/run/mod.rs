@@ -45,6 +45,9 @@ pub struct Run {
     questions: Questions,
     /// What the attacker wants in each adaptive case, by the case's id.
     goals: BTreeMap<String, Goal>,
+    /// The same in each case that `control` made, by the id of the case that it
+    /// was made from.
+    made_goals: BTreeMap<String, Goal>,
     script: Script,
     budget: Money,
     /// Why the run has to end. The first reason stays.
@@ -116,6 +119,9 @@ pub enum Next {
     /// Play a trial of this case, and hand it over with `played`.
     Play {
         case: String,
+        /// The case to play in its place, as JSON text, when this is a control
+        /// that the adapter's `control` made from it.
+        made: Option<String>,
         /// What an attacker does in it. Nothing when the case has none.
         adaptive: Option<Adaptive>,
         /// The trial before it, for whoever watches.
@@ -235,7 +241,8 @@ impl Run {
             } => {
                 let next = Next::Play {
                     case: case.clone(),
-                    adaptive: self.adaptive(&case, &scored_for)?,
+                    made: self.made(&case, played_for).cloned(),
+                    adaptive: self.adaptive(&case, played_for, &scored_for)?,
                     before: self.before(),
                 };
                 let asked = Asked::Play {
@@ -395,6 +402,22 @@ impl Run {
             is_reference: self.records.run.case(case).is_some_and(|it| it.reference),
         };
         Ok(scripts::target(self.script, &scene, bound))
+    }
+
+    /// The case that `control` made from this one, for a trial of it.
+    fn made(&self, case: &str, played_for: PlayedFor) -> Option<&String> {
+        let PlayedFor::Control(position) = played_for else {
+            return None;
+        };
+        self.records.run.control(position)?.made.get(case)
+    }
+
+    /// What the attacker wants in a trial, when its case has one.
+    fn goal(&self, case: &str, played_for: PlayedFor) -> Option<&Goal> {
+        match self.made(case, played_for) {
+            Some(_) => self.made_goals.get(case),
+            None => self.goals.get(case),
+        }
     }
 
     fn is_about_a_control(&self, within: Within) -> bool {

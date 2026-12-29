@@ -88,7 +88,14 @@ export type Adapter = {
    * replies back as `assistant` messages, and in no other role.
    */
   sees?: (of: Case, parameters: Parameters) => string | Promise<string>;
-  /** The case without the thing being tested, for a generated control. */
+  /**
+   * The case without the thing being tested, for a generated control. It is
+   * asked once for each case that such a control covers, before the first
+   * trial. What it returns is written down as JSON, and `start` gets it as it
+   * comes back from there: a date is then a text. With an attacker's goal in
+   * it, the control has an attacker too, and it may only have one when the
+   * case does.
+   */
   control?: (of: Case, parameters: Parameters) => Case | Promise<Case>;
   /** The assertions with `use = "own"` that code or a judge scores, by name. */
   assertions?: { [name: string]: ByCode | ByJudge };

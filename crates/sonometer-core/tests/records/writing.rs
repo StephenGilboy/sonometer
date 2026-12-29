@@ -6,6 +6,7 @@ use sonometer_core::finding::Check;
 use sonometer_core::records::Recorded::{NotRecorded, Recorded};
 use sonometer_core::records::*;
 use sonometer_core::scoring::{Ended, LeftOut};
+use std::collections::BTreeMap;
 
 /// The records that come back, in the order of `whole`.
 fn read_back(records: &[Record]) -> Vec<Record> {
@@ -92,6 +93,7 @@ fn every_choice_in_a_run_comes_back_the_same() {
                 kind: *kind,
                 case: (*kind == Control::Named).then(|| "no-line".into()),
                 covers: vec![],
+                made: BTreeMap::new(),
             }],
             ..sample::run()
         }));

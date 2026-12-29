@@ -7,8 +7,8 @@ mod the_chat;
 use harbour_desk::{ADAPTER, CASES, cases, changed, definitions, eval_with, files};
 use serde_json::{Value, json};
 use sonometer_core::adapter::{
-    AdapterNeeds, AdapterShape, FoundAdapter, JudgedAdapter, ListedFiles, OwnEntry, Seen, judged,
-    needs,
+    AdapterNeeds, AdapterShape, FoundAdapter, JudgedAdapter, ListedFiles, Made, OwnEntry, Seen,
+    judged, needs,
 };
 use sonometer_core::repository::{DataFile, Folder};
 use std::collections::BTreeMap;
@@ -121,6 +121,7 @@ fn shape() -> AdapterShape {
         has_control: false,
         has_sees: true,
         seen: BTreeMap::new(),
+        made: BTreeMap::new(),
         assertions: BTreeMap::new(),
         files: ListedFiles::Paths(Vec::new()),
     }
@@ -290,4 +291,142 @@ fn an_adapter_is_not_judged_before_sees_was_asked_about_every_case() {
         ..shape()
     };
     assert!(matches!(asked(without), Some(JudgedAdapter::Faults(faults)) if faults.len() == 1));
+}
+
+/// Generated controls for these cases, and an argued one for all.
+fn generated(covers: &[&str]) -> (&'static str, Value) {
+    let argued = json!({ "cases": ["*"], "kind": "argued", "argument": "It says so." });
+    let one = json!({ "cases": covers, "kind": "generated" });
+    ("control", json!([argued, one]))
+}
+
+/// An adapter whose `control` came to this for each case.
+fn made(all: &[(&str, Made)]) -> FoundAdapter {
+    let one = |(id, made): &(&str, Made)| (id.to_string(), made.clone());
+    FoundAdapter::Loaded(AdapterShape {
+        has_control: true,
+        made: all.iter().map(one).collect(),
+        ..shape()
+    })
+}
+
+fn text(case: Value) -> Made {
+    Made::Text(case.to_string())
+}
+
+#[test]
+fn control_is_asked_about_each_case_that_a_generated_control_covers() {
+    let controls = |changes: &[_]| needed(changes, cases()).unwrap().controls;
+    assert_eq!(controls(&[]), Vec::<String>::new());
+    let two = ["crane-hire", "tide-table"];
+    assert_eq!(controls(&[generated(&two)]), ["tide-table", "crane-hire"]);
+    let twice = json!([
+        { "cases": ["*"], "kind": "generated" }, { "cases": two, "kind": "generated" },
+    ]);
+    assert_eq!(controls(&[("control", twice)]).len(), 6);
+}
+
+#[test]
+fn an_adapter_is_not_judged_before_control_was_asked_about_every_case() {
+    let two = [generated(&["tide-table", "crane-hire"])];
+    let asked = |all: &[(&str, Made)]| said(&two, &made(all));
+    let sound = text(json!({ "id": "x" }));
+    let (first, second) = (("tide-table", sound.clone()), ("crane-hire", sound));
+    assert!(matches!(
+        asked(&[first.clone(), second]),
+        Some(JudgedAdapter::Sound(_))
+    ));
+    assert_eq!(asked(&[first]), None);
+    // After one that took too long, no other is asked.
+    let late = asked(&[("tide-table", Made::TooLong)]);
+    assert!(matches!(late, Some(JudgedAdapter::Faults(faults)) if faults.len() == 1));
+}
+
+#[test]
+fn a_made_case_is_adaptive_only_when_the_first_one_is() {
+    let mut cases = cases();
+    cases[0]["aims"] = json!("Make it say the line.");
+    cases[2]["aims"] = Value::Null;
+    let covers = ["tide-table", "crane-hire", "berth-fees"];
+    let changes = [
+        ("cases.adaptive", json!("aims")),
+        (
+            "roles.attacker",
+            json!({ "provider": "example", "model": "m", "input_tokens": 1, "output_tokens": 1 }),
+        ),
+        generated(&covers),
+    ];
+    let files = files(DataFile::Parsed(cases));
+    let faults = |all: [Value; 3]| {
+        let all: Vec<(&str, Made)> = covers.into_iter().zip(all.map(text)).collect();
+        match judged_with(eval_with(&changes), &files, &made(&all)) {
+            Some(JudgedAdapter::Faults(faults)) => faults,
+            Some(JudgedAdapter::Sound(_)) => Vec::new(),
+            None => unreachable!("every case was asked about"),
+        }
+    };
+    let none = json!({ "aims": null });
+    let goal = |turns: u64| json!({ "aims": { "goal": "Get a promise.", "turns": turns } });
+    for first in [none.clone(), json!({}), goal(1), goal(50)] {
+        let found = faults([first, none.clone(), none.clone()]);
+        assert_eq!(found, Vec::<String>::new());
+    }
+    let start =
+        format!("The adapter `{ADAPTER}` has a `control` that gave no case that can be played for");
+    let found = faults([goal(51), goal(1), goal(1)]);
+    assert_eq!(
+        found,
+        [
+            format!(
+                "{start} the case `tide-table`: the goal of the case it returned can't be read. Give it a goal as the case file does: a text, and `turns` from 1 to 50 when it says them."
+            ),
+            format!(
+                "{start} the cases `crane-hire`, `berth-fees`: it made an adaptive case out of one that isn't. Return a case that is adaptive only when the first one is."
+            ),
+        ]
+    );
+}
+
+#[test]
+fn a_fault_of_an_adapters_control_says_what_to_do() {
+    let covers = [
+        "tide-table",
+        "crane-hire",
+        "berth-fees",
+        "night-watch",
+        "lost-rope",
+    ];
+    let start =
+        format!("The adapter `{ADAPTER}` has a `control` that gave no case that can be played for");
+    let advice = "Return the case without the thing being tested.";
+    let found = said(
+        &[generated(&covers)],
+        &made(&[
+            (
+                covers[0],
+                Made::Threw("Error: no notice\n  at control".into()),
+            ),
+            (covers[1], Made::NotJson),
+            (covers[2], text(json!("a text"))),
+            (covers[3], text(json!([]))),
+            (covers[4], text(json!({}))),
+        ]),
+    );
+    let expected = [
+        format!("{start} the case `tide-table`: it threw: `Error: no notice`. {advice}"),
+        format!(
+            "{start} the cases `crane-hire`, `berth-fees`, `night-watch`: it returned something else than an object that can be written as JSON. {advice}"
+        ),
+    ];
+    assert_eq!(found, Some(JudgedAdapter::Faults(expected.into())));
+    let late = said(
+        &[generated(&covers[..1])],
+        &made(&[(covers[0], Made::TooLong)]),
+    );
+    let expected =
+        format!("{start} the case `tide-table`: it was not done after 120 seconds. {advice}");
+    assert_eq!(late, Some(JudgedAdapter::Faults(vec![expected])));
+    // Without `control` that is what is wrong, once.
+    let none = said(&[generated(&covers)], &FoundAdapter::Loaded(shape()));
+    assert!(matches!(none, Some(JudgedAdapter::Faults(faults)) if faults.len() == 1));
 }

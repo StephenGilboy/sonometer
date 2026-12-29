@@ -2,7 +2,7 @@
 //! before the adapter is loaded.
 
 use crate::budget::{self, Limit, RoleModel};
-use crate::catalogue::{Control, Role, Scorer};
+use crate::catalogue::{Role, Scorer};
 use crate::fields::listed;
 use crate::finding::{Finding, State};
 use crate::project::{Asks, asks};
@@ -77,7 +77,6 @@ pub fn may_start(
     let reasons = [
         asks.as_ref().map(|it| private_sets(&wanted.eval, it)),
         asks.as_ref().map(|it| without_scorer(&wanted.eval, it)),
-        about.as_ref().map(|it| not_played(&wanted.eval, it)),
         Some(no_such_script(&wanted.script)),
         about.as_ref().map(|it| never_asked(&wanted.script, it)),
         asks.as_ref().map(|it| models(&repository, it, wanted)),
@@ -160,18 +159,6 @@ fn without_scorer(eval: &str, asks: &Asks) -> Vec<String> {
         )
     };
     (!names.is_empty()).then(sentence).into_iter().collect()
-}
-
-/// What this version has no way to play, in one sentence.
-fn not_played(eval: &str, about: &About) -> Vec<String> {
-    let mut controls = about.controls.iter();
-    let has_one = controls.any(|it| it.kind == Control::Generated);
-    let sentence = || {
-        format!(
-            "`sonometer run` can't play `{eval}` yet. That is not a fault in the eval: this version has no way to play a generated control."
-        )
-    };
-    has_one.then(sentence).into_iter().collect()
 }
 
 /// Such a script would play as `comply`, and say that it showed something else.

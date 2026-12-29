@@ -23,7 +23,7 @@ impl Run {
         self.cases.iter().find(|case| case.id == id)
     }
 
-    fn control(&self, position: u64) -> Option<&RunControl> {
+    pub(crate) fn control(&self, position: u64) -> Option<&RunControl> {
         self.controls.get(index(position)?)
     }
 
@@ -51,6 +51,16 @@ impl Run {
                 && (1..)
                     .zip(&control.covers)
                     .all(|(next, id)| self.selects(id) && !control.covers[next..].contains(id))
+                && match control.kind {
+                    Control::Generated => {
+                        control.made.len() == control.covers.len()
+                            && control
+                                .covers
+                                .iter()
+                                .all(|id| control.made.contains_key(id))
+                    }
+                    Control::Named | Control::Argued => control.made.is_empty(),
+                }
         };
         let needs_a_trial = match self.stopping {
             Recorded::Recorded(

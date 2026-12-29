@@ -6,8 +6,8 @@ pub mod question;
 pub mod run;
 
 use question::{
-    AskedRun, Definitions, EvalsAdapter, Folder, Needed, OneEval, Place, PlayedTrial, Reading,
-    ResultsPlace, Texts,
+    AskedRun, Definitions, EvalsAdapter, Folder, Needed, OneEval, Place, Reading, ResultsPlace,
+    Texts,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -130,14 +130,6 @@ pub fn ending(question: &str) -> String {
 #[wasm_bindgen]
 pub fn no_verdict(question: &str) -> String {
     answered(question, |unscored: Unscored| unscored.reason())
-}
-
-/// A `Reply<Vec<LookedFor>>` to a `PlayedTrial`: which texts reached the target.
-#[wasm_bindgen]
-pub fn looked_for(question: &str) -> String {
-    answered(question, |of: PlayedTrial| {
-        reached::looked_for(&of.texts, of.played_for, &of.scored_for, &of.calls)
-    })
 }
 
 /// A `Reply<MayStart>` to an `AskedRun`.

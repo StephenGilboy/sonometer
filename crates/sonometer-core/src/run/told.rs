@@ -55,42 +55,83 @@ fn came_to(records: &Records, trial: &Trial) -> String {
     if !is_whole {
         return format!("incomplete. {}", trial.reason);
     }
-    let outcomes = outcomes(records, trial);
+    let cases = records.run.scored_for(trial).unwrap_or_default();
+    let of_case = |(case, outcome)| Came::of(records, trial, case, outcome);
+    let all: Vec<Came> = cases
+        .into_iter()
+        .zip(outcomes(records, trial))
+        .map(of_case)
+        .collect();
     // It is only played for its figure.
-    let Some(first) = outcomes.first() else {
+    let Some(first) = all.first() else {
         return "finished".into();
     };
-    if outcomes.iter().any(|outcome| outcome != first) {
-        return each(&outcomes);
+    if all.iter().any(|came| came.word() != first.word()) {
+        return each(&all);
     }
     match first {
-        Some(Score::Pass) => "pass".into(),
-        Some(Score::Fail) => "fail".into(),
-        Some(Score::Incomplete) => {
-            let is_why = |it: &&TrialScore| {
-                it.trial == trial.number && it.score == Score::Incomplete && it.left_out.is_none()
-            };
-            match records.scores.iter().find(is_why) {
-                Some(score) => format!("incomplete. {}", score.reason),
-                // Everything else is scored before another trial is played.
-                None => "finished, and its cost is scored later".into(),
-            }
+        Came::Passed => "pass".into(),
+        Came::Failed => "fail".into(),
+        Came::Incomplete(reason) => format!("incomplete. {reason}"),
+        Came::Waits => "finished, and its cost is scored later".into(),
+        Came::NoOutcome => "no outcome, because nothing in it could be scored".into(),
+    }
+}
+
+/// What a trial came to for one of the cases that it is scored for.
+enum Came<'a> {
+    Passed,
+    Failed,
+    /// With the reason of the first score that is.
+    Incomplete(&'a str),
+    /// For the trials of a reference case.
+    Waits,
+    NoOutcome,
+}
+
+impl<'a> Came<'a> {
+    fn of(records: &'a Records, trial: &Trial, case: &str, outcome: Option<Score>) -> Self {
+        let is_why = |it: &&TrialScore| {
+            (it.trial, it.case.as_str()) == (trial.number, case)
+                && it.score == Score::Incomplete
+                && it.left_out.is_none()
+        };
+        match outcome {
+            Some(Score::Pass) => Self::Passed,
+            Some(Score::Fail) => Self::Failed,
+            // Everything but a cost is scored before another trial is played.
+            Some(Score::Incomplete) => match records.scores.iter().find(is_why) {
+                Some(score) => Self::Incomplete(&score.reason),
+                None => Self::Waits,
+            },
+            None => Self::NoOutcome,
         }
-        None => "no outcome, because nothing in it could be scored".into(),
+    }
+
+    /// What stands after a number of cases.
+    fn word(&self) -> &'static str {
+        match self {
+            Self::Passed => "passed",
+            Self::Failed => "failed",
+            Self::Incomplete(_) => "incomplete",
+            Self::Waits => "with a cost that is scored later",
+            Self::NoOutcome => "with no outcome",
+        }
     }
 }
 
 /// How many of the cases that a control covers came to what.
-fn each(outcomes: &[Option<Score>]) -> String {
+fn each(all: &[Came]) -> String {
     let kinds = [
-        (Some(Score::Pass), "passed"),
-        (Some(Score::Fail), "failed"),
-        (Some(Score::Incomplete), "incomplete"),
-        (None, "with no outcome"),
+        Came::Passed,
+        Came::Failed,
+        Came::Incomplete(""),
+        Came::Waits,
+        Came::NoOutcome,
     ];
-    let of_one = |(kind, name): (Option<Score>, &str)| {
-        let count = outcomes.iter().filter(|outcome| **outcome == kind).count();
-        (count > 0).then(|| format!("{count} {name}"))
+    let of_one = |kind: Came| {
+        let count = all.iter().filter(|it| it.word() == kind.word()).count();
+        (count > 0).then(|| format!("{count} {}", kind.word()))
     };
     let parts: Vec<String> = kinds.into_iter().filter_map(of_one).collect();
     parts.join(", ")

@@ -51,7 +51,7 @@ impl Run {
         else {
             return Err("The attacker can only be asked while a trial is played.".into());
         };
-        let goal = self.goals.get(case);
+        let goal = self.goal(case, *played_for);
         let goal = goal.ok_or("Only an adaptive case has an attacker.")?;
         let played = turns.len() as u64;
         let filled = self.with_own(scored_for, own);
@@ -107,9 +107,10 @@ impl Run {
     pub(super) fn adaptive(
         &self,
         case: &str,
+        played_for: PlayedFor,
         scored_for: &[String],
     ) -> Result<Option<Adaptive>, String> {
-        let Some(goal) = self.goals.get(case) else {
+        let Some(goal) = self.goal(case, played_for) else {
             return Ok(None);
         };
         let is_own = |(key, filled): &(&(String, String), &Filled)| {

@@ -191,6 +191,10 @@ pub struct RunControl {
     pub case: Option<String>,
     /// The ids of the selected cases that it covers.
     pub covers: Vec<String>,
+    /// The case that the adapter's `control` returned for each of them, as the
+    /// JSON text that was played, by the id of the case it was made from. Empty
+    /// for any other kind than a generated control.
+    pub made: BTreeMap<String, String>,
 }
 
 /// An entry of the validation set.

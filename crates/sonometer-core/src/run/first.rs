@@ -3,12 +3,13 @@
 use super::before::{models_of, start as budget};
 use super::{Money, Run, Wanted};
 use crate::adapter;
-use crate::project::{self, asks};
-use crate::prompts::prompts;
+use crate::catalogue::Control;
+use crate::project::{self, asks, made_goal};
+use crate::prompts::{Goal, prompts};
 use crate::reached::Texts;
 use crate::records::{self, Commit, Configuration, FORMAT, Models, Record, Recorded, digest, line};
 use crate::repository::{DataFile, Definitions, Folder, about_eval, check_repository};
-use crate::schedule::{about, filled, questions};
+use crate::schedule::{About, about, filled, questions};
 use crate::scripts::Script;
 use serde::Deserialize;
 use std::collections::BTreeMap;
@@ -32,6 +33,9 @@ pub struct Started {
     /// What a judge is asked for each assertion that the adapter has a question
     /// for, by its name.
     pub questions: BTreeMap<String, String>,
+    /// The JSON text of the case that `control` made from each case that a
+    /// generated control covers, by the id of that case.
+    pub made: BTreeMap<String, String>,
 }
 
 pub(super) fn start(
@@ -46,7 +50,9 @@ pub(super) fn start(
         move || vec![sentence]
     };
     let asks = about_eval(root, found, eval, asks).ok_or_else(not_told("its definition"))?;
-    let about = about(root, found, eval).ok_or_else(not_told("a part of it"))?;
+    let mut about = about(root, found, eval).ok_or_else(not_told("a part of it"))?;
+    let made_goals = with_made(&mut about, root, found, eval, &started.made);
+    let made_goals = made_goals.ok_or_else(not_told("a case that its adapter's `control` made"))?;
     let filled = filled(root, found, eval).ok_or_else(not_told("an input of its assertions"))?;
     let questions = questions(root, found, eval, &started.questions);
     let questions = questions.ok_or_else(not_told("a question for its judge"))?;
@@ -69,6 +75,7 @@ pub(super) fn start(
         hashes,
         texts,
         questions: _,
+        made: _,
     } = started;
     let digest = digest(root, found, eval, &adapter_files, &hashes, &prompts());
     let not_known: Vec<String> = digest
@@ -117,10 +124,37 @@ pub(super) fn start(
         texts,
         questions,
         goals: about.adaptive,
+        made_goals,
         script,
         budget: Money::Free(budget),
         stop: None,
         asked: None,
     };
     Ok((run, line))
+}
+
+/// Puts the case that `control` made from each covered one into its control, and
+/// gives what the attacker wants in those that are adaptive.
+fn with_made(
+    about: &mut About,
+    root: &Folder<Definitions>,
+    found: &BTreeMap<String, DataFile>,
+    eval: &str,
+    made: &BTreeMap<String, String>,
+) -> Option<BTreeMap<String, Goal>> {
+    let adaptive = about_eval(root, found, eval, |eval, known| {
+        Some(project::adapted(eval, known)?.adaptive.map(str::to_string))
+    })??;
+    let mut goals = BTreeMap::new();
+    let generated = about.controls.iter_mut();
+    for control in generated.filter(|it| it.kind == Control::Generated) {
+        for id in &control.covers {
+            let text = made.get(id)?;
+            if let Some(goal) = made_goal(adaptive.as_deref(), text).ok()? {
+                goals.insert(id.clone(), goal);
+            }
+            control.made.insert(id.clone(), text.clone());
+        }
+    }
+    Some(goals)
 }

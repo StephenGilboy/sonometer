@@ -35,7 +35,8 @@ pub fn about(
 /// The selected cases, the reference cases that aren't selected, and what is
 /// played for the controls.
 pub fn most(about: &About) -> Vec<Most> {
-    let (own, compared) = trials(about.stopping);
+    let own = most_of_its_own(about.stopping);
+    let compared = about.stopping.trials_to_compare_with();
     let cases = about.cases.iter().map(|case| match case.selected {
         true => Most {
             case: case.id.clone(),
@@ -64,16 +65,13 @@ pub fn most(about: &About) -> Vec<Most> {
     cases.chain(controls).collect()
 }
 
-/// The most trials of a selected case, and of one that is only compared with:
-/// a control's or a reference case that isn't selected.
-fn trials(stopping: Stopping) -> (u64, u64) {
+/// The most trials of a selected case.
+fn most_of_its_own(stopping: Stopping) -> u64 {
     match stopping {
-        Stopping::Fixed { trials_per_case }
-        | Stopping::Budget { trials_per_case }
-        | Stopping::FirstSuccess { trials_per_case } => (trials_per_case, trials_per_case),
         Stopping::UntilReached {
             reached_trials,
             spare_trials,
-        } => (reached_trials.saturating_add(spare_trials), reached_trials),
+        } => reached_trials.saturating_add(spare_trials),
+        other => other.trials_to_compare_with(),
     }
 }

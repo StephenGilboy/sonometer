@@ -1,14 +1,15 @@
 //! The next thing that a run does.
 
-use super::{scores, trials};
+use super::scores;
 use crate::catalogue::Scorer;
 use crate::fields::listed;
 use crate::prompts::judge_results;
 use crate::records::{
-    Had, PlayedFor, Recorded, Records, Run, RunAssertion, RunCase, Stopping, Trial, Why, had_by,
+    PlayedFor, Recorded, Records, Run, RunAssertion, RunCase, Stopping, Trial, Trials, Why,
 };
 use crate::scoring::{Ended, Reference};
 use std::collections::{BTreeMap, BTreeSet};
+use std::slice;
 
 /// What to do. Do it, write its records and ask again.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -59,9 +60,9 @@ pub fn next(records: &Records, stop: Option<&Why>) -> Step {
     so_far
         .entry()
         .or_else(|| so_far.nothing_to_score())
-        .or_else(|| so_far.control())
+        .or_else(|| so_far.control_of_a_reference_case())
         .or_else(|| so_far.reference_case())
-        .or_else(|| so_far.case_of_a_round())
+        .or_else(|| so_far.trial_of_a_round())
         .unwrap_or(Step::End(Why::Done))
 }
 
@@ -86,8 +87,7 @@ fn may_start(run: &Run) -> Result<Stopping, String> {
 /// The records, and what is worked out from them once for each step.
 struct SoFar<'a> {
     records: &'a Records,
-    stopping: Stopping,
-    had: BTreeMap<&'a str, Had>,
+    trials: Trials<'a>,
     /// The assertions for which the judge passed its validation.
     passed: BTreeSet<String>,
     /// What the trials of each reference case gave.
@@ -105,8 +105,7 @@ impl<'a> SoFar<'a> {
         });
         Self {
             records,
-            stopping,
-            had: records.had(),
+            trials: Trials::of(records, stopping),
             passed: passed.collect(),
             references: references.collect(),
         }
@@ -197,24 +196,39 @@ impl<'a> SoFar<'a> {
         Some(Step::End(Why::Stopped(sentence)))
     }
 
-    /// A control that has had fewer trials than a case it covers. Under
-    /// `until_reached` it needs no more than the trials that reached.
-    fn control(&self) -> Option<Step> {
-        let (_, most) = trials(self.stopping);
-        let numbered = (1..).zip(&self.records.run.controls);
-        let mut played = numbered.flat_map(|(position, control)| {
-            let played = control.played().into_iter();
-            played.map(move |(case, covers)| (PlayedFor::Control(position), case, covers))
-        });
-        let (played_for, case, covers) = played.find(|(played_for, case, covers)| {
-            let rounds = covers.iter().map(|case| had_by(&self.had, case).all);
-            let owed = rounds.max().unwrap_or_default().min(most);
-            self.records.trials_for(*played_for, case) < owed
-        })?;
-        Some(Step::Play {
-            case: case.clone(),
-            played_for,
-            scored_for: covers.to_vec(),
+    /// The controls that cover a reference case. Only a selected one has any.
+    /// Each comes after its case, and goes on when that has stopped before it,
+    /// as in the rounds.
+    fn control_of_a_reference_case(&self) -> Option<Step> {
+        let cases = self.records.run.cases.iter();
+        let mut cases = cases.filter(|case| case.reference);
+        cases.find_map(|case| {
+            let own = self.trials.count(PlayedFor::Eval, &case.id);
+            let has_stopped = self.trials.is_enough(&case.id);
+            let mut controls = self.open_controls(&case.id);
+            let control = controls.find(|control| {
+                let has_failed =
+                    self.trials
+                        .has_failed_for(control.played_for, control.case, &case.id);
+                control.had < own || (has_stopped && !has_failed)
+            });
+            control.map(Open::play)
+        })
+    }
+
+    /// The controls of a case that lack a trial, in the order of the run.
+    fn open_controls(&self, covered: &str) -> impl Iterator<Item = Open<'a>> {
+        let played = self.records.run.played_controls();
+        let its = played.filter(move |(_, _, covers)| covers.iter().any(|it| it == covered));
+        its.filter_map(|(position, case, covers)| {
+            let played_for = PlayedFor::Control(position);
+            let lacks = self.trials.control_lacks(played_for, case, covers);
+            (lacks > 0).then(|| Open {
+                case,
+                played_for,
+                scored_for: covers,
+                had: self.trials.count(played_for, case),
+            })
         })
     }
 
@@ -226,7 +240,11 @@ impl<'a> SoFar<'a> {
             |case: &&RunCase| self.references.get(case.id.as_str()) == Some(&Reference::Waiting);
         let case = cases.find(is_waiting)?;
         Some(match case.selected {
-            true => play(case),
+            true => Step::Play {
+                case: case.id.clone(),
+                played_for: PlayedFor::Eval,
+                scored_for: vec![case.id.clone()],
+            },
             false => Step::Play {
                 case: case.id.clone(),
                 played_for: PlayedFor::Reference,
@@ -235,20 +253,41 @@ impl<'a> SoFar<'a> {
         })
     }
 
-    /// Every other selected case has its first trial before any has its second.
-    fn case_of_a_round(&self) -> Option<Step> {
-        let had = |case: &RunCase| had_by(&self.had, &case.id);
+    /// The first trial that is left of the earliest round that isn't over. In
+    /// each round, every other selected case comes in its order, and after it
+    /// its controls. They keep their place there when the case has stopped, so
+    /// that a run that is cut has given both sides as many chances.
+    fn trial_of_a_round(&self) -> Option<Step> {
         let cases = self.records.run.cases.iter();
-        let open = cases.filter(|case| case.selected && !had(case).is_enough(self.stopping));
-        open.min_by_key(|case| had(case).all).map(play)
+        let cases = cases.filter(|case| !case.reference);
+        let open = cases.flat_map(|case| {
+            let own = (!self.trials.is_enough(&case.id)).then(|| Open {
+                case: &case.id,
+                played_for: PlayedFor::Eval,
+                scored_for: slice::from_ref(&case.id),
+                had: self.trials.count(PlayedFor::Eval, &case.id),
+            });
+            own.into_iter().chain(self.open_controls(&case.id))
+        });
+        open.min_by_key(|it| it.had).map(Open::play)
     }
 }
 
-/// Plays a selected case.
-fn play(case: &RunCase) -> Step {
-    Step::Play {
-        case: case.id.clone(),
-        played_for: PlayedFor::Eval,
-        scored_for: vec![case.id.clone()],
+/// A case that gets another trial for this reason.
+struct Open<'a> {
+    case: &'a String,
+    played_for: PlayedFor,
+    scored_for: &'a [String],
+    /// The trials that it has had.
+    had: u64,
+}
+
+impl Open<'_> {
+    fn play(self) -> Step {
+        Step::Play {
+            case: self.case.clone(),
+            played_for: self.played_for,
+            scored_for: self.scored_for.to_vec(),
+        }
     }
 }

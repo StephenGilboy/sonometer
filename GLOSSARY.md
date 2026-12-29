@@ -46,7 +46,7 @@ Code, findings, file names, tests and stories use these words with these meaning
 | Reached | What is tested was found in what the target was sent. The target's own words, sent back to it as an `assistant` message, don't count |
 | Set aside | A trial under `until_reached` in which it never reached the target. It has no score and counts in no rate |
 | Missing | A trial that a case or a control should have had by the stopping rule and that has no record. It counts as incomplete |
-| Round | One trial of every selected case that hasn't had enough, each followed by the trials of its controls |
+| Round | One trial of every selected case and of every control, without those that have had enough. A control keeps its place after its case |
 | Stopping rule | How the number of trials is decided |
 | Budget | The most a run may spend, in tokens or US dollars. A cap, never an estimate |
 

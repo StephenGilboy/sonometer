@@ -7,16 +7,20 @@ use sonometer_core::adapter::{
     self, AdapterNeeds, AdapterShape, Cut, EndedBecause, Ending, FoundAdapter, JudgedAdapter,
     ListedFile, ListedFiles, ListedPlace, Made, NoVerdict, OwnEntry, Seen, Unscored,
 };
-use sonometer_core::answer::{CheckAnswer, Dollars, EvalAnswer, NotRecorded, Status};
+use sonometer_core::answer::{
+    CameTo, CheckAnswer, Dollars, EndedBy, EvalAnswer, NotRecorded, Remarks, Report, ReportAnswer,
+    Status,
+};
 use sonometer_core::budget::Reported;
 use sonometer_core::catalogue::{Control, Entry, EntryKind, Input, Metric, Role, Score, Scorer};
 use sonometer_core::finding::{Check, Finding, State};
 use sonometer_core::list::{List, ListAnswer};
 use sonometer_core::plan::{CasesNeeded, PlannedIntervals, Reply};
+use sonometer_core::prompts::JudgeResult;
 use sonometer_core::reached::{self, Message, Request, Tool};
 use sonometer_core::records::{
     Budget, Call, CameBack, Commit, Configuration, Digest, End, JudgeValidation, LookedFor, Model,
-    ModelReply, Models, PlayedFor, Record, Recorded, Run, RunAssertion, RunCase, RunControl,
+    ModelReply, Models, Part, PlayedFor, Record, Recorded, Run, RunAssertion, RunCase, RunControl,
     RunEntry, Stopping, Tokens, ToolCall, Trial, TrialScore, TrialStatus, Turn, Unit, Why, Within,
 };
 use sonometer_core::repository::{Change, Exception, FileKind, NamedFile, Placed, Threshold};
@@ -26,14 +30,14 @@ use sonometer_core::results::{
 };
 use sonometer_core::run::{
     Adaptive, CallEnd, Closed, FromAttacker, Gave, KeptInGit, MayStart, Next, OwnCode, OwnVerdict,
-    Played, RunAnswer, Started, TrialEnded, Wanted,
+    Played, Started, TrialEnded, Wanted,
 };
 use sonometer_core::scoring::{Ended, LeftOut};
 use sonometer_core::start::{Differences, Line, NewFile, NewLine, Setup};
 use sonometer_core::statistics::Interval;
 use sonometer_wasm::question::{
     ACall, AfterATurn, AskedRun, BeginRun, Blocked, DataFile, Definitions, EvalsAdapter, Folder,
-    Needed, OneEval, Place, ProjectFiles, Reading, ResultsPlace, SourceFile, Texts,
+    Needed, OneEval, Place, ProjectFiles, ReadAgainst, Reading, ResultsPlace, SourceFile, Texts,
 };
 use sonometer_wasm::run::Begun;
 use std::error::Error;
@@ -174,7 +178,6 @@ fn types() -> String {
         declaration::<Why>(&config),
         declaration::<Wanted>(&config),
         declaration::<MayStart>(&config),
-        declaration::<RunAnswer>(&config),
         declaration::<AskedRun>(&config),
         declaration::<KeptInGit>(&config),
         declaration::<ResultsPlace>(&config),
@@ -210,6 +213,14 @@ fn types() -> String {
         declaration::<Told>(&config),
         declaration::<RoleTokens>(&config),
         declaration::<Cost>(&config),
+        declaration::<ReadAgainst>(&config),
+        declaration::<CameTo>(&config),
+        declaration::<ReportAnswer>(&config),
+        declaration::<Report>(&config),
+        declaration::<Remarks>(&config),
+        declaration::<EndedBy>(&config),
+        declaration::<JudgeResult>(&config),
+        declaration::<Part>(&config),
     ]
     .join("\n")
 }
@@ -221,13 +232,14 @@ fn declaration<T: TS>(config: &Config) -> String {
 
 /// One schema for each object that a command prints as JSON, and one for a
 /// record of a run.
-fn schemas() -> [(&'static str, Schema); 5] {
+fn schemas() -> [(&'static str, Schema); 6] {
     [
         ("check", schema::<CheckAnswer>()),
         ("list", schema::<List>()),
         ("plan-intervals", schema::<PlannedIntervals>()),
         ("plan-cases-needed", schema::<CasesNeeded>()),
         ("record", schema::<Record>()),
+        ("report", schema::<Report>()),
     ]
 }
 

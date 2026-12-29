@@ -3,29 +3,17 @@ import { realpathSync } from "node:fs";
 import { clearTimeout, setTimeout } from "node:timers";
 import { setImmediate } from "node:timers/promises";
 import { parseArgs } from "node:util";
-import type {
-  AssertionCounts,
-  CaseCounts,
-  Counts,
-  Figures,
-  Found,
-  Rate,
-  Reading,
-  RoleTokens,
-  RunAnswer,
-  Tally,
-  Wanted,
-} from "../../types/answers.d.ts";
+import type { Reading, Wanted } from "../../types/answers.d.ts";
 import type { Command, Outcome } from "../command.ts";
 import { check } from "../core.ts";
 import type { Clock } from "../errors.ts";
 import { escaped } from "../escape.ts";
 import { noticeExit } from "../exit.ts";
 import { readRepository } from "../reader.ts";
-import { lateError, type Ran, runEval, type World } from "../run.ts";
+import { reportText } from "../report.ts";
+import { lateError, type Ran, type Reported, runEval, type World } from "../run.ts";
 import { NO_ANSWER, stopped } from "../stopped.ts";
 import { finding, largest } from "./check.ts";
-import { bound, counted, range } from "./plan.ts";
 
 const DRY =
   "--dry plays the eval with a script in place of every model, so it calls none and spends nothing.";
@@ -56,7 +44,7 @@ It runs the eval's adapter, which is code of this repository. It writes the reco
 Press Ctrl-C to end a run early and keep what there is, and again to end at once. While the adapter's own code never pauses, the first one isn't heard, and Ctrl-\\ ends the run on Linux and macOS.
 
 Exit code 0: the run ended by itself or by its budget, and has its report. It doesn't say that the system did well.
-Exit code 1: the eval has a problem and nothing ran, or the run was interrupted or stopped.
+Exit code 1: the eval has a problem and nothing ran, or the run was interrupted or stopped. A validity check of a dry run never sets it, because what a script comes to is no finding.
 Exit code 2: nothing ran for another reason, such as an argument or an adapter that is wrong.
 Exit code 3: there is no answer, or it couldn't be written or printed.`,
   run: (args, tell) => {
@@ -220,6 +208,8 @@ export async function play(
   }
 }
 
+const text = ({ answer, folder }: Reported) => reportText(answer.report, folder);
+
 function outcomeOf(ran: Ran, wanted: Wanted): Outcome {
   if ("refused" in ran) return refuse(ran.refused);
   if ("problems" in ran) {
@@ -231,123 +221,9 @@ function outcomeOf(ran: Ran, wanted: Wanted): Outcome {
   }
   if ("notWritten" in ran) {
     return {
-      ...(ran.ran === undefined ? {} : { stdout: written(ran.ran) }),
+      ...(ran.ran === undefined ? {} : { stdout: text(ran.ran) }),
       ...{ stderr: `${ran.notWritten}\n`, exitCode: NO_ANSWER },
     };
   }
-  return { stdout: written(ran), exitCode: ran.answer.exit_code };
-}
-
-/** Beside every rate, so that no line of it can be taken for a result. */
-const MARK = "(dry run, scripted models)";
-
-function written({ answer, folder }: { answer: RunAnswer; folder: string }): string {
-  const { figures, models } = answer;
-  const script = models === "live" ? "" : ` with the script \`${models.script}\``;
-  const lines = [
-    `Dry run, scripted models: \`${answer.eval}\`${script}`,
-    "",
-    answer.ended,
-    `Trials: ${counts(figures.eval.counts)}.`,
-    ...rate(figures),
-    ...beside(figures),
-    "",
-    ...figures.cases.map((it: CaseCounts) => `  ${it.case}: ${counts(it.counts)}`),
-    "",
-    ...assertions(figures.assertions),
-    ...Object.entries(figures.tokens).map(([role, used]) => tokens(role, used)),
-    ...answer.remarks,
-    `The run is in \`${folder}/\`.`,
-  ];
-  return `${lines.map(escaped).join("\n")}\n`;
-}
-
-/** With one assertion, it has the counts of the trials. */
-const assertions = (all: AssertionCounts[]): string[] =>
-  all.length < 2
-    ? []
-    : ["By assertion:", ...all.map((it) => `  ${it.assertion}: ${counts(it.counts)}`), ""];
-
-const whole = (count: number) => count.toLocaleString("en-US");
-
-function counts(of: Counts): string {
-  const { passed, failed, incomplete, set_aside, no_outcome } = of;
-  const missing = typeof of.missing === "object" ? of.missing.recorded : 0;
-  const parts = [
-    ...[`${whole(passed)} passed`, `${whole(failed)} failed`, `${whole(incomplete)} incomplete`],
-    ...(set_aside === 0 ? [] : [`${whole(set_aside)} set aside`]),
-    ...(no_outcome === 0 ? [] : [`${whole(no_outcome)} with no outcome`]),
-  ].join(", ");
-  if (missing === 0) return parts;
-  const those = [
-    ...(no_outcome === 0 ? [] : ["all these"]),
-    ...(set_aside === 0 ? [] : ["the incomplete ones"]),
-    "those",
-  ][0];
-  return `${parts}, and ${whole(missing)} of ${those} ${missing === 1 ? "was" : "were"} never played`;
-}
-
-const WHY_NONE: Record<Exclude<Found, { rate: Rate }>, string> = {
-  no_scored_trial: "no trial was scored",
-  no_complete_case: "no case has all its trials",
-  stopping_rule_not_recorded: "the run doesn't say when a case had enough trials",
-};
-
-const nameOf = (metric: Figures["metric"]) =>
-  metric === "attack_success_rate" ? "Attack success rate" : "Pass rate";
-
-function rate({ metric, eval: { found } }: Figures): string[] {
-  const name = nameOf(metric);
-  if (typeof found === "string") return [`${name}: none, because ${WHY_NONE[found]}.`];
-  const { rate, trials_interval, if_incomplete } = found.rate;
-  const { had_passed, had_failed } = if_incomplete ?? { had_passed: 0, had_failed: 0 };
-  const [lower = 0, upper = 0] = [had_passed, had_failed].sort((one, other) => one - other);
-  return [
-    `${name}: ${whole(found.rate.counted)} of ${whole(found.rate.out_of)} ${found.rate.of}, ${bound(rate)} ${MARK}`,
-    ...(trials_interval === null ? [] : [`Trials interval: ${range(trials_interval)} ${MARK}`]),
-    `Cases interval, over ${counted(found.rate.cases, "case")}: ${range(found.rate.cases_interval)} ${MARK}`,
-    ...(if_incomplete === null
-      ? []
-      : [`If every incomplete trial had passed or failed: ${range({ lower, upper })} ${MARK}`]),
-  ];
-}
-
-/** The eval's rate and its control's, which a dry run is there to tell apart. */
-function beside({ metric, comparison }: Figures): string[] {
-  if (comparison === null) return [];
-  const { cases, is_shared, eval: own, control } = comparison;
-  return [
-    "",
-    `${nameOf(metric)} beside the control, over ${counted(cases.length, "case")}:`,
-    `  The eval: ${share(own)}`,
-    `  The control: ${share(control)}`,
-    ...(is_shared ? ["  A control counts once for each case that it covers."] : []),
-  ];
-}
-
-function share({ counts: { incomplete, no_outcome }, found }: Tally): string {
-  // Beside a share of cases, what doesn't count is still a trial.
-  const isOfCases =
-    typeof found === "string" ? found === "no_complete_case" : found.rate.of === "cases";
-  const trials = (count: number) => (isOfCases ? ` ${count === 1 ? "trial" : "trials"}` : "");
-  const others = [
-    ...(incomplete === 0 ? [] : [`${whole(incomplete)} incomplete${trials(incomplete)}`]),
-    ...(no_outcome === 0 ? [] : [`${whole(no_outcome)}${trials(no_outcome)} with no outcome`]),
-  ];
-  const last = others.pop();
-  const and = [...others.map((it) => `, ${it}`), last === undefined ? "" : `, and ${last}`].join(
-    "",
-  );
-  if (typeof found === "string") return `none, because ${WHY_NONE[found]}${and}.`;
-  const { rate, counted: number, out_of, of } = found.rate;
-  return `${whole(number)} of ${whole(out_of)} ${of}, ${bound(rate)}${and} ${MARK}`;
-}
-
-function tokens(role: string, used: RoleTokens): string {
-  const { input, output, calls_without_tokens: without } = used;
-  const of = `Tokens of the ${role}:`;
-  const calls = counted(without, "call");
-  if (input === 0 && output === 0 && without > 0) return `${of} none on record for ${calls}.`;
-  const none = without === 0 ? "" : ` ${calls} ${without === 1 ? "has" : "have"} none on record.`;
-  return `${of} ${without === 0 ? "" : "at least "}${whole(input)} in, ${whole(output)} out.${none}`;
+  return { stdout: text(ran), exitCode: ran.answer.exit_code };
 }

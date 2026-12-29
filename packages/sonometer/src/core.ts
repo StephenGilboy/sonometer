@@ -8,6 +8,7 @@ import type {
   BeginRun,
   Begun,
   CallEnd,
+  CameTo,
   CasesNeeded,
   CheckAnswer,
   Closed,
@@ -29,10 +30,10 @@ import type {
   Place,
   PlannedIntervals,
   Played,
+  ReadAgainst,
   Reading,
   Reply,
   ResultsPlace,
-  RunAnswer,
   Setup,
   SourceFile,
   Texts,
@@ -107,9 +108,9 @@ export const keptInGit = (root: Folder<Definitions>): KeptInGit =>
 /** Why nothing can be written to a results folder, when it would hide one. */
 export const hides = (of: ResultsPlace): string | null => answered(core.hides(JSON.stringify(of)));
 
-/** What a run came to, by the bytes of its records. A refusal is for a person. */
-export const comesTo = (records: Uint8Array, root: Folder<Definitions>): Reply<RunAnswer> =>
-  JSON.parse(core.comes_to(records, JSON.stringify(root)));
+/** What a run came to that was just played, by the bytes of its records. */
+export const cameTo = (records: Uint8Array, against: ReadAgainst): CameTo =>
+  answered(core.came_to(records, asJson(against)));
 
 /**
  * A run that is under way. It says what to do next and gives each line of the

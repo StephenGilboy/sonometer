@@ -104,6 +104,15 @@ fn the_newest_run_with_the_definitions_own_models_gives_the_status() {
 }
 
 #[test]
+fn a_run_in_short_has_what_its_report_says_of_the_status() {
+    let mut now = now();
+    now.cases[0]["asks"] = json!("Is it high tide?");
+    let it = standing_in(&now, &[sound()], &[]);
+    let said = "These parts of the definition have changed since the run: cases.";
+    assert_eq!(it.run.map(|it| it.remarks), Some(vec![said.to_string()]));
+}
+
+#[test]
 fn of_two_runs_that_started_together_the_later_id_is_the_newest() {
     let runs = [
         at(sound(), "b", "10:00", same),

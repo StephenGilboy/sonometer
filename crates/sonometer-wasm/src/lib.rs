@@ -6,8 +6,7 @@ pub mod question;
 pub mod run;
 
 use question::{
-    AskedRun, Definitions, EvalsAdapter, Folder, Needed, OneEval, Place, Reading, ResultsPlace,
-    Texts,
+    AskedRun, EvalsAdapter, Needed, OneEval, Place, ReadAgainst, Reading, ResultsPlace, Texts,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -159,16 +158,16 @@ pub fn hides(question: &str) -> String {
     })
 }
 
-/// A `Reply<RunAnswer>` to the bytes of a run's records and a
-/// `Folder<Definitions>`, which has the prices.
+/// A `Reply<CameTo>` to the bytes of a run's records and a `ReadAgainst`.
 #[wasm_bindgen]
-pub fn comes_to(records: &[u8], root: &str) -> String {
-    let root = match serde_json::from_str::<Folder<Definitions>>(root) {
-        Ok(root) => question::definitions(root),
+pub fn came_to(records: &[u8], question: &str) -> String {
+    let ReadAgainst { reading, hashes } = match serde_json::from_str(question) {
+        Ok(question) => question,
         Err(error) => return written(Reply::<()>::Refused(misread(&error))),
     };
-    let prices = repository::prices(&root);
-    written(match run_rules::comes_to(records, &prices) {
+    let root = question::definitions(reading.root);
+    let found = question::files(reading.files);
+    written(match answer::came_to(&root, &found, &hashes, records) {
         Ok(answer) => Reply::Answer(answer),
         Err(sentence) => Reply::Refused(sentence),
     })

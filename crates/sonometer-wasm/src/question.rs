@@ -81,6 +81,15 @@ pub struct OneEval {
     pub eval: String,
 }
 
+/// The definitions that a run is read against.
+#[derive(Deserialize, TS)]
+pub struct ReadAgainst {
+    pub reading: Reading,
+    /// The hash of each adapter's file and of each file that a run lists, by path,
+    /// for those that could be read.
+    pub hashes: BTreeMap<String, String>,
+}
+
 /// A run that somebody asks for.
 #[derive(Deserialize, TS)]
 pub struct AskedRun {

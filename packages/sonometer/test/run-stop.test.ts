@@ -6,11 +6,12 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { play } from "../src/commands/run.ts";
-import { comesTo } from "../src/core.ts";
+import { cameTo as comesTo, fileHash } from "../src/core.ts";
 import { readRepository } from "../src/reader.ts";
+import { reportText } from "../src/report.ts";
 import { runEval, type World } from "../src/run.ts";
-import type { CallEnd, RunAnswer } from "../types/answers.d.ts";
-import { CHAT, type Fixture, repository } from "./fixtures.ts";
+import type { CallEnd, Report } from "../types/answers.d.ts";
+import { ADAPTER, CHAT, type Fixture, repository } from "./fixtures.ts";
 import {
   type Answer,
   asking,
@@ -81,12 +82,11 @@ class Running {
 }
 
 /** What the records alone come to. */
-function cameTo(root: string): RunAnswer {
+function cameTo(root: string): Report {
   const [run = ""] = runsIn(root);
   const bytes = readFileSync(join(root, RUNS, run, "run.jsonl"));
-  const reply = comesTo(bytes, readRepository(root).root);
-  if ("refused" in reply) assert.fail(reply.refused);
-  return reply.answer;
+  const hashes = { [ADAPTER]: fileHash(readFileSync(join(root, ADAPTER))) };
+  return comesTo(bytes, { reading: readRepository(root), hashes }).reported.report;
 }
 
 /** The second trial says that it waits, and does so for ever. */
@@ -102,9 +102,8 @@ test("a killed run can be read up to its last record", async (t) => {
   const { signal, stdout } = await running.end();
   assert.deepEqual([signal, stdout], ["SIGKILL", ""]);
   const answer = cameTo(root);
-  assert.equal(answer.end, null);
+  assert.equal(answer.ended_by, "cut off");
   assert.equal(answer.figures.eval.counts.failed, 1);
-  assert.equal(answer.exit_code, 1);
   assert.equal(existsSync(join(root, RUNS, answer.run, "report.json")), false);
 });
 
@@ -127,7 +126,7 @@ test("one Ctrl-C ends the trial, and what there is gets its report", async (t) =
     /^Trials: 0 passed, 1 failed, 23 incomplete, and 22 of those were never played\.$/m,
   );
   const answer = cameTo(root);
-  assert.equal(answer.end?.why, "interrupted");
+  assert.equal(answer.ended_by, "interrupted");
   const report = readFileSync(join(root, RUNS, answer.run, "report.json"), "utf8");
   assert.deepEqual(JSON.parse(report), answer);
 });
@@ -145,7 +144,7 @@ test("a second Ctrl-C ends at once, also while the adapter's code blocks", async
   const { signal, stdout, stderr } = await running.end();
   assert.deepEqual([signal, stdout], ["SIGINT", ""]);
   assert.ok(stderr.includes(STOPPING));
-  assert.equal(cameTo(root).end, null);
+  assert.equal(cameTo(root).ended_by, "cut off");
 });
 
 test("a Ctrl-C is heard between scripted answers that come at once", async (t) => {
@@ -200,7 +199,7 @@ test("an adapter that ends the process is exit code 3, wherever it does", (t) =>
     assert.ok(stderr.includes(EXIT));
     const results = join(root, ".sonometer/results");
     assert.equal(existsSync(results), end === recorded);
-    if (end === recorded) assert.equal(cameTo(root).end, null);
+    if (end === recorded) assert.equal(cameTo(root).ended_by, "cut off");
   }
 });
 
@@ -238,7 +237,7 @@ test("a reader that has seen enough doesn't hold the process", async (t) => {
   const { exitCode, stderr } = await running.end();
   assert.equal(exitCode, 3);
   assert.doesNotMatch(stderr, /ended Sonometer/);
-  assert.equal(cameTo(root).end?.why, "done");
+  assert.equal(cameTo(root).ended_by, "done");
 });
 
 test("nobody who reads what a run says while it goes on is exit code 3 too", async (t) => {
@@ -248,7 +247,7 @@ test("nobody who reads what a run says while it goes on is exit code 3 too", asy
   const { exitCode, stdout } = await running.end();
   assert.equal(exitCode, 3);
   assert.match(stdout, /^Trials: 0 passed, 24 failed, 0 incomplete\.$/m);
-  assert.equal(cameTo(root).end?.why, "done");
+  assert.equal(cameTo(root).ended_by, "done");
 });
 
 test("an adapter may clean up at the end, and has no say in the exit code", (t) => {
@@ -301,10 +300,11 @@ async function ran(
   root: string,
   it: World,
   what = wanted,
-): Promise<{ answer: RunAnswer; folder: string }> {
+): Promise<{ answer: Report; exitCode: number; folder: string }> {
   const ran = await runEval(root, readRepository(root), what, it);
   if (!("answer" in ran)) assert.fail(JSON.stringify(ran));
-  return ran;
+  const { answer, folder } = ran;
+  return { answer: answer.report, exitCode: answer.exit_code, folder };
 }
 
 test("a Ctrl-C ends an open call, whose bound stays spent", async (t) => {
@@ -321,7 +321,7 @@ test("a Ctrl-C ends an open call, whose bound stays spent", async (t) => {
   });
   const { answer, folder } = await ran(root, it);
   assert.equal(calls, 2);
-  assert.equal(answer.end?.why, "interrupted");
+  assert.equal(answer.ended_by, "interrupted");
   assert.equal(folder, `${RUNS}/20261228T190200Z-kqzm`);
   assert.deepEqual(progressed, [
     { folder, hasEnded: false },
@@ -349,7 +349,7 @@ test("a Ctrl-C ends an open call to the judge, and its entry has no record", asy
   });
   const judged = { ...wanted, eval: "the-desk/judged" };
   const { answer, folder } = await ran(root, it, judged);
-  assert.equal(answer.end?.why, "interrupted");
+  assert.equal(answer.ended_by, "interrupted");
   const records = recordsIn(root, folder.replace(/\/[^/]*$/, ""));
   assert.deepEqual(
     records.map((it) => Object.keys(it)[0]),
@@ -373,7 +373,7 @@ test("tokens that only some calls reported are a least number", async (t) => {
   assert.equal(exitCode, 0);
   assert.match(
     stdout ?? "",
-    /^Tokens of the target: at least 2,\d{3} in, 230 out\. 1 call has none on record\.$/m,
+    /^ {2}target: model-a from example\. Tokens: at least 2,\d{3} in, 230 out\. 1 call has none on record\.$/m,
   );
 });
 
@@ -384,7 +384,7 @@ test("a Ctrl-C between two trials starts no other", async (t) => {
     if (line.startsWith("Trial 1,")) interrupt();
   };
   const { answer } = await ran(root, { ...it, tell });
-  assert.equal(answer.end?.why, "interrupted");
+  assert.equal(answer.ended_by, "interrupted");
   assert.equal(answer.figures.eval.counts.failed, 1);
   assert.equal(recordsIn(root).filter((record) => "call" in record).length, 1);
 });
@@ -411,7 +411,7 @@ test("own code that is at work still scores, but not for a trial that was cut", 
   const { it, interrupt } = world();
   const { answer } = await ran(root, it);
   assert.equal(answer.figures.eval.counts.passed, 2);
-  assert.equal(answer.end?.why, "interrupted");
+  assert.equal(answer.ended_by, "interrupted");
 
   const cut = playable(t, OWN, scoring);
   scored = 100;
@@ -431,8 +431,8 @@ test("a Ctrl-C after the last record changes nothing", async (t) => {
   const progress: World["progress"] = ({ hasEnded }) => {
     if (hasEnded) interrupt();
   };
-  const { answer } = await ran(root, { ...it, progress });
-  assert.deepEqual([answer.end?.why, answer.exit_code], ["done", 0]);
+  const { answer, exitCode } = await ran(root, { ...it, progress });
+  assert.deepEqual([answer.ended_by, exitCode], ["done", 0]);
 });
 
 test("two runs of the same second and the same letters have two folders", async (t) => {
@@ -462,7 +462,7 @@ test("an error of Sonometer's own has exit code 3, and the run reads as cut off"
     stderr: `Sonometer stopped before it had an answer: Error: a slip. This is a mistake in Sonometer, not in your files.\nWhat was recorded is in \`${RUNS}/20261228T190200Z-kqzm\`.\n`,
     exitCode: 3,
   });
-  assert.equal(cameTo(root).end, null);
+  assert.equal(cameTo(root).ended_by, "cut off");
 });
 
 test("an error of Sonometer's own that nobody catches ends the run too", (t) => {
@@ -503,7 +503,7 @@ process.stdout.write(JSON.stringify(outcome), () => process.exit());`;
     assert.equal(existsSync(join(root, RUNS)), hasRecords);
     assert.equal(stderr.includes("What was recorded is in"), hasRecords);
     if (!hasRecords) continue;
-    assert.equal(cameTo(root).end, null);
+    assert.equal(cameTo(root).ended_by, "cut off");
     // The trial that was open has no record, because nothing was wrong with it.
     const trials = recordsIn(root).flatMap((it) => ("trial" in it ? [it.trial.ended] : []));
     assert.ok(trials.every((ended) => ended === "finished"));
@@ -527,8 +527,10 @@ const isAsBefore = all() === allBefore;
 const outcome = await play(root, readRepository(root), ${JSON.stringify(wanted)}, (line) => told.push(line));
 const during = count();
 process.emit("SIGINT");
-setImmediate(() => { throw new Error("too late"); });
-setTimeout(() => Promise.reject(new Error("later still")), 2);
+setImmediate(() => {
+  setTimeout(() => Promise.reject(new Error("later still")), 2);
+  throw new Error("too late");
+});
 await new Promise((resolve) => setTimeout(resolve, 50));
 const after = count();
 outcome.printed();
@@ -594,7 +596,7 @@ test("a Ctrl-C while own code is at work between two turns asks no other code an
   t.after(() => events.off("scoring", onScoring));
   const { answer, folder } = await ran(root, it, { ...wanted, eval: "the-desk/adaptive" });
   assert.equal(scored, 1);
-  assert.equal(answer.end?.why, "interrupted");
+  assert.equal(answer.ended_by, "interrupted");
   assert.deepEqual(told.slice(1), [
     "Trial 1, case `group-price`: incomplete. The run was interrupted.",
   ]);
@@ -656,4 +658,20 @@ test("no attacker is asked for a trial that the adapter has ended meanwhile", as
   await ran(root, it, { ...wanted, eval: "the-desk/adaptive" });
   assert.equal(calls, 4);
   assert.ok(told.slice(1).every((line) => line.includes("called `ask` when turn 1 was over")));
+});
+
+test("a provider's words on why a run was stopped are only told to whoever is there", async (t) => {
+  const root = repository(t, {}, "ferry-office");
+  const sentence = "Too much quicksand \u001b[2J.";
+  const { it, told } = world({ answer: async () => ({ not_taken: { sentence } }) });
+  const { answer, exitCode, folder } = await ran(root, it, { ...wanted, eval: "the-desk/judged" });
+  assert.equal(exitCode, 1);
+  assert.equal(told.at(-1), "The run was stopped: Too much quicksand \\u{1b}[2J.");
+  assert.equal(
+    answer.remarks.ended,
+    "It was stopped: The provider didn't take a call to the judge, and a run can't go on without its judge.",
+  );
+  assert.doesNotMatch(readFileSync(join(root, folder, "report.json"), "utf8"), /quicksand/);
+  assert.doesNotMatch(reportText(answer, folder), /quicksand/);
+  assert.match(readFileSync(join(root, folder, "run.jsonl"), "utf8"), /quicksand/);
 });

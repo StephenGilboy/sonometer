@@ -52,15 +52,6 @@ pub struct Repository {
     pub requirements_not_tested: Result<Vec<String>, Vec<String>>,
 }
 
-/// The prices in `sonometer.toml`. There are none when it can't be read.
-pub fn prices(root: &Folder<Definitions>) -> Prices {
-    let Folder::Open(definitions) = root else {
-        return Prices::default();
-    };
-    let table = definitions.sonometer.table(SONOMETER).ok();
-    table.map(sonometer::prices).unwrap_or_default()
-}
-
 /// The folder results are written to, from what was found of `sonometer.toml`,
 /// or `None` when the file can't be read or `results` has a fault. A file that
 /// is missing names none, and there is a usual one for that.

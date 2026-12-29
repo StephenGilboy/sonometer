@@ -746,6 +746,19 @@ fn thinking_counts_for_as_much_as_it_can_have_used() {
             Spent::Bound(5130),
         ),
         ([null(), null(), null(), null()], 60, 210, Spent::Bound(210)),
+        // An output of nothing can't be right beside it.
+        (
+            [json!(40), json!(-1), null(), null()],
+            5000,
+            5150,
+            Spent::Bound(5150),
+        ),
+        (
+            [json!(40), json!(0), json!(40), null()],
+            5000,
+            5150,
+            Spent::Bound(5150),
+        ),
         // It has a number, and the total says that it is inside.
         (
             [json!(40), json!(30), json!(70), json!(20)],
@@ -806,7 +819,7 @@ fn thinking_that_passes_the_limit_by_its_number_stops_the_run() {
         ([json!(40), json!(10), json!(90), json!(45)], 155),
         ([json!(40), json!(10), json!(50), json!(41)], 151),
         ([json!(40), null(), null(), json!(51)], 201),
-        ([json!(40), json!(0), json!(40), json!("51")], 151),
+        ([json!(40), json!(0), json!(40), json!("51")], 201),
     ] {
         let (_, spent, stopped) = thought(reported, 0);
         assert_eq!(spent, Spent::Bound(most));
@@ -829,4 +842,24 @@ fn a_call_that_may_have_thought_past_the_budget_stops_the_run() {
     let stopped = |limit| go(in_tokens(limit), 100, 50, &back).0.stopped();
     assert_eq!(stopped(5150.0), None);
     assert_eq!(stopped(5149.0), Some(Stop::MayBeOver));
+}
+
+#[test]
+fn thinking_is_charged_at_the_price_of_output() {
+    let row = price("model-a", 1.0, 10.0);
+    let back = CameBack::Answered(Reported {
+        input: json!(40),
+        output: json!(30),
+        total: json!(70),
+        thinking_shown: 5000,
+        ..Reported::default()
+    });
+    // 100 bytes of input, and 5,030 tokens of output: $0.0504.
+    let after = |dollars| go(in_dollars(dollars, row.clone()), 100, 50, &back).0;
+    assert_eq!(after(0.0504).stopped(), None);
+    assert_eq!(after(0.050_399).stopped(), Some(Stop::MayBeOver));
+    // Nothing is left of the first, and enough for one byte and one token more.
+    assert!(ask(after(0.0504), 1, 0).is_err());
+    assert!(ask(after(0.050_411), 1, 1).is_ok());
+    assert!(ask(after(0.050_41), 1, 1).is_err());
 }

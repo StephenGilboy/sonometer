@@ -9,7 +9,7 @@ use crate::records::Recorded;
 use crate::run::CallEnd;
 use crate::scoring::Ended;
 pub use body::body;
-use refused::{Because, codes, is_blocked, why};
+use refused::{Because, Kept, Refused, codes, why};
 use reply::reply;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -95,31 +95,44 @@ pub fn after(tried: &Tried, refusals: usize) -> After {
         };
     }
     let codes = codes(&arrived.body);
-    let named = named(arrived.status, &codes);
-    match why(arrived.status, &codes) {
-        None if is_blocked(&codes) => no_answer(
+    let status = arrived.status;
+    match why(status, &codes, &arrived.body) {
+        Err(Kept::Blocked(code)) => no_answer(
             Ended::Error,
             format!(
-                "An AI Gateway of the account blocked the text of this call ({named}), so the model gave no answer to it."
+                "An AI Gateway of the account blocked the text of this call ({}), so the model gave no answer to it.",
+                named(status, Some(code))
             ),
         ),
-        None => no_answer(
+        Err(Kept::MayHaveRun(code)) => no_answer(
             Ended::Error,
             format!(
-                "Cloudflare answered with an error ({named}), and the call may have been charged. {LISTED}"
+                "Cloudflare answered with an error ({}), and the call may have been charged. {}",
+                named(status, code),
+                listed(code)
             ),
         ),
-        Some(Because::Busy) => busy(arrived, refusals, &named),
-        Some(because) => not_taken(format!(
-            "Cloudflare refused {} {LISTED}",
-            because.sentence(&named)
+        Ok(Refused {
+            because: Because::Busy,
+            code,
+        }) => busy(arrived, refusals, &named(status, code)),
+        Ok(Refused { because, code }) => not_taken(format!(
+            "Cloudflare refused {} {}",
+            because.sentence(&named(status, code)),
+            listed(code)
         )),
     }
 }
 
-/// Where a person finds what a code means.
-const LISTED: &str =
-    "The codes are listed at https://developers.cloudflare.com/workers-ai/platform/errors/.";
+/// Where a person finds what a code means. Workers AI and the AI Gateway have a
+/// page each.
+fn listed(code: Option<u64>) -> String {
+    let page = match code {
+        Some(2000..3000 | 7000..8000) => "ai-gateway/reference/troubleshooting",
+        _ => "workers-ai/platform/errors",
+    };
+    format!("The codes are listed at https://developers.cloudflare.com/{page}/.")
+}
 
 fn busy(arrived: &Arrived, refusals: usize, named: &str) -> After {
     let Some(own) = WAITS.get(refusals) else {
@@ -149,9 +162,9 @@ fn seconds(header: &str) -> Option<u64> {
     is_whole.then(|| digits.parse().unwrap_or(u64::MAX))
 }
 
-/// The status with the first code. Nothing else of an error is ever shown.
-fn named(status: u16, codes: &[u64]) -> String {
-    match codes.first() {
+/// The status with the code that decided. Nothing else of an error is ever shown.
+fn named(status: u16, code: Option<u64>) -> String {
+    match code {
         Some(code) => format!("status {status}, code {code}"),
         None => format!("status {status}"),
     }

@@ -232,6 +232,43 @@ fn a_call_that_may_have_thought_past_the_budget_says_so_and_keeps_its_answer() {
 }
 
 #[test]
+fn a_budget_that_may_have_been_passed_is_said_whatever_else_ended_the_run() {
+    let text = asking("Hi", 10);
+    let held = text.len() as u64 + 10;
+    let may_be = "A call may have used more than was left of the budget, because the model thought before it answered and the provider didn't say clearly how much. So the run may have spent more than its budget.";
+    let is_over = "A call used more than its text allows, so the budget can't be held any longer.";
+    let other = "The provider answered with the model `model-b`, and the run asked for `model-a`.";
+    let end_with = |model, shown: u64, output| {
+        let mut end = answered(Some(model), 3, output);
+        if let CallEnd::Answered { tokens, .. } = &mut end {
+            tokens.thinking_shown = shown;
+        }
+        end
+    };
+    for (shown, output, over) in [(9000, 1, may_be), (0, 1000, is_over)] {
+        // Another model is the reason, and a trial hears only of that.
+        let run = open_trial(&[tokens(held)]);
+        let (run, line, gave) = call(run, 1, text.clone(), |_| end_with("model-b", shown, output));
+        let by = cut(Ended::Error, other);
+        assert_eq!(gave, Gave::Cut(by.clone()));
+        let wrong = format!("{other} {over}");
+        assert_eq!(recorded(line).went_wrong, Some(wrong));
+        assert_eq!(end(run, by).1, Why::Stopped(other.into()));
+
+        // A Ctrl-C while the call is open.
+        let run = open_trial(&[tokens(held)]);
+        let (run, _) = run.open(1, text.clone()).sure();
+        let (run, by) = run.interrupt();
+        let (run, closed) = run.close(end_with("model-a", shown, output)).sure();
+        assert_eq!(
+            recorded(Some(closed.line)).went_wrong.as_deref(),
+            Some(over)
+        );
+        assert_eq!(end(run, by).1, Why::Interrupted);
+    }
+}
+
+#[test]
 fn thinking_beyond_the_limit_stops_the_run_only_when_the_call_used_more_than_was_held() {
     let request = json!({
         "messages": [{ "role": "user", "content": "Hi" }],

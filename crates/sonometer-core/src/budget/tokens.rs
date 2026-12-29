@@ -68,10 +68,14 @@ impl Reported {
 
     /// The most output that a call may have used by a report that isn't believed:
     /// its output with the thinking beside it. A token of thinking that has no
-    /// number stands for at least one byte. Nothing when it had none.
+    /// number stands for at least one byte. An output of nothing beside it can't be
+    /// right, so the limit stands in its place. Nothing when it had no thinking.
     pub(super) fn with_thinking(&self, most_output: u64) -> Option<u64> {
-        let count = |value: &Value| size(value).map(|it| it.max(0.0).ceil() as u64);
-        let told = count(&self.thinking).filter(|it| *it > 0);
+        let count = |value: &Value| {
+            let some = size(value).filter(|it| *it > 0.0);
+            some.map(|it| it.ceil() as u64)
+        };
+        let told = count(&self.thinking);
         let thinking = told.or((self.thinking_shown > 0).then_some(self.thinking_shown))?;
         let output = count(&self.output).unwrap_or(most_output);
         Some(output.saturating_add(thinking))

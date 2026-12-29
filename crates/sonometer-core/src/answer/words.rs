@@ -393,7 +393,10 @@ pub(crate) fn was_cut_off(records: &Records, of: &JudgeValidation) -> bool {
     let within = Within::Validation { entry: of.entry };
     let calls = records.calls.iter().filter(|it| it.within == within);
     let is_cut = |call: &Call| {
-        let is_none = call.went_wrong.as_deref() == Some(Unusable::NotTheObject.sentence());
+        // What it may have spent can stand after that.
+        let sentence = Unusable::NotTheObject.sentence();
+        let is_none = call.went_wrong.as_deref();
+        let is_none = is_none.is_some_and(|it| it.starts_with(sentence));
         let has_object = |reply: &ModelReply| matches!(&reply.text, Recorded::Recorded(text) if has_a_whole_object(text));
         is_none
             && matches!(&call.reply, Recorded::Recorded(reply)
@@ -421,7 +424,23 @@ pub(crate) fn cut_off_sentence(count: usize, missed: usize) -> String {
     )
 }
 
+/// Why the run ended, and that it may have spent more than its budget, whatever
+/// the reason was.
 fn ended(records: &Records, figures: &Figures) -> String {
+    let why = why_ended(records, figures);
+    let is_told = |call: &Call, sentence: &str| {
+        let wrong = call.went_wrong.as_deref();
+        wrong.is_some_and(|it| it.ends_with(sentence))
+    };
+    let mut over = Stop::OVER.into_iter().map(Stop::sentence);
+    let over = over.find(|it| records.calls.iter().any(|call| is_told(call, it)));
+    match over {
+        Some(over) if !why.ends_with(over) => format!("{why} {over}"),
+        _ => why,
+    }
+}
+
+fn why_ended(records: &Records, figures: &Figures) -> String {
     match records.end.as_ref().map(|end| &end.why) {
         // Only `until_reached` ends so with trials that are missing.
         Some(Why::Done) if matches!(figures.eval.counts.missing, Recorded::Recorded(missing) if missing > 0) => {

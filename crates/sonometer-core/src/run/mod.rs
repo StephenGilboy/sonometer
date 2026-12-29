@@ -479,6 +479,7 @@ impl Run {
         let bound = held.bound();
         let (budget, spent) = held.after(&back);
         let stopped = budget.stopped();
+        let over = stopped.filter(|it| Stop::OVER.contains(it));
         let run = Self {
             budget: Money::Free(budget),
             ..self
@@ -558,11 +559,11 @@ impl Run {
                 (Some(why), call, Gave::cut(Ended::Error, sentence))
             }
             // The answer is there all the same.
-            (None, Some(Why::Stopped(sentence))) if gives_a_reply(&call) => {
-                let call = call.failed(&sentence);
-                (Some(Why::Stopped(sentence)), call, gave)
-            }
             (None, stopped) => (stopped, call, gave),
+        };
+        let call = match over {
+            Some(over) => call.failed_too(over.sentence()),
+            None => call,
         };
         let (run, line) = run.write(Record::Call(call))?;
         let run = match stop {
@@ -742,11 +743,15 @@ impl Call {
             ..self
         }
     }
-}
 
-/// Whether its answer can be used, although it was the last one of the run.
-fn gives_a_reply(call: &Call) -> bool {
-    call.came_back == CameBack::Answered
+    /// Beside what went wrong with it already.
+    fn failed_too(self, sentence: &str) -> Self {
+        let all = match &self.went_wrong {
+            Some(first) => format!("{first} {sentence}"),
+            None => sentence.into(),
+        };
+        self.failed(&all)
+    }
 }
 
 impl Gave {

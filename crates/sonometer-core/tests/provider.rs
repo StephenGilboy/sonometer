@@ -14,6 +14,7 @@ use sonometer_core::scoring::Ended;
 use terms::assert_plain;
 
 const MODEL: &str = "@cf/example/model-a";
+const OF_THE_GATEWAY: &str = "The codes are listed at https://developers.cloudflare.com/ai-gateway/reference/troubleshooting/.";
 const LISTED: &str =
     "The codes are listed at https://developers.cloudflare.com/workers-ai/platform/errors/.";
 
@@ -121,6 +122,8 @@ fn a_refusal_names_what_was_refused_and_never_the_words_of_cloudflare() {
     let model = "Check its name in the catalogue of Workers AI, which it may have left.";
     let request = "It may be too large, or have a field that this model doesn't take.";
     let account = "Check `CLOUDFLARE_ACCOUNT_ID`.";
+    let gateway = "Another token doesn't change that.";
+    let credit = "Its AI Gateway may be set to pay with credits.";
     for (status, code, what, advice) in [
         (401, 10000, "the sign-in", sign_in),
         (401, 2009, "the sign-in", sign_in),
@@ -128,7 +131,36 @@ fn a_refusal_names_what_was_refused_and_never_the_words_of_cloudflare() {
         (403, 5016, "the sign-in", sign_in),
         (403, 3023, "the sign-in", sign_in),
         (403, 3041, "the sign-in", sign_in),
-        (400, 2044, "the sign-in", sign_in),
+        (
+            400,
+            2044,
+            "the call, because of how the AI Gateway of the account is set up",
+            gateway,
+        ),
+        (
+            403,
+            2036,
+            "the call, because of how the AI Gateway of the account is set up",
+            gateway,
+        ),
+        (
+            403,
+            2042,
+            "the call, because of how the AI Gateway of the account is set up",
+            gateway,
+        ),
+        (
+            403,
+            2049,
+            "the call, because of how the AI Gateway of the account is set up",
+            gateway,
+        ),
+        (
+            403,
+            2021,
+            "the call, because the account has no credit left for it",
+            credit,
+        ),
         (
             403,
             5035,
@@ -139,13 +171,13 @@ fn a_refusal_names_what_was_refused_and_never_the_words_of_cloudflare() {
             402,
             2021,
             "the call, because the account has no credit left for it",
-            "Its AI Gateway may be set to pay with credits.",
+            credit,
         ),
         (
             402,
             2052,
             "the call, because the account has no credit left for it",
-            "Its AI Gateway may be set to pay with credits.",
+            credit,
         ),
         (400, 5007, "the model", model),
         (404, 3042, "the model", model),
@@ -161,8 +193,13 @@ fn a_refusal_names_what_was_refused_and_never_the_words_of_cloudflare() {
         (413, 3006, "the request", request),
     ] {
         let sentence = not_taken(came(arrived(status, &failed(&[code])), 0));
+        // The AI Gateway has a page of its own.
+        let listed = match code / 1000 {
+            2 | 7 => OF_THE_GATEWAY,
+            _ => LISTED,
+        };
         let expected =
-            format!("Cloudflare refused {what} (status {status}, code {code}). {advice} {LISTED}");
+            format!("Cloudflare refused {what} (status {status}, code {code}). {advice} {listed}");
         assert_eq!(sentence, expected);
     }
     // Without a code that can be read, the status says it, but for a 400.
@@ -194,10 +231,13 @@ fn what_may_have_been_charged_is_never_a_refusal() {
     }
     // The model may have run, whatever the status and the other codes say.
     for status in [400, 401, 403, 404, 413, 429, 500] {
-        for code in [2005, 2017, 2030] {
-            let (_, sentence) = error(status, &failed(&[code]));
-            assert!(sentence.contains(&format!("(status {status}, code {code})")));
-            error(status, &failed(&[5004, code]));
+        for code in [2005, 2017, 2030, 2002, 3007, 3008] {
+            for codes in [vec![code], vec![5004, code], vec![2016, code]] {
+                let (_, sentence) = error(status, &failed(&codes));
+                assert!(sentence.contains(&format!(
+                    "(status {status}, code {code}), and the call may have been charged."
+                )));
+            }
         }
     }
     for body in [
@@ -205,8 +245,33 @@ fn what_may_have_been_charged_is_never_a_refusal() {
         r#"{"error":[{"code":10000},{"code":2017}]}"#,
         r#"{"errors":[{"code":10000,"message":"AiGatewayError: 2017: quicksand"}]}"#,
         r#"{"error":"AiGatewayError: 2017: quicksand"}"#,
+        r#"{"code":2017,"message":"quicksand"}"#,
+        r#"{"errors":[{"code":10000,"error_chain":[{"code":2017}]}]}"#,
+        r#"{"error":{"error":{"code":"2017"}}}"#,
+        r#"{"errors":[{"code":10000}],"messages":[{"code":2017}]}"#,
+        r#"{"result":{"any":{"code":2017}}}"#,
+        r#"{"error":{"code":2017.0}}"#,
+        r#"{"error":{"code":2.017e3}}"#,
+        r#"{"errors":[{"code":2017}],"errors":[{"code":10000}]}"#,
+        r#"{"error":"AiGatewayError: 2017 quicksand"}"#,
+        r#"{"error":"2017: quicksand"}"#,
+        r#"{"error":"quicksand\n2017"}"#,
+        r#"{"errors":{"2017":"quicksand"}}"#,
+        r#"{"errors":{"\u0032017":"quicksand"}}"#,
+        "AiGatewayError: 2017: quicksand",
+        "<html>2017</html>",
     ] {
-        assert!(error(403, body).1.contains("may have been charged"));
+        for status in [403, 429] {
+            let (_, sentence) = error(status, body);
+            let named = format!(
+                "(status {status}, code 2017), and the call may have been charged. {OF_THE_GATEWAY}"
+            );
+            assert!(sentence.ends_with(&named), "{body} {sentence}");
+        }
+    }
+    // Only as a whole number.
+    for body in ["12017", "20170", "a2017", "2017b", r#"{"code":20.17}"#] {
+        wait(came(arrived(429, body), 0));
     }
     // Neither does a page name this code, nor these statuses with a refusal's.
     error(400, &failed(&[9999]));
@@ -249,6 +314,26 @@ fn a_code_is_read_in_both_forms_and_only_as_a_whole_number() {
         let (_, sentence) = no_answer(came(arrived(400, body), 0));
         assert!(sentence.contains("(status 400)"), "{sentence}");
     }
+}
+
+#[test]
+fn the_code_that_decided_is_named_and_not_the_first_one() {
+    for (status, codes, named) in [
+        (429, [3040, 3036], 3036),
+        (403, [10000, 5035], 5035),
+        (403, [10000, 2042], 2042),
+        (400, [9999, 5007], 5007),
+        (402, [9999, 2052], 2052),
+        (401, [10000, 9999], 10000),
+    ] {
+        let sentence = not_taken(came(arrived(status, &failed(&codes)), 0));
+        let named = format!("(status {status}, code {named})");
+        assert!(sentence.contains(&named), "{sentence}");
+    }
+    let (_, blocked) = no_answer(came(arrived(403, &failed(&[10000, 2016])), 0));
+    assert!(blocked.contains("(status 403, code 2016), so the model gave no answer"));
+    let (_, tells) = wait(came(arrived(429, &failed(&[10000, 3040])), 0));
+    assert!(tells.contains("(status 429, code 3040)"));
 }
 
 #[test]

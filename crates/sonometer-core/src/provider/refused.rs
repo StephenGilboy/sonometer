@@ -14,6 +14,7 @@ pub(super) enum Because {
     SignIn,
     NeedsPlan,
     NoCredit,
+    Gateway,
     Account,
     Model,
     Request,
@@ -39,6 +40,10 @@ impl Because {
                 "the call, because the account has no credit left for it",
                 "Its AI Gateway may be set to pay with credits.",
             ),
+            Self::Gateway => (
+                "the call, because of how the AI Gateway of the account is set up",
+                "Another token doesn't change that.",
+            ),
             Self::Account => (
                 "the address of the account",
                 "Check `CLOUDFLARE_ACCOUNT_ID`.",
@@ -56,40 +61,108 @@ impl Because {
     }
 }
 
-/// The model may have made an answer that never came or was blocked. These have
-/// the last word, whatever stands beside them.
-const MAY_HAVE_RUN: [u64; 3] = [2005, 2017, 2030];
+/// The model may have made an answer that never came, was blocked or was broken
+/// off. These have the last word, whatever stands beside them.
+const MAY_HAVE_RUN: [u64; 6] = [2005, 2017, 2030, 2002, 3007, 3008];
 
 /// A gateway in the account blocked the prompt. An eval with a planted text can
 /// well meet that, and it says nothing about the next case.
 const BLOCKED: [u64; 2] = [2016, 2029];
 
-pub(super) fn is_blocked(codes: &[u64]) -> bool {
-    codes.iter().any(|code| BLOCKED.contains(code))
+/// A call that wasn't taken, with the code that says so.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Refused {
+    pub because: Because,
+    pub code: Option<u64>,
 }
 
-/// Nothing when nobody can know whether the call was charged.
-pub(super) fn why(status: u16, codes: &[u64]) -> Option<Because> {
-    let has = |code| codes.contains(&code);
-    if MAY_HAVE_RUN.into_iter().any(has) || is_blocked(codes) {
-        return None;
+/// Why a call that failed counts all the same.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Kept {
+    MayHaveRun(Option<u64>),
+    Blocked(u64),
+}
+
+/// Whether the call was taken. `codes` are those of the body.
+pub(super) fn why(status: u16, codes: &[u64], body: &str) -> Result<Refused, Kept> {
+    if let Some(code) = may_have_run(body) {
+        return Err(Kept::MayHaveRun(Some(code)));
     }
-    Some(match status {
-        429 if has(3036) => Because::UsedUp,
+    let find = |these: &[u64]| these.iter().copied().find(|it| codes.contains(it));
+    if let Some(code) = find(&BLOCKED) {
+        return Err(Kept::Blocked(code));
+    }
+    let first = codes.first().copied();
+    // What the codes say under this status, asked from the top.
+    let by_code: &[(&[u64], Because)] = match status {
+        429 => &[(&[3036], Because::UsedUp), (&[3040], Because::Busy)],
+        402 => &[(&[2021, 2052], Because::NoCredit)],
+        403 => &[
+            (&[5035], Because::NeedsPlan),
+            (&[2021], Because::NoCredit),
+            (&[2036, 2042, 2049], Because::Gateway),
+        ],
+        404 => &[(&[7000], Because::Account)],
+        400 => &[
+            (&[5007], Because::Model),
+            (&[7000], Because::Account),
+            (&[2044], Because::Gateway),
+            (&[3003, 3039, 5004, 7003], Because::Request),
+        ],
+        _ => &[],
+    };
+    let mut decided = by_code
+        .iter()
+        .filter_map(|(these, because)| Some((find(these)?, *because)));
+    if let Some((code, because)) = decided.next() {
+        let code = Some(code);
+        return Ok(Refused { because, code });
+    }
+    let because = match status {
         429 => Because::Busy,
-        402 if has(2021) || has(2052) => Because::NoCredit,
-        403 if has(5035) => Because::NeedsPlan,
         401 | 403 => Because::SignIn,
-        404 if has(7000) => Because::Account,
         404 | 410 => Because::Model,
         405 | 413 => Because::Request,
-        // A 400 is only known to be a refusal by its code.
-        400 if has(5007) => Because::Model,
-        400 if has(7000) => Because::Account,
-        400 if has(2044) => Because::SignIn,
-        400 if [3003, 3039, 5004, 7003].into_iter().any(has) => Because::Request,
-        _ => return None,
+        // A 400 or a 402 is only known to be a refusal by its code.
+        _ => return Err(Kept::MayHaveRun(first)),
+    };
+    Ok(Refused {
+        because,
+        code: first,
     })
+}
+
+/// The first of those codes that stands anywhere in a body, as a number or in a
+/// text, whether the body is JSON or not. No page says where they stand. One that
+/// only looks like a code keeps a bound that could have been given back, which is
+/// the safe side.
+fn may_have_run(body: &str) -> Option<u64> {
+    let in_json = serde_json::from_str(body).ok();
+    // The text itself too, because a field that is there twice is read once.
+    in_words(body).or_else(|| in_json.as_ref().and_then(anywhere))
+}
+
+fn anywhere(value: &Value) -> Option<u64> {
+    match value {
+        Value::Null | Value::Bool(_) => None,
+        // Such as `2.017e3`.
+        Value::Number(number) => MAY_HAVE_RUN
+            .into_iter()
+            .find(|code| number.as_f64() == Some(*code as f64)),
+        // Without its escapes.
+        Value::String(text) => in_words(text),
+        Value::Array(list) => list.iter().find_map(anywhere),
+        Value::Object(fields) => {
+            let mut each = fields.iter();
+            each.find_map(|(name, value)| in_words(name).or_else(|| anywhere(value)))
+        }
+    }
+}
+
+fn in_words(text: &str) -> Option<u64> {
+    let words = text.split(|it: char| !it.is_alphanumeric());
+    let mut numbers = words.filter_map(|word| word.parse().ok());
+    numbers.find(|number| MAY_HAVE_RUN.contains(number))
 }
 
 #[derive(Deserialize)]

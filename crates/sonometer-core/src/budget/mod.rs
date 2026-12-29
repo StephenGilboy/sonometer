@@ -77,6 +77,10 @@ pub enum Stop {
 }
 
 impl Stop {
+    /// Those that say that more may have been spent than was held. They are told
+    /// whatever else ends the run.
+    pub(crate) const OVER: [Self; 2] = [Self::OverItsBound, Self::MayBeOver];
+
     pub fn sentence(self) -> &'static str {
         match self {
             Self::Budget => {

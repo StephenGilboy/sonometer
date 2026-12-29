@@ -444,8 +444,19 @@ fn a_text_with_escapes_without_end_is_given_up_and_not_taken_as_one_that_never_c
     assert_eq!(reached(LINE, &[asked(&endless, "")]), NotRecorded);
     let calls = [asked(&endless, ""), asked(LINE, "")];
     assert_eq!(reached(LINE, &calls), Recorded(true));
+    let both = json!([said("user", &endless), said("user", LINE)]);
+    assert_eq!(reached(LINE, &[call(both, "")]), Recorded(true));
     // Nor can anyone say then whether the target has said it.
     assert_eq!(reached(LINE, &[asked("Hello", &endless)]), NotRecorded);
+    let back = json!([said("assistant", LINE)]);
+    let calls = [asked("Hello", &endless), call(back, "")];
+    assert_eq!(reached(LINE, &calls), NotRecorded);
+    let calls = [asked("Hello", &endless), asked(LINE, "")];
+    assert_eq!(reached(LINE, &calls), Recorded(true));
+    // Twenty are looked through, and no more.
+    let nested = |times| format!("\\{}", "u005c".repeat(times));
+    assert_eq!(reached(LINE, &[asked(&nested(20), "")]), Recorded(false));
+    assert_eq!(reached(LINE, &[asked(&nested(21), "")]), NotRecorded);
     // JSON in JSON in JSON is no such text.
     let mut deep = LINE.to_string();
     for depth in 1..=5 {

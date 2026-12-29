@@ -27,10 +27,14 @@ pub fn of(
             let advice = if *has_other_syntax {
                 "Node runs TypeScript only when taking the types out leaves plain JavaScript, so write it without `enum`, `namespace` and the like.".into()
             } else {
-                format!("Correct the file. `node {}` shows the place.", adapted.file)
+                format!("Correct the file. `node {}` shows the place.", in_a_shell(adapted.file))
             };
             one(format!("can't be loaded. Node says: `{}`. {advice}", kept(said)))
         }
+        FoundAdapter::NotRead(said) => one(format!(
+            "threw when its parts were read: `{}`. Correct the part that runs code of its own to give its value.",
+            kept(said)
+        )),
         FoundAdapter::TooLong => one(format!(
             "was still loading after {SECONDS} seconds. Take out what it waits for at its top level."
         )),
@@ -47,6 +51,16 @@ pub fn of(
             let faults = faults.into_iter().flatten();
             faults.map(|rest| format!("{the_adapter} {rest}")).collect()
         }
+    }
+}
+
+/// A path as it is typed in a shell.
+fn in_a_shell(path: &str) -> String {
+    let is_plain = |it: char| it.is_alphanumeric() || "/._-".contains(it);
+    if path.chars().all(is_plain) {
+        path.into()
+    } else {
+        format!("\"{path}\"")
     }
 }
 

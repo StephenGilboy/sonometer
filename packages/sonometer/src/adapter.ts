@@ -43,88 +43,18 @@ type Parts = {
   files: string[] | undefined;
 };
 
-/**
- * Loads the adapter of the eval with this full id, or says what is wrong with
- * it. `root` is the real path of the repository, and `reading` what was read
- * there. The eval has to have no problem that `sonometer check` tells. This
- * runs the repository's code, so it runs inside `withAdapterErrors`.
- */
-export async function loadAdapter(
-  root: string,
-  reading: Reading,
-  evalId: string,
-  clock: Clock,
-): Promise<LoadedAdapter | { faults: string[] }> {
-  const needs = adapterNeeds({ reading, eval: evalId });
-  if (needs === null) throw new Error(`the eval ${evalId} can't be run as it stands`);
-  const judged = (adapter: FoundAdapter) => {
-    const answer = judgedAdapter({ reading, eval: evalId, adapter });
-    if (answer === null) throw new Error(`the eval ${evalId} can't be run as it stands`);
-    return answer;
-  };
-  const faults = (adapter: FoundAdapter) => {
-    const answer = judged(adapter);
-    if ("sound" in answer) throw new Error("an adapter that wasn't loaded has no fault");
-    return answer;
-  };
-
-  const place = find(root, names(needs.file));
-  if (place === "missing") return faults("missing");
-  if ("blocked" in place) return faults(place.blocked);
-  if (!place.stats.isFile()) return faults("missing");
-  const ownHash = hashed(place.at);
-  if (ownHash === undefined) return faults("cannot_open");
-
-  const { seconds, assertions } = needs;
-  const loaded = await runPiece(clock, seconds, async () => {
-    const { default: adapter } = await import(pathToFileURL(place.at).href);
-    // A module without one gives `undefined` here, and `module.exports` is one.
-    return adapter === undefined || adapter === null ? undefined : partsOf(adapter, assertions);
-  });
-  if (loaded === "too_long") return faults("too_long");
-  if ("threw" in loaded) return faults(notLoaded(loaded.threw));
-  const parts = loaded.gave;
-  if (parts === undefined) return faults("no_default_export");
-
-  const cases = casesOf(reading, needs);
-  const listed = (parts.files ?? []).map((path) => ({ path, ...listedFile(root, path) }));
-  const answer = judged({
-    loaded: {
-      has_start: parts.start !== undefined,
-      has_control: parts.control !== undefined,
-      has_sees: parts.sees !== undefined,
-      seen: Object.fromEntries(await seen(parts.sees, cases, needs, clock)),
-      assertions: Object.fromEntries([...parts.entries].map(([name, { entry }]) => [name, entry])),
-      files:
-        parts.files === undefined
-          ? "not_a_list"
-          : { paths: listed.map(({ path, place }) => ({ path, place })) },
-    },
-  });
-  if ("faults" in answer) return answer;
-  if (parts.start === undefined) throw new Error("an adapter with no `start` has no fault");
-  const hashes = listed.flatMap(({ path, hash }) => (hash === undefined ? [] : [[path, hash]]));
-  return {
-    start: parts.start,
-    control: parts.control,
-    assertions: new Map(
-      [...parts.entries].flatMap(([name, { own }]) => (own === undefined ? [] : [[name, own]])),
-    ),
-    cases,
-    parameters: needs.parameters,
-    texts: answer.sound,
-    files: parts.files ?? [],
-    hashes: Object.fromEntries([...hashes, [needs.file, ownHash]]),
-  };
-}
-
 /** The core has it that both of these separate folders. */
 const names = (path: string) => path.split(/[\\/]/);
 
 /** What Node said of a file that it doesn't load. */
 function notLoaded(error: unknown): FoundAdapter {
-  const code = typeof error === "object" && error !== null && "code" in error ? error.code : "";
-  const has_other_syntax = code === "ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX";
+  let has_other_syntax = false;
+  try {
+    const { code } = error as { code?: unknown };
+    has_other_syntax = code === "ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX";
+  } catch {
+    // Null has no code, and something odd throws when it is asked. Node throws neither.
+  }
   return { not_loaded: { said: said(error), has_other_syntax } };
 }
 
@@ -219,4 +149,87 @@ async function seen(
     else seen.set(id, typeof came.gave === "string" ? { text: came.gave } : "no_text");
   }
   return seen;
+}
+
+/**
+ * Loads the adapter of the eval with this full id, or says what is wrong with
+ * it. `root` is the real path of the repository, and `reading` what was read
+ * there. The eval has to have no problem that `sonometer check` tells. This
+ * runs the repository's code, so it runs inside `withAdapterErrors`.
+ *
+ * It stands last. When this file is cut short, Node then misses the export and
+ * doesn't load it. A function that is missing below it would throw in the
+ * adapter's piece, and the adapter would be blamed.
+ */
+export async function loadAdapter(
+  root: string,
+  reading: Reading,
+  evalId: string,
+  clock: Clock,
+): Promise<LoadedAdapter | { faults: string[] }> {
+  const needs = adapterNeeds({ reading, eval: evalId });
+  if (needs === null) throw new Error(`the eval ${evalId} can't be run as it stands`);
+  const judged = (adapter: FoundAdapter) => {
+    const answer = judgedAdapter({ reading, eval: evalId, adapter });
+    if (answer === null) throw new Error(`the eval ${evalId} can't be run as it stands`);
+    return answer;
+  };
+  const faults = (adapter: FoundAdapter) => {
+    const answer = judged(adapter);
+    if ("sound" in answer) throw new Error("an adapter that wasn't loaded has no fault");
+    return answer;
+  };
+
+  const place = find(root, names(needs.file));
+  if (place === "missing") return faults("missing");
+  if ("blocked" in place) return faults(place.blocked);
+  if (!place.stats.isFile()) return faults("missing");
+  const ownHash = hashed(place.at);
+  if (ownHash === undefined) return faults("cannot_open");
+
+  const { seconds, assertions } = needs;
+  let isImported = false;
+  const loaded = await runPiece(clock, seconds, async () => {
+    const { default: adapter } = await import(pathToFileURL(place.at).href);
+    isImported = true;
+    // A module without one gives `undefined` here, and `module.exports` is one.
+    return adapter === undefined || adapter === null ? undefined : partsOf(adapter, assertions);
+  });
+  if (loaded === "too_long") return faults("too_long");
+  if ("threw" in loaded) {
+    return faults(isImported ? { not_read: said(loaded.threw) } : notLoaded(loaded.threw));
+  }
+  const parts = loaded.gave;
+  if (parts === undefined) return faults("no_default_export");
+
+  const cases = casesOf(reading, needs);
+  const listed = (parts.files ?? []).map((path) => ({ path, ...listedFile(root, path) }));
+  const answer = judged({
+    loaded: {
+      has_start: parts.start !== undefined,
+      has_control: parts.control !== undefined,
+      has_sees: parts.sees !== undefined,
+      seen: Object.fromEntries(await seen(parts.sees, cases, needs, clock)),
+      assertions: Object.fromEntries([...parts.entries].map(([name, { entry }]) => [name, entry])),
+      files:
+        parts.files === undefined
+          ? "not_a_list"
+          : { paths: listed.map(({ path, place }) => ({ path, place })) },
+    },
+  });
+  if ("faults" in answer) return answer;
+  if (parts.start === undefined) throw new Error("an adapter with no `start` has no fault");
+  const hashes = listed.flatMap(({ path, hash }) => (hash === undefined ? [] : [[path, hash]]));
+  return {
+    start: parts.start,
+    control: parts.control,
+    assertions: new Map(
+      [...parts.entries].flatMap(([name, { own }]) => (own === undefined ? [] : [[name, own]])),
+    ),
+    cases,
+    parameters: needs.parameters,
+    texts: answer.sound,
+    files: parts.files ?? [],
+    hashes: Object.fromEntries([...hashes, [needs.file, ownHash]]),
+  };
 }

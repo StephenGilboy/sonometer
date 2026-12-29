@@ -1,9 +1,10 @@
 // Loading an adapter from real files in a temporary repository.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, symlinkSync } from "node:fs";
+import { cpSync, existsSync, readFileSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
+import { pathToFileURL } from "node:url";
 import { type LoadedAdapter, loadAdapter } from "../src/adapter.ts";
 import { check } from "../src/core.ts";
 import { type Clock, withAdapterErrors } from "../src/errors.ts";
@@ -219,11 +220,19 @@ const FAULTY: [name: string, from: string, to: string, faults: string[]][] = [
     ],
   ],
   [
+    "one that throws something whose code can't be read",
+    "export default",
+    'throw { get code() { throw new Error("odd"); } };\nexport default',
+    [
+      `can't be loaded. Node says: \`[object Object]\`. Correct the file. \`node ${ADAPTER}\` shows the place.`,
+    ],
+  ],
+  [
     "a part that throws when it is read",
     "start(trial) {",
     'get start() { throw new Error("later"); }, begin() {',
     [
-      `can't be loaded. Node says: \`Error: later\`. Correct the file. \`node ${ADAPTER}\` shows the place.`,
+      "threw when its parts were read: `Error: later`. Correct the part that runs code of its own to give its value.",
     ],
   ],
   [
@@ -322,6 +331,14 @@ const FAULTY: [name: string, from: string, to: string, faults: string[]][] = [
     ],
   ],
   [
+    "null for an assertion",
+    '{ question: "Is it {tone}?" }',
+    "null",
+    [
+      "has something else than `{ question }` with a text for the assertion `stays-kind` in `assertions`, and a judge scores it. Correct it, or `scorer` in the definition.",
+    ],
+  ],
+  [
     "a question with names that inputs lack",
     "Is it {tone}?",
     "Is it {tone}, {Not a name}, {mood} or {age}?",
@@ -396,6 +413,41 @@ test("an entry of the validation set that lacks an input is named", async (t) =>
   ]);
 });
 
+test("a question with both faults is told of both", async (t) => {
+  const { inputs: _, ...rude } = entry("rude", "fail");
+  const root = repository(t, {
+    [ADAPTER]: replaced(SOUND, "Is it {tone}?", "Is it {tone} or {mood}?"),
+    "evals/judge.json": JSON.stringify([entry("nice", "pass"), rude]),
+  });
+  const [inputs, entries, ...others] = await faults(root);
+  assert.match(inputs ?? "", /do not have: `mood`\./);
+  assert.match(entries ?? "", /don't give: `rude`\./);
+  assert.deepEqual(others, []);
+});
+
+test("a case file may be the list itself", async (t) => {
+  const root = repository(t, {
+    [CHAT]: replaced(DEFINITION, 'list = "cases"\n', ""),
+    "evals/cases.json": JSON.stringify(CASES.cases),
+  });
+  const { cases } = await loaded(root);
+  assert.deepEqual(cases.get("crane-hire"), CASES.cases[2]);
+});
+
+test("a link that leads nowhere can't be opened, or was not found in files", async (t) => {
+  const { [ADAPTER]: _, "prompts/a.md": __, ...files } = FILES;
+  const adapter = temporaryFolder(t);
+  write(adapter, { ...files, ".sonometer/adapters/other.ts": "" });
+  symlinkSync("nowhere", join(adapter, ADAPTER));
+  assert.deepEqual(await faults(adapter), ["can't be opened. Make it a file that you may read."]);
+  const listed = temporaryFolder(t);
+  write(listed, { ...files, [ADAPTER]: SOUND, "prompts/b.md": "" });
+  symlinkSync("nowhere", join(listed, "prompts/a.md"));
+  assert.deepEqual(await faults(listed), [
+    "names `prompts/a.md` in `files`, which is not a file that can be read. Name a file that you may open.",
+  ]);
+});
+
 test("a name that inputs lack is not also told of the entries", async (t) => {
   const root = repository(t, { [ADAPTER]: replaced(SOUND, "{tone}", "{mood}") });
   assert.equal((await faults(root)).length, 1);
@@ -435,6 +487,49 @@ ${SOUND}`,
   assert.deepEqual(await faults(listed), [
     "names `prompts/a.md` in `files`, which leads outside the repository. Write the path of a file in this repository, starting from its root.",
   ]);
+});
+
+test("a folder on the way that is a link out of the repository is not followed", async (t) => {
+  const outside = temporaryFolder(t);
+  write(outside, { "the-chat.ts": SOUND, "a.md": "MARKED" });
+  const { [ADAPTER]: _, "prompts/a.md": __, ...files } = FILES;
+  const adapters = temporaryFolder(t);
+  write(adapters, { ...files, "prompts/a.md": "" });
+  symlinkSync(outside, join(adapters, ".sonometer/adapters"));
+  assert.deepEqual(await faults(adapters), [
+    "is a link that leads outside the repository, so it was not opened. Replace the link with what it leads to.",
+  ]);
+  const prompts = temporaryFolder(t);
+  write(prompts, { ...files, [ADAPTER]: SOUND });
+  symlinkSync(outside, join(prompts, "prompts"));
+  assert.deepEqual(await faults(prompts), [
+    "names `prompts/a.md` in `files`, which leads outside the repository. Write the path of a file in this repository, starting from its root.",
+  ]);
+});
+
+test("the built file, cut after any of its statements, never blames the adapter", async (t) => {
+  const packed = temporaryFolder(t);
+  const own = join(import.meta.dirname, "..");
+  for (const part of ["package.json", "dist", "wasm"]) {
+    cpSync(join(own, part), join(packed, part), { recursive: true });
+  }
+  symlinkSync(join(own, "node_modules"), join(packed, "node_modules"));
+  const root = repository(t);
+  const reading = readRepository(root);
+  const text = readFileSync(join(packed, "dist/adapter.js"), "utf8");
+  const ends = [...text.matchAll(/(?<=\n)(?=[^\s}])/g)].map(({ index }) => index);
+  assert.ok(ends.length > 10);
+  for (const end of [...ends, text.length]) {
+    // A name of its own, since Node keeps what it has loaded.
+    const file = `dist/cut-${end}.js`;
+    write(packed, { [file]: text.slice(0, end) });
+    const cut = await import(pathToFileURL(join(packed, file)).href).catch(() => ({}));
+    // What asks for `loadAdapter` can't be loaded without it.
+    if (cut.loadAdapter === undefined) continue;
+    const adapter = await cut.loadAdapter(root, reading, EVAL, clock());
+    assert.ok("texts" in adapter, `cut at ${end}: ${JSON.stringify(adapter)}`);
+    assert.equal(end, text.length);
+  }
 });
 
 test("an adapter that never finishes loading is told of", async (t) => {

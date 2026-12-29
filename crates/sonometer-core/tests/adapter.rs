@@ -203,6 +203,49 @@ fn an_entry_is_held_against_the_question_of_its_own_assertion() {
 }
 
 #[test]
+fn an_entry_for_a_judged_assertion_of_the_catalogue_is_not_held_against_the_adapter() {
+    let graded = json!({ "use": "model_graded", "question": "Is it {text}?", "verdicts": ["yes", "no"], "pass_verdicts": ["yes"], "inputs": { "text": "case:planted" } });
+    let project = eval_with(&[
+        (
+            "assertions",
+            json!({ "graded": graded, "kind": own("judge") }),
+        ),
+        ("cases.select.assertions", json!(["graded", "kind"])),
+        ("judge", json!({ "validation_set": "evals/judge.json" })),
+    ]);
+    // It lacks `text`, which `check` tells.
+    let entry = json!({ "id": "a", "shown": "Hello", "verdict": "yes", "assertion": "graded" });
+    let mut files = files(DataFile::Parsed(cases()));
+    files.insert("evals/judge.json".into(), DataFile::Parsed(json!([entry])));
+    let question = OwnEntry::Question("Is it kind?".into());
+    let adapter = FoundAdapter::Loaded(AdapterShape {
+        assertions: BTreeMap::from([("kind".into(), question)]),
+        ..shape()
+    });
+    let answer = judged_with(project, &files, &adapter);
+    assert!(
+        matches!(answer, Some(JudgedAdapter::Sound(_))),
+        "{answer:?}"
+    );
+}
+
+#[test]
+fn a_command_to_copy_has_a_path_with_a_space_in_quotes() {
+    let not_loaded = || FoundAdapter::NotLoaded {
+        said: "Error".into(),
+        has_other_syntax: false,
+    };
+    let plain = faults(&[], not_loaded()).concat();
+    assert!(
+        plain.contains(&format!("`node {ADAPTER}` shows")),
+        "{plain}"
+    );
+    let path = ".sonometer/adapters/a #1.ts";
+    let odd = faults(&[("adapter", json!(path))], not_loaded()).concat();
+    assert!(odd.contains(&format!("`node \"{path}\"` shows")), "{odd}");
+}
+
+#[test]
 fn a_way_to_control_is_only_needed_for_a_generated_control() {
     let answer = said(&[], &FoundAdapter::Loaded(shape()));
     assert!(
@@ -215,15 +258,31 @@ fn a_way_to_control_is_only_needed_for_a_generated_control() {
 }
 
 #[test]
-fn a_text_that_sees_did_not_give_is_left_out_of_the_texts() {
-    let changes = [("planted_text", json!("adapter"))];
-    let shape = AdapterShape {
-        seen: BTreeMap::from([("tide-table".into(), Seen::Text("a line".into()))]),
-        ..shape()
+fn an_adapter_is_not_judged_before_sees_was_asked_about_every_case() {
+    let gave = |ids: &[&str]| {
+        let text = |id: &&str| (id.to_string(), Seen::Text("a line".into()));
+        AdapterShape {
+            seen: ids.iter().map(text).collect(),
+            ..shape()
+        }
     };
-    let Some(JudgedAdapter::Sound(texts)) = said(&changes, &FoundAdapter::Loaded(shape)) else {
+    let planted = |by: &str| [("planted_text", json!(by))];
+    let asked = |shape| said(&planted("adapter"), &FoundAdapter::Loaded(shape));
+    let needs = needed(&planted("adapter"), cases()).unwrap().sees;
+    let all: Vec<&str> = needs.iter().map(String::as_str).collect();
+    let Some(JudgedAdapter::Sound(texts)) = asked(gave(&all)) else {
         unreachable!("nothing is wrong")
     };
-    let text = ("tide-table".to_string(), "a line".to_string());
-    assert_eq!(texts.by_case, BTreeMap::from([text]));
+    assert_eq!(texts.by_case.len(), all.len());
+    assert_eq!(asked(gave(&all[1..])), None);
+    // After one that took too long, no other is asked.
+    let mut late = gave(&[]);
+    late.seen.insert(all[0].into(), Seen::TooLong);
+    assert!(matches!(asked(late), Some(JudgedAdapter::Faults(faults)) if faults.len() == 1));
+    // Without `sees` that is what is wrong.
+    let without = AdapterShape {
+        has_sees: false,
+        ..shape()
+    };
+    assert!(matches!(asked(without), Some(JudgedAdapter::Faults(faults)) if faults.len() == 1));
 }

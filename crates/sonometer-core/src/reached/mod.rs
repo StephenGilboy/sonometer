@@ -80,7 +80,8 @@ fn reached(text: &str, calls: &[Call]) -> Recorded<bool> {
         if let Recorded::Recorded(reply) = &call.reply {
             match says(reply, &sought) {
                 Some(says) => was_said |= says,
-                None => was_unreadable = true,
+                // It may have said it, so what it is given back proves nothing.
+                None => (was_said, was_unreadable) = (true, true),
             }
         }
     }

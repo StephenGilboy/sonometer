@@ -58,6 +58,9 @@ export type ByJudge = { question: string };
  *
  * Everything that the target is asked has to go through `ask`. A model that is
  * called in any other way is outside the budget and the records.
+ *
+ * It runs in Sonometer's own process. So never call `process.exit`, which would
+ * end the whole run.
  */
 export type Adapter = {
   /** Prepares one trial and returns the function that plays a turn. */

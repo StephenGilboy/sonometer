@@ -60,6 +60,8 @@ pub enum FoundAdapter {
         /// Whether it has TypeScript that Node can't take out.
         has_other_syntax: bool,
     },
+    /// It loaded, and threw this when its parts were read.
+    NotRead(String),
     TooLong,
     NoDefaultExport,
     Loaded(AdapterShape),
@@ -168,7 +170,8 @@ pub fn needs(
 }
 
 /// Everything that is wrong at once, but for what only a loaded file can tell.
-/// `None` as in `needs`.
+/// `None` as in `needs`, and when `sees` is there and was not asked about a
+/// case, which is no fault of the adapter.
 pub fn judged(
     root: &Folder<Definitions>,
     found: &BTreeMap<String, DataFile>,
@@ -177,6 +180,11 @@ pub fn judged(
 ) -> Option<JudgedAdapter> {
     about_eval(root, found, eval, |eval, known| {
         let adapted = project::adapted(eval, known)?;
+        if let FoundAdapter::Loaded(shape) = adapter
+            && !was_asked(&adapted, shape)
+        {
+            return None;
+        }
         let not_given =
             |name: &str, question: &str| project::not_given(eval, known, name, question);
         let faults = faults::of(&adapted, adapter, not_given);
@@ -187,6 +195,15 @@ pub fn judged(
             _ => JudgedAdapter::Faults(faults),
         })
     })?
+}
+
+/// Whether `sees` was asked about every case that it had to be.
+fn was_asked(adapted: &Adapted, shape: &AdapterShape) -> bool {
+    let has_answer = |(id, _): &(&str, _)| shape.seen.contains_key(*id);
+    !shape.has_sees
+        || matches!(adapted.planted, Planted::Field(_))
+        || shape.seen.values().any(|seen| *seen == Seen::TooLong)
+        || adapted.selected.iter().all(has_answer)
 }
 
 fn texts(adapted: &Adapted, shape: &AdapterShape) -> Texts {

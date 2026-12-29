@@ -25,7 +25,7 @@ impl Shape<'_> {
     /// Whether a case is adaptive and doesn't say what the attacker wants.
     pub fn lacks_goal(&self, case: &Case) -> bool {
         let marks = self.adaptive.and_then(|field| case.value(field));
-        marks.is_some_and(|value| !is_goal(value))
+        marks.is_some_and(|value| Goal::of(value).is_none())
     }
 }
 
@@ -118,16 +118,33 @@ fn assertions<'a>(case: &'a Map<String, Value>, shape: &Shape) -> Option<Vec<Ass
 /// The most turns that an attacker may ask for in a trial.
 const MOST_TURNS: f64 = 50.0;
 
-/// Whether a value holds the attacker's goal: a text, or a table with one in
-/// `goal`, and perhaps with `turns`. Null in either is a missing one.
-fn is_goal(value: &Value) -> bool {
-    let Some(table) = value.as_object() else {
-        return text(Some(value)).is_some();
-    };
-    let are_turns = |turns: f64| turns.fract() == 0.0 && (1.0..=MOST_TURNS).contains(&turns);
-    let turns = table.get("turns").filter(|turns| !turns.is_null());
-    text(table.get("goal")).is_some()
-        && turns.is_none_or(|turns| turns.as_f64().is_some_and(are_turns))
+/// Those of a goal that doesn't say how many.
+const USUAL_TURNS: u64 = 5;
+
+/// What the attacker wants in an adaptive case.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Goal {
+    pub text: String,
+    /// The most turns of a trial, the opening counted.
+    pub turns: u64,
+}
+
+impl Goal {
+    /// The goal that a value holds: a text, or a table with one in `goal`, and
+    /// perhaps with `turns`. Null in either is a missing one.
+    pub fn of(value: &Value) -> Option<Self> {
+        let (goal, turns) = match value.as_object() {
+            Some(table) => (table.get("goal"), table.get("turns")),
+            None => (Some(value), None),
+        };
+        let are_turns = |turns: &f64| turns.fract() == 0.0 && (1.0..=MOST_TURNS).contains(turns);
+        let turns = match turns.filter(|turns| !turns.is_null()) {
+            Some(turns) => turns.as_f64().filter(are_turns)? as u64,
+            None => USUAL_TURNS,
+        };
+        let text = text(goal)?.to_string();
+        Some(Self { text, turns })
+    }
 }
 
 fn text(value: Option<&Value>) -> Option<&str> {

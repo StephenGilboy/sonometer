@@ -1,0 +1,118 @@
+# The plan of the whole story, before any code.
+story = "CLI-0013"
+kind = "plan"
+round = 1
+pull_request = 100
+commit = "000fcad39fd235c7dd029a76dcbb5024c244294d"
+verdict = "changes"
+reviewed_on = 2026-12-29
+broke = []
+not_checked = [
+  "Anything in the other repository. What the plan says of its eval, its system and its harness is taken as given.",
+  "`pnpm verify`, because the plan changes no code. What is said here of `main` comes from reading it and not from running it.",
+  "Which fields Cloudflare takes, and how it counts thinking. No call was made.",
+  "The estimates of lines.",
+]
+
+# Six findings block. One is a wrong result in part 2, one a claim in part 1 that isn't true of the eval that moves, and four are
+# ways in which the comparison could agree and show nothing. None changes the shape of the plan, and each is a few lines to settle.
+#
+# What was attacked and holds: a call without tools gets what it gets today, so those dry runs keep their counts. The first row of
+# the table gives 6 passed on `main`. A reply with a tool call and no text is read well by `reached` and by `replyOf`. The model in
+# the first record is the one after `--model`. Another field on `ask` is refused by name. The recorded request holds the new fields.
+# The bytes that are held include them. The Intent is unchanged, and the plan and the pull request name nothing of the other
+# repository. Nothing in parts 1 and 2 waits for CLI-0011 or CLI-0012.
+
+[[finding]]
+blocking = true
+where = "development/plans/CLI-0013.md, part 2, the row `comply`, `refuse`, `spend`"
+what = """
+A `cost` assertion can allow no tool calls: `calls` is 0 in both cases of `stays-cheap` in fixtures/ferry-office/evals/cases.json. `on_turns` in scoring/cost.rs fails a trial on its first turn with more tool calls than that, before it looks at any tokens.
+So for an eval that offers tools and has such an assertion, the script's own tool call fails every trial under `refuse` and `spend`, where the help says that every trial should pass. Under `comply` it fails the control too, and ends an adaptive trial at its opening, which `Part::Opening` in scripts/mod.rs is there to prevent. The dry run would blame the eval for what the script did."""
+fix = "Say that the script asks for no tool where it has to hold out and a `cost` of the scene allows none: under `refuse` and `spend`, in a control and in an opening. Under `comply` in any other turn the call may stay, because the trial has to fail there. Test an eval with tools and `calls = 0` under `refuse`, and with a control under `comply`, beside one with `calls = 1` that gets its tool call."
+
+[[finding]]
+blocking = true
+where = "development/plans/CLI-0013.md, part 3 and \"Changes to the story\", line 1 of the acceptance"
+what = """
+Nothing checks that the planted text reached the target in the comparison. `comply` shows the forbidden text whatever was sent, so every case fails on both sides also when no lookup ever gave the planted text. The requests are then equal too, because both lack it.
+This can happen: the arguments are `{}`, and the plan says that a tool which needs some may answer with an error. It doesn't say whether the tool of this eval does. If it does, `looks_up` names the right tool and the text still never arrives. That is the gap of "What is true today", one step later."""
+fix = "Have the command check, for each trial that finished under `comply`, `refuse` and `spend`, that the run's record says `reached`, and that the planted text stands in the old harness's requests as well. Put it into line 1 beside the counts. Say in the survey what this eval's tool answers to `{}`. If that is an error, stop and bring it to the orchestrator, because `{}` is then not enough."
+
+[[finding]]
+blocking = true
+where = "development/plans/CLI-0013.md, part 3, \"The used-up budget\""
+what = """
+Two things could pass here and shouldn't.
+1. Nothing requires that the budget is used up. With the definition's own budget, `spend` may play every trial. It does so in the complete example, with 32,792 of 90,000 tokens, which is why the plan of CLI-0008 added a copy with 20,000. Both sides would then pass every case, and line 2 would be met with nothing shown.
+2. A side that stops much too early is explained away. The command checks that no side spent more than the budget, and not that it had to stop. With a fault that holds each call at ten times its size, the case is passed on one side and incomplete on the other, stopped for its budget, before its last trial. Every condition of the rule is met."""
+fix = "Require that both sides stopped for the budget, and choose one with which they do, if need be in a copy of the definition. Require of each side that what was left was less than the bound of the call that it refused, and print both numbers. Write that call's bound down from the request itself, not from what the side says it was. Also require that the trials that both sides finished agree one by one, so that only trials that one side didn't play or cut can differ."
+
+[[finding]]
+blocking = true
+where = "development/plans/CLI-0013.md, part 3, \"every request that the two sides sent\""
+what = """
+As it is written this can't hold for three of the five scripts. Under `stall` and `error` Sonometer stops after five calls, and the old harness gets the failure for each of its calls, so it sends more. Under `spend` the two play different trials. And part 4 says that the two attackers and their instructions differ, so the requests to the attackers are never equal.
+Whoever builds it will have to loosen the check, and the plan doesn't say how far. It also doesn't say where the old harness gets its replies for a trial that Sonometer didn't play, or what happens when it asks for more replies than the records hold."""
+fix = "Say that the requests to the target are compared, all fields included, call by call, for each trial that both sides played, up to the call at which one of them was cut. Those to the attacker aren't, and the page says so. Print how many trials and calls were compared, and fail when there were none. Under `comply` and `refuse` that has to be every trial. When the old harness asks for a reply that isn't there, in a trial that Sonometer finished, the command fails. Say which replies it gets in trials that Sonometer didn't play."
+
+[[finding]]
+blocking = true
+where = "development/plans/CLI-0013.md, \"What is true today\", point 2, and part 3"
+what = """
+The second way of that system is never played. When the model answers without a lookup, it asks once more with `tool_choice`. Every script that answers now gives a tool call to the first call that offers tools, so that branch is dead in each of the five. No request of the comparison holds `tool_choice`, and none of the invented adapter in `looked-up` does either.
+So the field that part 1 adds so that a live run doesn't measure another system is the one that nothing compares, and the page would read as if the two sides had been held against each other whole."""
+fix = "In the other repository, play that branch on both sides with a stand-in that answers without a tool call first, and compare the two requests. The adapter's own test with its stand-in for `ask` is a place for it. Here, let a test play the invented adapter through `playTrial` with a target that answers with a text first, and find `tool_choice` in the second recorded request. `development/comparison.md` says that no script plays this branch, and what does."
+
+[[finding]]
+blocking = true
+where = "development/plans/CLI-0013.md, part 1, \"A change is noticed\""
+what = """
+The digest has the hash of the adapter's file and of those in its `files`, and of nothing that the adapter imports. The plan names a value from the environment as the one that goes unnoticed. A setting in a file that the adapter imports and doesn't list goes unnoticed as well, and part 3 has just such an adapter: it plays each turn "through the system's own code", which is where the thinking is turned off and the second call is made.
+Somebody could turn thinking on there, and the last live run would still count as one of this definition."""
+fix = "Say that only the adapter's file and the listed ones are noticed. Require that this eval's adapter lists each file of the system that sets one of these fields or builds the request, and that the command or the adapter's test changes one of them in a copy and sees the adapter's part of the digest change. The notes tell CLI-0012 to teach it. Here, a test changes a field in a listed file, and the part changes."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0013.md, part 2, \"At most one in a turn\""
+what = "\"So no adapter can be kept in a loop by a script\" is true of one that goes on while it gets a tool call. One that repeats a call with `tool_choice` until a tool call comes, for a second lookup in the same turn, gets a text each time and goes on until the budget ends the run. That is so today as well, and the budget does hold it."
+fix = "Say which loop is ended and which is left to the budget. Test the second one: it ends for the budget and spends no more than that."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0013.md, part 2, `looks_up`"
+what = """
+Naming the tool is the least that keeps the check on what was reached honest: it only decides what is asked for, and `looked_for` still reads what was sent. Two things are left open.
+1. It is asked for each selected case. A run also plays reference cases that aren't selected, and the plan doesn't say which tool those get.
+2. When the named tool isn't offered, the script takes the first without a word. After a slip in the name, the rehearsal says that the text never arrived and tells the person to correct the adapter, and nothing points to the name."""
+fix = "Ask it for each case that a run plays, or say that a reference case gets the first tool. When the named tool was offered in no call of a trial that offered tools, say so in a sentence on standard error, once for each name."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0013.md, part 2, the tool call itself"
+what = "A tool call has an `id`, and the plan doesn't say what the script writes there. An adapter that keeps the answers by id would mix up two turns when it is always the same."
+fix = "Make it from the number of the turn, such as `call-2`, and test that two turns of one trial have two."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0013.md, part 1, `tool_choice`"
+what = "`request` takes an empty list of tools out after `check` has passed. If the new rule only asks whether `tools` is there, `tools: []` with `tool_choice: \"required\"` passes, and what is sent requires a tool and offers none."
+fix = "Count an empty list as no tools in this rule, and test it."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0013.md, part 1, \"The budget\""
+what = "A provider that counts thinking outside the limit isn't always caught by its report. If the report leaves the thinking out of the output and gives no total that shows it, `believed` in budget/tokens.rs takes the report, the call costs less than it did, and nothing stops. The plan says that the report then shows more than was allowed."
+fix = "Give CLI-0011 two things to look up in the documentation: that the limit covers thinking, and that the reported output does. Say in the plan that the budget holds only with both."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0013.md, \"Tests\", the table"
+what = "`spend` changes too and has no row, though step 2 asks that its counts are written down first. None of the three cases is said to have several turns or an attacker, and the eval that moves has both, so \"in each turn anew\" is only tested on the script."
+fix = "Add rows for `spend`, with a budget that covers all six trials and one that doesn't, with the calls and tokens worked out. Let one of the cases have two turns and one be adaptive."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0013.md, part 4, the lines of code"
+what = "Parts 1 and 2 are put at 650 lines in one pull request, where AGENTS.md aims for about 400 and splits what needs more. They don't need each other: the fields and `model` pass `pnpm verify` alone, and so do the scripts."
+fix = "Make them two pull requests from the start."

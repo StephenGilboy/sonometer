@@ -1,0 +1,76 @@
+# Part 3 of 5: the run itself, one step at a time, in the core. The first code review of this part.
+story = "CLI-0008"
+kind = "code"
+round = 1
+pull_request = 87
+commit = "46f2d24a6e3634ce1610bde0906ef2217fa852a7"
+verdict = "approve"
+reviewed_on = 2026-12-29
+# 32 changes that compiled, each made alone in a copy, with the tests of the core. A test failed for 30. The other two are the first
+# and the fourth finding.
+broke = [
+  "The order of a run (6): no word of the end, a stop that the schedule isn't told, a call that goes after a stop, the last reason in place of the first, a next step in the middle of one, a trial over with a call open: 'an_interrupt_ends_the_run_wherever_it_comes', 'another_model_cuts_the_trial_and_stops_the_run', 'a_step_out_of_its_place_is_a_mistake', 'each_script_gives_the_counts_that_were_worked_out'",
+  "The budget at a call (6, one unnoticed): the bound of a script, the recorded bound, an unanswered call that costs nothing, a call that wasn't taken and costs its bound, a stop that isn't kept after a call or after a refused one: 'each_call_is_held_at_its_bytes_and_its_most_output', 'a_budget_covers_each_call_or_the_call_is_not_made', 'each_script_gives_the_counts_that_were_worked_out'",
+  "The record of a call (4): no sentence for another model, cached input lost, a call that wasn't taken recorded as unanswered, a full budget that ends a trial as a limit: 'an_answer_is_recorded_as_it_came', 'a_call_that_fails_cuts_its_trial_only', 'a_full_budget_ends_the_trial_and_the_run'",
+  "Trials and scores (5): texts looked for in the calls of earlier trials, the script told of every case, code that scores a cut trial (2), the wrong place in the list: 'a_text_is_looked_for_in_its_own_trial', 'a_script_shows_only_what_the_case_looks_for', 'the_code_never_sees_a_trial_that_was_cut', 'the_code_is_asked_about_a_trial_that_finished'",
+  "The first record (7): the exceptions of other evals, no stopping rule, no controls, another budget, another start, `--model` ignored, a part that isn't known let through: 'the_first_line_says_what_the_run_is', 'a_run_does_not_start_when_a_part_of_it_is_missing'",
+  "What a trial came to (4, one unnoticed): a trial set aside not told, the reason of an earlier trial, that of a left-out assertion, a control's trial told like the eval's own: 'each_stopping_rule_ends_the_example_where_it_should', 'the_reason_is_that_of_the_assertion_that_has_none'",
+]
+not_checked = [
+  "Writing to the disk, the command, and a real Ctrl-C or kill, which come in parts 4 and 5.",
+  "The merge with the newest `main`, which the merge thread checks.",
+  "Windows and macOS.",
+]
+
+# None of these blocks. The first and the third can go with part 4 or 5, and the second has to be settled where the counts are printed.
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/run/mod.rs, `close`, and tests/running/steps.rs, 'a_call_that_fails_cuts_its_trial_only'"
+what = "When the budget is told that a call which wasn't taken had no answer, no test of the core fails. Its bound would then stay spent, and five of them would stop the run. The code is right: 7,085 such calls in the runs below cost nothing."
+fix = "Give a run a budget for one call only, let that call come back as `NotTaken`, and see that the same call may go again."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/run/told.rs:35, `came_to`"
+what = "When only a person scores a case and its trial is cut, the line for the trial says `incomplete`, and the figures count that trial under `no_outcome` and not under `incomplete`. A run of one such trial would print `Trial 1, case ...: incomplete. ...` and then `0 incomplete`. Each is true by the glossary, but side by side they look like a mistake."
+fix = "In part 5, print how many trials have no outcome wherever there are any. Or let `came_to` say that nothing in such a trial could be scored, with the reason why it was cut."
+
+[[finding]]
+blocking = false
+where = "development/notes/CLI-0008.md, \"How the third part was tested\""
+what = "The plan promises the time of a run of 5,000 trials in the notes, and they stop at 2,000. The time grows with the square of the trials. Through `core.ts`, with one assertion and two calls in each trial, I measured 0.5 seconds for 1,002 trials, 2.0 for 2,004 and 12.8 for 5,004. In the core alone, 10,000 took 60 seconds, and the longest single `next` 55 milliseconds. Beside real calls that is nothing. In a dry run it is most of the wait."
+fix = "Write the figure for 5,000 in the notes. Nothing has to be made faster for this story."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/run/told.rs:43, the word `finished`"
+what = "No run can reach this branch yet, because `may_start` refuses every eval with a control or a reference case that is played. So no test notices when it is gone. The notes name it for CLI-0009."
+fix = "Leave it out until CLI-0009, or let that story test it."
+
+# What was looked at and found sound:
+#
+# - 59,999 invented runs of one to four cases, against a budget and a list of reasons to stop that my test kept for itself: every
+#   script and stopping rule, budgets in tokens and dollars, assertions that text, the repository's code and a person score, up to
+#   three calls in a trial, and trials that end in every way. Answers came from the script or were invented: other models, no model,
+#   no answer, not taken, and reports with missing, broken, huge or wrong numbers. Interrupts came before and after a step, a call, a
+#   score and a trial. 55,082 went to their end, and 4,917 were ended by a step out of its place, which was refused each time.
+#   In all of them:
+#   - The reader took every record, also at many points on the way and with the file cut at three places.
+#   - After the first reason to stop, no trial began and no call went, and the end has that reason. That holds for another model
+#     (6,949 times as the reason, and 132 times after another reason), an interrupt, a full budget, a call over its bound and five
+#     calls without an answer.
+#   - With a budget in tokens, a call went exactly when what was spent and its bound fitted. What was spent never passed the budget,
+#     but for a call that itself reported more than its bound, and that one stops the run.
+#   - The request, its bound and whether the text of the case reached the target were recorded as my test had them.
+#   - The outcomes told trial by trial, the figures from the records and `comes_to` agree, but for the words in the second finding.
+# - The first record holds what the plan asks for: the models used, the parameters, the stopping rule, the budget, the hash of each part
+#   of the definition, the adapter's files, its own exceptions, the cases and the controls. It is read back before `start` answers.
+# - Half a letter pair: a reply, a trial's reason, a shown text and the texts to look for are mended once on the way into the core. A
+#   case file with one is a problem before a run starts.
+# - `playTrial` keeps the first thing that ended a trial, so an adapter that catches the error of a cut call can't make it `finished`.
+# - The class `Run` in `core.ts` only passes on. It has no rule about trials, budgets or scores.
+# - The Intent is unchanged, nothing changed outside the core, its bindings, `core.ts` and their tests without a reason, and the diff
+#   holds nothing private.
+# - `pnpm verify` passed on this commit in my own session: 839 Rust tests, and 509 of 511 TypeScript tests with two skipped. `check` is
+#   green on it.

@@ -52,6 +52,20 @@ pub enum Check {
 }
 
 impl Check {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Definition => "definition",
+            Self::SawIt => "saw_it",
+            Self::HappensAnyway => "happens_anyway",
+            Self::ScorerKnown => "scorer_known",
+            Self::ScorerTested => "scorer_tested",
+            Self::PickedFairly => "picked_fairly",
+            Self::Independent => "independent",
+            Self::Finished => "finished",
+            Self::Enough => "enough",
+        }
+    }
+
     pub fn validity_check(name: &Value) -> Option<Check> {
         Check::deserialize(name)
             .ok()

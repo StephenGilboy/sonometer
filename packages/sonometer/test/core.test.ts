@@ -228,7 +228,7 @@ test("the schema of the check has the fields of the answer, and only four may be
   const evals = [
     ["id", "string"],
     ["cases", ["string", "null"]],
-    ["status", ["Not run yet"]],
+    ["status", [["Not run yet"], ["Can't conclude"], ["Read with care"], ["Lean on it"]]],
     ["estimated_cost", ["number", ["not recorded"]]],
   ];
   const exception = [

@@ -5,12 +5,16 @@ use super::{Digest, Recorded};
 use crate::catalogue::Role;
 use crate::project::{Digested, digested};
 use crate::repository::{DataFile, Definitions, Folder, about_eval};
+use schemars::JsonSchema;
+use serde::Serialize;
 use serde_json::{Number, Value};
 use sha2::{Digest as _, Sha256};
 use std::collections::BTreeMap;
+use ts_rs::TS;
 
 /// A part of the digest.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, JsonSchema, TS)]
+#[serde(rename_all = "snake_case")]
 pub enum Part {
     Eval,
     Cases,

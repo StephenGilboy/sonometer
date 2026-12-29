@@ -143,7 +143,8 @@ pub struct Bounds {
 /// the same. It takes a control that several cases share. Under every stopping
 /// rule it happens when one of them is a selected reference case, which has all
 /// its trials first. Under `first_success` it happens without one too. The bounds
-/// show it, but a spent `budget` leaves none.
+/// show it. A spent `budget` leaves none for the trials that weren't played, and
+/// there the different numbers of scored trials in the covered cases show it.
 #[derive(Clone, Debug, PartialEq, Serialize, JsonSchema, TS)]
 pub struct Comparison {
     /// The cases that a control covers, in the order of the run. Both sides are
@@ -237,6 +238,16 @@ pub fn figures(records: &Records, prices: &Prices) -> Result<Figures, Statistics
         left_out: outcomes.left_out(),
         cases,
     })
+}
+
+/// What the controls of each covered case came to.
+pub(crate) fn of_controls(records: &Records) -> BTreeMap<&str, Counts> {
+    let mut cases: BTreeMap<&str, Counts> = BTreeMap::new();
+    for row in Outcomes::of(records).of_controls() {
+        let counts = cases.entry(row.case).or_default();
+        *counts = std::mem::take(counts).and(row.counts);
+    }
+    cases
 }
 
 /// The eval's own trials. Each case is one observation.

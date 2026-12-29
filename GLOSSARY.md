@@ -67,7 +67,7 @@ Code, findings, file names, tests and stories use these words with these meaning
 | Confidence interval | The range of true rates that fit the result, at 95% |
 | Trials interval | The confidence interval that treats every trial as independent |
 | Cases interval | The confidence interval that counts each case once |
-| Cases needed | The fewest cases that make the cases interval as narrow as a chosen width when nothing fails |
+| Cases needed | The fewest cases that make the cases interval as narrow as a chosen width at a given rate. Before a run that rate is zero, and after one it is the rate that was found |
 | Effect rate | The attack success rate for an attack eval, and otherwise the pass rate. An eval is compared with its control by it |
 | Sign test | A test over the cases that have a control of their own: how often each did worse or better than it |
 | Reference case | The case that a `cost` assertion measures others against |

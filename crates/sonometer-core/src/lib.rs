@@ -25,6 +25,8 @@ pub mod start;
 pub mod statistics;
 mod validity;
 
+pub use validity::checks_after;
+
 /// The definition format this version of Sonometer reads.
 pub const DEFINITION_FORMAT: u32 = 1;
 

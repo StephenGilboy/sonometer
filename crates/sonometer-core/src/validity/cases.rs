@@ -8,7 +8,10 @@ use crate::statistics::cases_needed;
 
 /// How wide, in points, the cases interval may be and still be fine. It is a
 /// convention, and an exception can change it.
-const FINE_WIDTH: f64 = 25.0;
+pub const FINE_WIDTH: f64 = 25.0;
+
+/// The width is sound, so it can only be too narrow to work out.
+pub const WIDER: &str = "Write a wider `value` in the exception.";
 
 /// Would it happen anyway?
 pub fn happens_anyway(definition: &Definition) -> Result<Answer, Unusable> {
@@ -67,12 +70,7 @@ pub fn enough(definition: &Definition, changed_width: Option<f64>) -> Result<Ans
     let cases = definition.cases()?;
     let selected = cases.selected.len();
     let width = changed_width.unwrap_or(FINE_WIDTH);
-    let convention = match changed_width {
-        Some(_) => {
-            format!("a convention that an approved exception changed from {FINE_WIDTH} points")
-        }
-        None => "which is a convention".into(),
-    };
+    let convention = convention(changed_width);
     let counted = format!(
         "This eval selects {selected} of {} cases in its file",
         cases.total
@@ -88,12 +86,20 @@ pub fn enough(definition: &Definition, changed_width: Option<f64>) -> Result<Ans
             format!("{counted}, and it takes {needed} {interval}."),
             &format!("Select at least {needed} cases."),
         ),
-        // The width is sound, so it can only be too narrow to work out.
         Err(_) => Answer::careful(
             format!("{counted}, and it takes more than 1,000,000 {interval}."),
-            "Write a wider `value` in the exception.",
+            WIDER,
         ),
     })
+}
+
+pub fn convention(changed_width: Option<f64>) -> String {
+    match changed_width {
+        Some(_) => {
+            format!("a convention that an approved exception changed from {FINE_WIDTH} points")
+        }
+        None => "which is a convention".into(),
+    }
 }
 
 fn all_or_named(cases: &[&SelectedCase], selected: &[SelectedCase]) -> String {
@@ -107,6 +113,10 @@ fn all_or_named(cases: &[&SelectedCase], selected: &[SelectedCase]) -> String {
 /// Each of them has an id of its own, or the cases would have a problem.
 fn named(cases: &[&SelectedCase]) -> String {
     let ids: Vec<&str> = cases.iter().filter_map(|case| case.id.as_deref()).collect();
-    let what = if cases.len() == 1 { "case" } else { "cases" };
-    format!("the selected {what} {}", listed(&ids))
+    named_by_id(&ids)
+}
+
+pub fn named_by_id(ids: &[&str]) -> String {
+    let what = if ids.len() == 1 { "case" } else { "cases" };
+    format!("the selected {what} {}", listed(ids))
 }

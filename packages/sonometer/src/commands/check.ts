@@ -92,7 +92,7 @@ function evals({ evals, files_hiding_evals: hiding }: CheckAnswer): string[] {
         ]),
     ...(evals.some(isMissing)
       ? [
-          "A cost is not recorded when no price for a model could be read from `.sonometer/sonometer.toml`, when the cases or the validation set can't be read, when nothing says what scores an assertion, when a case names two reference cases for one assertion, when a field it needs has a problem, which may be one of a control, or when it is too large to work out.",
+          "A cost is not recorded when no price for a model could be read from `.sonometer/sonometer.toml`, when the cases or the validation set can't be read, when nothing says what scores an assertion, when a field it needs has a problem, which may be one of a control, or when it is too large to work out.",
         ]
       : []),
     ...(hiding.length === 0

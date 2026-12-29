@@ -1,7 +1,7 @@
 //! Where the inputs of the selected assertions don't fit the cases.
 
 use super::fit::fields;
-use super::fitting::no_texts;
+use super::fitting::{no_texts, once};
 use super::selecting::{Said, cases_with, problem};
 use super::{cases, with_cases};
 use crate::the_chat::example;
@@ -436,6 +436,11 @@ fn only_an_input_that_is_used_and_has_no_fault_is_looked_for() {
     assert_eq!(with_cases(project, file), []);
 }
 
+fn twice_in_crane_hire() -> Vec<Said> {
+    let once = once("a", "case `crane-hire`");
+    problem("cases.assertions", Some("crane-hire"), &once)
+}
+
 #[test]
 fn an_input_can_be_a_field_of_each_assertion_of_that_name() {
     let entry = takes("not_contains", json!({ "text": "assertion:line" }));
@@ -454,10 +459,15 @@ fn an_input_can_be_a_field_of_each_assertion_of_that_name() {
         (json!({ "name": "a", "line": 7 }), not_text),
     ] {
         for assertions in [json!([right, wrong]), json!([wrong, right]), json!([wrong])] {
+            let twice = match assertions[1] {
+                Value::Null => Vec::new(),
+                _ => twice_in_crane_hire(),
+            };
             let file = at(1, "assertions", Some(assertions), &sound);
             let file = at(1, "line", Some(json!("It rains.")), &file);
             let said = say("`line` of the assertion", CASE, "`a`");
             let expected = problem("assertions.a.inputs.text", Some("crane-hire"), &said);
+            let expected = [twice, expected].concat();
             assert_eq!(with_cases(project.clone(), file), expected);
         }
     }
@@ -474,7 +484,7 @@ fn two_faults_in_assertions_of_one_name_are_two_findings() {
     let expected = [missing(field, CASE, "`a`"), not_text(field, CASE, "`a`")]
         .map(|said| problem("assertions.a.inputs.text", Some("crane-hire"), &said));
     let found = with_cases(project, at(1, "assertions", Some(both), &sound));
-    assert_eq!(found, expected.concat());
+    assert_eq!(found, [twice_in_crane_hire(), expected.concat()].concat());
 }
 
 #[test]

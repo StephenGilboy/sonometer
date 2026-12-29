@@ -1,5 +1,7 @@
 //! What a run does next, and what it is about.
 
+#[path = "schedule/filled.rs"]
+mod filled;
 mod harbour_desk;
 #[path = "schedule/invented.rs"]
 mod invented;

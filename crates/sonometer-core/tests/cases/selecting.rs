@@ -1,5 +1,6 @@
 //! Reading a case file, selecting from it, and the faults on `cases`.
 
+use super::fitting::once;
 use super::{ADAPTER, CASES, cases, check, definitions, evals_cases, parsed, said, with_cases};
 use crate::the_chat::example;
 use serde_json::{Value, json};
@@ -157,14 +158,16 @@ fn an_item_that_is_not_a_table_is_the_only_problem() {
 fn a_case_is_scored_only_on_the_selected_assertions() {
     let two = json!([{ "name": "polite" }, { "name": "line-absent" }, { "name": "line-absent" }]);
     let file = cases_with(&[0], "assertions", Some(two));
-    assert_eq!(with_cases(example(), file.clone()), []);
+    let once = once("line-absent", "case `tide-table`");
+    let twice = problem("cases.assertions", Some("tide-table"), &once);
+    assert_eq!(with_cases(example(), file.clone()), twice);
     let (total, chosen) = selected(example(), file.clone());
     assert_eq!((total, chosen.len()), (6, 6));
     assert_eq!(chosen[0].1, ["line-absent"]);
 
     let mut both = select(json!({ "assertions": ["polite", "line-absent", "polite"] }));
     both["eval"][0]["assertions"]["polite"] = json!({ "use": "own", "scorer": "code" });
-    assert_eq!(with_cases(both.clone(), file.clone()), []);
+    assert_eq!(with_cases(both.clone(), file.clone()), twice);
     let (_, chosen) = selected(both.clone(), file.clone());
     assert_eq!(chosen[0].1, ["polite", "line-absent"]);
     assert_eq!(chosen[1].1, ["line-absent"]);

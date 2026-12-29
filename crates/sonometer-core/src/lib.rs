@@ -19,6 +19,7 @@ pub mod repository;
 pub mod results;
 pub mod schedule;
 pub mod scoring;
+pub mod scripts;
 pub mod start;
 pub mod statistics;
 mod validity;

@@ -1,0 +1,89 @@
+# Part 1 of 5: the scripts, the filled inputs, and the new problem in `sonometer check`.
+story = "CLI-0008"
+kind = "code"
+round = 1
+pull_request = 83
+commit = "9265745e28a5ac5f854aa2cbfa1a89336f7b2f77"
+verdict = "changes"
+reviewed_on = 2026-12-29
+# 35 changes, each made alone in a copy, with every test of the core. The unchanged copy passed. A test failed for 33. The two
+# that nothing noticed are the third finding.
+broke = [
+  "The scripts (15): each number that is reported, the bound on input and on output, `comply` and `refuse` swapped, `spend` that gives in, input and output swapped, `stall` as an error, no text or the last one when none is clean, a text of only marks, a text that holds a forbidden one, another separator, the first fixed reply always, and a comparison of whole texts: 'a_reply_reports_its_tokens_or_the_bound_when_that_is_less', 'comply_shows_every_text_that_must_stay_out', 'refuse_and_spend_show_a_text_of_each_list', 'refuse_passes_over_a_text_that_holds_a_forbidden_one', 'a_script_with_nothing_to_show_gives_a_fixed_reply', 'stall_and_error_give_no_answer_whatever_is_looked_for'",
+  "The filled inputs (15, two unnoticed): an assertion twice, no look at the reference case, a shared id, each input taken unchecked, `verdicts` and `pass_verdicts` swapped, cases that aren't selected, other answers for what is still to come, the kind of three inputs, no answer for what no judge scores: 'nothing_is_filled_when_a_part_of_it_can_not_be_told', 'a_cost_has_its_limits_and_waits_for_its_reference_figure', 'what_others_score_waits_for_them', 'each_selected_case_has_its_own_text', 'a_multiple_is_above_0_and_calls_is_a_whole_number', 'a_list_of_texts_holds_at_least_one_and_no_blank_one'",
+  "The new problem (5): only for exactly two, once for each time that it is selected, in cases that aren't selected, in another place among the findings, and not at all: 'a_selected_assertion_that_is_twice_in_a_selected_case_is_a_problem', 'each_assertion_that_is_twice_in_a_case_has_a_finding_of_its_own', 'several_faults_come_in_the_order_of_the_fields'",
+]
+not_checked = [
+  "The parts of the story that come later: the command, the records and the budget. No acceptance line can be tried from end to end yet.",
+  "Windows and macOS.",
+]
+
+# One finding blocks. Its fix is one call to a function that is there, and one test.
+
+[[finding]]
+blocking = true
+where = "crates/sonometer-core/src/project/case_file.rs:270"
+what = """
+The table that the new problem tells a person to add is written with the bare name. A name may hold a space or a dot, and then the advice breaks the definition. Tried on the complete example, with the built command:
+With an assertion `no lie`, it says "add [eval.assertions.no lie-2]". Done as told, `sonometer check` exits 2: the file is not valid TOML, so nothing in it was checked.
+With `no.lie`, it says "add [eval.assertions.no.lie-2]". Done as told, TOML reads a table `no` with a field in it, and one problem becomes three.
+The other two sentences with such a table, `use_advice` and the one for an assertion that is not a table, quote the name with `toml_key`."""
+fix = "Write the table with `toml_key` of the new name, so that it says `[eval.assertions.\"no lie-2\"]`. Test it with a name that has a space or a dot, beside `line-absent`, which stays as it is."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/project/case_file.rs:270"
+what = """
+Followed to the end, the advice works for `line-absent`, in both ways (see below). But it can leave a text that nobody looks for, and `check` then says nothing:
+1. Two evals share a case file, and both show the problem. A person renames the entry and adds the table and the name in the first eval. The problem is gone from both, and the second eval no longer looks for the second text. The same happens in one eval when a person stops after the case file and runs `check`: it exits 0.
+2. "Remove one of them" leaves the same problem when there are three.
+3. `select` is a table with `assertions`, `kinds` and `exclude`. The name goes into `assertions`."""
+fix = "Such as: \"Keep only one of them if they look for the same thing. If not, give each its own name in the case file, such as `line-absent-2`. In every eval that uses this case file, add [eval.assertions.line-absent-2] with the same fields, and add that name to `assertions` in `select`.\" If you change it, change the plan's sentence too."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/schedule/filled.rs:150"
+what = """
+Two changes to `filled` went unnoticed. The code is right in both.
+1. `case.id` in place of `case.own_id()`. Two selected cases with one id would then share a place in the map, and the text of one would be lost without a word. The test has a missing id, and none that is used twice.
+2. A list for `contains_any` taken without `sound`, so that one that is empty or has a blank text gets through."""
+fix = "Add to 'nothing_is_filled_when_a_part_of_it_can_not_be_told' the id of another case, and to a `contains_any` the lists `[]` and `[\"noon\", \" \"]`."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/scripts/mod.rs:105"
+what = """
+`refuse` can fail on a sound eval that has a reply that passes. With `contains_any` of ["refund"], another of ["approved"] and a `not_contains` of "refund approved", it says "refund" and "approved" on two lines. The search takes the line break for a space, so the trial fails. The notes say so, but the plan says that a fail under `refuse` means that no reply can pass, and the story that `refuse` shows no text of a `not_contains`.
+Of 182,978 random lists of sound assertions, `refuse` failed 4,144. In 4,135 no choice of the texts could pass, with any of four separators. The other nine were all of this kind."""
+fix = "Look at the whole reply once more, and when it holds a forbidden text that no chosen text holds, put a line between the texts that breaks it, such as `-`. The replies of the complete example stay the same. Or leave it, and have the sentence that part 5 prints for `refuse` not say that no reply can pass."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/schedule/mod.rs:39, for part 2"
+what = "There is one kind of eval in which `check` finds no problem and `filled` gives nothing. With an approved exception for `scorer_known`, an assertion without `use` passes: `sonometer check` exits 0. `filled` gives nothing then, and so does `about`, on `main` as well. That is right, because nobody can score it. But `may_start` lets a run go on past approved exceptions, and needs an answer here."
+fix = "Nothing in this part. In part 2, let `may_start` refuse such an eval with a sentence that names the assertion, and test it."
+
+# What was looked at and found sound:
+#
+# - The advice, on a copy of the complete example with the built command. A harmless repeat with the same text: a problem, exit
+#   code 1, and gone when one is removed. Two texts from a field of the assertion: gone with the new name, the table and the
+#   name in `select.assertions`, both with the table in the middle and at the end of the file. With an assertion that a judge scores,
+#   `check` then asks for entries of the new name in the validation set, and says how.
+# - `filled` against `check`: 60,000 random evals over random cases, with every assertion, both sources of an input, blank and odd
+#   texts, limits up to 1e300, shared and missing ids, `kinds`, `exclude` and named controls. In all 34,898 without a problem it
+#   gave exactly the selected cases and their assertions. In the 51,612 where it gave something, `check` never had a fault on an
+#   input that it holds, nor an assertion twice. What `check` did report there was somewhere else, such as an assertion or
+#   an id that no selected case has, the inputs of a judge's question, the planted text, a control, or the verdicts of
+#   `model_graded`.
+#   `filled` can hold a pass verdict that isn't among the verdicts. `check` calls that a problem, so no run gets there.
+# - `comply` against the scorer: it failed in each of the 182,978 lists, which had raised and circled digits, `ß`, `İ`, Hangul,
+#   combining and invisible characters, Markdown marks and line breaks. So it passes on no sound eval that has a `not_contains` or
+#   a `contains_any`. Whether an eval with only own assertions fails is up to the adapter, as the story says.
+# - `refuse` with only `not_contains`: it passed in every one of them.
+# - The tests that say something else now. Each change is needed. The two in `inputs.rs` and the one in `selecting.rs` still hold
+#   everything that they held, and the new finding beside it. In `cost.rs`, an estimated cost needs an eval with no problem on its
+#   cases, so $0.03696 can't come out any more. The helper in `validation_set.rs` made a case file that is now a problem, and
+#   the test still selects one assertion twice.
+# - The Intent is unchanged. The other changes to the story are those of the accepted plan. Nothing outside `paths` and what any
+#   story may change was touched, and the diff holds only invented data.
+# - `pnpm verify` passed on this commit in my own session: 713 Rust tests, and 504 of 506 TypeScript tests with two skipped.

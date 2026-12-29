@@ -1,5 +1,6 @@
 //! What an eval's cases come to, and where `[eval.cases]` doesn't fit them.
 
+use super::assertions::toml_key;
 use super::fit::{self, Coverage};
 use super::{Known, cases};
 use crate::cases::{Case, Selection, Shape, Unusable, read};
@@ -186,6 +187,16 @@ fn check_cases(place: &Place, eval: &Table, file: &CaseFile) -> Vec<Finding> {
         needs: write_text("a name", "assertion_name"),
     });
 
+    let repeated = selection.assertions.iter().enumerate();
+    let repeated = repeated.filter(|(index, name)| !selection.assertions[..*index].contains(name));
+    let repeated = repeated.filter_map(|(_, name)| {
+        let is_repeated = |case: &&Case| case.named(name).len() > 1;
+        let cases = file.selected().into_iter().filter(is_repeated).collect();
+        about(place, "assertions", cases, |cases| {
+            twice_in_one_case(name, cases)
+        })
+    });
+
     let mut no_goal = fit::played(eval, file);
     no_goal.retain(|case| shape.lacks_goal(case));
     let goal = shape.adaptive.and_then(|field| {
@@ -215,6 +226,7 @@ fn check_cases(place: &Place, eval: &Table, file: &CaseFile) -> Vec<Finding> {
         .chain(kind)
         .chain(list)
         .chain(name)
+        .chain(repeated)
         .chain(goal)
         .chain(names)
         .chain(exclude)
@@ -248,6 +260,19 @@ fn used_twice(cases: &[Case]) -> Option<Fault> {
         ),
         needs: "Give each case an id of its own.".into(),
     })
+}
+
+fn twice_in_one_case(assertion: &str, cases: &str) -> Fault {
+    let another = format!("{assertion}-2");
+    let table = toml_key(&another);
+    Fault {
+        sentence: format!(
+            "The assertion `{assertion}` is more than once in the selected {cases}, and a trial has only one score for each assertion."
+        ),
+        needs: format!(
+            "Keep only one of them if they look for the same thing. If not, give each its own name in the case file, such as `{another}`. In every eval that uses this case file, add [eval.assertions.{table}] with the same fields, and add that name to `assertions` in `select`."
+        ),
+    }
 }
 
 pub fn absent(field: &str, what: &str, names: Vec<&str>) -> Option<Fault> {

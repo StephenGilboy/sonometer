@@ -1,7 +1,7 @@
 //! The building blocks an eval can use. The checks take their names from
 //! here, so what is shown and what is accepted can't drift apart.
 
-mod names;
+pub(crate) mod names;
 
 pub use names::{Assertion, Control, EntryKind, Input, Metric, Role, Score, Scorer, StoppingRule};
 use schemars::JsonSchema;

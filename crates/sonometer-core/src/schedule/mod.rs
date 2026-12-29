@@ -6,6 +6,7 @@ mod scores;
 pub use crate::project::{About, Entry};
 use crate::records::{PlayedFor, Stopping};
 use crate::repository::{DataFile, Definitions, Folder, about_eval};
+use crate::scoring::Filled;
 pub use next::{Step, next};
 pub use scores::{Verdict, reference, score, verdict, went_wrong};
 use std::collections::BTreeMap;
@@ -30,6 +31,17 @@ pub fn about(
     eval: &str,
 ) -> Option<About> {
     about_eval(root, found, eval, crate::project::about)?
+}
+
+/// The assertions of every selected case, by the case's id and the assertion's
+/// name, with their inputs filled in. A verdict that somebody else gives is
+/// still to come, and so is a reference figure. `None` as in `about`.
+pub fn filled(
+    root: &Folder<Definitions>,
+    found: &BTreeMap<String, DataFile>,
+    eval: &str,
+) -> Option<BTreeMap<(String, String), Filled>> {
+    about_eval(root, found, eval, crate::project::filled)?
 }
 
 /// The selected cases, the reference cases that aren't selected, and what is

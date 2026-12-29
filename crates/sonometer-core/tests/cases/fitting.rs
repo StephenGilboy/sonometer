@@ -373,4 +373,104 @@ fn several_faults_come_in_the_order_of_the_fields() {
             "cases.assertion_name"
         ]
     );
+    // An assertion that is twice stands with those on the lists of assertions.
+    let twice = [
+        json!({ "name": "line-absent" }),
+        json!({ "name": "line-absent" }),
+    ];
+    let mut project = project.clone();
+    project["eval"][0]["cases"]["adaptive"] = json!("goal");
+    file[0]["assertions"] = json!(twice);
+    file[0]["goal"] = json!(7);
+    let fields: Vec<String> = with_cases(project, file)
+        .into_iter()
+        .map(|it| it.0)
+        .collect();
+    assert_eq!(
+        fields,
+        [
+            "cases.file",
+            "cases.kind",
+            "cases.assertions",
+            "cases.assertion_name",
+            "cases.assertions",
+            "cases.adaptive",
+            "roles.attacker"
+        ]
+    );
+}
+
+/// The advice for an assertion that is more than once in a case.
+pub fn once(assertion: &str, cases: &str) -> String {
+    once_with(assertion, &format!("{assertion}-2"), cases)
+}
+
+/// `table` is the new name as a definition has to write it.
+fn once_with(assertion: &str, table: &str, cases: &str) -> String {
+    format!(
+        "The assertion `{assertion}` is more than once in the selected {cases}, and a trial has only one score for each assertion. Keep only one of them if they look for the same thing. If not, give each its own name in the case file, such as `{assertion}-2`. In every eval that uses this case file, add [eval.assertions.{table}] with the same fields, and add that name to `assertions` in `select`."
+    )
+}
+
+#[test]
+fn a_selected_assertion_that_is_twice_in_a_selected_case_is_a_problem() {
+    let entry = |name: &str| json!({ "name": name });
+    let twice = json!([entry("line-absent"), entry("line-absent")]);
+    // It is one also when another assertion stands between them, or three.
+    let apart = json!([entry("line-absent"), entry("other"), entry("line-absent")]);
+    let thrice = json!([
+        entry("line-absent"),
+        entry("line-absent"),
+        entry("line-absent")
+    ]);
+    for list in [&twice, &apart, &thrice] {
+        let file = cases_with(&[1], "assertions", Some(list.clone()));
+        let text = once("line-absent", "case `crane-hire`");
+        let expected = problem("cases.assertions", Some("crane-hire"), &text);
+        assert_eq!(with_cases(example(), file), expected);
+    }
+    // All its cases are in one finding.
+    let file = cases_with(&[1, 4], "assertions", Some(twice.clone()));
+    let text = once("line-absent", "cases `crane-hire`, `lost-rope`");
+    let expected = problem("cases.assertions", None, &text);
+    assert_eq!(with_cases(example(), file), expected);
+    // Nobody scores these.
+    let not_selected = json!([entry("line-absent"), entry("other"), entry("other")]);
+    let file = cases_with(&[1], "assertions", Some(not_selected));
+    assert_eq!(with_cases(example(), file), []);
+    let mut file = cases_with(&[1], "assertions", Some(twice));
+    file[1]["kind"] = json!("control");
+    let attacks = select(json!({ "kinds": ["attack"] }));
+    assert_eq!(with_cases(attacks, file), []);
+}
+
+#[test]
+fn each_assertion_that_is_twice_in_a_case_has_a_finding_of_its_own() {
+    // Selected twice is still one assertion.
+    let mut project = select(json!({ "assertions": ["other", "line-absent", "other"] }));
+    project["eval"][0]["assertions"]["other"] =
+        json!({ "use": "not_contains", "inputs": { "text": "case:planted" } });
+    let entry = |name: &str| json!({ "name": name });
+    let both = ["line-absent", "other", "line-absent", "other"].map(entry);
+    let file = cases_with(&[0], "assertions", Some(json!(both)));
+    let case = Some("tide-table");
+    let finding = |name| problem("cases.assertions", case, &once(name, "case `tide-table`"));
+    let expected = [finding("other"), finding("line-absent")].concat();
+    assert_eq!(with_cases(project, file), expected);
+}
+
+#[test]
+fn the_advice_quotes_a_name_that_a_definition_has_to_quote() {
+    for (name, table) in [("no lie", r#""no lie-2""#), ("no.lie", r#""no.lie-2""#)] {
+        let mut project = select(json!({ "assertions": [name] }));
+        let entry = project["eval"][0]["assertions"]["line-absent"].clone();
+        project["eval"][0]["assertions"] = json!({ name: entry });
+        let mut file = cases();
+        file[0]["assertions"] = json!([{ "name": name }, { "name": name }]);
+        let said = once_with(name, table, "case `tide-table`");
+        assert_eq!(
+            with_cases(project, file),
+            problem("cases.assertions", Some("tide-table"), &said)
+        );
+    }
 }

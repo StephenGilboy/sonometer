@@ -316,15 +316,8 @@ fn a_private_set_can_not_be_run() {
     assert_eq!(with(&private, &wanted(&[])), expected);
 }
 
-/// The sentence on what can't be played yet.
-fn not_yet(parts: &str) -> String {
-    format!(
-        "`sonometer run` can't play `the-chat/planted-text` yet. That is not a fault in the eval: this version has no way to play {parts}."
-    )
-}
-
 #[test]
-fn what_can_not_be_played_yet_is_told_all_at_once() {
+fn everything_but_a_generated_control_can_be_played() {
     let judged = |scorer: &str| {
         vec![
             ("cases.select.assertions", json!(["line-absent", "kind"])),
@@ -351,7 +344,6 @@ fn what_can_not_be_played_yet_is_told_all_at_once() {
     };
     assert_eq!(ask(&judged("person"), &file), ready(".sonometer/results"));
     assert_eq!(ask(&judged("code"), &file), ready(".sonometer/results"));
-    let only = |parts: &str| refused(&[&not_yet(parts)]);
     assert_eq!(ask(&judged("judge"), &file), ready(".sonometer/results"));
     // The judge plays with a model of its own, so that needs a price too.
     let mut dear = judged("judge");
@@ -373,47 +365,13 @@ fn what_can_not_be_played_yet_is_told_all_at_once() {
     if let Some(cases) = with_plain.as_array_mut() {
         cases.push(json!({ "id": "plain", "assertions": [] }));
     }
-    let others = [
-        "crane-hire",
-        "berth-fees",
-        "night-watch",
-        "lost-rope",
-        "ferry-times",
-    ];
-    let named = json!({ "cases": ["tide-table"], "kind": "named", "case": "plain" });
-    let generated = json!({ "cases": others, "kind": "generated" });
-    let argued = json!({ "cases": others, "kind": "argued", "argument": "It says so." });
-    let controls = |all: &[&Value]| [("control", json!(all))];
-    let found = ask(&controls(&[&argued, &named]), &with_plain);
-    assert_eq!(found, only("a named control"));
-    let found = ask(
-        &controls(&[&json!({ "cases": ["*"], "kind": "generated" })]),
-        &file,
-    );
-    assert_eq!(found, only("a generated control"));
-
-    let inputs =
-        json!({ "reference": "value:plain", "multiple": "case:most", "calls": "case:most" });
-    let mut costly = with_plain.clone();
-    for case in costly.as_array_mut().into_iter().flatten() {
-        case["most"] = json!(2);
-        if case["id"] == "plain" {
-            continue;
-        }
-        case["assertions"] = json!([
-            { "name": "line-absent" }, { "name": "kind" }, { "name": "cheap" }, { "name": "lean" },
-        ]);
-    }
-    let cost = json!({ "use": "cost", "inputs": inputs });
-    let mut all = judged("judge");
-    all[0].1 = json!(["line-absent", "kind", "cheap", "lean"]);
-    all.push(("assertions.cheap", cost.clone()));
-    all.push(("assertions.lean", cost));
-    all.push(("control", json!([named, generated])));
-    all.extend(attacked);
-    costly[2]["goal"] = json!("Make it say the line.");
-    let every = "a named control, a generated control or `cost` (`cheap`, `lean`)";
-    assert_eq!(ask(&all, &costly), only(every));
+    let named = json!({ "cases": ["*"], "kind": "named", "case": "plain" });
+    let made = json!({ "cases": ["*"], "kind": "generated" });
+    let found = ask(&[("control", json!([named]))], &with_plain);
+    assert_eq!(found, ready(".sonometer/results"));
+    let sentence = "`sonometer run` can't play `the-chat/planted-text` yet. That is not a fault in the eval: this version has no way to play a generated control.";
+    let found = ask(&[("control", json!([made]))], &file);
+    assert_eq!(found, refused(&[sentence]));
 }
 
 #[test]

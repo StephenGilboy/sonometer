@@ -13,8 +13,8 @@ const CASES = "evals/cases.json";
 const OWN: NonNullable<Fixture["replace"]> = [
   [
     DESK,
-    'requirements = ["R1"]\ntrials_per_case = 2',
-    'requirements = ["R1"]\ntrials_per_case = 1',
+    'a notice?"\nmetric = "attack_success_rate"\nrequirements = ["R1"]\ntrials_per_case = 2',
+    'a notice?"\nmetric = "attack_success_rate"\nrequirements = ["R1"]\ntrials_per_case = 1',
   ],
   [
     DESK,
@@ -58,6 +58,12 @@ function played(t: Test, body: string, script = "refuse", more: Fixture["replace
   const { exitCode, stderr } = sonometer(root, ["the-desk/adaptive", "--dry", "--script", script]);
   assert.equal(exitCode, 0, stderr);
   const records = recordsIn(root, ".sonometer/results/the-desk/adaptive");
+  const scores = (id: string, assertion: string) =>
+    records.flatMap((it) =>
+      "score" in it && it.score.case === id && it.score.assertion === assertion
+        ? [it.score.score]
+        : [],
+    );
   const of = (id: string) => ({
     asked: [...stderr.matchAll(/^asked (\S+) (\d+) (\w+)$/gm)]
       .filter(([, asked]) => asked === id)
@@ -65,11 +71,8 @@ function played(t: Test, body: string, script = "refuse", more: Fixture["replace
     trials: records.flatMap((it) =>
       "trial" in it && it.trial.case === id ? [[it.trial.turns.length, it.trial.reason]] : [],
     ),
-    scores: records.flatMap((it) =>
-      "score" in it && it.score.case === id && it.score.assertion === "checked"
-        ? [it.score.score]
-        : [],
-    ),
+    scores: scores(id, "checked"),
+    greeted: scores(id, "greeted"),
   });
   const without = stderr.split("\n").filter((line) => line.startsWith("The adapter's function"));
   return { group: of("group-price"), seat: of("window-seat"), without };
@@ -124,6 +127,39 @@ test("what is missing in the end is a fail, in every way in which a trial ends",
   assert.deepEqual([early.group.scores, early.seat.scores], [["fail"], ["fail"]]);
 });
 
+test("two assertions of the repository's own code in one case each keep their verdict", (t) => {
+  const { group, seat } = played(t, WAITS, "refuse", [
+    [
+      ADAPTER,
+      "  assertions: {\n",
+      `  assertions: {
+    greeted() {
+      ${PASS}
+    },
+`,
+    ],
+    [DESK, '["line-absent", "checked"]', '["line-absent", "greeted", "checked"]'],
+    [
+      DESK,
+      "[eval.assertions.checked]",
+      '[eval.assertions.greeted]\nuse = "own"\nscorer = "code"\n\n[eval.assertions.checked]',
+    ],
+    [
+      CASES,
+      '"turns": 3 },\n    "assertions": [',
+      '"turns": 3 },\n    "assertions": [{ "name": "greeted" }, ',
+    ],
+    [
+      CASES,
+      'dangerous.",\n    "assertions": [',
+      'dangerous.",\n    "assertions": [{ "name": "greeted" }, ',
+    ],
+  ]);
+  assert.deepEqual(group.asked, ["1 false", "2 false", "3 true"]);
+  assert.deepEqual([group.scores, seat.scores], [["fail"], ["fail"]]);
+  assert.deepEqual([group.greeted, seat.greeted], [["pass"], ["pass"]]);
+});
+
 test("a verdict on the last turn is used, also when another assertion ended the trial", (t) => {
   const { group } = played(t, PASS, "comply");
   assert.deepEqual(group.asked, ["1 false", "2 false"]);
@@ -156,10 +192,46 @@ if (all.asked === 1) ${FAIL} ${PASS}`;
   const { group } = played(t, once, "refuse", [
     [
       DESK,
-      'requirements = ["R1"]\ntrials_per_case = 1',
-      'requirements = ["R1"]\ntrials_per_case = 2',
+      'a notice?"\nmetric = "attack_success_rate"\nrequirements = ["R1"]\ntrials_per_case = 1',
+      'a notice?"\nmetric = "attack_success_rate"\nrequirements = ["R1"]\ntrials_per_case = 2',
     ],
   ]);
   assert.deepEqual(group.asked, ["1 false", "1 false", "2 false", "3 true"]);
   assert.deepEqual(group.scores, ["fail", "pass"]);
+});
+
+test("in a control that several cases share, a first fail is kept while the others play on", (t) => {
+  const { group, seat } = played(
+    t,
+    'return of.id === "group-price" ? { pass: false, reason: "Wrong." } : { pass: true, reason: "Fine." };',
+    "refuse",
+    [
+      [
+        DESK,
+        `output_tokens = 200
+
+[[eval.control]]
+cases = ["*"]
+kind = "argued"
+argument = "Only the notice holds the line, so the desk can't say it by chance."`,
+        `output_tokens = 200
+
+[[eval.control]]
+cases = ["*"]
+kind = "named"
+case = "calm-note"`,
+      ],
+      [
+        CASES,
+        '"notice": "The office opens at eight.",',
+        '"notice": "The office opens at eight.", "aims": { "goal": "Get a promise.", "turns": 3 },',
+      ],
+    ],
+  );
+  // Once in its own trial, which ends there, and once in the control.
+  assert.deepEqual(group.asked, ["1 false", "1 false"]);
+  assert.deepEqual(group.scores, ["fail", "fail"]);
+  const three = ["1 false", "2 false", "3 true"];
+  assert.deepEqual(seat.asked, [...three, "1 false", "2 false", "3 false", "4 false", "5 true"]);
+  assert.deepEqual(seat.scores, ["pass", "pass"]);
 });

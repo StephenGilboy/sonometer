@@ -150,6 +150,8 @@ pub struct Comparison {
     /// The cases that a control covers, in the order of the run. Both sides are
     /// over these.
     pub cases: Vec<String>,
+    /// Whether one trial of a control may count for several of them.
+    pub is_shared: bool,
     pub eval: Tally,
     /// It counts a trial of a control once for each case that it covers. Its
     /// `cases` are the control cases.
@@ -216,9 +218,9 @@ pub struct Cost {
     pub cached_input_not_reported: u64,
 }
 
-/// What a trial of the eval's own comes to, by the scores so far. Nothing when
-/// no assertion of its case can be scored.
-pub(crate) fn outcome(records: &Records, trial: &Trial) -> Option<Score> {
+/// What a trial comes to by the scores so far, for each case that it is scored
+/// for. Nothing when no assertion of that case can be scored.
+pub(crate) fn outcomes(records: &Records, trial: &Trial) -> Vec<Option<Score>> {
     Outcomes::of(records).of_trial(trial)
 }
 

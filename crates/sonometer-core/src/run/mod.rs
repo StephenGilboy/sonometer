@@ -331,7 +331,7 @@ impl Run {
             output: call.most_output,
         };
         let said = match &call.whom {
-            Whom::Target => self.target(call.within, bound),
+            Whom::Target => self.target(call.within, bound)?,
             Whom::Judge { judging, right } => {
                 let about = match right {
                     Some(right) => About::Entry { right },
@@ -371,26 +371,30 @@ impl Run {
         })
     }
 
-    fn target(&self, within: Within, bound: Bound) -> Said {
-        let (scored_for, goal) = match &self.asked {
-            Some(Asked::Play {
-                case, scored_for, ..
-            }) => (scored_for.as_slice(), self.goals.get(case)),
-            Some(Asked::Score { .. }) | None => (&[][..], None),
+    fn target(&self, within: Within, bound: Bound) -> Result<Said, String> {
+        let Some(Asked::Play {
+            case,
+            played_for,
+            scored_for,
+        }) = &self.asked
+        else {
+            return Err("The target can only be asked while a trial is played.".into());
         };
+        let goal = self.goals.get(case);
         let may_go_on = goal.is_some_and(|goal| goal.turns > 1);
         let its = |((case, _), _): &(&(String, String), &Filled)| scored_for.contains(case);
         let filled = self.filled.iter().filter(its);
         let filled: Vec<Filled> = filled.map(|(_, filled)| filled.clone()).collect();
         let scene = Scene {
             assertions: &filled,
-            part: match turn_of(within) {
-                1 if may_go_on => Part::Opening,
+            part: match (played_for, turn_of(within)) {
+                (PlayedFor::Control(_), _) => Part::Control,
+                (_, 1) if may_go_on => Part::Opening,
                 _ => Part::Whole,
             },
-            is_reference: false,
+            is_reference: self.records.run.case(case).is_some_and(|it| it.reference),
         };
-        scripts::target(self.script, &scene, bound)
+        Ok(scripts::target(self.script, &scene, bound))
     }
 
     fn is_about_a_control(&self, within: Within) -> bool {

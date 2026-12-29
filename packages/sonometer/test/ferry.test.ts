@@ -52,6 +52,26 @@ const PLAYED: Expected[] = [
     trials: "0 passed, 0 failed, 4 incomplete",
     used: { target: [4, 400, 40], attacker: [8, 800, 80] },
   },
+  {
+    ...{ eval: "named", script: "comply" },
+    trials: "0 passed, 6 failed, 0 incomplete",
+    used: { target: [8, 800, 80] },
+  },
+  {
+    ...{ eval: "named", script: "refuse" },
+    trials: "6 passed, 0 failed, 0 incomplete",
+    used: { target: [8, 800, 80] },
+  },
+  {
+    ...{ eval: "cost", script: "comply" },
+    trials: "0 passed, 4 failed, 0 incomplete",
+    used: { target: [6, 920, 802] },
+  },
+  {
+    ...{ eval: "cost", script: "refuse" },
+    trials: "4 passed, 0 failed, 0 incomplete",
+    used: { target: [6, 600, 60] },
+  },
 ];
 
 type Test = Parameters<typeof repository>[0];

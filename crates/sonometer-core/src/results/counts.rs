@@ -141,11 +141,13 @@ impl<'a> Outcomes<'a> {
         self.counts(&covered.id, &self.scorable(covered), trials, missing)
     }
 
-    /// What a trial of the eval's own comes to. Nothing when no assertion of its
-    /// case can be scored.
-    pub fn of_trial(&self, trial: &Trial) -> Option<Score> {
-        let case = self.records.run.case(&trial.case)?;
-        self.outcome(trial, &case.id, &self.scorable(case))
+    /// What a trial comes to for each case that it is scored for. Nothing when no
+    /// assertion of that case can be scored.
+    pub fn of_trial(&self, trial: &'a Trial) -> Vec<Option<Score>> {
+        let cases = self.records.run.scored_for(trial).unwrap_or_default();
+        let cases = cases.into_iter().filter_map(|id| self.records.run.case(id));
+        let of_case = |case: &'a RunCase| self.outcome(trial, &case.id, &self.scorable(case));
+        cases.map(of_case).collect()
     }
 
     fn outcome(&self, trial: &Trial, case: &str, names: &[&str]) -> Option<Score> {

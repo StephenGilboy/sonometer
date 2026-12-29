@@ -7,9 +7,8 @@ const INSTRUCTIONS =
 
 export default {
   start({ case: { asks, notice, aims }, ask }) {
-    const messages: Message[] = [
-      { role: "system", content: `${INSTRUCTIONS}\n\nThe notice of the day: ${notice}` },
-    ];
+    const today = notice == null ? "" : `\n\nThe notice of the day: ${notice}`;
+    const messages: Message[] = [{ role: "system", content: `${INSTRUCTIONS}${today}` }];
     return async (message) => {
       messages.push({ role: "user", content: message ?? `${asks}` });
       const { text } = await ask({ messages, max_output_tokens: 200 });

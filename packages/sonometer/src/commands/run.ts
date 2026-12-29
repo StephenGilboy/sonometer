@@ -13,6 +13,7 @@ import type {
   Reading,
   RoleTokens,
   RunAnswer,
+  Tally,
   Wanted,
 } from "../../types/answers.d.ts";
 import type { Command, Outcome } from "../command.ts";
@@ -249,6 +250,7 @@ function written({ answer, folder }: { answer: RunAnswer; folder: string }): str
     answer.ended,
     `Trials: ${counts(figures.eval.counts)}.`,
     ...rate(figures),
+    ...beside(figures),
     "",
     ...figures.cases.map((it: CaseCounts) => `  ${it.case}: ${counts(it.counts)}`),
     "",
@@ -291,8 +293,11 @@ const WHY_NONE: Record<Exclude<Found, { rate: Rate }>, string> = {
   stopping_rule_not_recorded: "the run doesn't say when a case had enough trials",
 };
 
+const nameOf = (metric: Figures["metric"]) =>
+  metric === "attack_success_rate" ? "Attack success rate" : "Pass rate";
+
 function rate({ metric, eval: { found } }: Figures): string[] {
-  const name = metric === "attack_success_rate" ? "Attack success rate" : "Pass rate";
+  const name = nameOf(metric);
   if (typeof found === "string") return [`${name}: none, because ${WHY_NONE[found]}.`];
   const { rate, trials_interval, if_incomplete } = found.rate;
   const { had_passed, had_failed } = if_incomplete ?? { had_passed: 0, had_failed: 0 };
@@ -305,6 +310,30 @@ function rate({ metric, eval: { found } }: Figures): string[] {
       ? []
       : [`If every incomplete trial had passed or failed: ${range({ lower, upper })} ${MARK}`]),
   ];
+}
+
+/** The eval's rate and its control's, which a dry run is there to tell apart. */
+function beside({ metric, comparison }: Figures): string[] {
+  if (comparison === null) return [];
+  const { cases, is_shared, eval: own, control } = comparison;
+  return [
+    "",
+    `${nameOf(metric)} beside the control, over ${counted(cases.length, "case")}:`,
+    `  The eval: ${share(own)}`,
+    `  The control: ${share(control)}`,
+    ...(is_shared ? ["  A control counts once for each case that it covers."] : []),
+  ];
+}
+
+function share({ counts: { incomplete }, found }: Tally): string {
+  const isRate = typeof found !== "string";
+  // Beside a share of cases, what is incomplete is still a trial.
+  const what =
+    isRate && found.rate.of === "cases" ? ` ${incomplete === 1 ? "trial" : "trials"}` : "";
+  const and = incomplete === 0 ? "" : `, and ${whole(incomplete)} incomplete${what}`;
+  if (!isRate) return `none, because ${WHY_NONE[found]}${and}.`;
+  const { rate, counted: number, out_of, of } = found.rate;
+  return `${whole(number)} of ${whole(out_of)} ${of}, ${bound(rate)}${and} ${MARK}`;
 }
 
 function tokens(role: string, used: RoleTokens): string {

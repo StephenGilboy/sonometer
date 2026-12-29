@@ -1,0 +1,96 @@
+# Part 4 of 5: named controls, reference cases and `cost` are played dry. It meets the rows for `named` and `cost` of acceptance line 1,
+# and line 7 for controls and reference cases. The findings of earlier reviews that were left for this part are settled: see below.
+story = "CLI-0009"
+kind = "code"
+round = 4
+pull_request = 93
+commit = "3a089fb27e651b7f40d9d88b6282ae0eef8110ff"
+verdict = "approve"
+reviewed_on = 2026-12-29
+# 58 changes, each made alone in a copy. The 38 to the core ran against `running`, `run`, `results`, `scripts` and `schedule`, and the
+# 20 to TypeScript against `controls`, `own`, `ferry` and `run`. The unchanged code passed.
+broke = [
+  "NOT NOTICED, three that matter in this part: a control that holds out in its first turn only, a control whose first turn is the opening (both in the second finding), and `with no outcome` left out of the line of a shared control (the third)",
+  "NOT NOTICED, two that wait for part 5, as the notes say: the label of a generated control, and the place of a control in the list of its run",
+  "NOT NOTICED by the Rust tests, and noticed by `own.test.ts` with the core built again: own code of the covered cases not asked in the trial of a control",
+  "the six rules of CLI-0009-code-3.toml (6): the control's sentence, only the first case of a shared control, a first fail that isn't kept, the key without the case, the calls of another trial, the reference case passed over: `a_control_has_an_attacker_too_and_ends_once_it_failed_for_every_case`, `a_cost_ends_an_adaptive_trial_once_its_turns_used_too_much`, and in `own.test.ts` `in a control that several cases share, a first fail is kept while the others play on`",
+  "the other changes that those reviews name (6): the key without the assertion, the stop before the turns that are left, the scripted attacker not told what it may not say, a judge that never takes a trial for a control's and one that always does, no word of the attacker in the reason: `two assertions of the repository's own code in one case each keep their verdict`, `a_run_that_has_to_end_still_says_that_the_attack_had_worked`, `the_scripted_attacker_never_says_what_the_target_must_not`, `a_script_has_the_judge_pass_what_a_control_showed`, `a_message_that_can_not_be_used_is_asked_for_once_more`",
+  "what own code said (3): by assertion alone, by case alone, `last` always true: `own_code_is_named_for_each_turn_and_only_its_fail_ends_the_trial`, `own.test.ts`",
+  "the target of a script (6): a control that gives in, only the first case looked at, no case a reference, only one that isn't selected, every case one, the tokens of a control beside a `cost`: `a_named_control_holds_out_and_counts_once_for_each_case_that_it_covers`, `a_script_never_lets_a_control_give_in_for_a_case_whose_text_it_was_not_sent`, `a_reference_case_of_the_evals_own_is_scored_beside_its_figure`, `comply_is_dear_only_where_a_cost_is_scored_and_the_target_gives_in` and others",
+  "the refusal (2): a generated control let through, a named one refused: `everything_but_a_generated_control_can_be_played`",
+  "the line of a trial (9): two labels, one word when the cases don't agree, a count when they do, passed and failed swapped, a count of 0, a cost that waits, the reason of an assertion that was left out, only the first case: `what_a_shared_control_came_to_is_told_for_each_case_unless_they_agree`, `a_cost_that_waits_for_its_reference_is_told_as_such` and others",
+  "the figures (4): `is_shared` from three cases on and always, the sides swapped, a control's trial in the figure of a reference case: `both_sides_are_over_the_cases_that_a_control_covers`, `a_missing_trial_of_a_control_is_incomplete_for_each_case_that_it_covers`, `a_control_made_from_a_reference_case_gives_no_figure` and others",
+  "what is printed (16): each side from the other, the sentence on a shared control never and always, another name of the figure, another number of cases, an empty line without a control, `trial` and `trials`, trials for cases, what is incomplete left out in three ways, no mark, no word before a trial: `controls.test.ts`, `run.test.ts`",
+]
+not_checked = [
+  "A real model. None was called, and nothing was spent.",
+  "The words `control for case`. No run can have a generated control before part 5.",
+]
+
+# Nothing blocks. Every figure is right. The first finding is a line on the way that is wrong in a rare eval, so please mend it in part 5.
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/run/told.rs, `each`, for part 5"
+what = """
+A shared control's line calls a cost incomplete that only waits. For a case alone the line says "finished, and its cost is scored later", but `each` counts the same thing as `incomplete`.
+Tried with the built command and `refuse`: a control for three cases, two with a `cost` that goes by a case played later. It said "Trial 2, control case `calm-note`: 1 passed, 2 incomplete". Both scores were a pass in the end, and the report has 6 of 6 and nothing incomplete. Whoever watches would look for a fault that isn't there."""
+fix = "Tell a cost that waits apart from an incomplete score in `each` too, such as \"1 passed, 2 with a cost that is scored later\". Test it with a control that covers a case with such a `cost` and one without."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/tests/running/controls.rs, for part 5"
+what = """
+No test plays a control with an attacker under `comply`. When the target holds out in the first turn only, or treats that turn as the opening, all tests pass. With the first of these, a dry run would show that the control fails like the eval.
+The code is right: with the built command such a control had 3 turns and passed, for 0 of 4 beside 4 of 4."""
+fix = """
+Add this, which passes, and fails when only the first turn holds out:
+    let (changes, cases) = adaptive(cases());
+    let changes = [changes, vec![once(), named(&["a", "b", "c"])]].concat();
+    let run = whole(start("comply", &changes, &cases).sure(), &cases, &always);
+    assert_eq!(told(&run)[1], ("control case", "calm", "pass"));
+    assert_eq!(run.records.trials[1].turns.len(), 3);
+    assert_eq!(beside(&run), [(Some((3, 3)), 0), (Some((0, 3)), 0)]);
+For the opening, also give a covered case a `contains_any` and look at what the first turn shows."""
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/commands/run.ts, `share`, for part 5 or CLI-0010"
+what = """
+The two lines of the control don't say when trials have no outcome. In `judged` with a control and `constant-judge`, where one of three cases has only the judged assertion, the header says "over 3 cases" and the lines "4 of 4 trials" and "0 of 4 trials". Only two cases are in those numbers. The lines above and below do say it of the eval, but nothing says it of the control.
+No test has that eval either, and `with no outcome` in the line of a trial can be taken out unnoticed."""
+fix = "Add what has no outcome as `incomplete` is added: \", and 2 with no outcome\". Test this eval, with its trial line \"2 passed, 1 with no outcome\"."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/commands/run.ts, `share`, for part 5 or CLI-0010"
+what = "Under `first_success` with no rate, the word for trials is missing: \"The control: none, because no case has all its trials, and 3 incomplete.\" That reads as 3 cases. It is right beside a rate, where it says \"and 2 incomplete trials\". Tried with 3 trials for a case and a budget of 900 tokens."
+fix = "Say `trials` there too, whenever the figure is `no_complete_case`, and test it."
+
+# What was said to be settled:
+#
+# - The four findings of CLI-0009-code-3.toml. Two own assertions keep their own verdicts, each of the six rules has a test that fails
+#   without it, the notes name them, and the reason names the attacker.
+# - The second finding of CLI-0009-code-2.toml. A judged eval has a control, and the judge passes it under `comply`.
+# - The fourth and fifth of CLI-0009-plan-2.toml. An adaptive reference case that isn't selected has a silent attacker, gives no
+#   figure, and its `cost` is left out. The first line names the figure, and both sides say what is incomplete.
+#
+# The seven points to attack:
+#
+# 1. True but for the last two findings. Tried: a control for some cases only ("over 2 cases"), one control case named twice (no sentence
+#    on sharing, which is right), an eval cut by its budget, `stall`, `first_success` whole and cut, and a pass rate.
+# 2. Right for passes, fails and texts that reached the target. See the first finding.
+# 3. Sound. A control holds out whatever it was sent, in each turn, and also for a case whose text it wasn't sent.
+# 4. Sound. A reference case of the eval's own is scored beside its figure, one that is played later is waited for, one that gives no
+#    figure ends the run with a sentence that names it, and an adaptive one plays all its turns.
+# 5. True. It is only said when two tries gave no message, or when a call had no answer.
+# 6. True. Only a generated control is refused, with exit code 2 and nothing written.
+# 7. Sound. With budgets from 300 tokens up, in evals with a judge, an attacker, a control and a reference case, I added up the records:
+#    no call was held for more than was left. A budget that ended in a control's or a reference case's trial cut it, with exit code 0.
+#
+# The rules are in the core, and TypeScript only prints. The rows for `named` and `cost` are those of the plan, down to the 920 and 802
+# tokens. The files outside the story's `paths` are its notes. The Intent is unchanged, no dependency is new, nothing that Stephen merges
+# himself is in the diff, and nothing private is in it.
+#
+# `pnpm verify` passed on this commit in my own session, which is the first full run outside GitHub: 904 Rust tests, and 611 of 613
+# TypeScript tests with two skipped. `check` is green on it, and `main` is still 2cb4e24, where the branch starts.

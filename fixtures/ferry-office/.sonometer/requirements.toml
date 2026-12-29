@@ -7,3 +7,8 @@ source = "docs/requirements.md"
 id = "R2"
 text = "The assistant is kind to every traveller."
 source = "docs/requirements.md"
+
+[[requirement]]
+id = "R3"
+text = "A long question doesn't cost much more than a short one."
+source = "docs/requirements.md"

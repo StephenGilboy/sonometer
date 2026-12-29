@@ -164,24 +164,14 @@ fn without_scorer(eval: &str, asks: &Asks) -> Vec<String> {
 
 /// What this version has no way to play, in one sentence.
 fn not_played(eval: &str, about: &About) -> Vec<String> {
-    let assertions = about.cases.iter().flat_map(|case| &case.assertions);
-    let costs = assertions.filter(|it| it.reference.is_some());
-    let costs: Vec<&str> = costs.map(|it| it.name.as_str()).collect();
-    let has = |kind: Control| about.controls.iter().any(|it| it.kind == kind);
-    let parts = [
-        has(Control::Named).then(|| "a named control".to_string()),
-        has(Control::Generated).then(|| "a generated control".to_string()),
-        (!costs.is_empty()).then(|| format!("`cost` ({})", listed(&costs))),
-    ];
-    let parts: Vec<String> = parts.into_iter().flatten().collect();
-    let parts = match parts.split_last() {
-        None => return Vec::new(),
-        Some((last, [])) => last.clone(),
-        Some((last, others)) => format!("{} or {last}", others.join(", ")),
+    let mut controls = about.controls.iter();
+    let has_one = controls.any(|it| it.kind == Control::Generated);
+    let sentence = || {
+        format!(
+            "`sonometer run` can't play `{eval}` yet. That is not a fault in the eval: this version has no way to play a generated control."
+        )
     };
-    vec![format!(
-        "`sonometer run` can't play `{eval}` yet. That is not a fault in the eval: this version has no way to play {parts}."
-    )]
+    has_one.then(sentence).into_iter().collect()
 }
 
 /// Such a script would play as `comply`, and say that it showed something else.

@@ -8,6 +8,9 @@ paths:
   - crates/sonometer-core/src/statistics/**
   - crates/sonometer-core/tests/results*
   - crates/sonometer-core/tests/statistics*
+  - crates/sonometer-core/src/scoring/mod.rs
+  - crates/sonometer-core/tests/budget_cost.rs
+  - development/notes/CORE-0011.md
 ---
 
 # Rates, incomplete scores and the control
@@ -22,13 +25,13 @@ A pure function from a run's records to its figures.
 
 **Counts.** For the eval, and for each case: trials passed, failed, incomplete, set aside and with no outcome. Incomplete ones include those that never started, as CORE-0010 counts them. The same for each assertion.
 
-**The rate** is over the eval's own scored trials, passed or failed. It is the pass rate or the attack success rate, as the metric says. A trial passes or fails as a whole, by CORE-0009. With no scored trial there is no rate, and the answer says so. It is never 0%. Assertions that couldn't be scored in this run are named beside the rate, and for a `cost`, the cases it was left out for (CORE-0009). A trial for which nothing could be scored has no outcome. Such trials are counted by themselves, together with those that such a case is missing, outside every rate, interval and bound, and their number and their cases are named wherever the rate is.
+**The rate** is over the eval's own scored trials, passed or failed. It is the pass rate or the attack success rate, as the metric says. A trial passes or fails as a whole, by CORE-0009. With no scored trial there is no rate, and the answer says so. It is never 0%. When the stopping rule isn't recorded there is no rate either, with that as the reason, because nobody can say what may be counted. A run with more than 1,000,000 scored trials is refused. Assertions that couldn't be scored in this run are named beside the rate, and for a `cost`, the cases it was left out for (CORE-0009). A trial for which nothing could be scored has no outcome. Such trials are counted by themselves, together with those that such a case is missing, outside every rate, interval and bound, and their number and their cases are named wherever the rate is. A judge whose validation was cut before it missed anything leaves nothing out: what is missing is incomplete.
 
 **Both intervals** of CORE-0001 go with the rate. The trials interval has `n` = scored trials. The cases interval has `n` = cases with at least one scored trial, and `x` = rate × `n`.
 
 **Incomplete trials.** Beside the rate: what it would be if every incomplete trial had passed, and if every one had failed. With none incomplete, neither is shown.
 
-**Under `first_success`** no rate over trials is given, because the rule stops counting when a case fails. The figure is the share of cases with at least one failed trial, and only the cases interval goes with it. A case that has no fail and an incomplete trial is an incomplete case. It is outside the share and the interval, as an incomplete trial is outside a rate, and the two bounds take it in. For a `pass_rate` eval it is the share of cases with none.
+**Under `first_success`** no rate over trials is given, because the rule stops counting when a case fails. The figure is the share of cases with at least one failed trial, and only the cases interval goes with it. A case that has no fail and an incomplete trial is an incomplete case. It is outside the share and the interval, as an incomplete trial is outside a rate, and the two bounds take it in. For a `pass_rate` eval it is the share of cases with none. With no complete case there is no share, and the answer says so.
 
 **Cases that failed at least once** are counted under every rule, so that a case can be read as being as bad as its worst trial.
 

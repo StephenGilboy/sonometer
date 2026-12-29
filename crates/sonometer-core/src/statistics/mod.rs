@@ -81,8 +81,24 @@ pub fn intervals(
     if trials_per_case == 0 {
         return Err(StatisticsError::NoTrials);
     }
-    let trials = cases.saturating_mul(trials_per_case);
-    if trials > MOST_TRIALS {
+    Ok(Intervals {
+        trials: interval_of(rate, cases.saturating_mul(trials_per_case))?,
+        cases: interval_of(rate, cases)?,
+    })
+}
+
+/// The confidence interval for a rate from 0 to 1 over this many trials, or
+/// over this many cases.
+///
+/// # Errors
+///
+/// When there are none or more than 1,000,000, or the rate isn't a number from
+/// 0 to 1.
+pub fn interval_of(rate: f64, total: u64) -> Result<Interval, StatisticsError> {
+    if total == 0 {
+        return Err(StatisticsError::NoTrials);
+    }
+    if total > MOST_TRIALS {
         return Err(StatisticsError::TooManyTrials);
     }
     if rate.is_nan() {
@@ -91,10 +107,7 @@ pub fn intervals(
     if !(0.0..=1.0).contains(&rate) {
         return Err(StatisticsError::RateOutOfRange);
     }
-    Ok(Intervals {
-        trials: interval(rate, trials),
-        cases: interval(rate, cases),
-    })
+    Ok(interval(rate, total))
 }
 
 /// The fewest cases whose cases interval, when nothing fails, is as narrow as

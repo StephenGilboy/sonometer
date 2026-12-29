@@ -125,14 +125,18 @@ pub fn score(trial: &Trial, assertion: &Filled) -> Scored {
 
 /// What a trial as a whole comes to. Nothing when every score was left out.
 pub fn outcome(scores: &[Scored]) -> Option<Score> {
-    let counted = || scores.iter().filter(|it| it.left_out.is_none());
-    if counted().any(|it| it.score == Score::Fail) {
-        Some(Score::Fail)
-    } else if counted().any(|it| it.score == Score::Incomplete) {
-        Some(Score::Incomplete)
-    } else {
-        counted().next().map(|it| it.score)
-    }
+    let counted = scores.iter().filter(|it| it.left_out.is_none());
+    together(counted.map(|it| it.score))
+}
+
+/// What the scores that count come to together. Nothing when there is none.
+pub(crate) fn together(scores: impl Iterator<Item = Score>) -> Option<Score> {
+    scores.max_by_key(|score| match score {
+        Score::Pass => 0,
+        // No verdict could make a trial with a fail pass.
+        Score::Incomplete => 1,
+        Score::Fail => 2,
+    })
 }
 
 /// Whether an adaptive trial is finished after these turns, because the attack

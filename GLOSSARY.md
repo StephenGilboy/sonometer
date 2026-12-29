@@ -73,6 +73,7 @@ Code, findings, file names, tests and stories use these words with these meaning
 | Reference case | The case that a `cost` assertion measures others against |
 | Reference figure | The fewest tokens that one turn of the reference case used, over its finished trials |
 | Left out | An assertion that can't be scored in this run and doesn't count in any trial's outcome, because a person scores it, its judge didn't pass its validation or its reference case gave no figure |
+| Complete case | Under `first_success`, a case that failed, or one that passed every trial it should have had. The figure is a share of these |
 | Outcome | What a trial as a whole comes to: pass, fail or incomplete. It has none when every assertion was left out |
 
 ## Trust

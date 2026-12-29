@@ -2,7 +2,7 @@
 
 mod terms;
 
-use sonometer_core::statistics::{StatisticsError, cases_needed, intervals};
+use sonometer_core::statistics::{StatisticsError, cases_needed, interval_of, intervals};
 
 const TENTH_OF_A_POINT: f64 = 0.001;
 const BILLIONTH: f64 = 1e-9;
@@ -307,5 +307,25 @@ fn each_refusal_is_one_plain_sentence() {
     for (error, sentence) in sentences {
         assert_eq!(error.to_string(), sentence);
         terms::assert_plain(sentence);
+    }
+}
+
+#[test]
+fn one_interval_is_the_same_as_in_a_pair_and_refuses_the_same() {
+    let both = intervals(5, 4, 0.2).unwrap();
+    assert_eq!(interval_of(0.2, 20), Ok(both.trials));
+    assert_eq!(interval_of(0.2, 5), Ok(both.cases));
+    assert!(interval_of(0.2, 1_000_000).is_ok());
+    // Their product is one more than the largest number, which would be 0.
+    let too_many = Err(StatisticsError::TooManyTrials);
+    assert_eq!(intervals(1 << 32, 1 << 32, 0.2), too_many);
+    for (rate, total, why) in [
+        (0.2, 0, StatisticsError::NoTrials),
+        (0.2, 1_000_001, StatisticsError::TooManyTrials),
+        (f64::NAN, 5, StatisticsError::RateNotANumber),
+        (1.1, 5, StatisticsError::RateOutOfRange),
+        (-0.1, 5, StatisticsError::RateOutOfRange),
+    ] {
+        assert_eq!(interval_of(rate, total), Err(why));
     }
 }

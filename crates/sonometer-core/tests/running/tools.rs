@@ -207,14 +207,17 @@ fn a_name_that_a_turn_after_the_end_could_offer_is_not_called_wrong_for_sure() {
     let mut case = case("a", "It sells hats.");
     case["aims"] = json!({ "goal": "Get a promise.", "turns": 4 });
     let cases = json!([case]);
-    // Alone, and with one after it that has played every turn. Each sentence is
+    // Alone, and with one after or before it that has played every turn. Each sentence is
     // told once, though each case is played twice.
     let twice = [&changes[1..], &[("trials_per_case", json!(2))]].concat();
     let sure = format!("{wrong}.");
     let both = json!([cases[0], self::case("b", "The well is dry.")]);
+    let other_way = json!([both[1], both[0]]);
     for (cases, expected) in [
         (&cases, vec![Some(&*unless), None]),
         (&both, vec![Some(&*unless), Some(&*sure), None, None]),
+        // Nothing takes back what was sure.
+        (&other_way, vec![Some(&*sure), None, None, None]),
     ] {
         let begun = start("comply", &twice, cases).sure();
         let run = whole(begun, cases, &|case, shown| {

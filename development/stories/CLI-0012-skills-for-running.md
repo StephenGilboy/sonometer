@@ -8,9 +8,12 @@ paths:
   - packages/sonometer/test/**
   - packages/sonometer/src/commands/init.ts
   - crates/sonometer-core/src/start/**
+  - crates/sonometer-core/src/run/**
   - crates/sonometer-core/tests/**
+  - crates/sonometer-types/src/adapter.d.ts
   - scripts/**
   - fixtures/**
+  - development/comparison.md
   - README.md
 ---
 

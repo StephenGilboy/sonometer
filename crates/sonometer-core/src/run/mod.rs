@@ -31,6 +31,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::slice;
 pub use told::{Left, TrialEnded};
+use tools::NeverOffered;
 use ts_rs::TS;
 
 /// A run that is under way. Each function takes the old one and gives the new
@@ -59,7 +60,7 @@ pub struct Run {
     asked: Option<Asked>,
     /// Each tool that `looks_up` named and no call offered, with the trial after
     /// which a person is told.
-    never_offered: Vec<(u64, String)>,
+    never_offered: Vec<NeverOffered>,
 }
 
 #[derive(Debug)]
@@ -623,11 +624,14 @@ impl Run {
         let never_offered = match (played.ended, played_for) {
             // Only a script goes by the name.
             (Ended::Finished, PlayedFor::Eval) if self.script.is_some() => {
-                self.never_offered(&case, &calls)?
+                // A script that gives in ends an adaptive trial early.
+                let goal = self.goal(&case, played_for);
+                let turns = played.turns.len() as u64;
+                let is_sure = goal.is_none_or(|goal| turns >= goal.turns);
+                self.never_offered(number, &case, &calls, is_sure)?
             }
             _ => None,
         };
-        let never_offered = never_offered.map(|name| (number, name));
         let trial = Trial {
             number,
             case,
@@ -748,8 +752,8 @@ impl Run {
         let last = self.records.trials.last();
         last.map(|trial| {
             let mut names = self.never_offered.iter();
-            let name = names.find(|(number, _)| *number == trial.number);
-            let also = name.map(|(_, name)| tools::sentence(name));
+            let name = names.find(|it| it.trial == trial.number);
+            let also = name.map(NeverOffered::sentence);
             told::ended(&self.records, trial, also, self.left())
         })
     }

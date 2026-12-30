@@ -78,6 +78,10 @@ export type ByJudge = { question: string };
  * How Sonometer reaches the thing under test. It is the default export of the
  * file that `adapter` names.
  *
+ * Take it with `import type { Adapter } from "sonometer"`. This package has
+ * only types to import. So Node can't load a file with
+ * `import { type Adapter }`, though the type check accepts it.
+ *
  * Everything that the target is asked has to go through `ask`. A model that is
  * called in any other way is outside the budget and the records.
  *

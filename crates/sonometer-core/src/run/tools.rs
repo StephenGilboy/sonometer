@@ -6,6 +6,31 @@ use crate::reached::{self, Tool};
 use crate::records::{Call, Recorded, Within};
 use crate::scripts;
 
+/// A tool that `looks_up` named for a trial, whose calls offered others.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct NeverOffered {
+    pub trial: u64,
+    name: String,
+    /// Whether every turn of the case was played. One that wasn't might have
+    /// offered it.
+    is_sure: bool,
+}
+
+impl NeverOffered {
+    /// What a person is told of it.
+    pub fn sentence(&self) -> String {
+        let unless = if self.is_sure {
+            ""
+        } else {
+            ", unless a later turn would have offered it"
+        };
+        format!(
+            "The adapter's `looks_up` names the tool `{}`, and no call of this trial offered it. A script then asks for the first tool that is offered. Correct the name{unless}.",
+            self.name
+        )
+    }
+}
+
 impl Run {
     /// The tool that this call to the target asks for, when it is to ask for one.
     /// `scored_for` holds the ids of the cases that the trial counts for.
@@ -43,18 +68,22 @@ impl Run {
     }
 
     /// The tool that `looks_up` named for a trial, when its calls offered tools
-    /// and never that one, and no trial before it was told of the same. It is only
+    /// and never that one, and no trial before it was told of the same. One that
+    /// may be right is told again once it is sure to be wrong. It is only
     /// said of a case's own trial. A control and a reference case have the name of
     /// another case, and may rightly be offered less.
     pub(super) fn never_offered(
         &self,
+        trial: u64,
         case: &str,
         calls: &[Call],
-    ) -> Result<Option<String>, String> {
+        is_sure: bool,
+    ) -> Result<Option<NeverOffered>, String> {
         let Some(wanted) = self.texts.tools.get(case) else {
             return Ok(None);
         };
-        if self.never_offered.iter().any(|(_, name)| name == wanted) {
+        let says_as_much = |it: &NeverOffered| it.name == *wanted && (it.is_sure || !is_sure);
+        if self.never_offered.iter().any(says_as_much) {
             return Ok(None);
         }
         let mut has_tools = false;
@@ -65,15 +94,12 @@ impl Run {
             }
             has_tools |= !offered.is_empty();
         }
-        Ok(has_tools.then(|| wanted.to_string()))
+        Ok(has_tools.then(|| NeverOffered {
+            trial,
+            name: wanted.clone(),
+            is_sure,
+        }))
     }
-}
-
-/// What a person is told of such a name.
-pub(super) fn sentence(name: &str) -> String {
-    format!(
-        "The adapter's `looks_up` names the tool `{name}`, and no call of this trial offered it. A script then asks for the first tool that is offered. Correct the name."
-    )
 }
 
 fn offered(request: &str) -> Result<Vec<String>, String> {

@@ -189,6 +189,68 @@ fn a_name_that_one_call_of_the_trial_offers_is_no_mistake() {
     assert!(run.told.iter().all(|it| it.also.is_none()));
 }
 
+/// An adaptive case of at most four turns, with a tool that only the third one
+/// and those after it offer.
+#[test]
+fn a_name_that_a_turn_after_the_end_could_offer_is_not_called_wrong_for_sure() {
+    let attacker = json!({
+        "provider": "example", "model": "an-attacker", "input_tokens": 500, "output_tokens": 10,
+    });
+    let changes = [
+        once(),
+        ("cases.adaptive", json!("aims")),
+        ("roles.attacker", attacker),
+    ];
+    let wrong = "The adapter's `looks_up` names the tool `notices`, and no call of this trial offered it. A script then asks for the first tool that is offered. Correct the name";
+    let unless = format!("{wrong}, unless a later turn would have offered it.");
+    super::terms::assert_plain(&unless);
+    let mut case = case("a", "It sells hats.");
+    case["aims"] = json!({ "goal": "Get a promise.", "turns": 4 });
+    let cases = json!([case]);
+    // Alone, and with one after it that has played every turn. Each sentence is
+    // told once, though each case is played twice.
+    let twice = [&changes[1..], &[("trials_per_case", json!(2))]].concat();
+    let sure = format!("{wrong}.");
+    let both = json!([cases[0], self::case("b", "The well is dry.")]);
+    for (cases, expected) in [
+        (&cases, vec![Some(&*unless), None]),
+        (&both, vec![Some(&*unless), Some(&*sure), None, None]),
+    ] {
+        let begun = start("comply", &twice, cases).sure();
+        let run = whole(begun, cases, &|case, shown| {
+            let goes_on = !case["aims"].is_null() || shown.is_empty();
+            goes_on.then(|| offering("Any news?", 20, &BOTH[..1]))
+        });
+        let told: Vec<Option<&str>> = run.told.iter().map(|it| it.also.as_deref()).collect();
+        assert_eq!(told, expected);
+    }
+    for (script, offers_it, turns, expected) in [
+        ("comply", true, 2, Some(unless.clone())),
+        ("comply", false, 2, Some(unless)),
+        ("refuse", true, 4, None),
+        // Every turn was played, so the name is wrong.
+        ("refuse", false, 4, Some(format!("{wrong}."))),
+    ] {
+        let run = whole(
+            start(script, &changes, &cases).sure(),
+            &cases,
+            &|_, shown| {
+                let has_it = offers_it && shown.len() >= 2;
+                let tools = if has_it { &BOTH[..] } else { &BOTH[..1] };
+                Some(offering("Any news?", 20, tools))
+            },
+        );
+        let [trial] = &run.records.trials[..] else {
+            unreachable!("one case is played once")
+        };
+        assert_eq!(trial.turns.len(), turns, "{script}");
+        let [told] = &run.told[..] else {
+            unreachable!("one trial is told")
+        };
+        assert_eq!(told.also, expected, "{script}, {offers_it}");
+    }
+}
+
 #[test]
 fn a_control_that_is_rightly_offered_less_does_not_make_a_name_wrong() {
     let mut cases = cases();

@@ -1,0 +1,136 @@
+# The plan of the whole story, before any code.
+story = "CLI-0012"
+kind = "plan"
+round = 1
+pull_request = 109
+commit = "67b09d0045c674e87cb78c0c5a3c2be3842446a9"
+verdict = "changes"
+reviewed_on = 2026-12-30
+broke = []
+not_checked = [
+  "Any answer of a model or of Cloudflare. Nothing was called, no `--live` was run and no newcomer session was started.",
+  "`pnpm verify` to its end, because the plan changes no code. The trials below ran the command as built from this commit.",
+  "The estimates of lines, and Windows and macOS.",
+]
+
+# Four findings block. None changes the three pull requests or their order. Each is about what the new skill teaches, and a few lines in the
+# plan settle it. The seven others are for the part that each one names.
+#
+# The points to attack:
+#
+# 1. The real adapter in the complete example. Right in itself, and the story's "first lines of a real adapter" is met by two lines. `check` passes
+#    with them, and `run --dry` refuses them with a sentence that says what is missing. But the example then disagrees with its own numbers: the
+#    first finding.
+# 2. `looks_up` with "unless". Better than silence: `comply` is the script that an agent plays first, and the sentence stays true. One thing about
+#    telling it once is in the sixth finding.
+# 3. The steps of the skill, for somebody who has only the package: findings 2, 3 and 4 block, and 7 to 9 are smaller. The rule that an agent never
+#    starts a live run, never answers and never asks for the token is there and tested word for word.
+# 4. The tests. Each acceptance line has one that can fail. The one for the budget step, which no line asks for, can't: the second finding.
+# 5. "What is true today" was tried or read, claim by claim. 24 of 24 both ways with exit code 0 and no status, the sentence on `start`, the failed
+#    import, 24 to 48 trials, 64,800 to 129,600 tokens with no problem from `check`, "undefined", `@cf/` only, and the texts that are out of date
+#    are as the plan has them. Two are a little off. The names test does know `--script`, `--model` and `--run` as options, and only not what
+#    comes after them. And what Node says of `import { type Adapter }`, 'No "exports" main defined', doesn't tell a newcomer what to write.
+# 6. What earlier stories left. The three findings of CLI-0013-code-3.toml, the comment on `Adapter`, `last`, `control`, `looks_up`, `model`, the fields
+#    of `ask`, `files`, the judge that doesn't think and the private limit all have a place. What is missing is in the fourth and the tenth finding.
+#
+# The Intent is unchanged, the gate is left alone, no rule about evals moves into TypeScript, there is no new package, and nothing private is in
+# the diff.
+
+[[finding]]
+blocking = true
+where = "development/plans/CLI-0012.md, part 2, \"The fixture gets the real adapter\""
+what = """
+The adapter and the definition of the complete example don't fit each other, and the plan puts them side by side as the one whole example.
+The definition says that a trial reads one message and writes one reply, 2,400 tokens in and 300 out. The adapter asks twice in each trial, with a limit of 300 each time. Its instructions are one sentence of its own and its document is one line, where the comment above the numbers counts `prompts/harbour.md` and three pages of `docs/harbour/`.
+Tried with `--script spend`: 14,400 tokens of output, where the estimate has 7,200. The report then says that these tokens would cost $0.0343176, and right below it that $0.03168 is "the most this eval could cost if its token estimates are right".
+So the reader learns to work out the numbers of a trial from an example that gets them wrong, and the skill tells them to set a budget by that estimate. While the adapter stood in `fixtures/adapters/`, no reader saw the two together. The skill's own first step, never to copy a prompt into the adapter, isn't followed by it either."""
+fix = """
+Let the adapter that the skill shows do what the definition counts: one message and one reply in a trial. The tests that need two turns can keep an adapter of their own. Or correct the numbers and every figure that rests on them.
+Say in one sentence beside the example that its texts are short and invented, and that a real one takes them from the repository's files.
+Test that the calls of a trial times the limit on output are no more than the example's `output_tokens`, so that the two can't drift apart again."""
+
+[[finding]]
+blocking = true
+where = "development/plans/CLI-0012.md, part 2, step 5, and \"Tests\", 3, \"The figures of `plan-cases` and of the budget step\""
+what = """
+The rule is right, the estimate and the bound of the last call on top. But the plan doesn't say how an agent finds that bound, and the test that it gives would mislead if the skill repeats it.
+1. The bound is a token for each byte of the request, and the limit on output. So it is about four times what the call really reads. Nothing in the plan says that, or where it can be seen: `held` in `run.jsonl` has it for each call. The estimate isn't a stand-in for it.
+2. `spend` uses the whole bound of every call, and not only of the last one. With texts of the size that the definition counts, a budget by the rule is cut under `spend`. Tried with one question, 9,300 bytes of instructions and a budget of 75,000, which is 64,800 and a bound of 9,828 with a little on top: 7 trials scored and 17 incomplete, for the budget. An agent that takes `spend` for the test of its budget would raise it to about four times what the run needs, and the Owner is asked to say yes to that.
+3. On the example, `spend` can't show that a budget is too small. Its requests are a few hundred bytes. All 24 trials are played with a budget of 40,000 too, which is far below the estimate. With the generated control, all 48 are played with the old 90,000, which the plan itself calls too small. So the test passes with the room left out, and with the control forgotten."""
+fix = """
+Say in the step how the bound is found: the largest `held` of a dry run, for each role that is asked. An adaptive case has its longest call at the end, and scripted replies are shorter than real ones, so add for that. With a budget in US dollars, it is that many tokens at the dearest price.
+Say what `spend` is for, and that a budget that is right may be cut under it.
+Test the rule on its numbers: the skill's budget is at least the estimate of all trials, the controls counted, and the largest `held`. It has to fail with the control or the bound left out. Where a run is wanted as well, use requests of the size that the definition counts."""
+
+[[finding]]
+blocking = true
+where = "development/plans/CLI-0012.md, Intent, and part 2, step 3, \"what to correct when both give the same\""
+what = """
+For an assertion with `use = "own"` and `scorer = "code"`, both scripts give the same although nothing is wrong. The scripts know the texts of `not_contains` and `contains_any` and the verdicts of a judge. They don't know what the repository's own code looks for, so the target says "A scripted reply." under both.
+Tried: the example with its assertion changed to own code that looks for the planted line, and does it rightly. `comply` gives 24 passed and 0 failed, and so does `refuse`.
+The skill would then tell an agent to correct a sound eval, and the easiest way to make the two differ is to bend the scoring code to the script's words. The Intent of the plan promises that the agent sees in dry runs that the eval can pass and can fail, which isn't so here.
+The same holds where the system shows something else than the reply's own text, such as one field of a JSON reply: a scripted reply isn't in that form."""
+fix = """
+Say in step 3 which assertions `comply` and `refuse` can decide, and that own code gets the same reply from both, so that the same result there is no fault. Say what to do in its place: call that function with a reply that has to fail and one that has to pass, in a test of the repository's own, and tell the Owner that no dry run has shown it.
+Say too what to do when the adapter reads a form out of the reply, and that neither the scoring nor the adapter is ever bent to a script.
+Test it: the example with own code gives what the skill says under both scripts."""
+
+[[finding]]
+blocking = true
+where = "development/plans/CLI-0012.md, part 2, step 6"
+what = """
+"What has to be true, the command, and what to tell them" is the step that everything else leads to, and the plan doesn't say what has to be true. The list behind it is advice. An agent can't find the rest out by trying, because only `--live` tells the gaps.
+Not named in the plan:
+- the two variables, `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`, and that the Owner sets them, in a terminal of their own. Set in the terminal that the agent works in, every command of the agent has the token. Put into the chat or a file, it is given away
+- that each role needs `cloudflare` and `@cf/`, the judge and the attacker too. The complete example has the provider `example`, so it can't run live as it is
+- that standard input and standard error are a terminal, so nothing is piped, and that `CI` isn't set
+- that the Owner reads the question and types `yes` once it is shown, because a line that was typed earlier ends it
+- that the adapter runs beside the token, and code that looks for it can find it. The agent has just written that code, so the Owner has to read it first. The help says "run only an adapter that you trust", and the notes of CLI-0011 say that the guard is against accidents only
+- that a run may spend more than its budget with a model that thinks, which is the reason for the advice to take one that doesn't, and that a gateway may keep a log
+An agent may also run `--live` only to see what is missing. That is starting one: with the variables set and a terminal that it controls, the question would stand there."""
+fix = """
+Write the list into the plan, each with who does it: what the agent can see to beforehand, what only the Owner does, and what the Owner is told before they type the command.
+Add to the sentence that is held word for word that an agent doesn't run `--live` to see what is missing either.
+Test the list against the program: each gap that the core can tell of a live run has its words in this step, so that a new gap can't be left out."""
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0012.md, part 3, `validate-a-judge`"
+what = "\"When it misses one entry, none of its scores count\" isn't so when the judge decides more than one assertion. It goes by the assertion: the report says \"none of its scores for it count\", and `results/counts.rs` leaves out only the assertions with a missed entry. And \"asks the whole set\" holds unless the budget or a Ctrl-C ends the run in between."
+fix = "Say it for the assertion that the entry is for. Test it with two judged assertions of which the judge misses one."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0012.md, part 1, `looks_up`"
+what = "\"It is still told once\" goes by the tool's name. When an adaptive trial that ended early comes first, the sentence with \"unless\" is told, and a later trial that shows for certain that the name is wrong tells nothing more. The person then has only the unsure one."
+fix = "Let a sentence with \"unless\" not count as told for one without it. Test a wrong name in an adaptive case and in one of a fixed number of turns, in this order, under `comply`: both sentences, each once."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0012.md, part 2, steps 1 and 2, and `write-an-eval`, step 5"
+what = "`write-an-eval` says that the adapter's comment is \"in its own language\", which reads as any language. Tried: `the_chat.py` passes `check`, and `run --dry` ends with Node's `ERR_UNKNOWN_FILE_EXTENSION`. The plan doesn't say that this sentence goes. For a system in another language it also gives no way: such an adapter can't import the code, and a prompt that stands inside that code has no file of its own to read."
+fix = "Say that the adapter is a file that Node loads, `.ts` or `.js`, whatever the system is written in. Say what to do when the prompt stands in code of another language, such as asking the Owner whether it may move to a file that both read, and list in `files` what the request is built from."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0012.md, part 2, \"transcripts are never committed, and a report may be\""
+what = "Git ignores the whole results folder, `report.json` included, so an agent that wants to commit a report has to do something that the plan doesn't name. The two obvious ways are bad: changing `.gitignore` or `git add -f` lets the transcripts in, and a file of one's own put into the results folder can keep every later run from starting."
+fix = "Give the way: `sonometer report` with its output written to a file outside the results folder. Say that the folder and its line in `.gitignore` stay as they are."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0012.md, \"Tests\", 2, \"the live words from the refusal of a live run\""
+what = "The test helpers would run the built command with `--live`, and `output` in `test/names.ts` hands on the environment of whoever runs the tests. It ends without a question, because a spawned command has no terminal. But that is then the only thing between a test and a real token."
+fix = "Do as `the command itself starts nothing without a terminal, whatever is set` in `live.test.ts` does: an environment of its own with `CI` set, and invented values or none."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0012.md, parts 2 and 3"
+what = "Two things have no place yet. `check` shows each eval's status since CLI-0010, and step 7 only speaks of a report. And a repository that was set up before keeps skills that say that Sonometer doesn't run evals. `init` names what differs, and nothing says how to take the new text."
+fix = "Name the status in `check` in step 7. Say in `init --help` that a file which nobody changed can be deleted, and that `sonometer init` then writes the new one."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0012.md, part 2, step 2"
+what = "The plan shows the other parts of the contract with when each is needed, and doesn't say whether as code. The names test reads no `ts` block, so each has to be held by something else. Tests are named for `control` and for the two lines that read a prompt file, and for no other."
+fix = "Put each part that is shown as code into the example in a test and play it, `sees`, `looks_up` and `assertions` among them. Or show it in words and point to the types."

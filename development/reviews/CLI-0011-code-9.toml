@@ -1,0 +1,45 @@
+# The small change after part 5. Both findings of CLI-0011-code-8.toml are settled, and what is left of the first is about a hundredth of it.
+story = "CLI-0011"
+kind = "code"
+round = 9
+pull_request = 108
+commit = "584c72a49d81b812564d1bae794f9d5a4f660ee8"
+verdict = "approve"
+reviewed_on = 2026-12-30
+# 7 changes, each made alone in a copy: 4 to question.ts, against `live`, and 3 to the core, against `running`. Each was noticed.
+broke = [
+  "question.ts (4): the question shown by the timer itself, or in a microtask, no look in `show` at whether it is over, `isOver` never set: `a yes from before the question is none when the timer is late either`",
+  "the core, `may_start` (3): the gaps dropped beside a reason that stops a dry run too, told before that reason, the reasons dropped: `gaps_stand_beside_whatever_else_stops_a_run`. Only the last one fails another test too",
+]
+not_checked = [
+  "Any answer of Cloudflare. No model and no address of its API was called. A copy of the built command had the address of a stand-in on this machine, with invented secrets.",
+  "Windows and macOS, where Node reads a terminal in another way. All trials were on Linux.",
+]
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/question.ts:68, `show`, and development/notes/CLI-0011.md:43"
+what = """
+One moment is left in which a halt lets an early `yes` through: after the input was read for the last time, and before the question is out. It lasts about 1 millisecond, most of it spent on wording the question. If the process is halted just then, and `yes` and Enter are typed before it goes on, the question is shown and the old `yes` starts the run. I halted the process from outside at 60 points around that moment. 32 of the halts came before the question was seen, and 3 of those started a run. Before this change the same could happen at nearly any point of the 100 milliseconds (13 of 13).
+It needs a halt that starts within that millisecond and lasts until somebody has typed, so it doesn't block. The notes name only the adapter that blocks again and again as a way past it."""
+fix = """
+Say it in the notes when they next change. Wording the question before the wait makes the moment about four times shorter.
+To close it: count what is typed as an answer only after one more `setImmediate` that follows `tell`. I tried that in the built code. None of 36 halts before the question started a run, nor did one just before or just after it was shown, and an ordinary `yes` still did (4 of 4). The price is that a `yes` typed while the process is halted right after the question is refused, with nothing spent. The test help types its answer inside `tell`, so it would have to wait a turn as well: 20 tests of `live` fail without that."""
+
+# The points to attack:
+#
+# 1. `ask` in a terminal, with every request counted by the stand-in where one command ran at a time.
+#    Halted for 250 milliseconds inside the code, with `yes` and Enter typed during the halt, at 13 points: at the start, before and after
+#    it listens, once the timer is set, in the microtask, the tick and the first `setImmediate` after that, at 50 and 99 milliseconds, at the
+#    start and the end of the timer, just before the question and just after it. The first 11 start nothing. The code before started a run at
+#    5 of them. Just before the question is the finding. Just after it, the question is on the screen, and the `yes` is an answer to it.
+#    At all 13 points, an ordinary `yes` typed after the question starts the run, with 48 requests.
+#    Halted from outside with a signal: at 15 points from 0 to 84 milliseconds nothing starts. At 10 points an ordinary `yes` still starts it.
+#    `yes` ahead without Enter, and Enter with the question in view: a run, as the notes say. `yes` and Ctrl-D ahead: nothing.
+#    An adapter that blocks once, in a timer or in `setImmediate`: nothing starts at any of 6 points for each, and an ordinary `yes` does.
+# 2. The new test in tests/running/live.rs fails when the gaps are dropped, which nothing noticed before. It holds their order too.
+# 3. Line 43 of the notes. Each sentence of it is true. An adapter that blocks for 130 milliseconds again and again let an early line past
+#    it in 14 of 30 tries. What the line leaves out is in the finding.
+#
+# No test was weakened, no dependency is new, nothing private is in the diff. `pnpm verify` passed on this commit in my own session, and
+# `check` is green on it.

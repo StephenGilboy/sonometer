@@ -1,0 +1,68 @@
+# Part 5 of 5, round 2. The blocking finding is settled, and nothing found now blocks. A `yes` from before the question starts nothing in
+# ordinary use. The first finding is what is left of it: it needs a process that stands still for a moment just then.
+story = "CLI-0011"
+kind = "code"
+round = 8
+pull_request = 107
+commit = "a89516a57b29eded75da6f53e4630c9d097f732f"
+verdict = "approve"
+reviewed_on = 2026-12-30
+# 46 changes, each made alone in a copy: 38 to the TypeScript, against `live` and `cloudflare`, and 8 to the core, against `running`.
+broke = [
+  "NOT NOTICED: the core drops the gaps beside a reason that stops a dry run too. See the second finding",
+  "NOT NOTICED, and without harm today: no wait but a listener before the question (a test's input is there at once), `end` or `close` not heard (each covers for the other), the timer, the listeners on the input or the reading left behind (the command ends the process, or reads no more), a pattern tried before it replaces (the same result)",
+  "question.ts, before the question (3): early input counts, early input passed over in silence, no listening before it is shown: `a yes from before the question is no answer to it`",
+  "question.ts, what is a yes (11): only the last piece, no `\\r`, no line break needed, a text without its last sign, the whole text trimmed, any text that starts with `yes`, any line that is `yes`, any case, with spaces, another line left without an answer, the end of the input after `yes`: `a yes that comes in pieces starts it`, `the end of an input after yes without a new line is no yes`, and the tests of each line at the question",
+  "question.ts, the rest (4): an input that breaks not heard, Ctrl-C not heard, its listener kept, another sentence on the estimate: a test in `live` for each",
+  "run.ts and commands/run.ts (8): gaps passed over, those of the core dropped, those of the start dropped, faults of the adapter told alone, the folder not told, a no passed over, `ci: null`, the worker not started before the adapter is loaded: `everything that a live run lacks is told at once, and each once`, `the command itself starts nothing without a terminal, whatever is set`, `without the part that signs in there is no question`",
+  "secrets.ts (4): only the first secret, only the first place, only at the start, only in the same case: `neither secret comes back in an answer, however it is written`",
+  "the core (7): the models no gap in a live run, or not told, or told last, gaps of a dry run, faults dropped in a dry run, the gaps dropped beside an unknown eval, 1 as the exit code of a live run: `gaps_stand_beside_whatever_else_stops_a_run`, `a_problem_or_a_fault_in_a_model_keeps_no_other_gap_back`",
+]
+not_checked = [
+  "Any answer of Cloudflare. No model and no address of its API was called, and no sign-in was tried. For the terminal, a copy of the built command had the address of a stand-in on this machine, with invented secrets.",
+  "Windows and macOS, and an answer that is typed with an input method.",
+]
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/question.ts:86, `ask`, and development/notes/CLI-0011.md:43"
+what = """
+Two ways are left in which a `yes` that was typed early starts a run. Neither happens in ordinary use.
+1. The process stands still for 100 milliseconds or more just when it begins to listen, and `yes` and Enter are typed ahead. Node then calls the timer before it reads the input, so the question is shown first and the old `yes` answers it. I brought it about in a terminal by halting the process for 300 milliseconds in that moment (5 of 11 tries started a run), and with an adapter that leaves code running that never pauses for 120 to 150 milliseconds. A computer that is very busy could do the same.
+2. `yes` typed ahead without Enter, and Enter after the question is shown. A terminal hands over a line only at Enter, so nothing can be seen of it before. A person did press Enter with the question in front of them. But the notes say that a `yes` from before the question ends it."""
+fix = """
+For the first: read once more after the timer, with `clock.after(EARLY, () => setImmediate(show))`, where `show` does nothing once there is an answer. I tried that in the built code: none of the 11 halts starts a run any more, and an ordinary `yes` still does. An adapter that blocks again and again can still get past it.
+For the second: say in the notes that it is a line, with its Enter, from before the question that ends it."""
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/run/before.rs:131, `may_start`, and crates/sonometer-core/tests/running/live.rs"
+what = """
+The gaps of a live run are told beside a reason that stops a dry run too, such as a private case set or an assertion that nothing scores. That is right, and no test holds it any more. The tests that did had a wrong model for the reason, and that is a gap now. With `MayStart::Refused(reasons)` in place of `[reasons, gaps.clone()].concat()`, all 103 tests of `running` pass."""
+fix = "In `gaps_stand_beside_whatever_else_stops_a_run`, a live run without a token of an eval whose case set is private: two sentences, the second one the gap."
+
+# The points to attack:
+#
+# 1. The question in a real terminal, with 24 trials at a stand-in, each time with the exit code and the number of requests.
+#    Starts a run: `yes` and Enter, also at once, in pieces, with `\r`, corrected with backspace or Ctrl-U, with a second line pasted after it,
+#    after Ctrl-D, and typed while the process is halted at the question.
+#    Starts nothing: `yes` and Enter before the question, once or twice, a pasted `no` and `yes`, `yes` with a space, a paste with its marks,
+#    Ctrl-D, `yes` and Ctrl-D twice, Ctrl-C with or without `yes`, and Ctrl-C or Ctrl-D while the adapter loads.
+#    60 tries with `yes` typed at steps of 4 milliseconds around those 100: up to about 4 before the question can be seen it starts nothing, and
+#    after that it does. That is as near as the terminal can be read.
+# 2. What is left behind. The terminal is as it was after every try, and no process hangs. What is typed during a run changes nothing, and
+#    Ctrl-C in a run still ends it with its report. An adapter that fails while the question stands is told of, and the question goes on. One
+#    that ends the process gives exit code 3 with nothing sent.
+#    An adapter that destroys standard input leaves a question that nothing answers. It spends nothing, so it is no finding.
+# 3. `may_start`. A wrong `--model` or a missing price is told with `CI`, the folder and the adapter, each once, and never comes to a question.
+#    With a problem or an unknown eval, the folder and the adapter wait, as the notes say. Dry runs: 119 of `main` at 499bb70 beside this
+#    commit, over the seven evals of both examples with every script, wrong and right `--model`, a budget in US dollars, a folder in the way, a
+#    wrong adapter and a problem. Exit codes, prints and records are the same but for times and ids.
+# 4. secrets.ts. 60,000 answers made by chance, with three secrets as themselves, in capitals, with up to nine backslashes or as `\u`, in
+#    JSON, JSON inside JSON, cut off and plain: byte for byte what the code before gave, and no secret left as it is written. 8 MB of very short
+#    texts takes 0.7 seconds, which was 13 to 17.
+#
+# The other findings of CLI-0011-code-7.toml are settled: the folder and the adapter (2), both tests (3), the patterns (4) and both sentences
+# (5). `sonometer check` does list each other reason for a missing estimate.
+# No test was weakened, no dependency is new, nothing private is in the diff. `pnpm verify` passed on this commit in my own session, and
+# `check` is green on it.

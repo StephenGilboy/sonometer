@@ -272,6 +272,11 @@ fn gaps_stand_beside_whatever_else_stops_a_run() {
     };
     let sentences = refused(may_with(&[], &no_eval));
     assert_eq!((sentences.len(), &*sentences[1]), (2, gap));
+    // So does one that keeps a dry run from starting too.
+    let private = [("judge", json!({ "validation_set": "private:ours" }))];
+    let sentences = refused(may_with(&private, &no_token(&[])));
+    let ours = "`the-chat/planted-text` has a private validation set, which Sonometer can't read, so it can't run.";
+    assert_eq!(sentences, [ours, gap]);
     // A dollar budget needs each price, in the words of a dry run.
     let sentences = gaps(may_with(
         &[dollars(1.0)],

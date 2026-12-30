@@ -1,6 +1,7 @@
 // What a person reads before a live run spends anything, and their answer. No
 // flag, variable or file answers for them.
 import type { Readable } from "node:stream";
+import { setImmediate } from "node:timers";
 import type { Budget, Question } from "../types/answers.d.ts";
 import { dollars } from "./commands/check.ts";
 import type { Clock } from "./errors.ts";
@@ -63,7 +64,9 @@ export async function ask(
   const { promise, resolve } = Promise.withResolvers<string | undefined>();
   const nothing = (why: string) => resolve(`${why}, so nothing was sent and nothing was spent.`);
   let isShown = false;
+  let isOver = false;
   const show = () => {
+    if (isOver) return;
     isShown = true;
     tell(questionText(of));
   };
@@ -83,10 +86,13 @@ export async function ask(
   process.on("SIGINT", onInterrupt);
   for (const it of closings) input.on(it, onClosed);
   input.on("data", onData);
-  const cancel = clock.after(EARLY, show);
+  // Input that waits is read before `setImmediate`, also when the process stood
+  // still for so long that its timer is late.
+  const cancel = clock.after(EARLY, () => void setImmediate(show));
   try {
     return await promise;
   } finally {
+    isOver = true;
     cancel();
     process.off("SIGINT", onInterrupt);
     for (const it of closings) input.off(it, onClosed);

@@ -12,20 +12,21 @@ pub(super) struct NeverOffered {
     pub trial: u64,
     name: String,
     /// Whether every turn of the case was played. One that wasn't might have
-    /// offered it.
+    /// offered it. A case without an attacker counts as played to its end,
+    /// because only its adapter knows how many turns it has.
     is_sure: bool,
 }
 
 impl NeverOffered {
     /// What a person is told of it.
     pub fn sentence(&self) -> String {
-        let unless = if self.is_sure {
-            ""
+        let or_else = if self.is_sure {
+            ", or see why no call came to offer it"
         } else {
             ", unless a later turn would have offered it"
         };
         format!(
-            "The adapter's `looks_up` names the tool `{}`, and no call of this trial offered it. A script then asks for the first tool that is offered. Correct the name{unless}.",
+            "The adapter's `looks_up` names the tool `{}`, and no call of this trial offered it. A script then asks for the first tool that is offered. Correct the name{or_else}.",
             self.name
         )
     }

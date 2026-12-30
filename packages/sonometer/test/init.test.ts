@@ -74,6 +74,7 @@ test("an empty folder gets the whole setup, and a second run changes nothing", (
   ${FIELDS}
   ${skill("add-a-control")}
   ${skill("plan-cases")}
+  ${skill("run-an-eval")}
   ${skill("validate-a-judge")}
   ${skill("write-an-eval")}
   .gitignore, with the line \`.sonometer/results/\`
@@ -96,6 +97,8 @@ test("an empty folder gets the whole setup, and a second run changes nothing", (
       [skill("add-a-control"), shipped("add-a-control")],
       [".sonometer/skills/plan-cases", undefined],
       [skill("plan-cases"), shipped("plan-cases")],
+      [".sonometer/skills/run-an-eval", undefined],
+      [skill("run-an-eval"), shipped("run-an-eval")],
       [".sonometer/skills/validate-a-judge", undefined],
       [skill("validate-a-judge"), shipped("validate-a-judge")],
       [".sonometer/skills/write-an-eval", undefined],

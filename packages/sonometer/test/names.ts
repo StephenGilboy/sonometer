@@ -19,9 +19,18 @@ const PROGRAMS = ["sonometer", "node_modules/.bin/sonometer"];
 /** What can be written for a field: any text, or one of these. */
 type Row = { name: string; words: string[] };
 
+/** What comes after an option in its command's help, such as `<n>`. */
+type Option = string | undefined;
+
+/** What a command takes. `names` says whether an eval's id comes first. */
+type Taken = { names: boolean; options: Map<string, Option> };
+
 export type Known = {
-  /** The options of each command, and whether a number comes after each. */
-  commands: Map<string, Map<string, boolean>>;
+  commands: Map<string, Taken>;
+  /** What may stand for `<name>` after `--script`. */
+  scripts: Set<string>;
+  /** The full id of each eval in the example. */
+  evals: Set<string>;
   /** The fields of each table of a project file, by its header. */
   tables: Map<string, Row[]>;
   /** Whether a table of another file has a field, such as `[[price]]` and `model`. */
@@ -188,13 +197,59 @@ function numbersIn(value: unknown): string[] {
   );
 }
 
-/** The options in a command's help. `--help` goes with each command. */
-function optionsOf(help: string): Map<string, boolean> {
-  const options = new Map([["--help", false]]);
-  for (const [, name = "", number] of help.matchAll(/(--[a-z]+)( <n>)?/g)) {
-    options.set(name, options.get(name) === true || number !== undefined);
+/** What a command's help says that it takes. `--help` goes with each command. */
+function takenBy(name: string): Taken {
+  const help = output(name, "--help");
+  const options = new Map<string, Option>([["--help", undefined]]);
+  for (const [, option = "", value] of help.matchAll(/(--[a-z]+)(?: (<\w+>(?:=<\w+>)?))?/g)) {
+    options.set(option, options.get(option) ?? value);
   }
-  return options;
+  return { names: help.includes(`Usage: sonometer ${name} <eval>`), options };
+}
+
+/**
+ * The names in the contract of an adapter: its types, their fields and the values
+ * of those, and what its comments have in code formatting.
+ */
+function contract(): string[] {
+  const text = readFileSync(join(import.meta.dirname, "../types/adapter.d.ts"), "utf8");
+  const COMMENT = /\/\*[\s\S]*?\*\//g;
+  const comments = (text.match(COMMENT) ?? []).map((it) => it.replaceAll(/\n *\* ?/g, " "));
+  const code = text.replaceAll(COMMENT, "");
+  const found = [/\btype (\w+)/g, /\b"?(\w+)"?\??: /g, /[:=] "(\w+)"/g];
+  const names = found.flatMap((it) => [...code.matchAll(it)].map(([, name = ""]) => name));
+  return [...names, ...comments.flatMap(spans)];
+}
+
+/** Where the contract is once the package is installed. */
+function contractPath(): string {
+  const file = readFileSync(join(import.meta.dirname, "../package.json"), "utf8");
+  const { name, exports } = JSON.parse(file);
+  return join("node_modules", name, exports["."].types);
+}
+
+/** The files that a run writes in its folder, and the fields of their records. */
+function writtenByRun(t: Test, id: string): string[] {
+  const root = repository(t);
+  const { status } = spawnSync(process.execPath, [CLI, "run", id, "--dry"], { cwd: root });
+  if (status !== 0) throw new Error(`The dry run of ${id} ended with exit code ${status}.`);
+  const folder = join(root, ".sonometer/results", id);
+  const [run = ""] = readdirSync(folder);
+  const files = readdirSync(join(folder, run));
+  const text = readFileSync(join(folder, run, "run.jsonl"), "utf8");
+  const call = text.split("\n").find((line) => line.startsWith('{"call":')) ?? "{}";
+  return [...files, ...Object.keys(JSON.parse(call).call)];
+}
+
+/** What a live run says that it needs, when nobody could say yes to it. */
+function neededLive(t: Test, id: string): string[] {
+  // An environment of its own, so that no sign-in of whoever runs this is near.
+  const env = { PATH: process.env.PATH, CI: "true" };
+  const { status, stderr } = spawnSync(process.execPath, [CLI, "run", id, "--live"], {
+    ...{ cwd: repository(t), encoding: "utf8", env, stdio: "pipe" },
+  });
+  if (status !== 2) throw new Error(stderr);
+  return spans(stderr);
 }
 
 /** Everything that a skill may name, in a repository where `init` was run. */
@@ -214,8 +269,12 @@ export function known(t: Test, initialised: string): Known {
     return JSON.parse(toml.json);
   });
   const tables = tablesOf(page);
+  const [id = ""] = check(readRepository(example)).evals.map((it) => it.id);
+  const scripts = output("run", "--help").split("The scripts:")[1]?.split("\n\n")[1] ?? "";
   return {
-    commands: new Map(commands.map((name) => [name, optionsOf(output(name, "--help"))])),
+    commands: new Map(commands.map((name) => [name, takenBy(name)])),
+    scripts: new Set([...scripts.matchAll(/^ {2}(\S+) /gm)].map(([, name = ""]) => name)),
+    evals: new Set([id]),
     tables,
     elsewhere: asks(t),
     inputs: new Map(entries.flatMap(({ name, inputs }) => (inputs ? [[name, inputs]] : []))),
@@ -233,9 +292,12 @@ export function known(t: Test, initialised: string): Known {
       ...entryFields(t, ["id", "shown", "verdict", "assertion"]),
       ...inputStarts(t),
       ...texts([definitions, cases]),
+      ...contract(),
+      ...writtenByRun(t, id),
+      ...neededLive(t, id),
     ]),
     caseFields: new Set(cases.flatMap(Object.keys)),
-    paths: new Set([...pathsIn(initialised), ...pathsIn(example)]),
+    paths: new Set([...pathsIn(initialised), ...pathsIn(example), contractPath()]),
   };
 }
 
@@ -364,26 +426,57 @@ function isSetting(text: string, known: Known): boolean {
   );
 }
 
+/** Whether something can stand for what the help calls `<name>`. */
+function fits(value: string, placeholder: string, option: string, known: Known): boolean {
+  switch (`${option} ${placeholder}`) {
+    case "--script <name>":
+      return known.scripts.has(value);
+    case "--model <role>=<model>": {
+      const [role, model, ...more] = value.split("=");
+      const roles = known.tables.get("[eval.roles]") ?? [];
+      return roles.some(({ name }) => name === role) && !!model && more.length === 0;
+    }
+    case "--run <id>":
+      return value === placeholder;
+    default:
+      return placeholder === "<n>" && /^\d+(\.\d+)?$/.test(value);
+  }
+}
+
 function isCommand(text: string, known: Known): boolean {
   const [program = "", command, ...args] = text.split(" ");
   if (!PROGRAMS.includes(program)) return false;
   if (command === undefined || (command === "--help" && args.length === 0)) return true;
-  const options = known.commands.get(command);
-  if (options === undefined) return false;
-  while (args.length > 0) {
-    const takesNumber = options.get(args.shift() ?? "");
-    if (takesNumber === undefined) return false;
-    if (takesNumber && !/^\d+(\.\d+)?$/.test(args.shift() ?? "")) return false;
+  const taken = known.commands.get(command);
+  if (taken === undefined) return false;
+  // Alone, or with `--help`, it only names the command.
+  if (taken.names && args.length > 0 && args[0] !== "--help") {
+    if (!known.evals.has(args.shift() ?? "")) return false;
   }
-  return true;
+  return areOptions(args, taken, known);
+}
+
+/** Whether these are options of a command, each with the value that it needs. */
+function areOptions(args: string[], { options }: Pick<Taken, "options">, known: Known): boolean {
+  const [option, ...others] = args;
+  if (option === undefined) return true;
+  if (!options.has(option)) return false;
+  const placeholder = options.get(option);
+  if (placeholder === undefined) return areOptions(others, { options }, known);
+  const [value = "", ...after] = others;
+  return fits(value, placeholder, option, known) && areOptions(after, { options }, known);
 }
 
 function exists(text: string, known: Known): boolean {
-  if (known.names.has(text) || known.caseFields.has(text)) return true;
+  if ([known.names, known.caseFields, known.scripts].some((it) => it.has(text))) return true;
   if (PROGRAMS.some((program) => text === program || text.startsWith(`${program} `))) {
     return isCommand(text, known);
   }
-  if (text.startsWith("--")) return [...known.commands.values()].some((it) => it.has(text));
+  if (text.startsWith("--")) {
+    // An option may stand alone, or with its value.
+    const commands = [...known.commands.values()];
+    return commands.some((it) => it.options.has(text) || areOptions(text.split(" "), it, known));
+  }
   if (/^\[.*\]$/.test(text)) return hasHeader(text, known);
   if (text.includes("=")) return isSetting(text, known);
   if (/^\w+:/.test(text)) return isInput(text, known);

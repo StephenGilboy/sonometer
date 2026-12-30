@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { after, type TestContext, test } from "node:test";
 import { setup } from "../src/core.ts";
 import type { CheckAnswer } from "../types/answers.d.ts";
-import { CASES, CHAT, FIELDS, repository } from "./fixtures.ts";
+import { ADAPTER, CASES, CHAT, FIELDS, repository } from "./fixtures.ts";
 import { blocks, known, wrongNames } from "./names.ts";
 import { type Files, temporaryFolder, write } from "./repository.ts";
 import { replacedWords } from "./terms.ts";
@@ -22,11 +22,11 @@ const outside = { after: (clean: () => void) => cleanUp.push(clean) };
 
 function sonometer(folder: string, ...args: string[]) {
   const command = [join(PACKAGE, "dist/cli.js"), ...args];
-  const { status, stdout } = spawnSync(process.execPath, command, {
+  const { status, stdout, stderr } = spawnSync(process.execPath, command, {
     cwd: folder,
     encoding: "utf8",
   });
-  return { exitCode: status, stdout };
+  return { exitCode: status, stdout, stderr };
 }
 
 function newRepository(t: Parameters<typeof temporaryFolder>[0]): string {
@@ -44,10 +44,9 @@ const skill = (name: string) => read(`${SKILLS}/${name}/SKILL.md`);
 /** Each file that a skill shows whole: its path in a line of its own, then its text. */
 const shownFiles = (markdown: string): Files =>
   Object.fromEntries(
-    [...markdown.matchAll(/^`(\S+)`\n\n```\w+\n([\s\S]*?)^```$/gm)].map(([, path, text]) => [
-      path,
-      text ?? "",
-    ]),
+    [...markdown.matchAll(/^`(\S+)`(?:, only its first lines)?\n\n```\w+\n([\s\S]*?)^```$/gm)].map(
+      ([, path, text]) => [path, text ?? ""],
+    ),
   );
 
 /** One numbered step, by the words it starts with. */
@@ -62,8 +61,8 @@ function step(markdown: string, title: string): string {
 const done = (name: string): string => skill(name).split("\n## Done when\n")[1] ?? "";
 
 test("the package has the skills that the tests below read", () => {
-  const four = ["add-a-control", "plan-cases", "validate-a-judge", "write-an-eval"];
-  assert.deepEqual(skills.toSorted(), four);
+  const five = ["add-a-control", "plan-cases", "run-an-eval", "validate-a-judge", "write-an-eval"];
+  assert.deepEqual(skills.toSorted(), five);
 });
 
 test("`init` writes every skill as the package has it, and a second run changes nothing", (t) => {
@@ -174,11 +173,14 @@ test("every block that the names test leaves alone is held by a test below", () 
     ...Object.values(shownFiles(skill("validate-a-judge"))),
     ...written("add-a-control", "json"),
     asking,
+    ...written("run-an-eval", "ts"),
   ];
   const left = skills.flatMap((name) =>
     blocks(skill(name)).filter(({ language }) => ["json", "ts"].includes(language)),
   );
-  assert.equal(left.length, 5);
+  // The adapter of `run-an-eval`, two parts for a prompt's file and one of own code.
+  assert.equal(written("run-an-eval", "ts").length, 4);
+  assert.equal(left.length, 9);
   for (const { text } of left) assert.ok(read.includes(text), text);
 });
 
@@ -232,12 +234,19 @@ function answer(folder: string): CheckAnswer {
 test("the example is the complete example, and passes in a new repository", (t: TestContext) => {
   const example = shownFiles(skill("write-an-eval"));
   const fixture = repository(t);
+  // It shows how an adapter starts, and `run-an-eval` shows the whole of it.
+  const { [ADAPTER]: opening, ...others } = example;
+  const whole: Files = shownFiles(skill("run-an-eval"));
+  assert.deepEqual(Object.keys(whole), [ADAPTER]);
+  assert.ok(String(whole[ADAPTER]).startsWith(String(opening)));
+  assert.match(String(opening), /^\/\/ .*\nimport type \{ Adapter \} from "sonometer";\n$/s);
   const files = readdirSync(fixture, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
     .map((entry) => join(entry.parentPath, entry.name).slice(fixture.length + 1));
   assert.deepEqual(Object.keys(example).sort(), files.sort());
   for (const file of files) {
-    assert.equal(example[file], readFileSync(join(fixture, file), "utf8"), file);
+    const shown = { ...others, ...whole }[file];
+    assert.equal(shown, readFileSync(join(fixture, file), "utf8"), file);
   }
   const there = newRepository(t);
   assert.deepEqual(answer(there).evals, []);
@@ -245,13 +254,6 @@ test("the example is the complete example, and passes in a new repository", (t: 
   const { exit_code, evals, findings } = answer(there);
   assert.deepEqual([exit_code, evals.map(({ id }) => id)], [0, ["the-chat/planted-text"]]);
   assert.ok(findings.every(({ state }) => state !== "problem"));
-});
-
-test("the adapter's file holds the words that the story gives it", () => {
-  const words = "Reaches the thing under test. Sonometer does not load this file yet.";
-  const text = skill("write-an-eval");
-  assert.equal(shownFiles(text)[".sonometer/adapters/the-chat.ts"], `// ${words}\n`);
-  assert.ok(step(text, "Write the adapter's file").includes(`language: ${words}\n`));
 });
 
 test("the example says that it is invented, and what is only added to", () => {

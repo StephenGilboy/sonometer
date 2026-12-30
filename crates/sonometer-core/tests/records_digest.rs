@@ -177,7 +177,7 @@ fn the_digest_of_the_complete_example_is_this() {
             validation_set: hash(
                 "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
             ),
-            adapter: hash("ae4c7515fd2ae8bf4dfbd1987a2516fc3d1bb8238e8a65135aa3a29188a138fb"),
+            adapter: hash("b7619dbc9a815b7e2700a51a94fd737b01d7c817076798725260a8af25885a3c"),
             prompts: hash("44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"),
         }
     );

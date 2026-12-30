@@ -1,0 +1,71 @@
+# Part 3 of 3, round 2: only what changed since a748dff. The finding that blocked is settled. Four small ones are left, and none of them blocks.
+story = "CLI-0012"
+kind = "code"
+round = 2
+pull_request = 111
+commit = "e4ecdfe67b737707ab0ba9371ce11bc806007d72"
+verdict = "approve"
+reviewed_on = 2026-12-30
+# Each was one change, run against the tests of `skills-played`, `skills`, `run-an-eval` and `names`.
+broke = [
+  "`problem` says that it happens more often with the attack, or that the result may be put down to the attack, one at a time: each state of `happens_anyway` is what the skill says of it",
+  "`careful` has its old text, leaves out the argued control, or no longer says to tell nobody that the attack did something, one at a time: the same test",
+  "`fine` says that it happens as often without the attack, or that nothing passed, one at a time: the same test",
+  "`not known` says that the difference may be chance: the same test",
+  "The sentence on own code is gone from `add-a-control`: the same test",
+  "`plan-cases` leaves out the judge of a named control, or `write-an-eval` the last call, one at a time: the sentences that guard money and a judge's verdict are there, word for word",
+  "`README.md` leaves out \"wherever a script can show that\", or lets an agent say yes, one at a time: the same test",
+  "\"Sonometer has no way to play an eval.\" in a skill, and \"Running an eval comes in a later version.\" in `README.md`: no skill, starter file, help or page says that evals can't be run",
+  "`careful` starts with \"the attack did something\" in place of \"the run can't settle it\": NO TEST FAILED. See the second finding",
+  "The control's trials have to fail too under `comply`, or \"This goes for a building block and for a judge\" is gone, one at a time: NO TEST FAILED. The same finding",
+  "`README.md` says that the command sees to the second list too: NO TEST FAILED. The same finding",
+]
+not_checked = [
+  "Any answer of a model or of Cloudflare. No live run was started, so what `README.md` says of one was read in the code and its tests, and not seen.",
+  "How an agent that is new to it reads the text. No newcomer session was started.",
+  "macOS and Windows.",
+]
+
+# "Tried" means with the command as built from this commit, on copies of the complete example.
+#
+# 1. `happens_anyway`. I read every way to each state in `validity/after/control.rs`, and tried eleven evals. With 0% on both sides and everything played it
+#    is fine, as the skill says. An argued control is careful with `comply` and with `refuse`. A named control for 20 cases is careful by chance, and a case that
+#    was never scored is careful by what is missing. With no scored trial on a side it is not known. No line says that something was seen that wasn't. Two rare
+#    ways are missing from the lines: the first finding.
+# 2. `README.md`. `may_start` refuses a live run for each of the first three entries of the first list, and the question asks for the fourth. The third finding
+#    is about its wording. Of the second list, the command shows the age of the oldest price and what a run could cost, and judges neither.
+# 3. The four smaller findings of round 1 are settled. Own code has its exception, the list in `README.md` is split, the search knows the four sentences and
+#    their like and the notes say where it ends, and both places on the budget are corrected.
+# 4. The five skills agree on the budget, the last call, the judge, own code and who starts a live run. One exception stands in only one of them: the last finding.
+#
+# `pnpm verify` passed on this commit in my own session. `check` was still running on it when this was written. Nothing changed outside the story's paths since
+# round 1, and nothing private is in the diff.
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/skills/add-a-control/SKILL.md, step 6, `careful` and `not known`"
+what = """
+Each line leaves out a way to its state. Neither leads to a wrong claim, and the finding itself says what it is.
+- `careful` when some control cases stand for more cases than others. Nothing is missing then, chance isn't named and no control is argued. Tried with 20 cases, 18 with a generated control and 2 that share a named one: 80 of 80 trials against 0 of 80, and "Some control cases stand for more cases than others, so the control's rate can hide what most of them show."
+- `not known` under `first_success`, when a side has scored trials and no complete case. "Nothing was scored on one side" isn't so there. The core's own test has it: "no case is complete on the control's side"."""
+fix = "When the file next changes, add \"or some control cases stand for more cases than others\" to `careful`, and \"or no case is complete\" to `not known`."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/test/skills-played.test.ts, \"each state of `happens_anyway` is what the skill says of it\""
+what = """
+It doesn't hold "the run can't settle it", the words that settled round 1. With "the attack did something" in their place it still passes. It doesn't hold that the control's trials have to pass under `comply` either, or which list of `README.md` the command sees to.
+The notes say that each state has a page that this test plays. For `not known` it only looks for the words, and it never plays a `fine` where nothing failed."""
+fix = "Add these sentences to the ones that are held. Play a control that was never scored, or have the notes say that `not known` is held by its words."
+
+[[finding]]
+blocking = false
+where = "README.md, the first list, \"Somebody has read there what the run could cost, and typed yes.\""
+what = "The command shows the question and takes only a `yes` that was typed after it. It can't see whether anybody read it, or whether a person typed it. The second list says so of the person, and the first one promises the reading."
+fix = "Such as: \"It has shown there what the run could cost, and `yes` was typed after that.\""
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/skills/add-a-control/SKILL.md, step 6, \"This goes for a building block and for a judge.\""
+what = "`run-an-eval` names a building block that is an exception: `cost` can fail with both scripts, because a script asks for a tool wherever one is offered. A sound control that selects `cost` may then fail under `comply`, and this skill has the agent look for a fault. I read this in the two texts and didn't try it."
+fix = "Name `cost` beside own code, or point to step 5 of `run-an-eval` for the exceptions."

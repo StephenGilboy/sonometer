@@ -61,7 +61,7 @@ He took the recommendation in all three on 2026-12-28, and the stories stand as 
 - **E. Terms.** No replaced word appears in what the new commands print or in a skill. Each story that adds words extends the test.
 - **F. One live run.** After A to E, Stephen approves and starts it, and reads its report. It isn't part of any story.
 
-A, B, C and E run in continuous integration. D is made once in the other repository, and `development/comparison.md` holds its result. Step 2's stories are done with A to E, and F follows.
+A, B, C and E run in continuous integration. D is made once in the other repository, and `development/comparison.md` holds its result. Step 2's stories are done with A to E, and every one of them is done. F is left.
 
 # Step 1
 

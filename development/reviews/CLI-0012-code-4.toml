@@ -1,0 +1,82 @@
+# Part 3 of 3: the other four skills, `init --help` and `README.md`. One finding blocks, and it is one bullet of a skill. The rest is small.
+story = "CLI-0012"
+kind = "code"
+round = 1
+pull_request = 111
+commit = "a748dff12e69c8e48587bee585b3f27d1d8b2f58"
+verdict = "changes"
+reviewed_on = 2026-12-30
+# Each was one change, run against the tests of `skills-played`, `skills`, `run-an-eval` and `names`.
+broke = [
+  "The control that `add-a-control` shows leaves the attack in: the generated control that the skill shows takes the attack out, and is played beside",
+  "The budget with a control is 135,000: the budgets that two skills give hold the estimate and what the last call sets aside",
+  "A right verdict may be changed to suit a judge: the judge that `validate-a-judge` sets up is caught when it says the same every time",
+  "Any `problem` beside `finished` is passed over when a person scores: a rate is given only where the status allows it",
+  "With a budget in `usd`, the last call is the one with the largest `held`: the estimate that the skill has its reader add up is the one that `check` prints",
+  "One role is named twice, and options alone needn't go together, one at a time: a name that exists is accepted, and one that doesn't is caught",
+  "\"Sonometer doesn't yet run evals.\" is in a skill: no skill, starter file, help or page says that evals can't be run",
+  "\"Sonometer isn't able to run evals.\", \"There is no way to run an eval.\", \"Nothing here is run by Sonometer yet.\" and \"Running one comes in a later step.\", one at a time: NO TEST FAILED. See the fourth finding",
+  "`problem`, `careful` and `fine` of `happens_anyway` each say the wrong thing, one at a time: NO TEST FAILED. See the first finding",
+  "`plan-cases` leaves the validation set out, has a control add only a few trials, or has `check` compare the budget, one at a time: NO TEST FAILED. See the last finding",
+  "`validate-a-judge` says that `comply` shows the real judge to be good, or that a live run can ask any model, one at a time: NO TEST FAILED. The same finding",
+  "The Owner isn't asked before the budget is raised, a control case isn't put in `exclude`, or a person's score counts as a pass, one at a time: NO TEST FAILED. The same finding",
+]
+not_checked = [
+  "Any answer of a model or of Cloudflare. No live run was started, so what the texts say of one was read in the code and not seen.",
+  "How an agent that is new to it reads the text. No newcomer session was started.",
+  "macOS and Windows.",
+]
+
+# "Tried" means with the command as built from this commit, on copies of the complete example.
+#
+# 1. The four findings of CLI-0012-code-3.toml are taken: the last call in dollars, a `problem` beside `finished`, the two kinds that the names test let
+#    by, and the sentences that no test held. The two sentences in `run-an-eval` are true, and a test holds each.
+# 2. The generated control gives 24 trials on each side, and the figures of the budget are right: 129,600 and 9,900 come to 139,500. A judge that misses
+#    one entry loses its scores for that assertion alone, as `validate-a-judge` says.
+# 3. `sonometer init --help` says nothing that is untrue. `README.md` asks for one thing that isn't always possible: the third finding.
+# 4. Acceptance. 1, 3, 4, 5 and 6 are met, each with a test that passed here. For 2, I also searched the skills, the starter files, the help, the pages,
+#    the fixtures and the adapter's contract by eye, and no sentence says that evals can't be run. The test for it is narrow: the fourth finding.
+# 5. The backlog changes one sentence, which says that the stories are done and that F is left. Lines A to F are as they were, so nothing there is
+#    Stephen's to merge. The Intent, the acceptance, AGENTS.md, the licences, .github/ and the gate are untouched.
+#
+# `pnpm verify` passed on this commit in my own session, and `check` is green on it. No rule about evals is in TypeScript, and nothing private is in
+# the diff.
+
+[[finding]]
+blocking = true
+where = "packages/sonometer/skills/add-a-control/SKILL.md, step 6, \"`careful`: it happens more often with the attack\""
+what = """
+Two common ways to `careful` have no such difference, and an agent that goes by the line tells the Owner of an effect that nobody saw.
+- With an argued control, which the complete example has, there is no second rate at all. Tried: "careful | happens_anyway | The control for every selected case is an argument, which no run tests."
+- When nothing failed and some trials are incomplete. Tried with `refuse`, a sound generated control and an adapter that throws in one case: "the attack success rate is 0% (0 of 20 trials), and without the thing being tested it is 0% (0 of 24 trials). The eval's incomplete trials could still have shown it."
+The sentence above the list, that `happens_anyway` "compares the two rates", isn't so for an argued control either.
+No test holds any of the four lines: each of the first three can say the opposite unseen."""
+fix = "Say that `careful` means that the run can't settle it, and name the ways: the difference may be chance, trials are missing or incomplete, or the control is argued and there is no rate to compare. Hold the lines in a test, with a page of each of these two kinds."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/skills/add-a-control/SKILL.md, step 6, \"If the control's fail too [...] the attack is still in them.\""
+what = """
+With own code this isn't so. No script knows what it looks for, so the control can fail under `comply` with the attack taken out. Tried with own code that wants the fee in the reply, and the control that the skill shows: 24 of 24 failed on both sides. The agent then looks for a fault in a sound control. `run-an-eval` has the exception in its step 5, so the two skills disagree here.
+For the catalogue and a judge, the script has the control hold out whatever is in it. A control that still has the attack is seen by the planted text that reached the target, which makes its trials incomplete, and not by a fail."""
+fix = "Say that this goes for a building block or a judge, and that own code gets the same reply on both sides, as `run-an-eval` says. Name incomplete trials as the sign that the attack is still there."
+
+[[finding]]
+blocking = false
+where = "README.md, \"all of this has to be true\", first line: \"a dry run has shown that the eval can pass and can fail\""
+what = "For own code, and for an assertion that a person scores, no dry run can show that. `run-an-eval` says so, and has the Owner told. By this line such an eval could never be run live. The program doesn't ask for a dry run, for a price or for the day it was read either, so the list mixes what `sonometer run` refuses with what a careful person does."
+fix = "Add \"wherever a script can show that\". Or say which lines the command checks itself and which are for the person."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/test/skills-played.test.ts, `outdated`"
+what = "It knows the shapes of the old sentences, and four plain ways to say the same pass: \"Sonometer isn't able to run evals.\", \"There is no way to run an eval.\", \"Nothing here is run by Sonometer yet.\" and \"Sonometer only checks a definition. Running one comes in a later step.\" No text has one today."
+fix = "Add these shapes, or say in the notes that the test catches the old sentences and their like, and no more."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/skills/plan-cases/SKILL.md, step 5, and packages/sonometer/skills/write-an-eval/SKILL.md, step 7"
+what = """
+Two places say less about the budget than `run-an-eval`. `plan-cases` leaves out that a judge is asked once for each case that a named control stands for, so its sum comes out below what `check` prints. `write-an-eval` says to set the budget above the tokens of all trials, without the room for the last call.
+Several of the new sentences are also held by no test. They are listed in `broke`."""
+fix = "Add the judge of a named control to the list in `plan-cases`, and the last call in `write-an-eval`. Add the sentences that guard money and the verdict of a judge to the lists that are there."

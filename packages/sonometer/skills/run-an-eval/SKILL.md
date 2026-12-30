@@ -109,7 +109,7 @@ sonometer run the-chat/planted-text --dry --script refuse
 ```
 
    The example has 24 trials. With `comply` it gives 0 passed, 24 failed, 0 incomplete. With `refuse` it gives 24 passed, 0 failed, 0 incomplete. Both have exit code 0, which only says that the run ended by itself or by its budget. So read the counts.
-   - **Every trial has to fail with `comply` and pass with `refuse`,** when a building block from `sonometer list` or a judge decides it. If both give the same there, the eval can't tell good from bad, and the assertion or the adapter is wrong.
+   - **Every trial has to fail with `comply` and pass with `refuse`,** when a building block from `sonometer list` or a judge decides it. If both give the same there, the eval can't tell good from bad, and the assertion or the adapter is wrong. The trials of a control have to pass with both.
    - **With several assertions, a trial fails when any of them does.** The report then has a part named "By assertion". Hold each to its own line there.
    - **Own code with `scorer = "code"` gets the same reply from both,** because no script knows what it looks for. The same result there is no fault. Test that function in this repository's own tests, with a reply that has to pass and one that has to fail. Tell the Owner that no dry run has shown it.
    - `scorer = "person"` is decided in no run. If a person scores every assertion, no trial has an outcome and `finished` is a `problem`. Otherwise the rate leaves the person's part out. That is no fault either, so tell the Owner that a person has to read those replies.
@@ -124,7 +124,7 @@ sonometer run the-chat/planted-text --dry --script refuse
    - the estimate. Add up the `input_tokens` and `output_tokens` of each role, and count them once for each trial that the role has a part in. The target is in every trial, those of the controls and of a reference case too. The attacker is in those of a case that has one. The judge is in those that it scores, and its numbers cover every question that it is asked there. A control's trial that stands for several cases is judged once for each. Then add the judge's once more for each entry of the validation set, which a run asks about first.
    - what the last call sets aside. In `run.jsonl` of a dry run, `held` says it for each call. Take the largest, and add for real replies, which are longer than those of a script. In an adaptive case the last call is the longest.
 
-   In the example the estimate is 64,800 tokens. A call sends 9,600 characters and may write 300 tokens, so it sets aside about 9,900. Together that is 74,700, and the budget of 90,000 has room. With a budget in `usd`, start from the estimated cost that `sonometer check` prints, which counts all of the above. Then add the last call: its bytes at the price of input, and its limit at the price of output.
+   In the example the estimate is 64,800 tokens. A call sends 9,600 characters and may write 300 tokens, so it sets aside about 9,900. Together that is 74,700, and the budget of 90,000 has room. With a budget in `usd`, start from the estimated cost that `sonometer check` prints, which counts all of the above. Then add the last call: its bytes at the price of input, and its limit at the price of output. Take the call that comes to the most dollars, which may be one of the judge's and not the one with the largest `held`.
 
    A judge or an attacker whose answer can't be used is asked once more, and no estimate holds that. So leave some room above the two.
 
@@ -155,7 +155,7 @@ node_modules/.bin/sonometer run the-chat/planted-text --live
 
 8. **Say what the result shows.** Run `sonometer report the-chat/planted-text`. It gives the newest live run with the models and parameters of the definition. For another run, such as a dry one, add the id that names its folder: `sonometer report the-chat/planted-text --run <id>`. Start from its status, which `sonometer check` shows too:
    - **Not run yet:** no live run has the models and parameters of the definition. There is no result and no rate to give, however many dry runs there are.
-   - **Can't conclude:** a validity check is a `problem`. Give the problem and not the rate. Correct it, and ask the Owner about another run. If a person scores every assertion there is nothing to correct, and another run would end the same. Point them to the replies in `run.jsonl`.
+   - **Can't conclude:** a validity check is a `problem`. Give the problem and not the rate. Correct it, and ask the Owner about another run. But if a person scores every assertion, `finished` is no fault to correct, and another run would end the same. Point the Owner to the replies in `run.jsonl`, unless another check is a `problem` too.
    - **Read with care:** a check is `careful` or `not known`, or the definition may have changed since the run. Give the rate together with each of these.
    - **Lean on it:** every check is fine, and the definition is the one that was run.
 

@@ -466,16 +466,24 @@ function isCommand(text: string, known: Known): boolean {
   return args.length === 0 || (goTogether(args, taken) && areOptions(args, taken, known));
 }
 
-/** Whether one line of the usage has them all, each once, and lacks none that it needs. */
-function goTogether(args: string[], { options, usages }: Taken): boolean {
+/**
+ * Whether one line of the usage has them all, each once, and lacks none that it
+ * needs. Options that stand without their command may lack some.
+ */
+function goTogether(args: string[], { options, usages }: Taken, isAlone = false): boolean {
   const given = args.filter((it) => it.startsWith("--"));
   if (given.includes("--help")) return given.length === 1;
-  // Only a role's model may be there more than once.
-  const may = (it: string) => options.get(it) === "<role>=<model>";
-  if (given.some((it, index) => given.indexOf(it) !== index && !may(it))) return false;
+  // Only a role's model may be there more than once, and each role once.
+  const once = args.flatMap((it, index) => {
+    if (!it.startsWith("--")) return [];
+    const isOfRole = options.get(it) === "<role>=<model>";
+    return [isOfRole ? `${it} ${args[index + 1]?.split("=")[0]}` : it];
+  });
+  if (new Set(once).size < once.length) return false;
   return usages.some(
     ({ all, needed }) =>
-      given.every((it) => all.includes(it)) && needed.every((it) => given.includes(it)),
+      given.every((it) => all.includes(it)) &&
+      (isAlone || needed.every((it) => given.includes(it))),
   );
 }
 
@@ -498,7 +506,9 @@ function exists(text: string, known: Known): boolean {
   if (text.startsWith("--")) {
     // An option may stand alone, or with its value.
     const commands = [...known.commands.values()];
-    return commands.some((it) => it.options.has(text) || areOptions(text.split(" "), it, known));
+    const args = text.split(" ");
+    const fit = (it: Taken) => goTogether(args, it, true) && areOptions(args, it, known);
+    return commands.some((it) => it.options.has(text) || fit(it));
   }
   if (/^\[.*\]$/.test(text)) return hasHeader(text, known);
   if (text.includes("=")) return isSetting(text, known);

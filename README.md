@@ -8,13 +8,29 @@ A repository adds Sonometer as a package and keeps its eval definitions in a `.s
 
 | Command | What it does |
 | --- | --- |
-| `sonometer init` | Sets up `.sonometer/` in a repository, with skills that tell an agent how to write an eval |
+| `sonometer init` | Sets up `.sonometer/` in a repository, with skills that tell an agent how to write an eval and how to run it |
 | `sonometer list` | Shows the building blocks an eval can use |
 | `sonometer plan` | Says how much a number of cases and trials can tell you |
 | `sonometer check` | Finds what is wrong with your evals before you spend money on them, and says how each stands by its live runs |
 | `sonometer run <eval> --dry` | Plays an eval with a script in place of the model, and shows whether it can pass and fail |
 | `sonometer run <eval> --live` | Asks real models at Cloudflare, once a person has read what it could cost and typed yes |
 | `sonometer report <eval>` | Says what a run of an eval found, and how much weight it can bear |
+
+**Before a live run,** `sonometer run --live` sees to it that all of this is true:
+
+- `sonometer check` finds no problem in the eval.
+- Its models are Cloudflare's own, whose names start with `@cf/`. Sonometer can call no others yet.
+- `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` are set, and it runs in a terminal and not in continuous integration.
+- Somebody has read there what the run could cost, and typed yes.
+
+It can't see the rest, so a person makes sure of it:
+
+- A dry run has shown that the eval can pass and can fail, wherever a script can show that.
+- The budget has room for the last call, and the prices in `.sonometer/sonometer.toml` were read that day.
+- A person has read the adapter, because its code runs beside their token.
+- That person sets the token and types yes. An agent never does either for them.
+
+`sonometer run --help` says the rest, such as why a model that thinks may spend more than its budget.
 
 A private store for results and a page to read them on come in later steps.
 

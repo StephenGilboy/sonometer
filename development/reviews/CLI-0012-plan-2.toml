@@ -1,0 +1,55 @@
+# The plan of the whole story after its first review, before any code.
+story = "CLI-0012"
+kind = "plan"
+round = 2
+pull_request = 109
+commit = "3101664faac39f6a97312001adc49819a17fa917"
+verdict = "approve"
+reviewed_on = 2026-12-30
+broke = []
+not_checked = [
+  "Any answer of a model or of Cloudflare. The one run with `--live` had no sign-in, no terminal and `CI` set, and was refused. No newcomer session was started.",
+  "`pnpm verify` to its end. It had no failure when I stopped it after about 15 minutes, and `check` was still running on this commit. The plan changes no code.",
+  "The estimates of lines, and Windows and macOS.",
+]
+
+# The four findings that blocked are settled, and each has a test that can fail. "Tried" means with the command as built from this commit.
+#
+# 1. The example's adapter asks once, with a limit of 300. Tried with one of that shape: 24 calls in 24 trials, 24 failed under `comply` and 24 passed
+#    under `refuse`. The test of calls times limit against `output_tokens` fails with the adapter of today, which asks twice.
+# 2. `held` is in `run.jsonl` for each call, in tokens whatever the budget's unit is, and is the bytes of the request and its limit on output. Tried with
+#    about 9,400 bytes of texts: 9,674, and a budget of 9,673 stops the run before its first call. The rule on its numbers fails with the bound left
+#    out, and the one for `add-a-control` fails with the control left out.
+# 3. Own code: tried, 24 passed under both scripts. The step says that this is no fault, what to do in its place, and that nothing is bent to a script.
+#    One assertion of the catalogue has the same trouble: the first finding.
+# 4. The three lists have all that round 1 named. Tried: a live run of the example, with `CI` set and nothing signed in, gives seven lines, and each has
+#    its place in the lists. That the Owner reads the adapter comes before the variables are set, and the sentence held word for word now has "not
+#    even to see what is missing".
+#
+# The seven smaller findings of round 1 are settled too: the assertion of the missed entry, "unless" that doesn't count as the sure sentence, an adapter
+# that Node loads, how to commit a report, the environment of the names test, the status in `check` with how to take a newer text, and which parts of the
+# contract are code.
+#
+# The findings below don't block. Each is a sentence or a test for the part that it names, and the code reviewer of that part checks it.
+# The Intent is unchanged, the gate is left alone, no rule about evals moves into TypeScript, and nothing private is in the diff.
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0012.md, part 2, step 4, \"The two decide an assertion of the catalogue\""
+what = """
+It isn't so for every `cost`. A reference case that is offered no tool takes one call for a turn where its case takes two. With a `multiple` below 2, a sound eval then fails under `refuse` as well. The help of `sonometer run` says so, and the plan doesn't.
+Tried with a `multiple` of 1.5, one tool, and a reference case that is offered none: 24 failed under `comply`, and 24 failed under `refuse`. An agent that goes by the step would raise the `multiple` to suit a script.
+An assertion that a person scores isn't named either. Tried: under both scripts no trial has an outcome, and the report says "problem | finished" and to find out what kept the trials from being scored. That too is no fault of the eval."""
+fix = "In part 2, name both beside own code: `cost` as the help has it, and `scorer = \"person\"`, which no dry run decides. Test each with an eval of that kind that gives what the step says."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0012.md, \"Tests\", 2, \"The number of lines is held too, so a new gap can't be left out\""
+what = "This holds for the gaps that this one run shows. A gap that depends on something else, such as the form of a variable or a role that the example doesn't have, gives no new line there. The core already has two such sentences, for an account or a token of the wrong form, and the plan has no words for them."
+fix = "Say in the Owner's list that `sonometer run` refuses a value of the wrong form, says which one, and sends nothing. Hold the sentences for the wrong form in the test too, with invented values and `CI` set, or claim less for it."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0012.md, part 1, `looks_up`"
+what = "The plan has the order in which the unsure sentence comes first. It doesn't say what happens in the other one. If the two are only counted apart, a name that was already said to be wrong for certain is told again with \"unless\", which takes the certainty back."
+fix = "In part 1, tell nothing more of a name once the sure sentence has been told. Test it with the case of a fixed number of turns first and the adaptive one after it, under `comply`: one sentence, without \"unless\"."

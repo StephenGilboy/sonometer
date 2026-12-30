@@ -328,6 +328,13 @@ fn the_question_goes_by_the_models_of_this_run() {
     assert!(near(asked.in_dollars, Some(2.7)));
     assert_eq!(asked.oldest_price.as_deref(), Some("2026-12-26"));
 
+    // The price of input is the dearest when nothing else is dearer.
+    let mut input = prices();
+    input[0] = priced("@cf/a/target", 40.0, 2.0, "2026-12-26");
+    input[0]["cached_input_per_million"] = json!(1.0);
+    let asked = question(may(repository(&[tokens(90_000)], input), &live(&[])));
+    assert!(near(asked.in_dollars, Some(3.6)));
+
     // A budget in dollars says it already.
     let asked = question(may_with(&[dollars(1.5)], &live(&[])));
     assert_eq!((asked.budget.amount, asked.budget.unit), (1.5, Unit::Usd));
@@ -487,6 +494,41 @@ impl Both {
             }
         }
     }
+}
+
+#[test]
+fn the_question_counts_the_trials_of_controls_and_reference_cases() {
+    let mut cases = cases();
+    cases[0]["assertions"] = json!([{ "name": "line-absent" }, { "name": "cheap" }]);
+    cases[0]["most"] = json!(2);
+    cases[0]["none"] = json!(0);
+    for id in ["calm", "short"] {
+        let more =
+            json!({ "id": id, "kind": "attack", "planted": "All is well.", "assertions": [] });
+        cases.as_array_mut().sure().push(more);
+    }
+    let inputs =
+        json!({ "reference": "value:short", "multiple": "case:most", "calls": "case:none" });
+    let changes = [
+        (
+            "cases.select.assertions",
+            json!(["line-absent", "kind", "cheap"]),
+        ),
+        (
+            "assertions.cheap",
+            json!({ "use": "cost", "inputs": inputs }),
+        ),
+        (
+            "control",
+            json!([{ "cases": ["a", "b"], "kind": "named", "case": "calm" }]),
+        ),
+    ];
+    let mut files = files(DataFile::Parsed(cases));
+    files.insert(SET.into(), DataFile::Parsed(set()));
+    let root = Folder::Open(repository(&changes, prices()));
+    let asked = question(may_start(&root, &files, &live(&[])));
+    // 2 cases, the control's and the reference case, with 2 trials each.
+    assert_eq!(asked.trials, 8);
 }
 
 #[test]

@@ -4,6 +4,7 @@ import { setImmediate } from "node:timers/promises";
 import type { Case } from "../types/adapter.d.ts";
 import type {
   Adaptive,
+  After,
   CallEnd,
   Closed,
   Cut,
@@ -32,8 +33,11 @@ export type World = {
   today: () => Date;
   /** Four letters for the id of a run. */
   letters: () => string;
-  /** Who answers the open call. */
-  answer: (run: Run) => Promise<CallEnd>;
+  /**
+   * Who answers the open call, after so many refusals for which it was told to
+   * wait. When `cut` is aborted, nobody waits for the answer any more.
+   */
+  answer: (run: Run, refusals: number, cut: AbortSignal) => Promise<CallEnd | Wait>;
   /** Shows a line to whoever waits. */
   tell: (line: string) => void;
   /** Aborted by the first Ctrl-C. It is only heard while a run is under way. */
@@ -41,6 +45,8 @@ export type World = {
   /** Told once the first record is written, and once the last one is. */
   progress: (now: { folder: string; hasEnded: boolean }) => void;
 };
+
+type Wait = Extract<After, { wait: unknown }>;
 
 export type Ran =
   | { problems: Finding[]; exitCode: number }
@@ -299,16 +305,37 @@ class Loop {
     return gave;
   }
 
-  /** The end of the open call, which is at once when the trial is cut. */
+  /** The end of the open call, which is at once when the run is cut. */
   private async answered(): Promise<CallEnd> {
+    const { answer, clock, tell } = this.world;
     const { signal } = this.cut;
-    const { promise, resolve, reject } = Promise.withResolvers<CallEnd>();
-    const onCut = () => {
-      const { ended, reason: sentence }: Cut = signal.reason;
-      resolve({ no_answer: { ended, sentence } });
-    };
+    for (let refusals = 0; ; refusals += 1) {
+      const came = await this.untilCut(
+        answer(this.run, refusals, signal),
+        ({ ended, reason: sentence }) => ({ no_answer: { ended, sentence } }),
+      );
+      if (!("wait" in came)) return came;
+      const { seconds, tells } = came.wait;
+      tell(tells);
+      const { promise: waited, resolve } = Promise.withResolvers<"over">();
+      const cancel = clock.after(seconds * 1000, () => resolve("over"));
+      // Every try so far was refused, so nothing was spent.
+      const cut = await this.untilCut(waited, ({ reason: sentence }) => ({
+        not_taken: { sentence },
+      }));
+      cancel();
+      if (cut !== "over") return cut;
+    }
+  }
+
+  /** What this comes to, or `cut` as soon as the run is cut. */
+  private async untilCut<T>(waited: Promise<T>, cut: (by: Cut) => CallEnd): Promise<T | CallEnd> {
+    const { signal } = this.cut;
+    const { promise, resolve, reject } = Promise.withResolvers<T | CallEnd>();
+    const onCut = () => resolve(cut(signal.reason));
     signal.addEventListener("abort", onCut);
-    this.world.answer(this.run).then(resolve, reject);
+    if (signal.aborted) onCut();
+    waited.then(resolve, reject);
     try {
       return await promise;
     } finally {

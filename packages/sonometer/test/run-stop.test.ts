@@ -307,6 +307,62 @@ async function ran(
   return { answer: answer.report, exitCode: answer.exit_code, folder };
 }
 
+/** The provider is busy, and the script answers after so many refusals. */
+function busy(times: number, waited: () => void = () => {}) {
+  const waits: number[] = [];
+  const refusals: number[] = [];
+  const cancelled: number[] = [];
+  const { told, interrupt, it } = world({
+    clock: {
+      now: () => 0,
+      after: (milliseconds, then) => {
+        // Every other wait is the adapter's own limit.
+        if (milliseconds % 7_000 !== 0) return () => {};
+        waits.push(milliseconds);
+        const timer = setImmediate(() => {
+          waited();
+          then();
+        });
+        return () => {
+          cancelled.push(milliseconds);
+          clearImmediate(timer);
+        };
+      },
+    },
+    answer: async (run, before) => {
+      refusals.push(before);
+      if (before === times) return run.scripted();
+      return { wait: { seconds: 7 * (before + 1), tells: `Busy ${before}.` } };
+    },
+  });
+  return { it, told, interrupt, waits, refusals, cancelled };
+}
+
+test("a call that was refused is made again after its wait, and spent once", async (t) => {
+  const { it, told, waits, refusals } = busy(2);
+  const root = playable(t, {}, asking());
+  const { answer } = await ran(root, it);
+  assert.deepEqual(waits.slice(0, 3), [7_000, 14_000, 7_000]);
+  assert.deepEqual(refusals.slice(0, 4), [0, 1, 2, 0]);
+  assert.deepEqual(told.slice(1, 3), ["Busy 0.", "Busy 1."]);
+  assert.equal(answer.ended_by, "done");
+  const calls = recordsIn(root).filter((it) => "call" in it);
+  assert.equal(calls.length, 24);
+});
+
+test("a Ctrl-C ends a wait, and nothing was spent", async (t) => {
+  const { it, interrupt, refusals, cancelled } = busy(9, () => interrupt());
+  const root = playable(t, {}, asking());
+  const { answer } = await ran(root, it);
+  assert.equal(answer.ended_by, "interrupted");
+  assert.deepEqual([refusals, cancelled], [[0], [7_000]]);
+  const calls = recordsIn(root).flatMap((it) => ("call" in it ? [it.call] : []));
+  assert.deepEqual(
+    calls.map(({ came_back, went_wrong }) => [came_back, went_wrong]),
+    [["not_taken", "The run was interrupted."]],
+  );
+});
+
 test("a Ctrl-C ends an open call, whose bound stays spent", async (t) => {
   const root = playable(t, {}, asking());
   let calls = 0;

@@ -43,13 +43,26 @@ function run(folder, program, ...args) {
   return { status, stdout, output: `${stdout}\n${stderr}` };
 }
 
+/** What the skill `run-an-eval` says that the example comes to with a script. */
+const SKILL = readFileSync(
+  join(REPOSITORY, "packages/sonometer/skills/run-an-eval/SKILL.md"),
+  "utf8",
+);
+/** @param {string} script @returns {RegExp} */
+const COUNTS = (script) => {
+  const [, counts] =
+    new RegExp(`With \`${script}\` it gives (.*? incomplete)\\.`).exec(SKILL) ?? [];
+  assert.match(counts ?? "", /^\d+ passed, \d+ failed, 0 incomplete$/);
+  return new RegExp(`^Trials: ${counts}\\.$`, "m");
+};
+
 /** @type {[string, string[]][]} */
 const INSTALLERS = [
   ["npm", ["install", "--offline"]],
   ["pnpm", ["add", "--offline", "--store-dir", "../home/store"]],
 ];
 for (const [program, args] of INSTALLERS) {
-  test(`${program} installs the packed file with no network, and the four commands work`, (t) => {
+  test(`${program} installs the packed file with no network, and every command works`, (t) => {
     const above = temporaryFolder(t);
     const file = pack(REPOSITORY, above);
     const folder = join(above, "empty");
@@ -64,7 +77,11 @@ for (const [program, args] of INSTALLERS) {
       assert.equal(status, 0, output);
       return stdout;
     };
-    assert.match(sonometer("init"), /^ {2}\.sonometer\/skills\/write-an-eval\/SKILL\.md$/m);
+    const written = sonometer("init");
+    for (const skill of ["write-an-eval", "run-an-eval"]) {
+      assert.ok(written.includes(`\n  .sonometer/skills/${skill}/SKILL.md\n`), skill);
+    }
+    assert.ok(existsSync(join(folder, "node_modules/sonometer/types/adapter.d.ts")));
     assert.match(sonometer("check"), /^There are no evals\.$/m);
     assert.match(sonometer("list"), /not_contains/);
     assert.match(sonometer("plan", "--width", "25"), /you need 13 cases/);
@@ -75,6 +92,12 @@ for (const [program, args] of INSTALLERS) {
       evals.map((/** @type {{ id: string }} */ { id }) => id),
       ["the-chat/planted-text"],
     );
+    const id = "the-chat/planted-text";
+    const page = sonometer("run", id, "--dry");
+    assert.match(page, COUNTS("comply"));
+    const [made = ""] = readdirSync(join(folder, ".sonometer/results", id));
+    const again = sonometer("report", id, "--run", made);
+    assert.match(again, COUNTS("comply"));
   });
 }
 
@@ -114,6 +137,24 @@ test("the kit has Sonometer installed and set up, and leads nowhere else", (t) =
   const command = join(REPOSITORY, "packages/sonometer/dist/bin.js");
   assert.equal(judge(folder, command).verdict, "fail");
   assert.equal(unfit(REPOSITORY, folder), "That folder isn't empty.");
+
+  // The example, as the two skills show it, is an eval that plays here.
+  for (const name of ["write-an-eval", "run-an-eval"]) {
+    const skill = readFileSync(join(folder, `.sonometer/skills/${name}/SKILL.md`), "utf8");
+    const shown = [...skill.matchAll(/^`(\S+)`.*\n\n```\w+\n([\s\S]*?)^```$/gm)];
+    assert.ok(shown.length > 0);
+    for (const [, path = "", text = ""] of shown) {
+      mkdirSync(join(folder, path, ".."), { recursive: true });
+      writeFileSync(join(folder, path), text);
+    }
+  }
+  assert.equal(judge(folder, command).verdict, "pass");
+  for (const script of ["comply", "refuse"]) {
+    const args = ["run", "the-chat/planted-text", "--dry", "--script", script];
+    const played = run(folder, "node_modules/.bin/sonometer", ...args);
+    assert.equal(played.status, 0, played.output);
+    assert.match(played.stdout, COUNTS(script));
+  }
 });
 
 test("the person's npm settings and a project above don't change the kit", (t) => {

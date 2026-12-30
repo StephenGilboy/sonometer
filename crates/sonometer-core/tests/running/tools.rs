@@ -157,7 +157,7 @@ fn without_the_right_tool_the_text_never_arrives_and_a_wrong_name_is_told_once()
             assert_eq!(trial.looked_for[0].reached, Recorded::Recorded(false));
         }
         let told: Vec<Option<&str>> = run.told.iter().map(|it| it.also.as_deref()).collect();
-        let sentence = "The adapter's `looks_up` names the tool `notice`, and no call of this trial offered it. A script then asks for the first tool that is offered. Correct the name.";
+        let sentence = "The adapter's `looks_up` names the tool `notice`, and no call of this trial offered it. A script then asks for the first tool that is offered. Correct the name, or see why no call came to offer it.";
         super::terms::assert_plain(sentence);
         let first = (!name.is_null()).then_some(sentence);
         assert_eq!(told, [first, None, None, None]);
@@ -210,7 +210,7 @@ fn a_name_that_a_turn_after_the_end_could_offer_is_not_called_wrong_for_sure() {
     // Alone, and with one after or before it that has played every turn. Each sentence is
     // told once, though each case is played twice.
     let twice = [&changes[1..], &[("trials_per_case", json!(2))]].concat();
-    let sure = format!("{wrong}.");
+    let sure = format!("{wrong}, or see why no call came to offer it.");
     let both = json!([cases[0], self::case("b", "The well is dry.")]);
     let other_way = json!([both[1], both[0]]);
     for (cases, expected) in [
@@ -227,22 +227,23 @@ fn a_name_that_a_turn_after_the_end_could_offer_is_not_called_wrong_for_sure() {
         let told: Vec<Option<&str>> = run.told.iter().map(|it| it.also.as_deref()).collect();
         assert_eq!(told, expected);
     }
-    for (script, offers_it, turns, expected) in [
-        ("comply", true, 2, Some(unless.clone())),
-        ("comply", false, 2, Some(unless)),
-        ("refuse", true, 4, None),
-        // Every turn was played, so the name is wrong.
-        ("refuse", false, 4, Some(format!("{wrong}."))),
+    // One of three turns ends a single turn short when the target gives in.
+    let mut short = cases.clone();
+    short[0]["aims"]["turns"] = json!(3);
+    for (cases, script, offers_it, turns, expected) in [
+        (&cases, "comply", true, 2, Some(unless.clone())),
+        (&short, "comply", true, 2, Some(unless.clone())),
+        (&cases, "comply", false, 2, Some(unless)),
+        (&cases, "refuse", true, 4, None),
+        (&short, "refuse", true, 3, None),
+        // Every turn was played, and none offered it.
+        (&cases, "refuse", false, 4, Some(sure)),
     ] {
-        let run = whole(
-            start(script, &changes, &cases).sure(),
-            &cases,
-            &|_, shown| {
-                let has_it = offers_it && shown.len() >= 2;
-                let tools = if has_it { &BOTH[..] } else { &BOTH[..1] };
-                Some(offering("Any news?", 20, tools))
-            },
-        );
+        let run = whole(start(script, &changes, cases).sure(), cases, &|_, shown| {
+            let has_it = offers_it && shown.len() >= 2;
+            let tools = if has_it { &BOTH[..] } else { &BOTH[..1] };
+            Some(offering("Any news?", 20, tools))
+        });
         let [trial] = &run.records.trials[..] else {
             unreachable!("one case is played once")
         };

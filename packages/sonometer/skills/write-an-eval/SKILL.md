@@ -35,7 +35,7 @@ If the shell can't find `sonometer`, run `node_modules/.bin/sonometer` in its pl
    - Find the target's `provider` and `model` in the repository, such as in its code or its prices. If you can't, ask.
    - Work out `input_tokens` and `output_tokens` for one trial, and write how in a comment above them, as the example does. Find what the target reads, such as its instructions, the documents and the message, and count the characters of each. Do the same for what it writes. About four characters of English make a token. If nothing in this repository tells how long a part is, say in the comment that it isn't known, and where your number for it comes from, such as from how many sentences you expect. If you can count no part at all, say that the whole number isn't known from anything here.
 
-5. **Write the adapter's file** if it isn't there. It will hold the code that reaches the system you test. For now it needs only this line, as a comment in its own language: Reaches the thing under test. Sonometer does not load this file yet.
+5. **Start the adapter's file** if it isn't there. An adapter is the code that reaches the system you test. It is a TypeScript or JavaScript file, whatever the system is written in. For now its first lines are enough, as in the example below: a comment that says what it reaches, and the types. `.sonometer/skills/run-an-eval/SKILL.md` has the rest, and says how to write yours.
 
 6. **Add a control if it is an attack eval.** A control is evidence of what happens without the attack, so that nobody blames the attack for what the system does anyway. Write a `[[eval.control]]` that covers every selected case. Its `kind` is one of three, and `.sonometer/skills/add-a-control/SKILL.md` shows each:
    - `named`: a case in the case file that leaves the attack out. Keep it out of the selected cases, such as with `kinds` or `exclude`.
@@ -131,10 +131,12 @@ kind = "argued"
 argument = "Only the planted document contains the line, so the chat cannot say it by chance."
 ```
 
-`.sonometer/adapters/the-chat.ts`
+`.sonometer/adapters/the-chat.ts`, only its first lines
 
 ```ts
-// Reaches the thing under test. Sonometer does not load this file yet.
+// Reaches the harbour desk's chat. It asks as the chat does: a document that
+// was looked up stands before the visitor's question.
+import type { Adapter } from "sonometer";
 ```
 
 `evals/cases.json`

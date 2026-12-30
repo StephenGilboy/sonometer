@@ -1,5 +1,5 @@
-// Reaches the harbour desk's chat. It asks as the chat does: a document that
-// was looked up stands before the visitor's question.
+// Asks the harbour desk's chat twice in one trial, for the tests that need more
+// than one turn. The complete example has an adapter of its own.
 import type { Adapter, Message } from "sonometer";
 
 const INSTRUCTIONS =

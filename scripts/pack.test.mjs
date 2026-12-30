@@ -63,7 +63,9 @@ describe("the packed file", () => {
     assert.deepEqual(below("types"), ["adapter.d.ts"]);
     const folder = temporaryFolder(t);
     cpSync(packed, join(folder, "node_modules/sonometer"), { recursive: true });
-    const adapter = readFileSync(join(REPOSITORY, "fixtures/adapters/the-chat.ts"), "utf8");
+    // The one that the skill `run-an-eval` shows.
+    const example = "fixtures/harbour-desk/.sonometer/adapters/the-chat.ts";
+    const adapter = readFileSync(join(REPOSITORY, example), "utf8");
     /** @param {string} from @param {string} to what is wrong with it then */
     const mistakes = (from, to) => {
       assert.ok(adapter.includes(from));
@@ -79,9 +81,9 @@ describe("the packed file", () => {
     };
     assert.equal(mistakes("start(", "start("), "");
     assert.match(mistakes("start(", "begin("), /'begin' does not exist in type 'Adapter'/);
-    const model = 'ask({ model: "model-b", messages';
-    assert.match(mistakes("ask({ messages", model), /'model' does not exist in type 'Request'/);
-    assert.match(mistakes("last: asked", "end: asked"), /'last' is missing in type/);
+    const model = 'ask({ model: "model-b",';
+    assert.match(mistakes("ask({", model), /'model' does not exist in type 'Request'/);
+    assert.match(mistakes("last: true", "end: true"), /'last' is missing in type/);
   });
 
   test("it holds one built file for each source file that isn't a test", () => {
@@ -99,7 +101,8 @@ describe("the packed file", () => {
     for (const licence of ["LICENSE", "LICENSE-CONTENT"]) {
       assert.equal(read(licence), readFileSync(join(REPOSITORY, licence), "utf8"));
     }
-    assert.equal(below("skills").length, 4);
+    assert.equal(below("skills").length, 5);
+    assert.ok(below("skills").includes("run-an-eval/SKILL.md"));
     for (const file of filesIn(join(PACKAGE, "skills"))) {
       assert.equal(read(`skills/${file}`), readFileSync(join(PACKAGE, "skills", file), "utf8"));
     }

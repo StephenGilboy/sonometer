@@ -289,7 +289,7 @@ export function repository(
   return root;
 }
 
-/** The adapter that belongs to the example. */
+/** An adapter for the example that asks twice in a trial. Most tests play this one. */
 export const THE_CHAT = readFileSync(
   join(import.meta.dirname, "../../../fixtures/adapters/the-chat.ts"),
   "utf8",

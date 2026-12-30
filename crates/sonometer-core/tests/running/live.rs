@@ -273,7 +273,7 @@ fn gaps_stand_beside_whatever_else_stops_a_run() {
     let sentences = refused(may_with(&[], &no_eval));
     assert_eq!((sentences.len(), &*sentences[1]), (2, gap));
     // A dollar budget needs each price, in the words of a dry run.
-    let sentences = refused(may_with(
+    let sentences = gaps(may_with(
         &[dollars(1.0)],
         &no_token(&["target=@cf/a/other"]),
     ));
@@ -281,7 +281,7 @@ fn gaps_stand_beside_whatever_else_stops_a_run() {
     assert_eq!(sentences, [no_price, gap]);
     // Two models for one role leave open whose id is meant.
     let twice = ["target=b", "target=c"];
-    assert_eq!(refused(may_with(&[], &no_token(&twice))).len(), 2);
+    assert_eq!(gaps(may_with(&[], &no_token(&twice))).len(), 2);
 }
 
 #[test]
@@ -342,7 +342,7 @@ fn a_problem_or_a_fault_in_a_model_keeps_no_other_gap_back() {
         not_its_own("other/judge", "judge"),
         provider("attacker", "example"),
     ];
-    let mut told = refused(&live(&["target"]));
+    let mut told = gaps(may_with(&more, &live(&["target"])));
     // The order of the roles is no promise.
     told.sort();
     expected.sort();

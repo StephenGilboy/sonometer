@@ -182,7 +182,7 @@ Press Ctrl-C to end a run early and keep what there is, and again to end at once
 
 Exit code 0: the run ended by itself or by its budget, and has its report. It doesn't say that the system did well.
 Exit code 1: the eval has a problem and nothing ran, or the run was interrupted or stopped, or a validity check of a live run is a problem. One of a dry run never sets it, because what a script comes to is no finding.
-Exit code 2: nothing ran for another reason, such as an argument or an adapter that is wrong. A live run that can't start, or that nobody said yes to, always has it.
+Exit code 2: nothing ran for another reason, such as an argument or an adapter that is wrong. A live run that lacks something, or that nobody said yes to, has it.
 Exit code 3: there is no answer, or it couldn't be written or printed.
 `,
   report: `Say what a run of an eval found, and how much weight it can bear.

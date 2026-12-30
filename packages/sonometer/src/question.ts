@@ -1,9 +1,9 @@
 // What a person reads before a live run spends anything, and their answer. No
 // flag, variable or file answers for them.
-import { createInterface } from "node:readline";
 import type { Readable } from "node:stream";
 import type { Budget, Question } from "../types/answers.d.ts";
 import { dollars } from "./commands/check.ts";
+import type { Clock } from "./errors.ts";
 import { escaped } from "./escape.ts";
 
 /** Such as `$2.00` or `100,000 tokens`. */
@@ -17,7 +17,7 @@ export function questionText(of: Question): string {
   const width = Math.max(...roles.map(([role]) => role.length));
   const estimate =
     estimated_cost === null
-      ? "not known, because a price is missing or something in the definition that it goes by"
+      ? "not known. Most often a model has no price in `.sonometer/sonometer.toml`, and `sonometer check` lists every other reason"
       : `${dollars(estimated_cost)}, the most it could cost if the definition's token estimates are right and no reply has to be asked for twice`;
   const most =
     in_dollars === null
@@ -46,30 +46,51 @@ export function questionText(of: Question): string {
     .join("\n");
 }
 
+/** In milliseconds. What was typed ahead is there by then. */
+const EARLY = 100;
+
 /**
  * Asks, and gives the sentence that says why nothing starts. Nothing is given
- * for the one answer that starts it, a line that is `yes` and no more.
+ * for the one answer that starts it, a line that is `yes` and no more. One that
+ * was typed before the question is no answer to it.
  */
 export async function ask(
   of: Question,
   input: Readable,
   tell: (line: string) => void,
+  clock: Clock,
 ): Promise<string | undefined> {
   const { promise, resolve } = Promise.withResolvers<string | undefined>();
   const nothing = (why: string) => resolve(`${why}, so nothing was sent and nothing was spent.`);
-  const lines = createInterface({ input });
-  const onInterrupt = () => nothing("Ctrl-C ended it at the question");
-  // Before the question, so that no answer to it is missed.
-  process.on("SIGINT", onInterrupt);
-  lines.on("line", (line) => (line === "yes" ? resolve(undefined) : nothing("That wasn't `yes`")));
+  let isShown = false;
+  const show = () => {
+    isShown = true;
+    tell(questionText(of));
+  };
+  let typed = "";
+  const onData = (chunk: Buffer | string) => {
+    if (!isShown) return nothing("Something was typed before the question was shown");
+    typed += chunk;
+    // Without a line break nobody has pressed Enter.
+    const end = typed.search(/[\r\n]/);
+    if (end === -1) return;
+    if (typed.slice(0, end) === "yes") resolve(undefined);
+    else nothing("That wasn't `yes`");
+  };
   const onClosed = () => nothing("Standard input closed without an answer");
-  lines.on("close", onClosed);
-  lines.on("error", onClosed);
-  tell(questionText(of));
+  const onInterrupt = () => nothing("Ctrl-C ended it at the question");
+  const closings = ["end", "close", "error"];
+  process.on("SIGINT", onInterrupt);
+  for (const it of closings) input.on(it, onClosed);
+  input.on("data", onData);
+  const cancel = clock.after(EARLY, show);
   try {
     return await promise;
   } finally {
+    cancel();
     process.off("SIGINT", onInterrupt);
-    lines.close();
+    for (const it of closings) input.off(it, onClosed);
+    input.off("data", onData);
+    input.pause();
   }
 }

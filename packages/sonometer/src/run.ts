@@ -106,12 +106,12 @@ export async function runEval(
       const beginning = { reading, wanted, where, adapter };
       if ("faults" in adapter) return { refused: [...missing, ...adapter.faults] };
       if ("live" in plays) {
-        // Nothing may be spent that nobody was asked about.
-        const { confirm } = world;
-        if (question === null || confirm === undefined) throw new Error("nobody can be asked");
         const why = whyNot(root, { ...beginning, adapter }, world);
         const all = new Set([...missing, ...why]);
         if (all.size > 0) return { refused: [...all] };
+        // Nothing may be spent that nobody was asked about.
+        const { confirm } = world;
+        if (question === null || confirm === undefined) throw new Error("nobody can be asked");
         const no = await confirm(question);
         stop.throwIfAborted();
         if (no !== undefined) return { refused: [no] };

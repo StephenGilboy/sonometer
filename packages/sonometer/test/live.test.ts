@@ -118,7 +118,7 @@ test("a system that looks things up is played live to its report", async (t) => 
   assert.deepEqual(calls(other), calls(root));
   const [question = ""] = played.told;
   assert.match(question, /^ {2}target {4}@cf\/example\/model-a\n {2}attacker {2}@cf/m);
-  assert.match(question, /^Estimated cost: not known, because a price is missing/m);
+  assert.match(question, /^Estimated cost: not known\. Most often a model has no price/m);
   assert.match(question, /US dollars isn't known, because a model has no price/);
 });
 
@@ -194,6 +194,33 @@ test("everything that a live run lacks is told at once, and each once", async (t
   assert.equal(more.length, 1);
   assert.match(more[0] ?? "", /the-chat\.ts/);
 
+  // All of these beside a price that is missing, and beside a wrong `--model`.
+  const usd: [string, string, string] = [
+    CHAT,
+    'amount = 90000, unit = "tokens"',
+    'amount = 2, unit = "usd"',
+  ];
+  const write = { ".sonometer/results": "" };
+  const beside = atCloudflare(playable(t, { write, replace: [usd] }, "export default {};"));
+  for (const [typed, expected] of [
+    ["target=@cf/example/no-price", /has no price in/],
+    ["target", /^`--model target` doesn't say which model/],
+  ] as const) {
+    const [one = "", two = "", three = "", four = "", ...others] = await ran(beside, {
+      ci: "1",
+      models: [typed],
+    });
+    assert.match(one, expected);
+    assert.match(two, /^`CI` is set/);
+    assert.match(three, /`\.sonometer\/results`/);
+    assert.match(four, /the-chat\.ts/);
+    assert.equal(others.length, 0);
+  }
+
+  // A wrong one alone, which leaves nothing to ask about.
+  const wrong = await ran(atCloudflare(playable(t)), { models: ["target"] });
+  assert.deepEqual([wrong.length, /^`--model target`/.test(wrong[0] ?? "")], [1, true]);
+
   // The folder alone, with an adapter that is sound.
   const inTheWay = atCloudflare(playable(t, { write: { ".sonometer/results": "" } }));
   assert.match((await ran(inTheWay)).join("\n"), /^[^\n]*`\.sonometer\/results`[^\n]*$/);
@@ -244,11 +271,37 @@ for (const types of ["y\n", "YES\n", "yes \n", " yes\n", "\n", "no\nyes\n", null
 
 test("the end of an input after yes without a new line is no yes", async (t) => {
   const root = atCloudflare(playable(t));
-  const { address } = await saying(t);
+  const { address, received } = await saying(t);
   const input = new PassThrough();
-  const onTold = () => void setImmediate(() => input.end("ye"));
+  const onTold = () => void setImmediate(() => input.end("yes"));
   const { exitCode } = await live(root, EVAL, address, { input, onTold, types: "" });
-  assert.equal(exitCode, 2);
+  assert.deepEqual([exitCode, received], [2, []]);
+});
+
+test("a yes from before the question is no answer to it", async (t) => {
+  const root = atCloudflare(playable(t));
+  const { address, received } = await saying(t);
+  const input = new PassThrough();
+  input.write("yes\n");
+  const played = await live(root, EVAL, address, { input });
+  assert.deepEqual(
+    [played.exitCode, played.told, played.stderr],
+    [2, [], `Something was typed before the question was shown, ${SENT}\n`],
+  );
+  assert.deepEqual([received, hasResults(root)], [[], false]);
+});
+
+test("a yes that comes in pieces starts it", async (t) => {
+  const root = atCloudflare(playable(t));
+  const { address, received } = await saying(t);
+  const input = new PassThrough();
+  const onTold = (line: string) => {
+    if (!line.includes("Type yes")) return;
+    input.write("ye");
+    setImmediate(() => input.write("s\r\n"));
+  };
+  const { exitCode } = await live(root, EVAL, address, { input, onTold, types: "" });
+  assert.deepEqual([exitCode, received.length], [0, 48]);
 });
 
 test("an input that breaks is no yes", async (t) => {
@@ -287,8 +340,11 @@ test("Ctrl-C while the provider is busy ends the run with nothing spent", async 
 });
 
 test("without the part that signs in there is no question", async (t) => {
-  const root = atCloudflare(playable(t));
+  // Code of the repository is only loaded after that part.
+  const adapter = `globalThis.sonometerLoaded = true;\n${asking()}`;
+  const root = atCloudflare(playable(t, {}, adapter));
   const played = await live(root, EVAL, { origin: "http://127.0.0.1:9" });
+  assert.equal(Reflect.get(globalThis, "sonometerLoaded"), undefined);
   assert.deepEqual([played.exitCode, played.told, hasResults(root)], [3, [], false]);
   assert.match(played.stderr, /the part of Sonometer that calls Cloudflare didn't start/);
 });
@@ -474,6 +530,7 @@ test("the command itself starts nothing without a terminal, whatever is set", (t
   const nowhere = "http://127.0.0.1:9";
   const env = {
     ...{ PATH: process.env.PATH, CLOUDFLARE_ACCOUNT_ID: account, CLOUDFLARE_API_TOKEN: token },
+    CI: "true",
     ...{ HTTPS_PROXY: nowhere, NODE_USE_ENV_PROXY: "1", SONOMETER_ADDRESS: nowhere },
   };
   const { status, stdout, stderr } = spawnSync(process.execPath, [BUILT, "run", EVAL, "--live"], {
@@ -482,7 +539,12 @@ test("the command itself starts nothing without a terminal, whatever is set", (t
   assert.deepEqual([status, stdout], [2, ""]);
   assert.deepEqual(
     stderr.split("\n").map((it) => it.split(",")[0]),
-    ["Standard input isn't a terminal", "Standard error isn't a terminal", ""],
+    [
+      "`CI` is set in the environment",
+      "Standard input isn't a terminal",
+      "Standard error isn't a terminal",
+      "",
+    ],
   );
   assert.ok(!hasResults(root));
 });

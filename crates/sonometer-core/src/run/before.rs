@@ -88,25 +88,29 @@ pub fn may_start(
             gaps,
         };
     }
-    let refused = |reasons: Vec<String>| MayStart::Refused([reasons, gaps.clone()].concat());
     let mut evals = repository.evals.iter();
     let Some(eval) = evals.find(|eval| eval.id.as_ref() == Some(&wanted.eval)) else {
-        return refused(vec![no_such_eval(&repository, &wanted.eval)]);
+        let no_eval = vec![no_such_eval(&repository, &wanted.eval)];
+        return MayStart::Refused([no_eval, gaps].concat());
     };
     let needed = needed_files(root, found, eval);
     let findings = problems(&repository, &wanted.eval, &needed.paths);
     let of_models = asks.as_ref().map(|it| models(&repository, it, wanted));
+    let of_models = of_models.unwrap_or_default();
+    // A live run goes on to find everything else that it lacks. A dry one costs
+    // nothing to try again.
+    let (of_models, gaps) = match wanted.plays {
+        Plays::Live(_) => (Vec::new(), [of_models, gaps].concat()),
+        Plays::Script(_) => (of_models, gaps),
+    };
     if !findings.is_empty() {
-        // A dry run costs nothing to try again, so it tells its findings alone.
-        let is_live = matches!(wanted.plays, Plays::Live(_));
-        let of_models = of_models.filter(|_| is_live).unwrap_or_default();
         return MayStart::Problems {
             findings,
             exit_code: match wanted.plays {
                 Plays::Script(_) if !needed.has_unread => 1,
                 _ => 2,
             },
-            gaps: [of_models, gaps].concat(),
+            gaps,
         };
     }
     let about = about(root, found, &wanted.eval);
@@ -118,12 +122,13 @@ pub fn may_start(
         about
             .as_ref()
             .and_then(|it| Some(never_asked(wanted.plays.script()?, it))),
-        of_models,
+        Some(of_models),
         results.map(|it| hides_definitions(root, it)),
     ];
     let reasons: Vec<String> = reasons.into_iter().flatten().flatten().collect();
     let asked = asks.as_ref().zip(about.as_ref());
     let question = asked.and_then(|(asks, about)| question(&repository, asks, about, wanted));
+    let refused = |reasons: Vec<String>| MayStart::Refused([reasons, gaps.clone()].concat());
     match (results, about) {
         (Some(results), Some(_)) if reasons.is_empty() => MayStart::Ready {
             results: folder_parts(results).join("/"),

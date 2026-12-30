@@ -9,12 +9,14 @@ const REMOVED = "[removed]";
  * nobody could use the rest. One that is written as a code still reads as one.
  */
 export function withoutSecrets(text: string, secrets: readonly string[]): string {
+  // Once for each answer, because one can have a million texts.
+  const patterns = secrets.map(patternOf);
   try {
     JSON.parse(text);
   } catch {
-    return numbersOf(cutOut(text, secrets));
+    return numbersOf(cutOut(text, patterns));
   }
-  return cutTexts(text, secrets);
+  return cutTexts(text, patterns);
 }
 
 /** An escaped line break would hide the number after it. */
@@ -30,17 +32,19 @@ const numbersOf = (text: string) => {
  * Each sign of a secret may stand as itself or escaped, also more than
  * once, such as in the arguments of a tool call, which are JSON inside JSON.
  */
-function cutOut(text: string, secrets: readonly string[]): string {
+function patternOf(secret: string): RegExp {
   const signOf = (sign: string) => {
     const code = sign.charCodeAt(0).toString(16).padStart(2, "0");
     return `\\\\{0,8}(?:\\x${code}|u00${code})`;
   };
-  const patterns = secrets.map((it) => new RegExp([...it].map(signOf).join(""), "gi"));
-  return patterns.reduce((cut, pattern) => cut.replace(pattern, REMOVED), text);
+  return new RegExp([...secret].map(signOf).join(""), "gi");
 }
 
+const cutOut = (text: string, patterns: readonly RegExp[]): string =>
+  patterns.reduce((cut, pattern) => cut.replace(pattern, REMOVED), text);
+
 /** Written by hand, because a pattern would fail on a text of some megabytes. */
-function cutTexts(json: string, secrets: readonly string[]): string {
+function cutTexts(json: string, patterns: readonly RegExp[]): string {
   const parts: string[] = [];
   let at = 0;
   while (true) {
@@ -48,13 +52,13 @@ function cutTexts(json: string, secrets: readonly string[]): string {
     if (start === -1) return parts.join("") + json.slice(at);
     let end = start + 1;
     while (json[end] !== '"') end += json[end] === "\\" ? 2 : 1;
-    parts.push(json.slice(at, start), cutText(json.slice(start, end + 1), secrets));
+    parts.push(json.slice(at, start), cutText(json.slice(start, end + 1), patterns));
     at = end + 1;
   }
 }
 
-function cutText(literal: string, secrets: readonly string[]): string {
+function cutText(literal: string, patterns: readonly RegExp[]): string {
   const text: string = JSON.parse(literal);
-  const cut = cutOut(text.toWellFormed(), secrets);
+  const cut = cutOut(text.toWellFormed(), patterns);
   return cut === text ? literal : JSON.stringify(cut);
 }

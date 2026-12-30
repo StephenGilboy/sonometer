@@ -12,6 +12,7 @@ import type {
   Next,
   OwnCode,
   OwnVerdict,
+  Question,
   Reading,
   ReportAnswer,
   TrialEnded,
@@ -23,6 +24,7 @@ import { cameTo, mayStart, Run } from "./core.ts";
 import { type Clock, said, withAdapterErrors } from "./errors.ts";
 import { escaped, json } from "./escape.ts";
 import { type CallModel, type NextMessage, playTrial, type Turned } from "./play.ts";
+import { amountOf } from "./question.ts";
 import { type FromCode, scoreOwn } from "./score.ts";
 import { create, idOf, look, Store, type Where } from "./store.ts";
 import type { Failure } from "./writer.ts";
@@ -38,6 +40,11 @@ export type World = {
    * wait. When `cut` is aborted, nobody waits for the answer any more.
    */
   answer: (run: Run, refusals: number, cut: AbortSignal) => Promise<CallEnd | Wait>;
+  /**
+   * Asks a person whether a live run may spend its budget, and gives the
+   * sentence that says why it doesn't start. A dry run never asks.
+   */
+  confirm?: (question: Question) => Promise<string | undefined>;
   /** Shows a line to whoever waits. */
   tell: (line: string) => void;
   /** Aborted by the first Ctrl-C. It is only heard while a run is under way. */
@@ -49,7 +56,7 @@ export type World = {
 type Wait = Extract<After, { wait: unknown }>;
 
 export type Ran =
-  | { problems: Finding[]; exitCode: number }
+  | { problems: Finding[]; gaps: string[]; exitCode: number }
   | { refused: string[] }
   /** The disk didn't take what had to be written. Then there may be an answer. */
   | { notWritten: string; ran?: Reported }
@@ -63,7 +70,8 @@ class NotWritten extends Error {}
 
 /**
  * Plays an eval in the repository whose real path is `root`. Nothing is written
- * before everything that can refuse has spoken. It runs the repository's code,
+ * before everything that can refuse has spoken, and in a live run a person has
+ * said yes after that. It runs the repository's code,
  * and doesn't reject for an error of that.
  */
 export async function runEval(
@@ -74,14 +82,18 @@ export async function runEval(
 ): Promise<Ran> {
   const may = mayStart({ reading, wanted });
   if ("problems" in may) {
-    return { problems: may.problems.findings, exitCode: may.problems.exit_code };
+    const { findings, gaps, exit_code } = may.problems;
+    return { problems: findings, gaps, exitCode: exit_code };
   }
   if ("refused" in may) return may;
-  const where = { results: may.ready.results, eval: wanted.eval };
+  const { results, gaps, question } = may.ready;
+  const where = { results, eval: wanted.eval };
   const inTheWay = look(root, where, reading.root);
-  if (inTheWay !== undefined) return { refused: [inTheWay.failed] };
+  const missing = [...gaps, ...(inTheWay === undefined ? [] : [inTheWay.failed])];
   const { tell } = world;
   const { plays } = wanted;
+  // A live run goes on to find everything else that it lacks.
+  if ("script" in plays && missing.length > 0) return { refused: missing };
   if ("script" in plays) {
     tell(
       `Dry run of \`${escaped(wanted.eval)}\` with the script \`${escaped(plays.script)}\`. It calls no model and spends nothing.`,
@@ -91,8 +103,20 @@ export async function runEval(
     return await withAdapterErrors(lateError(tell), async (stop) => {
       const adapter = await loadAdapter(root, reading, wanted.eval, world.clock);
       stop.throwIfAborted();
-      if ("faults" in adapter) return { refused: adapter.faults };
-      const begun = begin(root, { reading, wanted, where, adapter }, world);
+      const beginning = { reading, wanted, where, adapter };
+      if ("faults" in adapter) return { refused: [...missing, ...adapter.faults] };
+      if ("live" in plays) {
+        const why = whyNot(root, { ...beginning, adapter }, world);
+        const all = new Set([...missing, ...why]);
+        if (all.size > 0) return { refused: [...all] };
+        // Nothing may be spent that nobody was asked about.
+        const { confirm } = world;
+        if (question === null || confirm === undefined) throw new Error("nobody can be asked");
+        const no = await confirm(question);
+        stop.throwIfAborted();
+        if (no !== undefined) return { refused: [no] };
+      }
+      const begun = begin(root, { ...beginning, adapter }, world);
       if (!("store" in begun)) return begun;
       return await new Loop(begun, adapter, world, stop).play(reading);
     });
@@ -111,12 +135,18 @@ export const lateError = (tell: World["tell"]) => (error: unknown) =>
 type Beginning = { reading: Reading; wanted: Wanted; where: Where; adapter: LoadedAdapter };
 type Begun = { run: Run; store: Store; tells: string | null };
 
-/** Makes the folder of the run, which has the first record in it. */
-function begin(
+/** Why the core would refuse to start this run. It writes nothing. */
+function whyNot(root: string, beginning: Beginning, world: World): string[] {
+  const begun = starter(root, beginning, world)().begun;
+  return "refused" in begun ? begun.refused : [];
+}
+
+/** Starts the run in the core, each time with another id. */
+function starter(
   root: string,
-  { reading, wanted, where, adapter }: Beginning,
+  { reading, wanted, adapter }: Beginning,
   { today, letters }: World,
-): Begun | { refused: string[] } {
+): () => { id: string; run: Run; begun: ReturnType<Run["start"]> } {
   const commit = commitOf(root);
   const at = seconds(today());
   const own = [...adapter.assertions].flatMap(([name, it]) =>
@@ -124,11 +154,20 @@ function begin(
   );
   const questions = Object.fromEntries(own);
   const run = new Run();
-  while (true) {
+  const { files: adapter_files, hashes, texts, made } = adapter;
+  return () => {
     const id = idOf(at, letters());
-    const { files: adapter_files, hashes, texts, made } = adapter;
     const started = { run: id, at, commit, adapter_files, hashes, texts, questions, made };
-    const begun = run.start({ reading, wanted, started });
+    return { id, run, begun: run.start({ reading, wanted, started }) };
+  };
+}
+
+/** Makes the folder of the run, which has the first record in it. */
+function begin(root: string, beginning: Beginning, world: World): Begun | { refused: string[] } {
+  const { where, reading } = beginning;
+  const start = starter(root, beginning, world);
+  while (true) {
+    const { id, run, begun } = start();
     if ("refused" in begun) return begun;
     const { line: firstLine, tells } = begun.started;
     const store = written(`${where.results}/${where.eval}/${id}`, () =>
@@ -386,8 +425,14 @@ class Loop {
 
   private show(trial: TrialEnded | null): void {
     if (trial === null) return;
-    const { number, what, case: id, came_to, also } = trial;
+    const { number, what, case: id, came_to, also, left } = trial;
     this.world.tell(`Trial ${number}, ${what} \`${escaped(id)}\`: ${escaped(came_to)}`);
     if (also !== null) this.world.tell(escaped(also));
+    if (left === null) return;
+    this.world.tell(
+      left.may_be_passed
+        ? "  Nothing is left of the budget, and the run may have spent more than it."
+        : `  Left of the budget: ${amountOf(left)}`,
+    );
   }
 }

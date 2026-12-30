@@ -18,6 +18,7 @@ import type {
 import { columns, dollars, exception } from "./commands/check.ts";
 import { bound, counted, range } from "./commands/plan.ts";
 import { escaped } from "./escape.ts";
+import { amountOf } from "./question.ts";
 
 const MARK = "(dry run, scripted models)";
 const NOT_RECORDED = "not recorded";
@@ -66,7 +67,7 @@ export function reportText(report: Report, folder: string, isNamed = false): str
         : [`Parameters, without their values: ${report.parameters.join(", ")}`]),
       remarks.cost,
       `Estimated cost: ${typeof report.estimated_cost === "number" ? `${dollars(report.estimated_cost)}, the most this eval could cost if its token estimates are right and no reply has to be asked for twice` : NOT_RECORDED}`,
-      `Budget: ${budget(report)}`,
+      `Budget: ${amountOf(report.budget)}`,
     ],
     [
       `Started ${report.started}, ended ${recorded(report.ended) ?? NOT_RECORDED}.`,
@@ -246,9 +247,6 @@ function tokensOf(of: RoleTokens, isOpen: boolean): string {
   const atLeast = without > 0 || isOpen ? "at least " : "";
   return `Tokens: ${atLeast}${whole(input)} in${cached}, ${whole(output)} out.${none}`;
 }
-
-const budget = ({ budget: { amount, unit } }: Report) =>
-  unit === "usd" ? dollars(amount) : `${amount.toLocaleString("en-US")} tokens`;
 
 function commit({ commit }: Report): string {
   const known = recorded(commit);

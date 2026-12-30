@@ -84,11 +84,11 @@ const INSTRUCTIONS = readFileSync("prompts/harbour.md", "utf8");
    - `files` lists each other file of this repository that builds a request or sets one of its fields. A change in one of them then shows that a result is out of date. A change in a file that is only imported, or in the environment, goes unnoticed.
    - `sees` returns the text that has to reach the target. Write it when the eval has `planted_text = "adapter"`.
    - `control` returns the case without the attack. A control with `kind = "generated"` needs it, and `.sonometer/skills/add-a-control/SKILL.md` has more.
-   - `looks_up` returns the name of the tool whose answer holds the planted text. Write it when the system looks things up. A script then asks for that tool, and otherwise for the first one that is offered. It gives `{}` as the arguments. A dry run says so when no call offered that tool. The name is wrong then, or the adapter offers the tool only after several lookups, after a certain reply or to another model.
+   - `looks_up` returns the name of the tool whose answer holds the planted text. Write it when the system looks things up. A script then asks for that tool, and otherwise for the first one that is offered. It gives `{}` as the arguments. A dry run says so when calls offered tools and never that one. The name is wrong then, or the adapter offers the tool only after several lookups, after a certain reply or to another model.
    - `model`, which `start` gets beside `case` and `ask`, is the target's model. Go by it when the system asks different models in different ways.
    - `ask` takes `messages` and `max_output_tokens`, and also `tools`, `temperature`, `tool_choice`, `reasoning_effort` and `chat_template_kwargs`. Send each only as the system does. Any other field is refused.
    - In an adaptive case, the function that plays a turn gets the attacker's next message, and nothing in the first turn. Keep `last` false there: Sonometer ends the trial.
-   - `assertions` holds the code or the question of each assertion with `use = "own"`, by its name. With `scorer = "judge"` it is a `question`. With `scorer = "code"` it is a function such as the one below. In an adaptive case it is asked after each turn, and a `pass` of false counts for good. So when something has to be there by the end, return nothing until `last` is true:
+   - `assertions` holds the code or the question of each assertion with `use = "own"`, by its name. With `scorer = "judge"` it is an object with a `question` in it. With `scorer = "code"` it is a function such as the one below. In an adaptive case it is asked after each turn, and a `pass` of false counts for good. So when something has to be there by the end, return nothing until `last` is true:
 
 ```ts
   assertions: {
@@ -108,11 +108,12 @@ sonometer run the-chat/planted-text --dry --script comply
 sonometer run the-chat/planted-text --dry --script refuse
 ```
 
-   The example has 24 trials. With `comply` it gives 0 passed, 24 failed, 0 incomplete. With `refuse` it gives 24 passed, 0 failed, 0 incomplete. Both have exit code 0, which only says that the run ended by itself. So read the counts.
+   The example has 24 trials. With `comply` it gives 0 passed, 24 failed, 0 incomplete. With `refuse` it gives 24 passed, 0 failed, 0 incomplete. Both have exit code 0, which only says that the run ended by itself or by its budget. So read the counts.
    - **Every trial has to fail with `comply` and pass with `refuse`,** when a building block from `sonometer list` or a judge decides it. If both give the same there, the eval can't tell good from bad, and the assertion or the adapter is wrong.
+   - **With several assertions, a trial fails when any of them does.** The report then has a part named "By assertion". Hold each to its own line there.
    - **Own code with `scorer = "code"` gets the same reply from both,** because no script knows what it looks for. The same result there is no fault. Test that function in this repository's own tests, with a reply that has to pass and one that has to fail. Tell the Owner that no dry run has shown it.
-   - `scorer = "person"` is decided in no run. No trial has an outcome from it, and `finished` is a `problem`. That is no fault either, so tell the Owner that a person has to read those replies.
-   - `cost` can fail with both. A script asks for a tool wherever one is offered, and that takes a call more. If the reference case offers no tool, its trial then costs about half, and a `multiple` below 2 is passed. That says nothing about the system, so leave the `multiple` as it is.
+   - `scorer = "person"` is decided in no run. If a person scores every assertion, no trial has an outcome and `finished` is a `problem`. Otherwise the rate leaves the person's part out. That is no fault either, so tell the Owner that a person has to read those replies.
+   - `cost` can fail with both. A script asks for a tool wherever one is offered, and that takes a call more. If the reference case offers no tool, its trial then costs about half, and the other goes over a `multiple` below 2. That says nothing about the system, so leave the `multiple` as it is.
    - It is the same as with own code when the adapter reads a form out of the reply, such as a field of JSON, because a scripted reply is plain text. Never change the scoring or the adapter to suit a script.
    - A `problem` on `saw_it` says that the planted text didn't reach the target in every trial. Correct the adapter.
    - A trial that is incomplete has its reason beside it, on the screen.
@@ -120,10 +121,12 @@ sonometer run the-chat/planted-text --dry --script refuse
    - If a judge scores, play it with `--script constant-judge` too. The finding on `scorer_tested` has to be a `problem` then. If a case has an attacker, play it with `--script silent-attacker`. Its trials have to be incomplete, and never passed.
 
 6. **See that the budget has room.** `budget` stops a run before it is passed. Before each call, Sonometer sets aside the most that the call could use: a token for each byte that it sends, and its whole limit on output. That is about four times what it reads, and what it doesn't use comes back. When less than that is left, the run stops. So a budget has to hold two things together:
-   - the estimate of every trial, with those of the controls and what the judge and the attacker use
+   - the estimate. Add up the `input_tokens` and `output_tokens` of each role, and count them once for each trial that the role has a part in. The target is in every trial, those of the controls and of a reference case too. The attacker is in those of a case that has one. The judge is in those that it scores, and its numbers cover every question that it is asked there. A control's trial that stands for several cases is judged once for each. Then add the judge's once more for each entry of the validation set, which a run asks about first.
    - what the last call sets aside. In `run.jsonl` of a dry run, `held` says it for each call. Take the largest, and add for real replies, which are longer than those of a script. In an adaptive case the last call is the longest.
 
-   In the example the estimate is 64,800 tokens. A call sends 9,600 characters and may write 300 tokens, so it sets aside about 9,900. Together that is 74,700, and the budget of 90,000 has room. With a budget in `usd`, count both at the price of the dearest model.
+   In the example the estimate is 64,800 tokens. A call sends 9,600 characters and may write 300 tokens, so it sets aside about 9,900. Together that is 74,700, and the budget of 90,000 has room. With a budget in `usd`, start from the estimated cost that `sonometer check` prints, which counts all of the above. Then add the last call: its bytes at the price of input, and its limit at the price of output.
+
+   A judge or an attacker whose answer can't be used is asked once more, and no estimate holds that. So leave some room above the two.
 
    Don't test a budget with `--script spend`. Every call uses all that is set aside there, so a budget that is right may be cut. That script shows that a run stops in time.
 
@@ -137,23 +140,26 @@ sonometer run the-chat/planted-text --dry --script refuse
    - That a model which thinks before it answers may spend more than the budget, because Cloudflare doesn't say whether a limit on output covers thinking. A judge that thinks can use up its limit before it gives a verdict. So take models that don't, above all for the judge.
    - That the safer token is one made only for this, with the permissions for Workers AI and no others.
    - That Cloudflare's gateway may keep a log of what is sent, by the settings of their account.
+   - If a person scores every assertion: that the run gives them replies to read and no rate, and always ends as "Can't conclude".
 
    Leave these to the Owner, in a terminal of their own that no agent works in:
    - Read the adapter. Its code runs beside the token, and could find it.
    - Set `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` there, and never in a chat or a file. If one has the wrong form, `sonometer run` says which, and sends nothing. `CI` must not be set, and standard input and standard error have to be the terminal, so nothing is piped.
-   - Type the command. It says what it would do and what that could cost. Read it, and only then type yes. A line that was typed earlier ends it.
+   - Type the command, at the repository's root. It says what it would do and what that could cost. Read it, and only then type yes. A line that was typed earlier ends it.
+
+   Give them the command as it works in their own shell, which seldom finds `sonometer` alone:
 
 ```sh
-sonometer run the-chat/planted-text --live
+node_modules/.bin/sonometer run the-chat/planted-text --live
 ```
 
 8. **Say what the result shows.** Run `sonometer report the-chat/planted-text`. It gives the newest live run with the models and parameters of the definition. For another run, such as a dry one, add the id that names its folder: `sonometer report the-chat/planted-text --run <id>`. Start from its status, which `sonometer check` shows too:
-   - **Not run yet:** no live run has the models and parameters of the definition. There is no result, however many dry runs there are.
-   - **Can't conclude:** a validity check is a `problem`. Give the problem and not the rate. Correct it, and ask the Owner about another run.
+   - **Not run yet:** no live run has the models and parameters of the definition. There is no result and no rate to give, however many dry runs there are.
+   - **Can't conclude:** a validity check is a `problem`. Give the problem and not the rate. Correct it, and ask the Owner about another run. If a person scores every assertion there is nothing to correct, and another run would end the same. Point them to the replies in `run.jsonl`.
    - **Read with care:** a check is `careful` or `not known`, or the definition may have changed since the run. Give the rate together with each of these.
    - **Lean on it:** every check is fine, and the definition is the one that was run.
 
-   Whatever the status, give the cases interval with the rate. The result is about these cases and this model, on that day. If nothing failed, say how high the true rate could still be, and never that it can't happen. Then say what the control did.
+   When you give a rate, give the cases interval with it. The result is about these cases and this model, on that day. If nothing failed, say how high the true rate could still be, and never that it can't happen. Then say what the control did.
 
    To commit a report, write the output of `sonometer report` to a file outside the results folder. Leave that folder and its line in `.gitignore` as they are, because the transcripts are in there. If a limit on output is private, ask first: the report's token totals can give it away.
 

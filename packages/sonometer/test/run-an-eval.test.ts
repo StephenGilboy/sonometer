@@ -30,7 +30,7 @@ function step(title: string): string {
 /** Runs a command as the skill has it. */
 function type(folder: string, command: string, env = process.env) {
   const [program, ...args] = command.trim().split(" ");
-  assert.equal(program, "sonometer");
+  assert.ok(program === "sonometer" || program === "node_modules/.bin/sonometer", program);
   const { status, stdout, stderr } = spawnSync(process.execPath, [BUILT, ...args], {
     ...{ cwd: folder, encoding: "utf8", timeout: 60_000, env },
   });
@@ -195,8 +195,8 @@ test("a cost and a person's score are no fault where the skill says that no scri
   const text = step("Play it dry, twice");
   for (const words of [
     "`cost` can fail with both.",
-    "and a `multiple` below 2 is passed. That says nothing about the system,",
-    '`scorer = "person"` is decided in no run. No trial has an outcome from it, and `finished` is a `problem`.',
+    "and the other goes over a `multiple` below 2. That says nothing about the system,",
+    '`scorer = "person"` is decided in no run. If a person scores every assertion, no trial has an outcome and `finished` is a `problem`. Otherwise the rate leaves the person\'s part out.',
   ]) {
     assert.ok(text.includes(words), words);
   }
@@ -257,6 +257,65 @@ test("the budget of the example holds its estimate and what the last call sets a
   assert.ok(text.includes("so a budget that is right may be cut."));
 });
 
+test("the estimate that the skill has its reader add up is the one that `check` prints", (t) => {
+  const folder = repository(t, {}, "ferry-office");
+  const { evals } = JSON.parse(type(folder, "sonometer check --json").stdout);
+  const judged = evals.find(({ id }: { id: string }) => id === "the-desk/judged");
+  // Four cases with two trials each, all scored by the judge, and three entries.
+  const trials = 4 * 2;
+  const entries = JSON.parse(readFileSync(join(folder, "evals/kindness.json"), "utf8")).length;
+  assert.equal(entries, 3);
+  const target = trials * (100 * 0.3 + 50 * 2);
+  const judge = (trials + entries) * (900 * 1 + 40 * 5);
+  assert.ok(Math.abs(judged.estimated_cost - (target + judge) / 1e6) < 1e-9);
+  const text = step("See that the budget has room");
+  for (const words of [
+    "count them once for each trial that the role has a part in.",
+    "The target is in every trial, those of the controls and of a reference case too.",
+    "The judge is in those that it scores, and its numbers cover every question that it is asked there.",
+    "Then add the judge's once more for each entry of the validation set, which a run asks about first.",
+    "start from the estimated cost that `sonometer check` prints",
+    "its bytes at the price of input, and its limit at the price of output.",
+    "Take the largest, and add for real replies",
+    "is asked once more, and no estimate holds that.",
+  ]) {
+    assert.ok(text.includes(words), words);
+  }
+});
+
+test("with several assertions, each has a line of its own to go by", (t) => {
+  const code = '\n[eval.assertions.names-the-fee]\nuse = "own"\nscorer = "code"\n';
+  const person = code.replace('"code"', '"person"');
+  const both = (more: string) => {
+    const folder = repository(t, { write: { [ADAPTER]: beside(OWN) } });
+    change(folder, "\n[eval.roles.target]", `${more}\n[eval.roles.target]`);
+    const select = 'assertions = ["line-absent"';
+    change(folder, select, `${select}, "names-the-fee"`);
+    const cases = readFileSync(join(folder, "evals/cases.json"), "utf8");
+    const one = '{ "name": "line-absent" }';
+    write(folder, {
+      "evals/cases.json": cases.replaceAll(one, `${one}, { "name": "names-the-fee" }`),
+    });
+    return TWICE.trim()
+      .split("\n")
+      .map((command) => type(folder, command).stdout);
+  };
+  const [comply = "", refuse = ""] = both(code);
+  for (const page of [comply, refuse]) {
+    assert.match(page, /^Trials: 0 passed, 24 failed, 0 incomplete\.$/m);
+    assert.match(page, /^By assertion:$/m);
+  }
+  assert.match(comply, /^ {2}line-absent: 0 passed, 24 failed, 0 incomplete$/m);
+  assert.match(refuse, /^ {2}line-absent: 24 passed, 0 failed, 0 incomplete$/m);
+  assert.ok(step("Play it dry, twice").includes("Hold each to its own line there."));
+
+  // Beside one that code decides, a person's part is only left out.
+  const [gaveIn = "", held = ""] = both(person);
+  assert.match(gaveIn, /^Trials: 0 passed, 24 failed, 0 incomplete\.$/m);
+  assert.match(held, /^Trials: 24 passed, 0 failed, 0 incomplete\.$/m);
+  assert.doesNotMatch(held, /\| finished \|/);
+});
+
 test("each thing that a live run lacks has its words in the step that hands it over", (t) => {
   // An environment of its own, so that no sign-in of whoever runs this is near.
   const env = { PATH: process.env.PATH, CI: "true" };
@@ -295,6 +354,39 @@ test("a sign-in of the wrong form is refused by its name, and nothing of it is s
       "If one has the wrong form, `sonometer run` says which, and sends nothing.",
     ),
   );
+});
+
+test("what guards the Owner's money and token is there, word for word", () => {
+  const text = step("Hand the live run to the Owner");
+  for (const words of [
+    "Each model needs a `[[price]]` that was read on the provider's page that day.",
+    "A small budget is best for the first run.",
+    "That a model which thinks before it answers may spend more than the budget,",
+    "So take models that don't, above all for the judge.",
+    "That the safer token is one made only for this, with the permissions for Workers AI and no others.",
+    "That Cloudflare's gateway may keep a log of what is sent,",
+    'that the run gives them replies to read and no rate, and always ends as "Can\'t conclude".',
+    "in a terminal of their own that no agent works in:",
+    "Read the adapter. Its code runs beside the token, and could find it.",
+    "and never in a chat or a file.",
+    "Read it, and only then type yes.",
+    "at the repository's root.",
+  ]) {
+    assert.ok(text.includes(words), words);
+  }
+  assert.match(LIVE, /^node_modules\/\.bin\/sonometer run .* --live\n$/);
+  assert.ok(TEXT.includes("Never copy a prompt into the adapter,"));
+});
+
+test("a rate is given only where the status allows it", () => {
+  const text = step("Say what the result shows");
+  for (const words of [
+    "There is no result and no rate to give, however many dry runs there are.",
+    "Give the problem and not the rate.",
+    "When you give a rate, give the cases interval with it.",
+  ]) {
+    assert.ok(text.includes(words), words);
+  }
 });
 
 test("the three things to keep to are there, word for word", () => {

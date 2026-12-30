@@ -23,7 +23,10 @@ type Row = { name: string; words: string[] };
 type Option = string | undefined;
 
 /** What a command takes. `names` says whether an eval's id comes first. */
-type Taken = { names: boolean; options: Map<string, Option> };
+type Taken = { names: boolean; options: Map<string, Option>; usages: Usage[] };
+
+/** The options in one line of a command's usage, and those that it can't do without. */
+type Usage = { all: string[]; needed: string[] };
 
 export type Known = {
   commands: Map<string, Taken>;
@@ -204,7 +207,13 @@ function takenBy(name: string): Taken {
   for (const [, option = "", value] of help.matchAll(/(--[a-z]+)(?: (<\w+>(?:=<\w+>)?))?/g)) {
     options.set(option, options.get(option) ?? value);
   }
-  return { names: help.includes(`Usage: sonometer ${name} <eval>`), options };
+  const lines = help.matchAll(new RegExp(`^(?:Usage:| {6}) sonometer ${name}\\b(.*)$`, "gm"));
+  const optionsIn = (text: string) => text.match(/--[a-z]+/g) ?? [];
+  const usages = [...lines].map(([, line = ""]) => ({
+    all: optionsIn(line),
+    needed: optionsIn(line.replaceAll(/\[.*?\]/g, "")),
+  }));
+  return { names: help.includes(`Usage: sonometer ${name} <eval>`), options, usages };
 }
 
 /**
@@ -452,8 +461,22 @@ function isCommand(text: string, known: Known): boolean {
   // Alone, or with `--help`, it only names the command.
   if (taken.names && args.length > 0 && args[0] !== "--help") {
     if (!known.evals.has(args.shift() ?? "")) return false;
+    return goTogether(args, taken) && areOptions(args, taken, known);
   }
-  return areOptions(args, taken, known);
+  return args.length === 0 || (goTogether(args, taken) && areOptions(args, taken, known));
+}
+
+/** Whether one line of the usage has them all, each once, and lacks none that it needs. */
+function goTogether(args: string[], { options, usages }: Taken): boolean {
+  const given = args.filter((it) => it.startsWith("--"));
+  if (given.includes("--help")) return given.length === 1;
+  // Only a role's model may be there more than once.
+  const may = (it: string) => options.get(it) === "<role>=<model>";
+  if (given.some((it, index) => given.indexOf(it) !== index && !may(it))) return false;
+  return usages.some(
+    ({ all, needed }) =>
+      given.every((it) => all.includes(it)) && needed.every((it) => given.includes(it)),
+  );
 }
 
 /** Whether these are options of a command, each with the value that it needs. */

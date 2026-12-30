@@ -1,0 +1,86 @@
+# Part 4 of 5, round 1. Nothing blocks. The secrets stay in, each try is one request to one address, and each end counts as it should. The
+# first finding undoes a part of what earlier rounds settled, in answers that no page of Cloudflare's shows. Part 5 should take it first.
+story = "CLI-0011"
+kind = "code"
+round = 6
+pull_request = 106
+commit = "a5b72ce9eda05a43d17f83d95e01328801c23bff"
+verdict = "approve"
+reviewed_on = 2026-12-30
+# 47 changes, each made alone in a copy: 42 to the TypeScript, against `cloudflare.test.ts` and `run-stop.test.ts`, and 5 to the core,
+# against `running` and `provider`.
+broke = [
+  "NOT NOTICED: `answer` in cloudflare.ts always gives the core 0 refusals. A provider that stays busy is then asked without end. See the third finding",
+  "NOT NOTICED: the request isn't closed after an answer that is too long. See the third finding",
+  "cloudflare-worker.ts, what goes out (5): the header for the cache left out, the one for the log turned round, Node's shared agent, the length in signs and not in bytes: `one request goes out, with the texts of the run in its body alone`. An address without HTTPS allowed: `nothing goes to an address without HTTPS, or whose certificate nobody vouches for` never ends",
+  "cloudflare-worker.ts, what comes back (6): the limit one byte lower, too long told as cut off, a cut answer not heard: `an answer that isn't whole is none`. `retry-after` or the cache's header lost: `the headers of an answer count`. No signal for the request: `a cut closes the request`",
+  "secrets (10): nothing cut, only the token, only the account, capitals told apart, only the first place, JSON in a text not read, signs of a pattern not escaped: `neither secret comes back in an answer, however it is written`. Half letter pairs kept, a text that isn't JSON kept whole, numbers of any length kept: `only texts are changed, and only for a reason`",
+  "cloudflare.ts, the worker (7): `execArgv` or the environment passed on: `what is set around the process and loaded before it doesn't reach the worker`. An open call left waiting, a dead worker asked again, its exit not heard: `a worker that ends leaves an open request without an answer, and sends no other`. Its error not heard: the tests never end. The variables not deleted: `both variables are taken out of the environment, and only told to be right or wrong`",
+  "cloudflare.ts, the time (6): 121 seconds, too late told as cut off, the request not closed, the timer not cancelled, the number of an answer not looked at: `after 120 seconds nobody waits, and what comes later is not the next answer`. Ctrl-C not passed on: `a cut closes the request`",
+  "run.ts (6): refusals not counted: the tests never end. Seconds taken for milliseconds, nothing told: `a call that was refused is made again after its wait, and spent once`. A cut in a wait counted as spent, the wait not cancelled: `a Ctrl-C ends a wait, and nothing was spent`. A cut that came before not looked at: `own code that is at work still scores, but not for a trial that was cut`",
+  "the core (5): the price of input left out of `dearest`: `the_question_goes_by_the_models_of_this_run`. Only the eval's own cases counted: `the_question_counts_the_trials_of_controls_and_reference_cases`. `\\u000a` not undone, one that isn't whole glued to what follows, its digits read as decimal: `a_code_after_an_escaped_line_break_is_seen`",
+]
+not_checked = [
+  "Any answer of Cloudflare. No model and no address of its API was called, and no sign-in was tried. Its pages on logs and on retries were read.",
+  "What `cf-aig-max-attempts: 1` does. The page only says that it is a number, and calls it both the attempts and the retries. If it means retries, a gateway that is set to none could make one.",
+  "The order in the command: that the variables are taken and the worker is ready before the adapter is loaded. Nothing in this part uses the connection yet, so that is for part 5.",
+  "Windows and macOS.",
+]
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/secrets.ts:14, `numbersOf`"
+what = """
+Of a body that isn't JSON, the worker passes on only the numbers of up to five digits. The core reads more than that, so two things that it was taught in earlier rounds don't work once an answer comes through the worker. Each was tried against the stand-in.
+1. `AiGatewayError: 2016: Prompt blocked` as the whole body, the second finding of CLI-0011-code-4.toml. The core gets only `2016`. Under 403 the run stops and blames the sign-in. Under 429 it waits and asks again. Nothing is overspent.
+2. A code right after an escaped line break, in JSON that isn't whole, such as `{"errors":[{"message":"x\\n2017: blocked"`, the third finding there. `n2017` is a word with a letter, so it is dropped before the core can undo the escape. Under 403 the bound is freed. Under 429 a call that may have been charged is made up to four more times, and none of the tries is counted. The same goes for `\\u000a2017`.
+The tests in the core pass, because they hand it the body as it was. No page of Cloudflare's shows such an answer, which is why this doesn't block, as in the earlier rounds."""
+fix = """
+Undo the escapes of such a text before its words are taken, and keep the form `AiGatewayError: <number>:` where it stands. Test both through the worker, with 403 and 429, and not only in the core.
+The worker could also send `accept-encoding: identity`. Today a packed answer has no code that anybody sees, and under 403 it is a refusal."""
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/cloudflare.ts:108, `send`"
+what = "A request goes out also when `cut` was aborted before. The listener then never hears of it, so nothing closes the request either. Tried: `answer(run, 0, AbortSignal.abort())` sends one and gives its reply. I found no way to this in `run.ts` today: a cut trial opens no call, and nothing can come between the end of a wait and the next try. But it is one line away from a call after Ctrl-C."
+fix = "Give `cut_off` or a refusal at once, with nothing sent, when `cut` is aborted already. A test that the stand-in received nothing."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/test/cloudflare.test.ts"
+what = """
+Two things are right today, and no test holds them.
+1. That `answer` hands on how often the call was refused. `ask` in the tests can take the number, and no test gives one. Without it, five refusals never end the call, which is line 10 of the acceptance. I played whole runs through `runEval`: 429 without end gave five requests and nothing spent, and a wait of an hour gave one.
+2. That an answer which is too long closes its request. Otherwise it goes on coming, and is kept in memory."""
+fix = "Ask with 4 refusals before a 429 and look for the end, or have the whole run in part 5. Have the stand-in wait for `close` after more than 8 MB."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/secrets.ts:51, JSON inside a text"
+what = """
+A secret with escapes in it is only found when the text around it is JSON as a whole. Tried: arguments of a tool call that were cut off at the output limit, with the token written as `\\u0061\\u006e...`, and a sentence with `{"t":"..."}` in it, where the `/` of the token is `\\/`. Both come through as they were, and would be in the record. Written plainly the token is always cut. Nothing sends the token to a model, so this needs Cloudflare itself to put it into a reply in that way."""
+fix = "Look for each sign of the secret as itself or as its escape, `\\u00..` or with a backslash, in every text. Or say in the notes that this form isn't found."
+
+# The points to attack:
+#
+# 1. Secrets. I played whole live runs with invented secrets through `runEval` and looked for both in every file, line and answer. They
+#    were nowhere, also when the stand-in repeated them in a text, in `usage` as a name and as a value, and in an error. Finding 7 of
+#    CLI-0011-code-3.toml, on `usage`, is settled. An error of the worker isn't told in its words. The two headers that pass uncut only
+#    come out as a whole number of seconds and as the word HIT. `NODE_DEBUG` prints nothing.
+# 2. Sent twice or elsewhere. One request for each try. 301, 307 and 308 aren't followed. With `HTTPS_PROXY`, `NODE_USE_ENV_PROXY` and
+#    `--use-env-proxy` the worker asks no proxy, where the same process does for others. Nothing goes out before `answer`, nor from a
+#    worker that was cut short. See the second finding for a cut that came before.
+# 3. The ends, each in a whole run. Cut connections and answers that are too long: five calls, each bound kept, and the run stops.
+#    Ctrl-C in a call: no answer, bound kept. Ctrl-C in a wait, or while the wait is told: not taken, nothing spent. A worker that dies in
+#    a call: that bound kept, the next call not taken, and the run stops with one request fewer than calls. An answer with status 101 has
+#    no end of its own, and counts as too late after 120 seconds. No tokens reported: the bound counts.
+# 4. Earlier findings.
+#    - CLI-0011-plan-2.toml, those for this part: settled. The headers, `execArgv`, a worker that fails or dies, HTTPS for the stand-in and
+#      the check of certificates each have a test.
+#    - CLI-0011-code-4.toml: 1, 4 and 5 are settled. 2 and 3 are settled in the core and not in the whole: the first finding.
+#    - CLI-0011-code-5.toml: 2 is settled, both changes are noticed now. 4 is settled for whole JSON, with the same rest.
+#
+# The notes say honestly that the worker guards against accidents and not against code that looks for the token.
+# a5b72ce differs from bb1d750 only in `test/stand-in.ts`, which has a type of its own in place of the one of `node:test`.
+# No test was weakened, no dependency is new, and nothing private is in the diff.
+# `pnpm verify` passed on this commit in my own session. `check` was still running on it when I wrote this.

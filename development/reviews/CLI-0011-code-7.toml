@@ -1,0 +1,97 @@
+# Part 5 of 5, round 1. One finding blocks: a `yes` that was typed before the question was shown starts the run, so a person can spend
+# without having seen what it could cost. The fix is small. Everything else that was attacked holds.
+story = "CLI-0011"
+kind = "code"
+round = 7
+pull_request = 107
+commit = "d20f2bf51e907285b7a7432014144917cb664787"
+verdict = "changes"
+reviewed_on = 2026-12-30
+# 51 changes, each made alone in a copy: 43 to the TypeScript, against `live`, `cloudflare` and `run`, and 8 to the core, against `running`.
+broke = [
+  "NOT NOTICED: the command gives `ci: null` whatever `CI` is. See the third finding",
+  "NOT NOTICED: the worker is only started once the question stands, after the adapter was loaded. See the third finding",
+  "NOT NOTICED: the end of the input made to count as closed, which changes nothing, because `readline` gives the last text as a line first. See the first finding",
+  "question.ts, what starts a run (6): `yes` in any case, `yes` with spaces, a closed input or Ctrl-C as a yes, an input that breaks not heard, the listener for Ctrl-C kept: the tests of each at the question",
+  "question.ts, what is shown (5): no sentence on thinking, the one on prices with a budget in tokens, the estimate in place of the budget in dollars, no trials, another amount after `Type yes`: `a live run of the complete example gives the report of the dry one`, `a budget in US dollars needs a price for each role`",
+  "run.ts (9): a no passed over, gaps passed over, `Run::start` not asked before the question, gaps told before the adapter is looked at, faults of the adapter told alone, the folder made before the question, 1 as the exit code of a problem, what is left not told, a budget that may be passed told as what is left: `everything that a live run lacks is told at once, and each once`, `a budget that thinking may have passed is said to be`, and the tests at the question",
+  "commands/run.ts (8): gaps beside a problem not shown, no worker, the variables left in a dry run, `CI` not handed on, the terminals swapped, each real terminal taken as there, `--script` beside `--live`: a test in `live` or `run` for each",
+  "cloudflare.ts and its worker (5): nobody waits for `ready`, a request after a cut, 0 refusals always, no `accept-encoding`, an answer that is too long read on: a test in `cloudflare` for each",
+  "secrets.ts (7): no `Error: ` kept, `\\n` or `\\u000a` not undone, only plain signs, one backslash at most, a text that isn't JSON not cut, only the first secret: `a code in an answer that isn't JSON is still seen`, `a secret is found with escapes in a text that isn't JSON as a whole`, `neither secret comes back in an answer, however it is written`",
+  "the core (8): the gaps of models dropped beside a problem, or told in a dry run, a live run that stops at a faulty `--model`, a dry one that goes on, the model of a faulty `--model` kept, every role taken as unsure, only the providers of sure roles, the budget lost beside a fault: `a_problem_or_a_fault_in_a_model_keeps_no_other_gap_back`",
+]
+not_checked = [
+  "Any answer of Cloudflare. No model and no address of its API was called, and no sign-in was tried. `--live` was only played through `playLive`, with the stand-in and invented secrets.",
+  "What `cf-aig-max-attempts: 1` does. Cloudflare's page doesn't say whether it means one request or two.",
+  "Windows and macOS.",
+]
+
+[[finding]]
+blocking = true
+where = "packages/sonometer/src/question.ts:62, `ask`, and packages/sonometer/test/live.test.ts, `the end of an input after yes without a new line is no yes`"
+what = """
+Two answers start a run that aren't a line `yes` given to the question. Both were tried in a real terminal with the stand-in, and each sent 24 requests.
+1. `yes` and Enter typed before the question is shown, while the adapter loads. The terminal keeps it, and `readline` reads it as the answer. The question is printed and the run starts at once. The Intent says that the Owner sees what a run would do and what it could cost, and then says yes. With `--model`, a changed definition or a changed price, this is a yes to an amount that nobody has read. Loading an adapter can take up to 120 seconds, so there is time for it.
+2. `yes` without Enter and then the end of the input, which is Ctrl-D twice. `readline` gives the last text as a line. The test is named for this case and says that it is no yes, but it types `ye`. With `yes` in its place it fails."""
+fix = """
+Begin to read a moment before the question is shown, and end with exit code 2 when anything comes in that time: \"Something was typed before the question was shown, so nothing was sent and nothing was spent.\" Read the text itself and not through `readline`, and count only what stands before a line break. I tried it with a wait of 100 milliseconds and a listener on `data`. In the terminal both cases then end with nothing sent, `yes` still starts, `yess` corrected with backspace too, Ctrl-C and Ctrl-D still end it, and all 35 tests of `live.test.ts` pass.
+A test for an input that has `yes` and a line break in it before the question, and `yes` in place of `ye` in the other. Neither the help nor the notes have to change."""
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/run.ts:83 to :88, `runEval`"
+what = """
+The first finding of CLI-0011-code-5.toml is settled in the core. A rest of it is here. When the core refuses or finds a problem, the results folder and the adapter aren't looked at. Tried:
+1. A budget in US dollars, a model with no price, `CI`, a file in the place of the results folder and an adapter that is wrong: only the price and `CI` are told.
+2. A faulty `--model` or a problem that `check` finds, beside that file: the file isn't told.
+The story wants every gap at once, and the notes say that everything is told at once. Nothing starts and nothing is spent."""
+fix = "Look at the results folder in these cases too, and at the adapter when only the models or the price are missing. Or say in the notes which gaps wait for the next try."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/test/live.test.ts"
+what = """
+Two things are right today, and no test holds them.
+1. That the command reads `CI`. `playLive` gets it from the tests, and the one test of the built command doesn't set it. With `ci: null` in `around`, every test passes, and a live run could then start in continuous integration that has a terminal.
+2. That the worker is ready before the adapter is loaded. With `Cloudflare.connect` moved into `confirm`, every test passes."""
+fix = "Set `CI` in the test of the built command and look for its sentence. For the second, a worker that can't start, with an adapter that leaves a mark when it is loaded: no mark may be there."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/secrets.ts:32, `cutOut`"
+what = "The two patterns are built again for each text of an answer. For most answers that costs nothing. One of 8 MB that is made of very short texts takes 13 to 17 seconds, and 0.5 MB of them takes about one. A long text, a broken one or one full of backslashes takes under 2 seconds at 8 MB. The worker does it, so nothing else waits, and it stays below the 120 seconds."
+fix = "Build the patterns once for each answer and hand them on."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/src/question.ts:20 and packages/sonometer/src/commands/run.ts:67"
+what = """
+Two sentences.
+1. \"Estimated cost: not known, because a price is missing or something in the definition that it goes by.\" The end is hard to read, and doesn't say what to do.
+2. The help says that a live run that can't start always has exit code 2. When the worker doesn't start, or the adapter ends the process while it loads, it is 3."""
+fix = "For the first: \"not known, because a price or a token estimate is missing. `sonometer check` says which.\", if that is true of each case. For the second, leave out \"always\", or name the exception."
+
+# The points to attack:
+#
+# 1. What starts a run: the first finding. Otherwise only `yes` does. Tried in a real terminal: `no`, Ctrl-C, Ctrl-D, a corrected `yes`.
+#    Through `playLive`: every gap, each way out, a broken input, an adapter that fails while the question stands. Nothing was received and
+#    there was no folder in any of them.
+# 2. The order. `takeSignIn` comes before anything of the repository is loaded, in a dry run too, and `playLive` waits for `ready` before
+#    `play`. True in the code. No test holds the second half: the third finding.
+# 3. The texts. The question says what a last call may use beyond the budget and how that is reckoned, that with a budget in US dollars the
+#    prices in the file count, and that a model that thinks may pass the budget unnoticed. The help says that code which looks for the token
+#    can still find it. All of it is true and can be understood, but for the fifth finding.
+# 4. The acceptance. Each of the eleven lines has a test that fails when the code is broken. Line 3 holds as it is written. Intent, Acceptance
+#    and Security are the same, byte for byte, as when the story was written.
+# 5. Dry runs. `main` at 499bb70 beside this commit: all seven evals of both examples with all seven scripts, and 14 more with `--model`,
+#    63 in all. The exit code, what is printed, `report.json` and `run.jsonl` are the same but for times and ids.
+# 6. Earlier findings.
+#    - CLI-0011-code-5.toml: 1 is settled in the core, with the rest in the second finding. 3 is settled in the question and in the notes.
+#    - CLI-0011-code-6.toml: all four are settled. The first was tried through the worker with 28 bodies, each under 403 and 429. A code for
+#      a call that may have been charged keeps the bound in every form that was named, also beside a secret, after a double escape, in HTML
+#      and in JSON that was cut off. Only `2,017`, `\\b2017` and digits of another script are not seen, which no page shows.
+#    - CLI-0011-plan-2.toml: those for this part are settled, on `neurons`, logs, the token, Ctrl-C and the sentence on thinking.
+#    - CLI-0011-code-2.toml to code-4.toml: nothing is open.
+#
+# No test was weakened, no dependency is new, and nothing private is in the diff. The files outside the first `paths` are named in the story.
+# `pnpm verify` passed on this commit in my own session, and `check` is green on it.

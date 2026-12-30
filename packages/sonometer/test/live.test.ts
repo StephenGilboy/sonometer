@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { type TestContext, test } from "node:test";
 import { takeSignIn } from "../src/cloudflare.ts";
+import type { Clock } from "../src/errors.ts";
 import type { Call } from "../types/answers.d.ts";
 import { ADAPTER, CHAT, repository } from "./fixtures.ts";
 import {
@@ -289,6 +290,25 @@ test("a yes from before the question is no answer to it", async (t) => {
     [2, [], `Something was typed before the question was shown, ${SENT}\n`],
   );
   assert.deepEqual([received, hasResults(root)], [[], false]);
+});
+
+test("a yes from before the question is none when the timer is late either", async (t) => {
+  const root = atCloudflare(playable(t));
+  const { address, received } = await saying(t);
+  const input = new PassThrough();
+  // The process stood still, and both are there when it goes on.
+  const late: Clock = {
+    now: quick().now,
+    after: (milliseconds, then) => {
+      if (milliseconds !== 100) return quick().after(milliseconds, then);
+      input.write("yes\n");
+      then();
+      return () => {};
+    },
+  };
+  const played = await live(root, EVAL, address, { input, clock: late });
+  assert.deepEqual([played.exitCode, played.told, received], [2, [], []]);
+  assert.match(played.stderr, /^Something was typed before/);
 });
 
 test("a yes that comes in pieces starts it", async (t) => {

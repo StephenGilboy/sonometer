@@ -1,7 +1,7 @@
 ---
 id: CLI-0012
 title: The skills and the documents for running
-status: ready
+status: done
 depends_on: [CLI-0011, CLI-0013]
 paths:
   - packages/sonometer/skills/**

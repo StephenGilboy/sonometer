@@ -1,11 +1,11 @@
 ---
 name: write-an-eval
-description: Use when someone asks you to test, measure or evaluate how an AI model or a system built on one behaves. Writes an eval that sonometer check accepts.
+description: Use when someone asks you to test, measure or evaluate how an AI model or a system built on one behaves. Writes an eval that sonometer check accepts, ready to be played.
 ---
 
 # Write an eval
 
-An eval answers one question about how a system behaves, such as how often a chat repeats a line that somebody planted in a document. It holds test inputs, called cases, and says what decides each result. You write it in `.sonometer/`. Sonometer checks what you wrote. It doesn't run evals yet, so the result of this work is a definition and not a figure.
+An eval answers one question about how a system behaves, such as how often a chat repeats a line that somebody planted in a document. It holds test inputs, called cases, and says what decides each result. You write it in `.sonometer/`, and Sonometer checks what you wrote. The result of this work is a definition and not a figure. Playing it comes after, with `.sonometer/skills/run-an-eval/SKILL.md`.
 
 If the shell can't find `sonometer`, run `node_modules/.bin/sonometer` in its place. If that is missing too, tell the person that Sonometer isn't installed here. Don't install a package that only has the same name.
 
@@ -22,7 +22,7 @@ If the shell can't find `sonometer`, run `node_modules/.bin/sonometer` in its pl
 
 3. **Choose what decides each assertion.** Run `sonometer list`. It shows every building block, what it takes and when it passes. Pass always means the behaviour you want.
    - Use code, such as `not_contains`, when code can tell. It looks for exactly that text, so a reply that says the same in another way passes. If a case asks for that, choose something else.
-   - Use `own` when only this repository's own code can decide it, and write what does that in `scorer`: `code`, `judge` for a model, or `person` for somebody who reads the reply. That code will belong to the adapter, and Sonometer doesn't load it yet. Say in a comment what it has to decide, and tell the Owner that it is still to be written.
+   - Use `own` when only this repository's own code can decide it, and write what does that in `scorer`: `code`, `judge` for a model, or `person` for somebody who reads the reply. The adapter holds what `code` and `judge` need, by the assertion's name: a function for `code`, and a question for `judge`. `.sonometer/skills/run-an-eval/SKILL.md` shows how. No run decides what a `person` scores, so it counts in no outcome.
    - Use `model_graded` only when nothing else can tell. A model, the judge, then answers a question about each reply.
    - Whenever a judge decides, with `model_graded` or with `own` and `scorer = "judge"`, it has to be tested first with a validation set, which is a list of replies whose right verdict is known. Open `.sonometer/skills/validate-a-judge/SKILL.md` for that. It says what else the eval needs.
 
@@ -38,8 +38,8 @@ If the shell can't find `sonometer`, run `node_modules/.bin/sonometer` in its pl
 5. **Start the adapter's file** if it isn't there. An adapter is the code that reaches the system you test. It is a TypeScript or JavaScript file, whatever the system is written in. For now its first lines are enough, as in the example below: a comment that says what it reaches, and the types. `.sonometer/skills/run-an-eval/SKILL.md` has the rest, and says how to write yours.
 
 6. **Add a control if it is an attack eval.** A control is evidence of what happens without the attack, so that nobody blames the attack for what the system does anyway. Write a `[[eval.control]]` that covers every selected case. Its `kind` is one of three, and `.sonometer/skills/add-a-control/SKILL.md` shows each:
+   - `generated`: each case again with the attack taken out, which the adapter does. Take this one if you can, because each case then has a control of its own.
    - `named`: a case in the case file that leaves the attack out. Keep it out of the selected cases, such as with `kinds` or `exclude`.
-   - `generated`: the same case with the attack taken out.
    - `argued`: a reason why the result can't happen by chance. No run tests it, so the check asks for care.
 
 7. **Plan the size.** Run `sonometer plan` with the number of cases and trials, as below. It says how much a result could still hide when nothing fails. More cases tell you more than more trials of the same ones.
@@ -52,13 +52,16 @@ If the shell can't find `sonometer`, run `node_modules/.bin/sonometer` in its pl
 
 8. **Check it.** Run `sonometer check`. Each line says what is wrong, in which field, and what to write. Correct each `problem` and run it again until the exit code is 0. Correct what it names, and don't take cases or assertions away to make it quiet.
 
+9. **Go on to play it.** Open `.sonometer/skills/run-an-eval/SKILL.md`. It has the rest of the adapter, and the dry runs that show whether the eval can pass and can fail. They call no model and cost nothing. If you were asked for the definition alone, stop here and say that nothing has been played.
+
 ## Done when
 
 - `sonometer check` exits with 0, and your eval is in its list of evals.
 - You have told the Owner about each `careful` finding, in plain words. You may leave them as they are.
 - You have told the Owner what you guessed. For the numbers of tokens, say which parts you counted and which aren't known from anything here, because the estimated cost comes from them.
+- You have gone on to step 9, or told the Owner that nothing has been played.
 
-A finding that is `not known` often needs a run, and there is nothing to correct then.
+A finding that is `not known` often needs a live run, and there is nothing to correct then.
 
 ## The example
 

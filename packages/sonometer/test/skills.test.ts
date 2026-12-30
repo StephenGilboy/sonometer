@@ -8,6 +8,7 @@ import { setup } from "../src/core.ts";
 import type { CheckAnswer } from "../types/answers.d.ts";
 import { ADAPTER, CASES, CHAT, FIELDS, repository } from "./fixtures.ts";
 import { blocks, known, wrongNames } from "./names.ts";
+import { shownFiles, step } from "./playing.ts";
 import { type Files, temporaryFolder, write } from "./repository.ts";
 import { replacedWords } from "./terms.ts";
 
@@ -40,22 +41,6 @@ const names = known(outside, folder);
 const read = (path: string) => readFileSync(join(folder, path), "utf8");
 const skills = readdirSync(join(PACKAGE, "skills"));
 const skill = (name: string) => read(`${SKILLS}/${name}/SKILL.md`);
-
-/** Each file that a skill shows whole: its path in a line of its own, then its text. */
-const shownFiles = (markdown: string): Files =>
-  Object.fromEntries(
-    [...markdown.matchAll(/^`(\S+)`(?:, only its first lines)?\n\n```\w+\n([\s\S]*?)^```$/gm)].map(
-      ([, path, text]) => [path, text ?? ""],
-    ),
-  );
-
-/** One numbered step, by the words it starts with. */
-function step(markdown: string, title: string): string {
-  const steps = markdown.split(/^(?=\d+\. \*\*|## )/m);
-  const found = steps.filter((it) => it.replace(/^\d+\. /, "").startsWith(`**${title}`));
-  assert.equal(found.length, 1, title);
-  return found[0] ?? "";
-}
 
 /** What has to be true at the end, as the skill says it. */
 const done = (name: string): string => skill(name).split("\n## Done when\n")[1] ?? "";
@@ -172,6 +157,7 @@ test("every block that the names test leaves alone is held by a test below", () 
     ...Object.values(shownFiles(skill("write-an-eval"))),
     ...Object.values(shownFiles(skill("validate-a-judge"))),
     ...written("add-a-control", "json"),
+    ...written("add-a-control", "ts"),
     asking,
     ...written("run-an-eval", "ts"),
   ];
@@ -180,7 +166,8 @@ test("every block that the names test leaves alone is held by a test below", () 
   );
   // The adapter of `run-an-eval`, two parts for a prompt's file and one of own code.
   assert.equal(written("run-an-eval", "ts").length, 4);
-  assert.equal(left.length, 9);
+  // One of a control, which `skills-played.test.ts` plays.
+  assert.equal(left.length, 10);
   for (const { text } of left) assert.ok(read.includes(text), text);
 });
 
@@ -394,12 +381,12 @@ test("each control of `add-a-control` alone takes the problem away", (t) => {
     return [/kind = "(.*)"/.exec(control)?.[1], state];
   });
   assert.deepEqual(states, [
-    ["named", "not known"],
     ["generated", "not known"],
+    ["named", "not known"],
     ["argued", "careful"],
   ]);
   const said =
-    "`happens_anyway` is no longer a `problem`. With a named or generated control it is `not known` until a run, and with an argued one it is `careful`.";
+    "`happens_anyway` is no longer a `problem`. With a named or generated control it is `not known` until a live run, and with an argued one it is `careful`.";
   assert.ok(done("add-a-control").includes(said));
 });
 

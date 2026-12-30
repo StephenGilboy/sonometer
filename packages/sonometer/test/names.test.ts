@@ -67,6 +67,7 @@ const NAMES: [kind: string, exists: string[], wrong: string[]][] = [
       "sonometer run --help",
       "--live",
       "--script constant-judge",
+      "--dry --script comply",
     ],
     [
       "sonometer run the-chat --dry",
@@ -86,6 +87,10 @@ const NAMES: [kind: string, exists: string[], wrong: string[]][] = [
       "sonometer run the-chat/planted-text --model scorer=model-b",
       "sonometer run the-chat/planted-text --model target=",
       "sonometer report the-chat/planted-text --run newest",
+      "sonometer run the-chat/planted-text --dry --model target=a --model target=b",
+      "--dry --live",
+      "--live --script comply",
+      "--dry --dry",
       "--script please",
       "--lively",
     ],

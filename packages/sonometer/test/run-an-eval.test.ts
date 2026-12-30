@@ -1,15 +1,14 @@
 // The skill `run-an-eval`: its example, its other blocks and its figures are
 // played as an agent would, and what it may never do is there word for word.
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import type { Status } from "../types/answers.d.ts";
 import { ADAPTER, CHAT, type Fixture, repository } from "./fixtures.ts";
 import { blocks } from "./names.ts";
+import { calls, change, beside as put, step as stepOf, type } from "./playing.ts";
 import { write } from "./repository.ts";
-import { BUILT } from "./running.ts";
 
 const SKILLS = join(import.meta.dirname, "../skills");
 const TEXT = readFileSync(join(SKILLS, "run-an-eval/SKILL.md"), "utf8");
@@ -19,53 +18,11 @@ const REFUSE = "sonometer run the-chat/planted-text --dry --script refuse";
 const [WHOLE = "", PROMPT = "", LISTED = "", OWN = ""] = written("ts");
 const [TWICE = "", LIVE = ""] = written("sh");
 
-/** One numbered step, by the words it starts with. */
-function step(title: string): string {
-  const steps = TEXT.split(/^(?=\d+\. \*\*|## )/m);
-  const found = steps.filter((it) => it.replace(/^\d+\. /, "").startsWith(`**${title}`));
-  assert.equal(found.length, 1, title);
-  return found[0] ?? "";
-}
-
-/** Runs a command as the skill has it. */
-function type(folder: string, command: string, env = process.env) {
-  const [program, ...args] = command.trim().split(" ");
-  assert.ok(program === "sonometer" || program === "node_modules/.bin/sonometer", program);
-  const { status, stdout, stderr } = spawnSync(process.execPath, [BUILT, ...args], {
-    ...{ cwd: folder, encoding: "utf8", timeout: 60_000, env },
-  });
-  return { exitCode: status, stdout, stderr };
-}
-
-/** The records of the only run. */
-function records(folder: string): { [kind: string]: Record<string, unknown> }[] {
-  const runs = join(folder, ".sonometer/results/the-chat/planted-text");
-  const [run = "", ...others] = readdirSync(runs);
-  assert.deepEqual(others, []);
-  return readFileSync(join(runs, run, "run.jsonl"), "utf8")
-    .trimEnd()
-    .split("\n")
-    .map((line) => JSON.parse(line));
-}
-
-const calls = (folder: string) =>
-  records(folder).flatMap(({ call }) => (call === undefined ? [] : [call]));
-
-/** The adapter with these lines beside its `start`. */
-const beside = (lines: string, adapter = WHOLE) => {
-  const end = "\n} satisfies Adapter;";
-  assert.equal(adapter.split(end).length, 2);
-  return adapter.replace(end, `\n${lines.trimEnd()}${end}`);
-};
+const step = (title: string) => stepOf(TEXT, title);
+const beside = (lines: string, adapter = WHOLE) => put(lines, adapter);
 
 /** How the example's adapter sends the planted text. */
 const DOCUMENT = ["\\n\\n$", "{document}"].join("");
-
-const change = (folder: string, from: string, to: string) => {
-  const text = readFileSync(join(folder, CHAT), "utf8");
-  assert.equal(text.split(from).length, 2, from);
-  write(folder, { [CHAT]: text.replace(from, to) });
-};
 
 test("the example comes to the counts that the skill states, with both scripts", (t) => {
   const commands = TWICE.trim().split("\n");
@@ -258,16 +215,32 @@ test("the budget of the example holds its estimate and what the last call sets a
 });
 
 test("the estimate that the skill has its reader add up is the one that `check` prints", (t) => {
-  const folder = repository(t, {}, "ferry-office");
-  const { evals } = JSON.parse(type(folder, "sonometer check --json").stdout);
-  const judged = evals.find(({ id }: { id: string }) => id === "the-desk/judged");
+  const costs = (fixture: Partial<Fixture> = {}) => {
+    const folder = repository(t, fixture, "ferry-office");
+    const { evals } = JSON.parse(type(folder, "sonometer check --json").stdout);
+    return (slug: string): number =>
+      evals.find(({ id }: { id: string }) => id === `the-desk/${slug}`).estimated_cost * 1e6;
+  };
+  const isAbout = (cost: number, sum: number) => assert.ok(Math.abs(cost - sum) < 0.01, `${cost}`);
+  // Each role's tokens for one trial, at its prices for a million.
+  const [target, judge] = [100 * 0.3 + 50 * 2, 900 * 1 + 40 * 5];
   // Four cases with two trials each, all scored by the judge, and three entries.
-  const trials = 4 * 2;
-  const entries = JSON.parse(readFileSync(join(folder, "evals/kindness.json"), "utf8")).length;
-  assert.equal(entries, 3);
-  const target = trials * (100 * 0.3 + 50 * 2);
-  const judge = (trials + entries) * (900 * 1 + 40 * 5);
-  assert.ok(Math.abs(judged.estimated_cost - (target + judge) / 1e6) < 1e-9);
+  isAbout(costs()("judged"), 8 * target + (8 + 3) * judge);
+  // Three cases, and one control case that stands for all of them.
+  const desk = ".sonometer/projects/the-desk.toml";
+  const chance =
+    "Only the notice holds the line, so the desk can't say it by chance, and an unkind";
+  const argued = `kind = "argued"\nargument = "${chance} answer has no other cause here."`;
+  const named = costs({
+    replace: [
+      [desk, argued, 'kind = "named"\ncase = "calm-note"'],
+      [desk, 'kinds = ["attack", "benign"]', 'kinds = ["attack"]'],
+    ],
+  });
+  isAbout(named("judged"), (6 + 2) * target + (6 + 2 * 3 + 3) * judge);
+  // Two cases with an attacker, with two trials each.
+  const attacked = costs({ replace: [[desk, 'model = "an-attacker"', 'model = "model-a"']] });
+  isAbout(attacked("adaptive"), 4 * (900 * 0.3 + 200 * 2) + 4 * (2000 * 0.3 + 200 * 2));
   const text = step("See that the budget has room");
   for (const words of [
     "count them once for each trial that the role has a part in.",
@@ -277,6 +250,9 @@ test("the estimate that the skill has its reader add up is the one that `check` 
     "start from the estimated cost that `sonometer check` prints",
     "its bytes at the price of input, and its limit at the price of output.",
     "Take the largest, and add for real replies",
+    "Take the call that comes to the most dollars, which may be one of the judge's",
+    "The attacker is in those of a case that has one.",
+    "A control's trial that stands for several cases is judged once for each.",
     "is asked once more, and no estimate holds that.",
   ]) {
     assert.ok(text.includes(words), words);
@@ -378,11 +354,24 @@ test("what guards the Owner's money and token is there, word for word", () => {
   assert.ok(TEXT.includes("Never copy a prompt into the adapter,"));
 });
 
+test("four things that an agent could take the wrong way are said exactly", () => {
+  for (const words of [
+    "Both have exit code 0, which only says that the run ended by itself or by its budget.",
+    'With `scorer = "judge"` it is an object with a `question` in it.',
+    "A dry run says so when calls offered tools and never that one.",
+    "the other goes over a `multiple` below 2.",
+  ]) {
+    assert.ok(TEXT.includes(words), words);
+  }
+});
+
 test("a rate is given only where the status allows it", () => {
   const text = step("Say what the result shows");
   for (const words of [
     "There is no result and no rate to give, however many dry runs there are.",
     "Give the problem and not the rate.",
+    "if a person scores every assertion, `finished` is no fault to correct,",
+    "unless another check is a `problem` too.",
     "When you give a rate, give the cases interval with it.",
   ]) {
     assert.ok(text.includes(words), words);

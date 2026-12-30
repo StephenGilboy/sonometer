@@ -26,7 +26,16 @@ It writes these where they are missing:
   AGENTS.md    A line that tells an agent where the skills are
 
 It never changes what is there. It says which files differ from what it would write, and how.
-Run it again at any time.
+Run it again at any time. To get the newer text of a file that nobody here has changed, delete that file and run it again.
+
+What comes after, by the skills in .sonometer/skills/:
+
+  sonometer list, plan and check   Write an eval, and see what is wrong with it
+  sonometer run <eval> --dry       Play it with a script in place of every model
+  sonometer run <eval> --live      Ask real models. Only this one can spend money
+  sonometer report <eval>          Say what a run found
+
+Before a live run, the eval has to be without a problem, and its models have to be Cloudflare's own. Then a person sets an account and a token, reads what the run could cost, and types yes at a terminal. \`sonometer run --help\` has the rest.
 
 Exit code 0: everything is there, or differs and was left as it is.
 Exit code 2: something couldn't be written or compared, and the rest is written. Or an argument is wrong or Sonometer can't read its own skills, and nothing is written.

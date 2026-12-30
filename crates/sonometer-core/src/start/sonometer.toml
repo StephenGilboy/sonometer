@@ -4,8 +4,10 @@ slug = "{slug}"
 name = "{name}"
 
 # Add a price for each model that your evals use, so that `sonometer check` can
-# say what an eval could cost. Read it from the provider's own page. This one is
-# invented. To use it, take off the `# ` in front of each line below.
+# say what an eval could cost. A live run counts with it too, and shows the day in
+# `read_on` before it asks a person for a yes. Read it from the provider's own
+# page. This one is invented. To use it, take off the `# ` in front of each line
+# below.
 
 # [[price]]
 # provider = "example"

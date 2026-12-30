@@ -48,7 +48,7 @@ If the shell can't find `sonometer`, run `node_modules/.bin/sonometer` in its pl
    sonometer plan --cases 6 --trials 4
    ```
 
-   `budget` is the most that a run may spend, so set it above the tokens that all trials take together, with those of a control too. `.sonometer/skills/plan-cases/SKILL.md` has more on both.
+   `budget` is the most that a run may spend, so set it above the tokens that all trials take together, with those of a control too, and leave room for the last call. `.sonometer/skills/plan-cases/SKILL.md` has more on both.
 
 8. **Check it.** Run `sonometer check`. Each line says what is wrong, in which field, and what to write. Correct each `problem` and run it again until the exit code is 0. Correct what it names, and don't take cases or assertions away to make it quiet.
 

@@ -16,13 +16,19 @@ A repository adds Sonometer as a package and keeps its eval definitions in a `.s
 | `sonometer run <eval> --live` | Asks real models at Cloudflare, once a person has read what it could cost and typed yes |
 | `sonometer report <eval>` | Says what a run of an eval found, and how much weight it can bear |
 
-**Before a live run,** all of this has to be true:
+**Before a live run,** `sonometer run --live` sees to it that all of this is true:
 
-- `sonometer check` finds no problem in the eval, and a dry run has shown that the eval can pass and can fail.
+- `sonometer check` finds no problem in the eval.
 - Its models are Cloudflare's own, whose names start with `@cf/`. Sonometer can call no others yet.
-- The definition has a budget with room for the last call, and `.sonometer/sonometer.toml` has prices that somebody read that day.
+- `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` are set, and it runs in a terminal and not in continuous integration.
+- Somebody has read there what the run could cost, and typed yes.
+
+It can't see the rest, so a person makes sure of it:
+
+- A dry run has shown that the eval can pass and can fail, wherever a script can show that.
+- The budget has room for the last call, and the prices in `.sonometer/sonometer.toml` were read that day.
 - A person has read the adapter, because its code runs beside their token.
-- That person has set `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` in a terminal of their own, reads there what the run could cost, and types yes. An agent never does this for them.
+- That person sets the token and types yes. An agent never does either for them.
 
 `sonometer run --help` says the rest, such as why a model that thinks may spend more than its budget.
 

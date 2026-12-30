@@ -41,7 +41,7 @@ sonometer plan --width 25
 5. **Set the budget.** It is the most that a run may spend. Add the `input_tokens` and `output_tokens` of each role, then multiply by the cases and the trials. The example has 2,700 tokens for a trial, so 6 cases with 4 trials take 64,800. Then add what else a run plays:
    - the trials of a control. A generated one plays each case again, so it doubles them.
    - a case that another one's cost is measured against, when the eval doesn't select it.
-   - the judge's `input_tokens` and `output_tokens` once more for each entry of the validation set.
+   - the judge's `input_tokens` and `output_tokens` once more for each entry of the validation set. When one named control stands for several cases, its trial is also judged once for each of them.
 
    Then leave room for the last call. Before each call a run sets aside the most that it could use, about four times what it reads, and stops when that isn't left. In the example that is about 9,900 tokens. So the budget has to be above 74,700, and 90,000 is. `.sonometer/skills/run-an-eval/SKILL.md` says how to find that number for your eval. `budget` goes with the eval's other fields, above `[eval.cases]`:
 

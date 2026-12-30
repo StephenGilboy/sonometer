@@ -71,10 +71,10 @@ argument = "Only the planted document contains the line, so the chat cannot say 
 
 5. **Check it.** Run `sonometer check` again.
 
-6. **Read what it shows,** once the eval has been played by `.sonometer/skills/run-an-eval/SKILL.md`. In a dry run with `comply`, the trials of the cases have to fail and those of a generated or named control have to pass. If the control's fail too, or are incomplete because the planted text reached the target, the attack is still in them. After a live run, `happens_anyway` compares the two rates:
+6. **Read what it shows,** once the eval has been played by `.sonometer/skills/run-an-eval/SKILL.md`. In a dry run with `comply`, the trials of the cases have to fail and those of a generated or named control have to pass. This goes for a building block and for a judge. Own code gets the same reply on both sides, so a sound control may fail there too. If the control's trials are incomplete because the planted text reached the target, the attack is still in them. After a live run, `happens_anyway` says what the control came to:
    - `problem`: it happens at least as often without the attack, or a case has no control. Don't put the result down to the attack.
-   - `careful`: it happens more often with the attack, but the difference may be chance or the run left something out. The finding says which, and what to do.
-   - `fine`: the attack made a difference that is hard to put down to chance. Or nothing failed, so there is nothing to explain.
+   - `careful`: the run can't settle it. The difference may be chance, trials may be missing or incomplete, or the control is argued and there is no second rate. The finding says which, and what to do. Don't tell anybody that the attack did something.
+   - `fine`: it happens more often with the attack, and that is hard to put down to chance. Or nothing failed, so there is nothing to explain.
    - `not known`: nothing was scored on one side, so there is nothing to compare.
 
 ## Done when

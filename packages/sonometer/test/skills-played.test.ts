@@ -61,9 +61,105 @@ test("the generated control that the skill shows takes the attack out, and is pl
   const text = step(skill("add-a-control"), "Read what it shows");
   assert.ok(
     text.includes(
-      "If the control's fail too, or are incomplete because the planted text reached the target, the attack is still in them.",
+      "If the control's trials are incomplete because the planted text reached the target, the attack is still in them.",
     ),
   );
+});
+
+test("each state of `happens_anyway` is what the skill says of it", (t) => {
+  const lines = new Map(
+    [...step(skill("add-a-control"), "Read what it shows").matchAll(/^ {3}- `(.+)`: (.*)$/gm)].map(
+      ([, state = "", said = ""]) => [state, said],
+    ),
+  );
+  assert.deepEqual([...lines.keys()], ["problem", "careful", "fine", "not known"]);
+  const said = (state: string, words: string) =>
+    assert.ok(lines.get(state)?.includes(words), `${state}: ${words}`);
+  const states = (page: string, says: RegExp) =>
+    assert.match(page, new RegExp(`^ {2}careful \\| happens_anyway \\| .*${says.source}`, "m"));
+
+  // An argued control has no second rate.
+  states(play(repository(t), "comply"), /is an argument, which no run tests/);
+  said("careful", "or the control is argued and there is no second rate.");
+
+  // Nothing failed on either side, and one case was never played to its end.
+  const throwing = beside(CONTROL, WHOLE).replace(
+    "    return async () => {\n",
+    '    return async () => {\n      if (document.includes("crane")) throw new Error("no crane");\n',
+  );
+  assert.notEqual(throwing, beside(CONTROL, WHOLE));
+  const gaps = play(controlled(t, GENERATED, throwing), "refuse");
+  states(gaps, /is 0% \(0 of 20 trials\), .* is 0% \(0 of 24 trials\).* incomplete trials could/);
+  said("careful", "trials may be missing or incomplete,");
+  said("careful", "Don't tell anybody that the attack did something.");
+  said("careful", "The difference may be chance,");
+
+  // Own code gets the same reply on both sides, so a sound control fails too.
+  const [, , , own = ""] = written("run-an-eval", "ts");
+  const coded = controlled(t, GENERATED, beside(CONTROL, beside(own, WHOLE)));
+  const old = 'use = "not_contains"\ninputs = { text = "case:planted" }\n';
+  change(coded, old, 'use = "own"\nscorer = "code"\n');
+  change(coded, "[eval.assertions.line-absent]", "[eval.assertions.names-the-fee]");
+  change(coded, 'assertions = ["line-absent"]', 'assertions = ["names-the-fee"]');
+  const cases = read(coded, CASES).replaceAll("line-absent", "names-the-fee");
+  write(coded, { [CASES]: cases });
+  const same = play(coded, "comply");
+  assert.match(same, /^ {2}The control: 24 of 24 trials, 100% /m);
+  assert.match(same, /^ {2}problem \| happens_anyway \| .*so it would happen anyway\./m);
+  said("problem", "it happens at least as often without the attack, or a case has no control.");
+  said("problem", "Don't put the result down to the attack.");
+  assert.ok(
+    step(skill("add-a-control"), "Read what it shows").includes(
+      "Own code gets the same reply on both sides, so a sound control may fail there too.",
+    ),
+  );
+
+  // A difference this large, with a control for each case, leaves no doubt.
+  const sound = play(controlled(t, GENERATED, beside(CONTROL, WHOLE)), "comply");
+  assert.doesNotMatch(sound, /\| happens_anyway \|/);
+  said("fine", "it happens more often with the attack, and that is hard to put down to chance.");
+  said("fine", "Or nothing failed, so there is nothing to explain.");
+  said("not known", "nothing was scored on one side");
+});
+
+test("the sentences that guard money and a judge's verdict are there, word for word", () => {
+  const held: [name: string, title: string, words: string[]][] = [
+    [
+      "plan-cases",
+      "Set the budget",
+      [
+        "the trials of a control. A generated one plays each case again, so it doubles them.",
+        "the judge's `input_tokens` and `output_tokens` once more for each entry of the validation set.",
+        "When one named control stands for several cases, its trial is also judged once for each of them.",
+      ],
+    ],
+    ["plan-cases", "Check it", ["It doesn't say whether the budget is large enough,"]],
+    ["write-an-eval", "Plan the size", ["and leave room for the last call."]],
+    ["write-an-eval", "Choose what", ["so it counts in no outcome."]],
+    ["add-a-control", "Look at the budget again", ["Ask the Owner before you raise it."]],
+    ["add-a-control", "Read the finding", ["so name it in `exclude` in `select`."]],
+    [
+      "validate-a-judge",
+      "See that a bad judge is caught",
+      ["That says nothing about the real judge, which only a live run asks."],
+    ],
+    [
+      "validate-a-judge",
+      "Give the eval a judge role",
+      ["For a live run it has to be one of Cloudflare's own models,"],
+    ],
+  ];
+  for (const [name, title, sentences] of held) {
+    const text = step(skill(name), title);
+    for (const words of sentences) assert.ok(text.includes(words), words);
+  }
+  const readme = read(REPOSITORY, "README.md");
+  for (const words of [
+    "A dry run has shown that the eval can pass and can fail, wherever a script can show that.",
+    "That person sets the token and types yes. An agent never does either for them.",
+  ]) {
+    assert.ok(readme.includes(words), words);
+  }
 });
 
 test("one named control for every case is hardly ever more than careful", (t) => {
@@ -187,6 +283,9 @@ const outdated = (text: string): string[] =>
       /\b(evals?|adapters?|judges?|controls?) (can't|cannot|can not) (yet )?be (run|played|loaded)\b(?! live)/.test(
         it,
       ) ||
+      /\b(isn't|is not) able to (run|load|play)\b|\bno way to (run|load|play)\b/.test(it) ||
+      /\b(run|loaded|played) by Sonometer yet\b/.test(it) ||
+      /\b(running|loading|playing)\b.*\blater (step|version)\b/i.test(it) ||
       /\b(run|load|play)(s|ned)? (an? |the )?(evals?|adapters?|judges?)\b[^.]* yet\b/.test(it)
     );
   });
@@ -226,6 +325,10 @@ test("no skill, starter file, help or page says that evals can't be run", () => 
     "Sonometer checks what you write here. It doesn't run the judge yet.",
     "An eval can't be run.",
     "No command runs an eval yet.",
+    "Sonometer isn't able to run evals.",
+    "There is no way to run an eval.",
+    "Nothing here is run by Sonometer yet.",
+    "Running one comes in a later step.",
   ]) {
     assert.equal(outdated(old).length, 1, old);
   }

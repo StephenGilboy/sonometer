@@ -253,11 +253,12 @@ fn answered(model: &str, text: &str, output: u64) -> CallEnd {
             tool_calls: Vec::new(),
             finish: Recorded::NotRecorded,
         },
-        tokens: Reported {
+        tokens: Box::new(Reported {
             input: 30.into(),
             output: output.into(),
             ..Reported::default()
-        },
+        }),
+        usage: Recorded::NotRecorded,
     }
 }
 

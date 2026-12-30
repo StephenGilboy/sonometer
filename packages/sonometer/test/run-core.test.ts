@@ -90,7 +90,15 @@ test("a reply is mended once, for whoever asked and for the record", (t) => {
         tool_calls: [{ id: "1", name: "look", arguments: HALF }],
         finish: "not recorded",
       },
-      tokens: { input: 3, output: 1, total: null, cached_input: null },
+      tokens: {
+        input: 3,
+        output: 1,
+        total: null,
+        cached_input: null,
+        thinking: null,
+        thinking_shown: 0,
+      },
+      usage: "not recorded",
     },
   };
   const { line, gave } = run.close(end);

@@ -56,12 +56,13 @@ fn answered(model: Option<&str>, input: u64, output: u64) -> CallEnd {
             None => Recorded::NotRecorded,
         },
         reply: reply("Good day."),
-        tokens: Reported {
+        tokens: Box::new(Reported {
             input: input.into(),
             output: output.into(),
             cached_input: 1.into(),
             ..Reported::default()
-        },
+        }),
+        usage: Recorded::NotRecorded,
     }
 }
 
@@ -177,6 +178,94 @@ fn a_call_over_its_bound_stops_the_run_and_keeps_its_answer() {
     assert_eq!(gave, Some(cut(Ended::Error, sentence)));
     let (_, why) = end(run, cut(Ended::Error, sentence));
     assert_eq!(why, Why::Stopped(sentence.into()));
+}
+
+#[test]
+fn a_call_that_may_have_thought_past_the_budget_says_so_and_keeps_its_answer() {
+    let text = asking("Hi", 10);
+    let held = text.len() as u64 + 10;
+    let thought = |shown| {
+        let mut end = answered(None, 3, 5);
+        if let CallEnd::Answered { tokens, usage, .. } = &mut end {
+            tokens.thinking_shown = shown;
+            *usage = Recorded::Recorded("{}".into());
+        }
+        end
+    };
+    // What it showed is recorded without a word from the provider too.
+    let mut silent = thought(7);
+    if let CallEnd::Answered { usage, .. } = &mut silent {
+        *usage = Recorded::NotRecorded;
+    }
+    let (_, line, _) = call(open_trial(&[]), 1, text.clone(), |_| silent.clone());
+    let its = recorded(line);
+    assert_eq!(
+        (its.usage, its.thinking_shown),
+        (Recorded::NotRecorded, Recorded::Recorded(7))
+    );
+    let sentence = "A call may have used more than was left of the budget, because the model thought before it answered and the provider didn't say clearly how much. So the run may have spent more than its budget.";
+    // Its output of 5 is under the limit of 10, so 7 more is 2 past what was held.
+    for (left, shown, may_be_over) in [(held + 2, 7, false), (held + 1, 7, true), (held, 0, false)]
+    {
+        let run = open_trial(&[tokens(left)]);
+        let (run, line, gave) = call(run, 1, text.clone(), |_| thought(shown));
+        assert!(matches!(gave, Gave::Reply { .. }));
+        let its = recorded(line);
+        assert_eq!(its.thinking_shown, Recorded::Recorded(shown));
+        assert_eq!(its.usage, Recorded::Recorded("{}".into()));
+        assert_eq!(its.went_wrong.is_some(), may_be_over);
+        if may_be_over {
+            assert_eq!(its.went_wrong.as_deref(), Some(sentence));
+            let finished = (Ended::Finished, "It was over.".into());
+            let (run, _) = run.played(played(&["Good day.".into()], finished)).sure();
+            let mut run = run;
+            let why = loop {
+                match run.next(NOW).sure() {
+                    (_, Next::End { line, .. }) => break line,
+                    (next, Next::Write { .. }) => run = next,
+                    _ => unreachable!("nothing more is played"),
+                }
+            };
+            assert!(why.contains(sentence));
+        }
+    }
+}
+
+#[test]
+fn a_budget_that_may_have_been_passed_is_said_whatever_else_ended_the_run() {
+    let text = asking("Hi", 10);
+    let held = text.len() as u64 + 10;
+    let may_be = "A call may have used more than was left of the budget, because the model thought before it answered and the provider didn't say clearly how much. So the run may have spent more than its budget.";
+    let is_over = "A call used more than its text allows, so the budget can't be held any longer.";
+    let other = "The provider answered with the model `model-b`, and the run asked for `model-a`.";
+    let end_with = |model, shown: u64, output| {
+        let mut end = answered(Some(model), 3, output);
+        if let CallEnd::Answered { tokens, .. } = &mut end {
+            tokens.thinking_shown = shown;
+        }
+        end
+    };
+    for (shown, output, over) in [(9000, 1, may_be), (0, 1000, is_over)] {
+        // Another model is the reason, and a trial hears only of that.
+        let run = open_trial(&[tokens(held)]);
+        let (run, line, gave) = call(run, 1, text.clone(), |_| end_with("model-b", shown, output));
+        let by = cut(Ended::Error, other);
+        assert_eq!(gave, Gave::Cut(by.clone()));
+        let wrong = format!("{other} {over}");
+        assert_eq!(recorded(line).went_wrong, Some(wrong));
+        assert_eq!(end(run, by).1, Why::Stopped(other.into()));
+
+        // A Ctrl-C while the call is open.
+        let run = open_trial(&[tokens(held)]);
+        let (run, _) = run.open(1, text.clone()).sure();
+        let (run, by) = run.interrupt();
+        let (run, closed) = run.close(end_with("model-a", shown, output)).sure();
+        assert_eq!(
+            recorded(Some(closed.line)).went_wrong.as_deref(),
+            Some(over)
+        );
+        assert_eq!(end(run, by).1, Why::Interrupted);
+    }
 }
 
 #[test]

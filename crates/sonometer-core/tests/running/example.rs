@@ -110,6 +110,10 @@ fn each_script_gives_the_counts_that_were_worked_out() {
         let five =
             "Five calls in a row had no answer, and each of them may have been charged in full.";
         assert_eq!(*why(&run), Why::Stopped(five.into()), "{script}");
+        // Each keeps the reason of its own, the fifth too.
+        let mut calls = run.records.calls.iter().map(|it| &it.went_wrong);
+        let first = calls.next().sure();
+        assert!(first.is_some() && calls.all(|it| it == first), "{script}");
     }
 }
 

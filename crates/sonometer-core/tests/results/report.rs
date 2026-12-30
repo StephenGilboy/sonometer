@@ -425,6 +425,8 @@ fn the_figures_are_those_with_the_prices_of_today() {
             output: 0,
             cached_input: Recorded(0),
         }),
+        usage: NotRecorded,
+        thinking_shown: NotRecorded,
         held: 1,
         went_wrong: None,
     };
@@ -639,6 +641,8 @@ fn full_of_quicksand() -> Records {
             finish: Recorded(word()),
         }),
         tokens: NotRecorded,
+        usage: NotRecorded,
+        thinking_shown: NotRecorded,
         held: 1,
         went_wrong: Some(word()),
     };

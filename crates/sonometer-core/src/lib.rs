@@ -13,6 +13,7 @@ pub mod list;
 pub mod plan;
 mod project;
 pub mod prompts;
+pub mod provider;
 pub mod reached;
 pub mod records;
 pub mod repository;

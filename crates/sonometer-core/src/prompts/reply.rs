@@ -201,6 +201,15 @@ fn object<T: for<'de> Deserialize<'de>>(reply: &str) -> Option<T> {
     is_object.then(|| serde_json::from_str(object).ok())?
 }
 
+/// Whether a whole object begins at the first brace, whatever stands around it.
+pub(crate) fn has_a_whole_object(reply: &str) -> bool {
+    let Some(at) = reply.find('{') else {
+        return false;
+    };
+    let mut found = serde_json::Deserializer::from_str(&reply[at..]).into_iter::<Value>();
+    found.next().is_some_and(|it| it.is_ok())
+}
+
 /// What a fence holds, or the text itself when it has none.
 fn out_of_its_fence(text: &str) -> Option<&str> {
     let Some(fenced) = text.strip_prefix("```") else {

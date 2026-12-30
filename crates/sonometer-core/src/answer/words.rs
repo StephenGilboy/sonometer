@@ -5,9 +5,10 @@ use super::report::Beside;
 use crate::budget::{Rates, Stop};
 use crate::catalogue::Scorer;
 use crate::fields::listed;
-use crate::prompts::{JudgeResult, Unusable, judge_results, other_model};
+use crate::prompts::{JudgeResult, Unusable, has_a_whole_object, judge_results, other_model};
 use crate::records::{
-    Call, CameBack, JudgeValidation, Models, Part, Recorded, Records, Stopping, Why, Within,
+    Call, CameBack, JudgeValidation, ModelReply, Models, Part, Recorded, Records, Stopping, Why,
+    Within,
 };
 use crate::repository::{Exception, Prices};
 use crate::results::{Comparison, Figures, Found, NotScored, SignTest};
@@ -385,16 +386,22 @@ fn named_misses(records: &Records, assertion: &str) -> String {
 }
 
 /// Whether the judge gave no verdict only because each of its answers to this
-/// entry reached its limit before it was whole. An answer that could be read, or
-/// that ended by itself, says something about the judge.
+/// entry reached its limit before it was whole. An answer that could be read,
+/// that holds a whole object or that ended by itself says something about the
+/// judge.
 pub(crate) fn was_cut_off(records: &Records, of: &JudgeValidation) -> bool {
     let within = Within::Validation { entry: of.entry };
     let calls = records.calls.iter().filter(|it| it.within == within);
     let is_cut = |call: &Call| {
-        let is_whole = call.went_wrong.as_deref() != Some(Unusable::NotTheObject.sentence());
-        !is_whole
+        // What it may have spent can stand after that.
+        let sentence = Unusable::NotTheObject.sentence();
+        let is_none = call.went_wrong.as_deref();
+        let is_none = is_none.is_some_and(|it| it.starts_with(sentence));
+        let has_object = |reply: &ModelReply| matches!(&reply.text, Recorded::Recorded(text) if has_a_whole_object(text));
+        is_none
             && matches!(&call.reply, Recorded::Recorded(reply)
-                if matches!(&reply.finish, Recorded::Recorded(why) if why == "length"))
+                if !has_object(reply)
+                    && matches!(&reply.finish, Recorded::Recorded(why) if why == "length"))
     };
     let mut cut = calls.map(is_cut).peekable();
     of.verdict == Recorded::NotRecorded && cut.peek().is_some() && cut.all(|is_cut| is_cut)
@@ -417,7 +424,23 @@ pub(crate) fn cut_off_sentence(count: usize, missed: usize) -> String {
     )
 }
 
+/// Why the run ended, and that it may have spent more than its budget, whatever
+/// the reason was.
 fn ended(records: &Records, figures: &Figures) -> String {
+    let why = why_ended(records, figures);
+    let is_told = |call: &Call, sentence: &str| {
+        let wrong = call.went_wrong.as_deref();
+        wrong.is_some_and(|it| it.ends_with(sentence))
+    };
+    let mut over = Stop::OVER.into_iter().map(Stop::sentence);
+    let over = over.find(|it| records.calls.iter().any(|call| is_told(call, it)));
+    match over {
+        Some(over) if !why.ends_with(over) => format!("{why} {over}"),
+        _ => why,
+    }
+}
+
+fn why_ended(records: &Records, figures: &Figures) -> String {
     match records.end.as_ref().map(|end| &end.why) {
         // Only `until_reached` ends so with trials that are missing.
         Some(Why::Done) if matches!(figures.eval.counts.missing, Recorded::Recorded(missing) if missing > 0) => {
@@ -437,7 +460,12 @@ fn ended(records: &Records, figures: &Figures) -> String {
 /// Why a run was stopped. The recorded sentence is shown only when Sonometer
 /// worded all of it.
 fn stopped(records: &Records, sentence: &str) -> String {
-    let own = [Stop::OverItsBound, Stop::NoAnswers, Stop::RoleNotNamed];
+    let own = [
+        Stop::OverItsBound,
+        Stop::MayBeOver,
+        Stop::NoAnswers,
+        Stop::RoleNotNamed,
+    ];
     if own.iter().any(|it| it.sentence() == sentence) || is_of_the_schedule(records, sentence) {
         return format!("It was stopped: {sentence}");
     }

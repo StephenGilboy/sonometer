@@ -73,6 +73,8 @@ fn reference_trials(written: Written) -> Written {
                     came_back: CameBack::Answered,
                     reply: NotRecorded,
                     tokens,
+                    usage: NotRecorded,
+                    thinking_shown: NotRecorded,
                     held: 200,
                     went_wrong: None,
                 }))

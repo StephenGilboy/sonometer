@@ -1,0 +1,69 @@
+# Part 2 of 3: `run-an-eval`, and a real adapter in the complete example. Both findings that blocked are taken, and what is left is small.
+story = "CLI-0012"
+kind = "code"
+round = 2
+pull_request = 110
+commit = "725e53f1495cbe95442c50182eecf3816a57359e"
+verdict = "approve"
+reviewed_on = 2026-12-30
+# Each was one change, run against the tests of `run-an-eval`, `names` and `skills`.
+broke = [
+  "\"No rate to give\" is taken out of \"Not run yet\", the rate is asked for with \"Can't conclude\", and \"Whatever the status\" is back, one at a time: a rate is given only where the status allows it",
+  "The validation set is left out of the estimate, and the two prices of the last call are swapped, one at a time: the estimate that the skill has its reader add up is the one that `check` prints",
+  "The token gets every permission, the Owner isn't told to read the adapter, and the Owner's command is `sonometer` alone, one at a time: what guards the Owner's money and token is there, word for word",
+  "\"A `multiple` below 2 is passed\" is back: a cost and a person's score are no fault where the skill says that no script decides",
+  "The names test lets an option be there twice, lets `--model` be there only once, asks for no option that is needed, takes options of two lines together, and checks no command without an eval, one at a time: a name that exists is accepted, and one that doesn't is caught",
+  "The attacker, or the control that stands for several cases, is left out of the estimate, one at a time: NO TEST FAILED. See the fourth finding",
+  "The old words are back for the exit code, for the judge's question and for `looks_up`, and what step 8 says of a person's score is taken out, one at a time: NO TEST FAILED. The same finding",
+  "The names test takes `--help` with any option: NO TEST FAILED. It does no harm, because the program answers `--help` and passes over the rest",
+]
+not_checked = [
+  "Any answer of a model or of Cloudflare. No live run was started, so what the skill says of a live run was read in the code and not seen.",
+  "How an agent that is new to it reads the text. No newcomer session was started.",
+  "macOS and Windows.",
+]
+
+# What was asked, and what I found. "Tried" means with the command as built from this commit, on copies of the two fixtures.
+#
+# 1. The findings that blocked. Step 8 gives no rate with "Not run yet" or "Can't conclude", and asks for the interval only beside a rate. Step 6 counts
+#    by role, with the validation set, the controls and the reference cases.
+# 2. The way to add up an estimate is true. I followed its words and compared the sum with `check`, and with the calls of dry runs:
+#    - `the-desk/judged` with a named control that stands for three cases: 8 trials for the target and 15 times for the judge, $0.01754, as `check` says.
+#      The judge was asked 6 times for the control's 2 trials.
+#    - `the-desk/adaptive`, with an attacker: $0.00908, the same. `the-desk/cost`, with a reference case: $0.00078, the same.
+#    - `the-desk/judged` as it is: $0.01314, the same, and the judge was asked 11 times.
+#    With a budget in `usd`, one word is missing for which call to take: the first finding.
+# 3. The seven smaller findings of round 1 are all taken: the start from the estimated cost, a line for each assertion, a person's score in steps 5, 7
+#    and 8, the Owner's command and its folder, the options that go together, the four sentences, and the sentences that guard money and the token.
+# 4. `goTogether` refused no real command of the 12 that I tried, with every line of every usage among them. It lets two kinds by: the third finding.
+# 5. I read the skill once in full. No line of it contradicts another, but for one half of a sentence in step 8: the second finding.
+#
+# `pnpm verify` passed on this commit in my own session, and `check` is green on it.
+# The gate, the Intent and the licences are left alone, no rule about evals is in TypeScript, and nothing private is in the diff.
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/skills/run-an-eval/SKILL.md, step 6, \"Then add the last call\", with a budget in `usd`"
+what = """
+Which call to take is said just above: the largest `held`. That is in tokens, also when the budget is in dollars. The call with the most tokens needn't be the one that costs the most.
+Worked out with the prices of the ferry office: a target that sends 8,000 bytes sets aside 8,200 tokens, which is $0.0028. Its judge sets aside 2,651 tokens, which is $0.0047, and it is the judge that is asked last. The room is then $0.0019 short. The step's own advice to leave some room above the two may cover it."""
+fix = "Say that with a budget in `usd` it is the call that comes to the most dollars, which may be the judge's."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/skills/run-an-eval/SKILL.md, step 8, \"If a person scores every assertion there is nothing to correct, and another run would end the same.\""
+what = """
+That is so when `finished` is the only `problem`. Another one can stand beside it. Tried, the example with `scorer = "person"` and an adapter that leaves the planted text out: `saw_it` and `finished` are both a `problem`. The skill then says that there is nothing to correct, and points the Owner to replies in which the attack was never tried."""
+fix = "Say that when a person scores every assertion, `finished` is no fault to correct, and that any other `problem` still is."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/test/names.ts, `goTogether` and `exists`"
+what = "Two kinds of what the program refuses are still accepted. `sonometer run the-chat/planted-text --dry --model target=a --model target=b` names one role twice. And options that stand without their command aren't held to go together: `--dry --live`, `--live --script comply` and `--dry --dry` all pass as code formatting in a sentence. No skill has either today."
+fix = "Hold each role to once, and let `exists` ask `goTogether` for options alone too, without what a usage needs."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/test/run-an-eval.test.ts"
+what = "Some of the corrected sentences are held by no test, and the mistakes of round 1 can come back unseen: the exit code of a run that its budget ended, the judge's question as an object, when a dry run speaks of `looks_up`, and a person's score in step 8. The same goes for the sentences of step 6 on the attacker and on a control that stands for several cases. The new test of the estimate plays an eval that has neither."
+fix = "Add those sentences to the lists that are there. For the estimate, an eval with a named control and one with an attacker would hold them with figures."

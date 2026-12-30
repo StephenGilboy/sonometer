@@ -1,0 +1,116 @@
+# Part 2 of 3: `run-an-eval`, and a real adapter in the complete example. Two findings block, and each is a sentence or two in the skill.
+story = "CLI-0012"
+kind = "code"
+round = 1
+pull_request = 110
+commit = "3961ad5865251a2aa33bb9ebc246d27825fdd96e"
+verdict = "changes"
+reviewed_on = 2026-12-30
+# Each was one change, run against the tests of `run-an-eval`, `names` and `skills`. The last one was run against those of `running`.
+broke = [
+  "The skill's counts of `comply` are turned round: the example comes to the counts that the skill states, with both scripts",
+  "An agent types the answer for the Owner: the three things to keep to are there, word for word",
+  "The report, and not the transcripts, may hold private text: the same test",
+  "The example's limit on output is 500 in the skill alone: the example is the complete example, and passes in a new repository",
+  "The fixture's adapter sends \"undefined\" for a case with nothing planted: the same test",
+  "The estimate in tokens has another figure: the budget of the example holds its estimate and what the last call sets aside",
+  "`--dry` stands beside `--live` in the Owner's command: each thing that a live run lacks has its words in the step that hands it over, and one more",
+  "The adapter takes its types with `import { type Adapter }`: the example is the complete example, and passes in a new repository, and two more",
+  "An invented name of a part of the adapter, a field of `run.jsonl` and a script, one at a time: a skill names only what exists, and no word that the glossary has replaced",
+  "The names test takes any option, any eval or any script, one at a time: a name that exists is accepted, and one that doesn't is caught",
+  "The names test doesn't read the contract, or what a live run needs, one at a time: the same test and one more",
+  "A trial that ended one turn short counts as one that played every turn: a_name_that_a_turn_after_the_end_could_offer_is_not_called_wrong_for_sure",
+  "With `Can't conclude`, the skill says to give the rate: NO TEST FAILED. See the first finding",
+  "The Owner isn't told to read the adapter, or of the gateway's log, or gets a token with every permission, one at a time: NO TEST FAILED. See the last finding",
+  "`Take the largest` is the smallest, `usd` is counted at the cheapest price, a prompt is copied, own code returns a `pass` of false before the end, one at a time: NO TEST FAILED. The same finding",
+]
+not_checked = [
+  "Any answer of a model or of Cloudflare. I started `--live` only to see it refused, with `CI` set, no terminal, and no sign-in or an invented one. So what the skill says of the question, of a typed line and of a live run's status was read in the code and not seen.",
+  "How an agent that is new to it reads the text. No newcomer session was started.",
+  "macOS and Windows.",
+]
+
+# What was asked, and what I found. "Tried" means with the command as built from this commit, in a kit or on copies of the two fixtures.
+#
+# 1. I followed the skill in a kit, with the files that the two skills show. It loads and plays, and gives the counts that it states. What it says of
+#    tools, own code, `cost`, `saw_it`, both extra scripts, `held` and `report` is so, but for the findings below. No step is missing.
+# 2. Nothing in it can be read as leave to start a live run, to type the answer or to ask for the token. That stands in the rules, in step 7 and at the
+#    end, and covers a terminal that the agent controls and a token that it finds. What a dry run is worth is told as plainly, but for one sentence of
+#    step 8: the first finding.
+# 3. The rule for the budget holds for the target and its controls, and is far above what is needed in `usd`. For a judge it leaves something out: the
+#    second finding.
+# 4. The names test caught every invented name that I tried, and refused no real one that a skill needs. It takes options together that the program
+#    refuses: the seventh finding.
+# 5. The example's adapter asks once and gives one reply in each of 24 trials, with the limit of 300 that the definition counts. A case with nothing
+#    planted sends no "undefined".
+# 6. Findings 1 and 2 of CLI-0012-plan-2.toml are taken: `cost` and `scorer = "person"` are named, with a test for each, and the words for a variable
+#    of the wrong form are held. The notes claim no more for that test than it does. Both of CLI-0012-code-1.toml are taken too: the sentence, the
+#    comment, the three ways in the skill, and a case of three turns whose test now fails with the change that went unnoticed.
+# 7. Acceptance 1 and 5 are met, and 4 and 6 for this skill. The rest of 4 and 6, and lines 2 and 3, are for part 3.
+#
+# `pnpm verify` passed on this commit in my own session. `check` was still running on it when I wrote this.
+# The gate, the Intent and the licences are left alone, no rule about evals is in TypeScript, and nothing private is in the diff.
+
+[[finding]]
+blocking = true
+where = "packages/sonometer/skills/run-an-eval/SKILL.md, step 8, \"Whatever the status, give the cases interval with the rate.\""
+what = """
+It takes back what the list above it says. With "Can't conclude" the list says to give the problem and not the rate, and with "Not run yet" there is no live run, so the only rate at hand is that of a dry run. A report prints a rate and its interval for both. An agent that follows the later and stronger sentence gives the Owner a figure that the status says not to use, or one that a script made.
+No test holds either sentence: with "Give the rate." in the line on "Can't conclude", all of them pass."""
+fix = "Say \"When you give a rate, give the cases interval with it.\" Let a test hold that the rate isn't given with \"Can't conclude\" and that there is none with \"Not run yet\"."
+
+[[finding]]
+blocking = true
+where = "packages/sonometer/skills/run-an-eval/SKILL.md, step 6, \"the estimate of every trial, with those of the controls and what the judge and the attacker use\""
+what = """
+Before its first trial, a run asks the judge about each entry of the validation set. That is in no trial, and the step doesn't name it. Nor does it say how to come to an estimate in tokens, and `sonometer check` gives one only in US dollars. The one way that a skill shows today, in `plan-cases`, is the tokens of each role times the cases and the trials.
+For `the-desk/judged` of the ferry office that is 8 x 1,090 = 8,720 tokens. The program counts 11,540, because the judge is asked 11 times: tried, `check` says $0.01314, which is 11 times and not 8. With a set of 40 entries the judge would take more for those than for its trials. A budget set by this step is then short, and the run stops near its end, with the money spent and "Can't conclude"."""
+fix = "Name the validation set here, once for each entry, and once for each assertion that a judge scores in a trial. Name the reference cases too, which are played beside the selected ones. Say that a judge or an attacker whose answer can't be used is asked once more, which no estimate holds. A test can hold the step's sum for the ferry office against the estimate of `check`."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/skills/run-an-eval/SKILL.md, step 6, \"count both at the price of the dearest model\""
+what = "A model has two prices, so this doesn't say which. At the dearest price of all, as the plan has it, the example would need $0.1494. Tried with texts of the size that it counts: $0.0352 is enough, which is the $0.03168 of `check` and $0.0035 for the last call. The rule is safe, but it asks the Owner to allow four times what the run needs."
+fix = "With a budget in `usd`, start from the estimated cost that `sonometer check` prints, which has every role, control and entry in it. Add the last call: its bytes at the price of input and its limit at the price of output."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/skills/run-an-eval/SKILL.md, step 5, the counts when an eval has more than one assertion"
+what = """
+The step speaks of trials, and a trial fails with any of its assertions. Tried, the example with `not_contains` and the own code that the skill shows: 24 failed under both scripts, though `not_contains` told them apart, 0 and 24. "Every trial has to fail with `comply` and pass with `refuse`" can't be met there, and the counts of the trials would look the same if `not_contains` were wrong.
+With `not_contains` and `scorer = "person"`, it isn't so that `finished` is a `problem`. Tried: 0 and 24 passed, no problem, and only a line at the end says that a person's part counts in no outcome."""
+fix = "Say that with several assertions the report has a part \"By assertion\", and that each is judged by its own line there. Say that `finished` is a `problem` only when a person scores all of them, and that otherwise the rate leaves the person's part out."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/skills/run-an-eval/SKILL.md, steps 5, 7 and 8, on `scorer = \"person\"`"
+what = "Sonometer takes no verdict from a person. So a live run of an eval that only a person scores always ends as \"Can't conclude\", however well it goes. Step 7 doesn't tell the Owner so before they pay, and step 8 then says to correct the problem and ask about another run, which would cost the same and end the same."
+fix = "In step 7, tell the Owner that such a run gives replies to read and no rate. In step 8, leave this one out of \"Correct it\"."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/skills/run-an-eval/SKILL.md, step 7, the command for the Owner"
+what = "Tried in a kit: in a shell of one's own, `sonometer` isn't found, because it is installed in the repository only. The advice for that stands at the top and is for the agent. The step has no word on it for the Owner, nor on the folder to type it in, and the command is the one thing that this work leaves them."
+fix = "Say to give the Owner the command as it works in their shell, such as `node_modules/.bin/sonometer`, and that it is typed at the repository's root."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/test/names.ts, `isCommand` and `areOptions`"
+what = "Each option is held to its command, but not what goes together. These are accepted, and the program refuses each: `sonometer run the-chat/planted-text --dry --live`, the same with `--live --script comply`, with `--dry` twice, and with neither `--dry` nor `--live`. The skill has none of them today."
+fix = "Refuse an option that is there twice, but for `--model`. For `run`, take one of the two lines of its usage, which its help already has."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/skills/run-an-eval/SKILL.md, four sentences"
+what = """
+- "Both have exit code 0, which only says that the run ended by itself." Tried with a small budget: a run that its budget ended has 0 too, with 10 of 24 trials incomplete. The help says "by itself or by its budget".
+- "a `multiple` below 2 is passed": in this skill, to pass is what a trial does when all is well. Here it means the opposite.
+- "With `scorer = "judge"` it is a `question`." Tried with the question as a text: the adapter is refused. It has to be an object with `question` in it.
+- "A dry run says so when no call offered that tool." Tried with an adapter that offers no tool at all: nothing is said."""
+fix = "Say \"by itself or by its budget\", \"the trial goes over a `multiple` below 2\", \"an object with a `question`\", and \"when calls offered tools and never that one\"."
+
+[[finding]]
+blocking = false
+where = "packages/sonometer/test/run-an-eval.test.ts, the step that hands the live run over"
+what = "The test holds what the program says is missing. What only the skill can say isn't held: that the Owner reads the adapter first, the token made for Workers AI alone, a model that thinks, the gateway's log. Each can be taken out or turned round, and nothing fails. These guard money and a token, so they are worth as much as the three sentences that are held. The same goes for \"Take the largest\" in step 6."
+fix = "Hold those sentences as the test for the three things to keep to does."

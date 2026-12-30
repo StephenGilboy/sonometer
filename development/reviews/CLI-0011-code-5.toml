@@ -1,0 +1,79 @@
+# Part 3 of 5, round 1. Nothing blocks. Nothing here overspends, leaks or misleads, and the open findings are small.
+story = "CLI-0011"
+kind = "code"
+round = 5
+pull_request = 105
+commit = "f3edb550494e36d650dc5b6b9a9b6ff17f3b8ed3"
+verdict = "approve"
+reviewed_on = 2026-12-30
+# 41 changes to the core, each made alone in a copy, against `running`, `run`, `provider`, `results`, `cost`, `budget`, `repository` and `start`.
+broke = [
+  "NOT NOTICED: the price of input left out of `dearest`. See the second finding",
+  "NOT NOTICED: only the trials of the eval's own cases counted in `question`, without those of controls and reference cases. See the second finding",
+  "what is sent, held and recorded (7): the judge under the target's model, the target under the judge's, the attacker under the judge's, the target's request in the form that `ask` takes, the judge's call looked up by that form, one byte fewer held, another limit on output: `a_live_run_goes_as_a_dry_one_with_the_same_answers`, `each_call_is_held_at_its_bytes_and_its_most_output`",
+  "dry and live mixed up (4): a dry run with something to send, a live one that looks for a script's tool, or is recorded as a script, what is left told in a dry run: `a_live_run_has_no_script_and_a_dry_one_sends_nothing`, `a_live_run_goes_as_a_dry_one_with_the_same_answers`",
+  "what is left (3): never passed, only half of the spent counted, dollars not turned back: `what_is_left_is_told_in_the_unit_of_the_budget`",
+  "gaps (10): the start passes over them, the models of the definition, any provider, `CI` as 0 allowed or as nothing refused, the two terminals swapped, the account in place of the token, gaps lost beside a reason, the exit code of a live and of a dry run: `each_gap_has_a_sentence_and_all_of_them_are_told_at_once`, `gaps_stand_beside_whatever_else_stops_a_run`, `a_problem_in_the_eval_stops_it`",
+  "the question (10): the estimate by the models of the definition, input and output swapped, a role left out, the cheapest price, no output or no cached input in it, a missing price passed over, the newest day, another row's day, a budget in dollars told twice: `the_question_goes_by_the_models_of_this_run`, and tests of `cost` and `repository`",
+  "refused.rs (5): `\\r` not undone, a blocked prompt not seen at the top, or asked before the six codes, the number always named, the first code always named: `a_code_after_an_escaped_line_break_is_seen`, `a_text_that_a_gateway_blocked_is_told_as_that`, `what_may_have_been_charged_is_never_a_refusal`, `a_number_that_looks_like_a_code_is_not_named_beside_a_real_one`",
+]
+not_checked = [
+  "Any answer of Cloudflare. No model and no address of its API was called, and no sign-in was tried.",
+  "The text of the question. It isn't in this commit. I read the draft of part 5 that the builder has ready and put the core's answer into it. See the third finding. The review of part 5 has to look at the final one.",
+  "`pnpm verify` to its end in my own session. Every test that had run by then had passed, and `scripts/verify.test.mjs` was still going. `check` is green on this commit.",
+  "Windows and macOS.",
+]
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/run/before.rs:98 and crates/sonometer-core/src/run/live.rs:68"
+what = """
+Part 5, which shows the gaps. The story wants every gap told at once, and in two cases some wait for the next try. Nothing starts and nothing is spent.
+1. When `check` finds a problem, the reasons of a dry run aren't looked for. Tried: a blank `question`, a budget in US dollars and a model with no price. Only the blank question is told. The missing price is a gap that the story names. A faulty `--model` is kept back in the same way.
+2. When `--model` is faulty, no gap of any model is told. Tried: `--model target`, with the provider `example` for the attacker and `other/judge` for the judge. Only the fault in `--model` is told. Yet `--model` never changes a provider, and it leaves the other roles alone."""
+fix = "In a live run, look for the reasons that can be told beside the findings too, or at least for the missing prices and the faults in `--model`. When `--model` is faulty, still tell the providers and the models of the roles that it doesn't name. A test for each."
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/cost/mod.rs:71, `dearest`, and crates/sonometer-core/src/run/live.rs:145, `trials`"
+what = """
+Part 4, or the next change here. Two numbers that a person decides by are right today, and no test holds them.
+1. In every test the dearest price is one for output or for cached input. With the price of input left out, all of them pass.
+2. The eval in the test has no control that is played and no reference case. With only the trials of its own cases counted, all tests pass, and the question would then say too few."""
+fix = "One model whose input is dearer than its output. One question for an eval with a control that is played and an unselected reference case."
+
+[[finding]]
+blocking = false
+where = "development/plans/CLI-0011.md:103, and the question in part 5"
+what = """
+Part 5. The plan puts the two sentences on the budget into this part, and the core gives only the numbers. That can stay, but the notes don't name it as a difference. The draft of part 5 has the sentences, and they are true. Two things in them are hard for someone who is new to this:
+1. "unless a single last call uses more than its text allows" doesn't say what a text allows.
+2. A budget in US dollars is only as good as the prices in the file. If Cloudflare charges more by now, the run spends more than the budget and doesn't notice. "Check that it still holds" doesn't say that this is at stake."""
+fix = "Name the difference in the notes. For the first, something like: \"Before each call, Sonometer sets aside the most that the call should be able to use, by the length of its text and its limit on output. Only a last call that uses more than that can pass the budget.\" For the second, with a budget in US dollars: \"Sonometer counts with these prices, so if they have gone up, the run spends more than this.\""
+
+[[finding]]
+blocking = false
+where = "crates/sonometer-core/src/provider/refused.rs:178, `in_words`"
+what = "Part 4, and it hardly matters. A line break that is written as `\\\\u000a` in JSON that is itself a text in JSON still hides the code after it: `{\"message\":\"{\\\"error\\\":\\\"x\\\\u000a2017: y\\\"}\"}` under 403 is a refusal and frees the bound. No page shows such an answer. `\\n`, `\\r` and `\\t` are seen now."
+fix = "Undo `\\u` with its four digits as well, or leave it and say so in the notes."
+
+# The points to attack:
+#
+# 1. The bytes. `Run::sent` makes one text, which is held, recorded and given by `sending`, for all three roles. Also tried with signs
+#    outside ASCII, control signs, tool calls, an empty list of tools, a large number and a `max_tokens` inside
+#    `chat_template_kwargs`: the three texts were the same, and what was held was its bytes and the limit.
+# 2. The gaps. Every one that the story names has its sentence, and `Run::start` refuses each too. The first finding is what is left.
+# 3. The numbers go by the models of the run, also after `--model`. A newer price of the same model is the one that counts. A missing
+#    price gives no amount in place of a low one.
+# 4. The text: the third finding.
+# 5. Refusals. The changes only add to what keeps its bound, and nothing that was kept before is freed. A balance of 2005 cents names
+#    code 2052 and that number.
+# 6. Dry runs. `main` at b2b2972 beside this commit, all seven evals of both examples with all seven scripts, 49 in all. The exit code,
+#    what is printed, `report.json` and `run.jsonl` are the same but for times and ids. 11 are scripts that don't fit the eval, and both
+#    refuse them.
+#
+# CLI-0011-code-4.toml: all five findings are settled. The fourth finding here is a rest of its third. The one on `usage` of
+# CLI-0011-code-3.toml stays for part 4.
+#
+# In provider.rs two bodies moved to a test of their own, because the sentence now names the code that stands in its place. They still
+# keep the bound. No test was weakened, no dependency is new, and nothing private is in the diff.

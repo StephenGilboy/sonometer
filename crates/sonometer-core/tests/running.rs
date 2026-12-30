@@ -11,6 +11,8 @@ mod example;
 mod harbour_desk;
 #[path = "running/judging.rs"]
 mod judging;
+#[path = "running/live.rs"]
+mod live;
 #[path = "running/scoring.rs"]
 mod scoring;
 #[path = "running/starting.rs"]

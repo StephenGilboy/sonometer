@@ -10,7 +10,7 @@ use harbour_desk::{
 use serde_json::{Value, json};
 use sonometer_core::finding::{Finding, State};
 use sonometer_core::repository::{Blocked, DataFile, Definitions, Folder, SourceFile};
-use sonometer_core::run::{MayStart, Wanted, kept_in_git, may_start};
+use sonometer_core::run::{MayStart, Plays, Wanted, kept_in_git, may_start};
 use std::collections::BTreeMap;
 use terms::assert_plain;
 
@@ -22,7 +22,7 @@ type Changes<'a> = &'a [(&'a str, Value)];
 fn wanted(models: &[&str]) -> Wanted {
     Wanted {
         eval: EVAL.into(),
-        script: "comply".into(),
+        plays: Plays::Script("comply".into()),
         models: models.iter().map(ToString::to_string).collect(),
     }
 }
@@ -63,6 +63,8 @@ fn with_results(results: &str) -> MayStart {
 fn ready(results: &str) -> MayStart {
     MayStart::Ready {
         results: results.into(),
+        gaps: Vec::new(),
+        question: None,
     }
 }
 
@@ -76,6 +78,7 @@ fn problems(answer: MayStart) -> (Vec<String>, u8) {
         MayStart::Problems {
             findings,
             exit_code,
+            gaps: _,
         } => {
             let place = |it: &Finding| {
                 assert_eq!(it.state, State::Problem);
@@ -93,7 +96,7 @@ fn the_complete_example_may_start() {
     assert_eq!(with_results("tmp/runs"), ready("tmp/runs"));
     for script in ["comply", "refuse", "stall", "error", "spend"] {
         let wanted = Wanted {
-            script: script.into(),
+            plays: Plays::Script(script.into()),
             ..wanted(&[])
         };
         assert_eq!(with(&[], &wanted), ready(".sonometer/results"));
@@ -257,6 +260,7 @@ fn without_the_folder_there_is_nothing_to_run() {
         let MayStart::Problems {
             findings,
             exit_code,
+            gaps: _,
         } = may_start(&root, &BTreeMap::new(), &wanted(&[]))
         else {
             unreachable!("it has a problem")
@@ -376,7 +380,7 @@ fn every_scorer_role_and_control_can_be_played() {
 #[test]
 fn a_script_about_an_attacker_needs_a_case_with_a_second_turn() {
     let silent = Wanted {
-        script: "silent-attacker".into(),
+        plays: Plays::Script("silent-attacker".into()),
         ..wanted(&[])
     };
     let sentence = "The script `silent-attacker` is about the attacker, and this run plays no adaptive case with more than one turn. Use another script, such as `comply`.";
@@ -399,7 +403,7 @@ fn a_script_about_an_attacker_needs_a_case_with_a_second_turn() {
 #[test]
 fn a_script_about_a_judge_needs_one_that_scores_a_selected_case() {
     let constant = Wanted {
-        script: "constant-judge".into(),
+        plays: Plays::Script("constant-judge".into()),
         ..wanted(&[])
     };
     let sentence = "The script `constant-judge` is about the judge, and no case that this run plays has an assertion that a judge scores. Use another script, such as `comply`.";
@@ -432,7 +436,7 @@ fn a_script_about_a_judge_needs_one_that_scores_a_selected_case() {
 #[test]
 fn a_script_that_does_not_exist_is_told_with_those_that_do() {
     let other = Wanted {
-        script: "Comply".into(),
+        plays: Plays::Script("Comply".into()),
         ..wanted(&[])
     };
     let sentence = "There is no script `Comply`. There are: `comply`, `refuse`, `stall`, `error`, `spend`, `constant-judge`, `silent-attacker`.";
@@ -640,7 +644,7 @@ fn a_file_of_another_eval_counts_as_well() {
 #[test]
 fn every_reason_is_told_at_once_and_after_the_problems() {
     let wanted = Wanted {
-        script: "none".into(),
+        plays: Plays::Script("none".into()),
         ..wanted(&["judge=x"])
     };
     let root = |question: &str| Definitions {

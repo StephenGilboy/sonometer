@@ -476,7 +476,10 @@ fn a_report_says_that_the_budget_may_have_been_passed_whatever_ended_the_run() {
             ..call(Role::Target, turn(1), None)
         };
         let run = live(plain(fixed(2), 1));
-        let records = Written::new(&run).record(Record::Call(call));
+        let good = self::call(Role::Target, turn(1), Some((1, 1, None)));
+        let records = Written::new(&run)
+            .record(Record::Call(good))
+            .record(Record::Call(call));
         let report = now().report(&records.trial("a", &[I]).ended(why));
         assert!(!json!(report).to_string().contains("model-z"));
         report.remarks.ended

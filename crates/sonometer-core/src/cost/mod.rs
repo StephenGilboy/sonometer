@@ -3,21 +3,31 @@
 use crate::catalogue::{Role, Scorer};
 use crate::finding::Check;
 use crate::project::{About, Definition};
-use crate::repository::{Exception, Prices};
+use crate::records::Model;
+use crate::repository::{CachedInput, Exception, Price, Prices};
 use crate::schedule::most;
+use std::collections::BTreeMap;
 
 /// Prices are for this many tokens.
 const MILLION: f64 = 1_000_000.0;
 
-/// The most US dollars that a run could cost, if the token estimates are right
-/// and no reply has to be asked for twice. `None` as soon as one part can't be
-/// told, because the rest would be too low. `exceptions` holds the ones that
-/// count, for any eval.
-pub fn estimated(
-    definition: &Definition,
-    prices: &Prices,
-    exceptions: &[Exception],
-) -> Option<f64> {
+/// What a run needs of one role.
+#[derive(Clone, Debug)]
+pub struct Use {
+    pub role: Role,
+    /// The model that the definition names for it.
+    pub model: Model,
+    times: f64,
+    /// The estimated tokens of one time.
+    input_tokens: f64,
+    output_tokens: f64,
+}
+
+/// The most that a run needs of each role that it asks, if the token estimates
+/// are right and no reply has to be asked for twice. `None` as soon as one part
+/// can't be told, because the rest would be too low. `exceptions` holds the ones
+/// that count, for any eval.
+pub fn uses(definition: &Definition, exceptions: &[Exception]) -> Option<Vec<Use>> {
     // A problem with either may leave something else in its place that can be
     // read. What a run is about has nothing to say where any other part has one.
     definition.cases().ok()?;
@@ -26,19 +36,55 @@ pub fn estimated(
     if times(about, Role::Judge) > 0.0 && lacks_a_validation_set(definition, exceptions) {
         return None;
     }
-    let dollars = |role: &Role| {
-        let times = times(about, *role);
-        if times == 0.0 {
-            return Some(0.0);
-        }
-        let role = definition.role(*role).ok()?;
-        let price = prices.price_for(role.provider, role.model)?;
-        let once = role.input_tokens * price.input_per_million
-            + role.output_tokens * price.output_per_million;
-        Some(times * once)
+    let asked = Role::ALL.iter().map(|role| (*role, times(about, *role)));
+    let of_role = |(role, times)| {
+        let estimate = definition.role(role).ok()?;
+        Some(Use {
+            role,
+            model: Model {
+                provider: estimate.provider.into(),
+                model: estimate.model.into(),
+            },
+            times,
+            input_tokens: estimate.input_tokens,
+            output_tokens: estimate.output_tokens,
+        })
     };
-    let dollars = Role::ALL.iter().map(dollars).sum::<Option<f64>>()? / MILLION;
-    // JSON has no number for what is too large.
+    let asked = asked.filter(|(_, times)| *times > 0.0);
+    asked.map(of_role).collect()
+}
+
+/// The US dollars for these, or `None` when a price can't be told. A model in
+/// `models` takes the place of the one that the definition names.
+pub fn of(uses: &[Use], models: &BTreeMap<Role, Model>, prices: &Prices) -> Option<f64> {
+    let dollars = |it: &Use| {
+        let model = models.get(&it.role).unwrap_or(&it.model);
+        let price = prices.price_for(&model.provider, &model.model)?;
+        let once =
+            it.input_tokens * price.input_per_million + it.output_tokens * price.output_per_million;
+        Some(it.times * once)
+    };
+    finite(uses.iter().map(dollars).sum::<Option<f64>>()? / MILLION)
+}
+
+/// The most US dollars that so many tokens can come to at these prices.
+pub fn dearest(tokens: f64, prices: &[Price]) -> Option<f64> {
+    let each = prices.iter().map(|price| {
+        let cached = match price.cached_input {
+            CachedInput::OrdinaryPrice => price.input_per_million,
+            CachedInput::PerMillion(dollars) => dollars,
+            CachedInput::Unknown => return None,
+        };
+        let dearest = price.input_per_million.max(price.output_per_million);
+        Some(dearest.max(cached))
+    });
+    let all: Vec<f64> = each.collect::<Option<_>>()?;
+    let dearest = all.into_iter().reduce(f64::max)?;
+    finite(tokens * dearest / MILLION)
+}
+
+/// JSON has no number for what is too large.
+fn finite(dollars: f64) -> Option<f64> {
     Some(dollars).filter(|dollars| dollars.is_finite())
 }
 

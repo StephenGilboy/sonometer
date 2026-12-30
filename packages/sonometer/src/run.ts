@@ -75,9 +75,12 @@ export async function runEval(
   const inTheWay = look(root, where, reading.root);
   if (inTheWay !== undefined) return { refused: [inTheWay.failed] };
   const { tell } = world;
-  tell(
-    `Dry run of \`${escaped(wanted.eval)}\` with the script \`${escaped(wanted.script)}\`. It calls no model and spends nothing.`,
-  );
+  const { plays } = wanted;
+  if ("script" in plays) {
+    tell(
+      `Dry run of \`${escaped(wanted.eval)}\` with the script \`${escaped(plays.script)}\`. It calls no model and spends nothing.`,
+    );
+  }
   try {
     return await withAdapterErrors(lateError(tell), async (stop) => {
       const adapter = await loadAdapter(root, reading, wanted.eval, world.clock);

@@ -6,6 +6,7 @@ mod money;
 mod tokens;
 
 use crate::catalogue::Role;
+use crate::records::Unit;
 use crate::repository::Prices;
 pub use cost::{ActualCost, Used, actual_cost};
 pub(crate) use money::Rates;
@@ -106,6 +107,7 @@ impl Stop {
 /// is an open call, because an older one would let the same money go twice.
 #[derive(Debug)]
 pub struct Budget {
+    unit: Unit,
     limit: u128,
     spent: u128,
     rates: Vec<(Role, Rates)>,
@@ -168,8 +170,12 @@ impl Budget {
             }
         }
         match amount {
-            Some(limit) if said.is_empty() => Ok(Budget {
-                limit,
+            Some(amount) if said.is_empty() => Ok(Budget {
+                unit: match limit {
+                    Limit::Tokens(_) => Unit::Tokens,
+                    Limit::Dollars(_) => Unit::Usd,
+                },
+                limit: amount,
                 spent: 0,
                 rates,
                 unanswered: 0,
@@ -213,6 +219,16 @@ impl Budget {
     /// Why no more calls go. The first reason stays.
     pub fn stopped(&self) -> Option<Stop> {
         self.stopped
+    }
+
+    /// What may still be spent, in the budget's own unit. Nothing when what counts
+    /// as spent is more than the budget.
+    pub fn left(&self) -> Option<f64> {
+        let left = self.limit.checked_sub(self.spent)?;
+        match self.unit {
+            Unit::Tokens => Some(left as f64),
+            Unit::Usd => money::dollars(left),
+        }
     }
 
     fn stop(self, why: Stop) -> Budget {

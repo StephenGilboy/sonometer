@@ -6,6 +6,7 @@ use serde::Deserialize;
 use sonometer_core::adapter::FoundAdapter;
 use sonometer_core::answer::{AskedReport, NoRecords};
 use sonometer_core::list::Projects;
+use sonometer_core::provider::Tried;
 use sonometer_core::records::Turn;
 use sonometer_core::repository as core;
 use sonometer_core::run::{OwnVerdict, Started, Wanted};
@@ -143,8 +144,15 @@ pub struct BeginRun {
 #[derive(Deserialize, TS)]
 pub struct ACall {
     pub turn: u64,
-    /// The request as it is sent.
+    /// The request in the form that `ask` takes.
     pub request: String,
+}
+
+/// A try to make a call, after so many that the provider was too busy for.
+#[derive(Deserialize, TS)]
+pub struct Try {
+    pub tried: Tried,
+    pub refusals: usize,
 }
 
 /// The turns so far of an adaptive trial, and what the repository's own code

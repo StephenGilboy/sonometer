@@ -1,7 +1,7 @@
 // A run as the core tells it, step by step, and what crosses on the way.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cameTo, fileHash, mayStart, Run } from "../src/core.ts";
+import { afterTry, cameTo, fileHash, mayStart, Run } from "../src/core.ts";
 import { readRepository } from "../src/reader.ts";
 import type { BeginRun, CallEnd, Record } from "../types/answers.d.ts";
 import { repository } from "./fixtures.ts";
@@ -15,7 +15,7 @@ const HALF = "\ud83d";
 function asked(root: string): BeginRun {
   return {
     reading: readRepository(root),
-    wanted: { eval: "the-chat/planted-text", script: "comply", models: [] },
+    wanted: { eval: "the-chat/planted-text", plays: { script: "comply" }, models: [] },
     started: {
       ...{ run: "20261228T190200Z-kqzm", at: "2026-12-28T19:02:00Z", commit: "not recorded" },
       ...{ adapter_files: [], hashes: { [ADAPTER]: fileHash(Buffer.from("the adapter")) } },
@@ -39,7 +39,9 @@ const recordIn = (line: string): Record => JSON.parse(line);
 
 test("a run says what to do, and its lines come to an answer", (t) => {
   const of = asked(repository(t));
-  assert.deepEqual(mayStart(of), { ready: { results: ".sonometer/results" } });
+  assert.deepEqual(mayStart(of), {
+    ready: { results: ".sonometer/results", gaps: [], question: null },
+  });
   const { run, line } = begun(of);
   const lines = [line];
   assert.deepEqual(run.next(NOW), {
@@ -59,7 +61,7 @@ test("a run says what to do, and its lines come to an answer", (t) => {
   const end = run.next(NOW);
   assert.ok(typeof end === "object" && "end" in end);
   assert.deepEqual(end.end.before, {
-    ...{ number: 1, what: "case", case: "tide-table", came_to: "fail", also: null },
+    ...{ number: 1, what: "case", case: "tide-table", came_to: "fail", also: null, left: null },
   });
   lines.push(end.end.line);
   assert.equal(run.next(NOW), "ended");
@@ -139,4 +141,14 @@ test("a step out of its place throws, and the run is over", (t) => {
   assert.throws(() => run.scored(true), { message: "No score was asked for." });
   assert.throws(() => run.next(NOW), /none under way/);
   assert.throws(() => new Run().scripted(), /none under way/);
+});
+
+test("a try to call a provider crosses with its headers and its body", () => {
+  const arrived = { status: 429, retry_after: "7", cache_status: null, body: `{"half":"${HALF}"}` };
+  const wait = afterTry({ tried: { arrived }, refusals: 0 });
+  assert.ok("wait" in wait);
+  assert.equal(wait.wait.seconds, 7);
+  const end = afterTry({ tried: "too_late", refusals: 4 });
+  assert.ok("end" in end && "no_answer" in end.end);
+  assert.equal(end.end.no_answer.ended, "limit");
 });

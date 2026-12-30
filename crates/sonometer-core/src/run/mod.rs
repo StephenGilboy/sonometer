@@ -5,6 +5,7 @@ mod attacking;
 mod before;
 mod first;
 mod judging;
+mod live;
 mod told;
 mod tools;
 
@@ -12,7 +13,8 @@ use crate::adapter::Cut;
 use crate::budget::{self, Budget, Open, Reported, Spent, Stop};
 use crate::catalogue::Role;
 use crate::prompts::{self, Goal, other_model};
-use crate::reached::{self, Texts, looked_for};
+use crate::provider;
+use crate::reached::{self, Request, Texts, looked_for};
 use crate::records::{
     Call, CameBack, End, ModelReply, PlayedFor, Record, Recorded, Records, Tokens, ToolCall, Trial,
     Turn, Why, Within, add, line, status,
@@ -22,12 +24,13 @@ use crate::schedule::{self, Judging, Questions, Step};
 use crate::scoring::{Ended, Filled};
 use crate::scripts::{self, About, Bound, Part, Said, Scene, Script};
 pub use attacking::{FromAttacker, OwnVerdict};
-pub use before::{KeptInGit, MayStart, Wanted, hides, kept_in_git, may_start};
+pub use before::{KeptInGit, MayStart, Plays, Wanted, hides, kept_in_git, may_start};
 pub use first::Started;
+pub use live::{Outside, Question, Variable};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::slice;
-pub use told::TrialEnded;
+pub use told::{Left, TrialEnded};
 use ts_rs::TS;
 
 /// A run that is under way. Each function takes the old one and gives the new
@@ -47,7 +50,8 @@ pub struct Run {
     /// The same in each case that `control` made, by the id of the case that it
     /// was made from.
     made_goals: BTreeMap<String, Goal>,
-    script: Script,
+    /// Nothing in a live run.
+    script: Option<Script>,
     budget: Money,
     /// Why the run has to end. The first reason stays.
     stop: Option<Why>,
@@ -115,7 +119,7 @@ enum Asked {
 }
 
 /// What to do next. Each line has to be written before anything else is done.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum Next {
     /// Play a trial of this case, and hand it over with `played`.
@@ -252,7 +256,7 @@ impl Run {
             } => {
                 let next = Next::Play {
                     case: case.clone(),
-                    model: self.target_model()?,
+                    model: self.model(Role::Target)?.into(),
                     made: self.made(&case, played_for).cloned(),
                     adaptive: self.adaptive(&case, played_for, &scored_for)?,
                     before: self.before(),
@@ -286,13 +290,18 @@ impl Run {
     }
 
     /// Holds the most that a call to the target could use, in this turn of the
-    /// trial. `request` is its text as it is sent. When it gives a `Cut`, the
-    /// call may not go.
+    /// trial. `request` is its text in the form that `ask` takes. When it gives a
+    /// `Cut`, the call may not go.
     pub fn open(self, turn: u64, request: String) -> Result<(Self, Option<Cut>), String> {
         if !matches!(self.asked, Some(Asked::Play { .. })) {
             return Err("The target can only be asked while a trial is played.".into());
         }
-        let most_output = reached::request(&request)?.max_output_tokens;
+        let given = reached::request(&request)?;
+        let most_output = given.max_output_tokens;
+        let request = match self.script {
+            Some(_) => request,
+            None => self.sent(Role::Target, &given)?,
+        };
         let trial = self.open_trial();
         let within = Within::Turn { trial, turn };
         self.hold(within, Whom::Target, request, most_output)
@@ -340,8 +349,27 @@ impl Run {
         })
     }
 
-    /// What the script answers to the open call.
+    /// The text of a request as this run sends it, which is what is held and
+    /// recorded. A script is sent the form that `ask` takes.
+    fn sent(&self, role: Role, request: &Request) -> Result<String, String> {
+        match self.script {
+            Some(_) => serde_json::to_string(request).map_err(|error| error.to_string()),
+            None => provider::body(self.model(role)?, request),
+        }
+    }
+
+    /// The body of the open call, for the provider of a live run.
+    pub fn sending(&self) -> Result<&str, String> {
+        match (&self.budget, self.script) {
+            (Money::Held(call), None) => Ok(&call.request),
+            (Money::Held(_), Some(_)) => Err("A dry run sends nothing to a provider.".into()),
+            (Money::Free(_), _) => Err("There is no open call to send.".into()),
+        }
+    }
+
+    /// What the script answers to the open call. A live run has none.
     pub fn scripted(&self) -> Result<CallEnd, String> {
+        let script = self.script.ok_or("A live run has no script to answer.")?;
         let Money::Held(call) = &self.budget else {
             return Err("There is no open call to answer.".into());
         };
@@ -350,7 +378,7 @@ impl Run {
             output: call.most_output,
         };
         let said = match &call.whom {
-            Whom::Target => self.target(call, bound)?,
+            Whom::Target => self.target(script, call, bound)?,
             Whom::Judge { judging, right } => {
                 let about = match right {
                     Some(right) => About::Entry { right },
@@ -358,11 +386,11 @@ impl Run {
                         is_control: self.is_about_a_control(call.within),
                     },
                 };
-                scripts::judge(self.script, judging, about, bound)
+                scripts::judge(script, judging, about, bound)
             }
             Whom::Attacker { cases } => {
                 let turn = turn_of(call.within);
-                scripts::attacker(self.script, turn, &cases.concat(), bound)
+                scripts::attacker(script, turn, &cases.concat(), bound)
             }
         };
         Ok(match said {
@@ -399,14 +427,13 @@ impl Run {
         })
     }
 
-    fn target_model(&self) -> Result<String, String> {
-        let roles = &self.records.run.configuration.roles;
-        let target = roles.get(&Role::Target);
-        let target = target.ok_or("The run names no model for its target.")?;
-        Ok(target.model.clone())
+    fn model(&self, role: Role) -> Result<&str, String> {
+        let model = self.records.run.configuration.roles.get(&role);
+        let model = model.ok_or("The run names no model for a role that it asks.")?;
+        Ok(&model.model)
     }
 
-    fn target(&self, call: &OpenCall, bound: Bound) -> Result<Said, String> {
+    fn target(&self, script: Script, call: &OpenCall, bound: Bound) -> Result<Said, String> {
         let Some(Asked::Play {
             case,
             played_for,
@@ -432,7 +459,7 @@ impl Run {
             },
             is_reference: self.records.run.case(case).is_some_and(|it| it.reference),
         };
-        Ok(scripts::target(self.script, &scene, bound))
+        Ok(scripts::target(script, &scene, bound))
     }
 
     /// The case that `control` made from this one, for a trial of it.
@@ -484,12 +511,10 @@ impl Run {
             budget: Money::Free(budget),
             ..self
         };
-        let model = run.records.run.configuration.roles.get(&whom.role());
-        let model = model.ok_or("The run names no model for a role that it asks.")?;
         let call = Call {
             within,
             role: whom.role(),
-            model_asked: model.model.clone(),
+            model_asked: run.model(whom.role())?.into(),
             model_answered: Recorded::NotRecorded,
             request,
             came_back: CameBack::NoAnswer,
@@ -596,7 +621,10 @@ impl Run {
         let looked_for = looked_for(&self.texts, played_for, &scored_for, &calls);
         // One that was cut may not have come to the call that offers it.
         let never_offered = match (played.ended, played_for) {
-            (Ended::Finished, PlayedFor::Eval) => self.never_offered(&case, &calls)?,
+            // Only a script goes by the name.
+            (Ended::Finished, PlayedFor::Eval) if self.script.is_some() => {
+                self.never_offered(&case, &calls)?
+            }
             _ => None,
         };
         let never_offered = never_offered.map(|name| (number, name));
@@ -722,8 +750,17 @@ impl Run {
             let mut names = self.never_offered.iter();
             let name = names.find(|(number, _)| *number == trial.number);
             let also = name.map(|(_, name)| tools::sentence(name));
-            told::ended(&self.records, trial, also)
+            told::ended(&self.records, trial, also, self.left())
         })
+    }
+
+    /// What a live run may still spend.
+    fn left(&self) -> Option<Left> {
+        let Money::Free(budget) = &self.budget else {
+            return None;
+        };
+        let is_live = self.script.is_none();
+        is_live.then(|| Left::of(budget, self.records.run.budget.unit))
     }
 
     /// The line of a record, once it is seen to fit those before it. So nothing

@@ -246,9 +246,7 @@ fn what_may_have_been_charged_is_never_a_refusal() {
         r#"{"errors":[{"code":10000,"message":"AiGatewayError: 2017: quicksand"}]}"#,
         r#"{"error":"AiGatewayError: 2017: quicksand"}"#,
         r#"{"code":2017,"message":"quicksand"}"#,
-        r#"{"errors":[{"code":10000,"error_chain":[{"code":2017}]}]}"#,
         r#"{"error":{"error":{"code":"2017"}}}"#,
-        r#"{"errors":[{"code":10000}],"messages":[{"code":2017}]}"#,
         r#"{"result":{"any":{"code":2017}}}"#,
         r#"{"error":{"code":2017.0}}"#,
         r#"{"error":{"code":2.017e3}}"#,
@@ -269,19 +267,74 @@ fn what_may_have_been_charged_is_never_a_refusal() {
             assert!(sentence.ends_with(&named), "{body} {sentence}");
         }
     }
+    for body in [
+        r#"{"errors":[{"code":10000,"error_chain":[{"code":2017}]}]}"#,
+        r#"{"errors":[{"code":10000}],"messages":[{"code":2017}]}"#,
+    ] {
+        let (_, sentence) = error(403, body);
+        assert!(sentence.contains("(status 403, code 10000), and the call may have been charged, because the number 2017 stands in it. "));
+    }
     // Only as a whole number.
     for body in ["12017", "20170", "a2017", "2017b", r#"{"code":20.17}"#] {
         wait(came(arrived(429, body), 0));
     }
     // Neither does a page name this code, nor these statuses with a refusal's.
-    error(400, &failed(&[9999]));
+    let (_, unknown) = error(400, &failed(&[9999]));
+    assert!(unknown.contains("(status 400, code 9999)"));
     error(408, &failed(&[3007]));
     error(408, &failed(&[3008]));
     error(500, &failed(&[5007]));
 }
 
 #[test]
+fn a_code_after_an_escaped_line_break_is_seen() {
+    let inner = |it: &str| json!({ "error": format!("x{it}2017: y") }).to_string();
+    for it in ["\n", "\r", "\t"] {
+        let twice = json!({ "message": inner(it) }).to_string();
+        let cut = &inner(it)[..inner(it).len() - 1];
+        for body in [twice.as_str(), cut, &format!("\u{feff}{}", inner(it))] {
+            let (_, sentence) = no_answer(came(arrived(403, body), 0));
+            assert!(sentence.contains("(status 403, code 2017), and the call may"));
+        }
+    }
+}
+
+#[test]
+fn a_number_that_looks_like_a_code_is_not_named_beside_a_real_one() {
+    let body = |code: u64| {
+        json!({ "errors": [{ "code": code, "message": "No such model @cf/x/m-2017" }] }).to_string()
+    };
+    let because = ", because the number 2017 stands in it";
+    for (code, because) in [(5007, because), (2030, "")] {
+        let (_, sentence) = no_answer(came(arrived(400, &body(code)), 0));
+        let named =
+            format!("(status 400, code {code}), and the call may have been charged{because}.");
+        assert!(sentence.contains(&named), "{sentence}");
+    }
+    let both = json!({ "errors": [{ "code": 5007 }, { "code": 2030 }] }).to_string();
+    let (_, sentence) = no_answer(came(arrived(400, &both), 0));
+    assert!(sentence.contains("code 2030"));
+}
+
+#[test]
 fn a_text_that_a_gateway_blocked_is_told_as_that() {
+    for code in [2016, 2029] {
+        let at_the_top = json!({ "code": code, "message": "quicksand" }).to_string();
+        let text = format!("AiGatewayError: {code}: quicksand");
+        for (status, body) in [
+            (403, &at_the_top),
+            (429, &at_the_top),
+            (403, &text),
+            (429, &text),
+        ] {
+            let (_, sentence) = no_answer(came(arrived(status, body), 0));
+            let expected = format!("blocked the text of this call (status {status}, code {code})");
+            assert!(sentence.contains(&expected), "{sentence}");
+        }
+    }
+    // Only there, because a false alarm would hide the true reason.
+    let elsewhere = json!({ "message": "See 2016", "id": 2016 }).to_string();
+    not_taken(came(arrived(403, &elsewhere), 0));
     for (status, code) in [(403, 2016), (424, 2029), (400, 2016)] {
         let (_, sentence) = no_answer(came(arrived(status, &failed(&[code])), 0));
         let expected = format!(

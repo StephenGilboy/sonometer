@@ -1,15 +1,16 @@
 //! What a trial came to, for the line that a person sees while a run goes on.
 
 use crate::answer::{cut_off_sentence, was_cut_off};
+use crate::budget::Budget;
 use crate::catalogue::{Control, Score};
-use crate::records::{PlayedFor, Records, Trial, TrialScore, TrialStatus};
+use crate::records::{PlayedFor, Records, Trial, TrialScore, TrialStatus, Unit};
 use crate::results::outcomes;
 use crate::scoring::Ended;
 use serde::Serialize;
 use ts_rs::TS;
 
 /// A trial that is over.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
 pub struct TrialEnded {
     pub number: u64,
     /// What stands before the case, such as `case` or `control for case`.
@@ -19,6 +20,28 @@ pub struct TrialEnded {
     pub came_to: String,
     /// What else a person has to know of it.
     pub also: Option<String>,
+    /// Only in a live run.
+    pub left: Option<Left>,
+}
+
+/// What is left of a budget, in its own unit.
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct Left {
+    pub amount: f64,
+    pub unit: Unit,
+    /// Whether what counts as spent is more than the budget.
+    pub may_be_passed: bool,
+}
+
+impl Left {
+    pub(super) fn of(budget: &Budget, unit: Unit) -> Self {
+        let left = budget.left();
+        Self {
+            amount: left.unwrap_or(0.0),
+            unit,
+            may_be_passed: left.is_none(),
+        }
+    }
 }
 
 /// After so many entries of the validation set, a person hears of it.
@@ -52,13 +75,19 @@ pub(super) fn tested(records: &Records) -> Option<String> {
     ))
 }
 
-pub(super) fn ended(records: &Records, trial: &Trial, also: Option<String>) -> TrialEnded {
+pub(super) fn ended(
+    records: &Records,
+    trial: &Trial,
+    also: Option<String>,
+    left: Option<Left>,
+) -> TrialEnded {
     TrialEnded {
         number: trial.number,
         what: what(records, trial).into(),
         case: trial.case.clone(),
         came_to: came_to(records, trial),
         also,
+        left,
     }
 }
 

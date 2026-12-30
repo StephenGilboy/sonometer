@@ -58,6 +58,12 @@ impl RunUnderWay {
         })
     }
 
+    /// A `Reply<String>`: the body of the open call, for the provider.
+    pub fn sending(&self) -> String {
+        let run = self.0.as_ref().ok_or_else(gone);
+        written(reply(run.and_then(Run::sending)))
+    }
+
     /// A `Reply<CallEnd>`.
     pub fn scripted(&self) -> String {
         let end = self.0.as_ref().ok_or_else(gone).and_then(Run::scripted);

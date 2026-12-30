@@ -79,20 +79,31 @@ pub(super) struct Refused {
 /// Why a call that failed counts all the same.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Kept {
-    MayHaveRun(Option<u64>),
+    MayHaveRun {
+        code: Option<u64>,
+        /// The number that decided, when it stands elsewhere in the body.
+        beside: Option<u64>,
+    },
     Blocked(u64),
 }
 
 /// Whether the call was taken. `codes` are those of the body.
 pub(super) fn why(status: u16, codes: &[u64], body: &str) -> Result<Refused, Kept> {
-    if let Some(code) = may_have_run(body) {
-        return Err(Kept::MayHaveRun(Some(code)));
-    }
     let find = |these: &[u64]| these.iter().copied().find(|it| codes.contains(it));
-    if let Some(code) = find(&BLOCKED) {
-        return Err(Kept::Blocked(code));
-    }
     let first = codes.first().copied();
+    if let Some(code) = may_have_run(body) {
+        // It may only look like a code, so one in its place is named as the code.
+        let named = find(&MAY_HAVE_RUN).or(first).unwrap_or(code);
+        return Err(Kept::MayHaveRun {
+            code: Some(named),
+            beside: (!MAY_HAVE_RUN.contains(&named)).then_some(code),
+        });
+    }
+    let at_the_top = codes_at_the_top(body);
+    let blocked = |it: &&u64| codes.contains(it) || at_the_top.contains(it);
+    if let Some(code) = BLOCKED.iter().find(blocked) {
+        return Err(Kept::Blocked(*code));
+    }
     // What the codes say under this status, asked from the top.
     let by_code: &[(&[u64], Because)] = match status {
         429 => &[(&[3036], Because::UsedUp), (&[3040], Because::Busy)],
@@ -124,7 +135,12 @@ pub(super) fn why(status: u16, codes: &[u64], body: &str) -> Result<Refused, Kep
         404 | 410 => Because::Model,
         405 | 413 => Because::Request,
         // A 400 or a 402 is only known to be a refusal by its code.
-        _ => return Err(Kept::MayHaveRun(first)),
+        _ => {
+            return Err(Kept::MayHaveRun {
+                code: first,
+                beside: None,
+            });
+        }
     };
     Ok(Refused {
         because,
@@ -160,6 +176,10 @@ fn anywhere(value: &Value) -> Option<u64> {
 }
 
 fn in_words(text: &str) -> Option<u64> {
+    // An escaped line break would hide the number after it.
+    let text = ["\\n", "\\r", "\\t"]
+        .iter()
+        .fold(text.to_owned(), |text, it| text.replace(it, " "));
     let words = text.split(|it: char| !it.is_alphanumeric());
     let mut numbers = words.filter_map(|word| word.parse().ok());
     numbers.find(|number| MAY_HAVE_RUN.contains(number))
@@ -186,6 +206,15 @@ pub(super) fn codes(body: &str) -> Vec<u64> {
     };
     let all = [each(errors), each(error)].concat();
     all.iter().flat_map(codes_of).collect()
+}
+
+/// The codes of a body that is one error itself, as the page on guardrails shows
+/// it, or that is only a text. Nothing is called a refusal for one of these.
+fn codes_at_the_top(body: &str) -> Vec<u64> {
+    match serde_json::from_str(body) {
+        Ok(error) => codes_of(&error),
+        Err(_) => in_text(body).collect(),
+    }
 }
 
 fn codes_of(error: &Value) -> Vec<u64> {

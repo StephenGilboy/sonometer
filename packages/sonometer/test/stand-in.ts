@@ -5,7 +5,6 @@ import { once } from "node:events";
 import type { IncomingHttpHeaders, IncomingMessage, ServerResponse } from "node:http";
 import { createServer } from "node:https";
 import type { AddressInfo } from "node:net";
-import type { TestContext } from "node:test";
 import type { Address, SignIn } from "../src/cloudflare.ts";
 
 /** Invented ones, in the right form. */
@@ -16,12 +15,15 @@ export const SIGN_IN: SignIn = {
 
 export type Received = { method: string; path: string; headers: IncomingHttpHeaders; body: string };
 
+/** What is needed of a test. The gate takes a file that names `node:test` for one. */
+export type Test = { after(what: () => void): void };
+
 type Answers = (response: ServerResponse, received: Received, number: number) => void;
 
 export type StandIn = { address: Address; received: Received[] };
 
 /** `answers` gets each request with its number, from 1. */
-export async function standIn(t: TestContext, answers: Answers): Promise<StandIn> {
+export async function standIn(t: Test, answers: Answers): Promise<StandIn> {
   const received: Received[] = [];
   const { key, cert } = certificate();
   const listener = async (request: IncomingMessage, response: ServerResponse) => {
